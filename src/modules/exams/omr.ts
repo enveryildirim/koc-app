@@ -10,7 +10,7 @@ export function examFormSpec(name: string, type: string, secs: ExamSection[], le
   const c = choicesFor(type);
   return {
     title: name,
-    brand: opts.brand ?? "SınavKur",
+    brand: opts.brand ?? "DersTakip",
     ...(opts.studentNumber === false ? { studentNumber: false } : {}),
     booklets: letters.length > 1 ? [...letters] : undefined,
     // Kitapçıkla birlikte basılan formda kitapçık türü dolu gelir

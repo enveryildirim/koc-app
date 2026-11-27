@@ -233,7 +233,7 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec)): Prim[] 
   p.push({ kind: "rect", x: ORIENT_MARK[0] - ORIENT_SIZE / 2, y: ORIENT_MARK[1] - ORIENT_SIZE / 2, w: ORIENT_SIZE, h: ORIENT_SIZE, fill: "#000" });
   if (L.version >= 2) p.push({ kind: "rect", x: VERSION_MARK[0] - VERSION_SIZE / 2, y: VERSION_MARK[1] - VERSION_SIZE / 2, w: VERSION_SIZE, h: VERSION_SIZE, fill: "#000" });
 
-  p.push({ kind: "text", x: 26, y: 17, text: spec.brand.toUpperCase() + " · OPTİK CEVAP FORMU", size: 3.2, fill: soft, bold: true });
+  p.push({ kind: "text", x: 26, y: 17, text: spec.brand.toLocaleUpperCase("tr-TR") + " · OPTİK CEVAP FORMU", size: 3.2, fill: soft, bold: true });
   p.push({ kind: "text", x: 26, y: 27, text: truncate(spec.title, 48), size: 6, fill: ink, bold: true });
 
   const per = spec.personal;

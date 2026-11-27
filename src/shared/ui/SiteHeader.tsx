@@ -10,7 +10,7 @@ export default async function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-3">
           <AnswerRow />
-          <span className="hidden font-display text-xl font-semibold [font-stretch:80%] min-[400px]:inline">SınavKur</span>
+          <span className="hidden font-display text-xl font-semibold [font-stretch:80%] min-[400px]:inline">DersTakip</span>
         </Link>
         <nav className="flex items-center gap-2 text-sm">
           <ThemeToggle />

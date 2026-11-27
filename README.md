@@ -1,4 +1,4 @@
-# SınavKur
+# DersTakip
 
 Dershane ve kurslar için eğitim destek sistemi: öğrenci kaydı, deneme sınavı okuma (optik form + okuyucu TXT),
 karneler ve analizler, ödev takibi, ders programı ve yoklama, soru havuzundan sınav hazırlama.
@@ -13,7 +13,7 @@ npm run db:setup   # SQLite veritabanını oluşturur ve demo verileri yükler
 npm run dev        # http://localhost:3000
 ```
 
-`npm run db:setup` yerel geliştirme için örnek verileri ve `demo@sinavkur.com` hesabını yükler. Örnek verileri yenilemek için `npm run db:seed` çalıştırın.
+`npm run db:setup` yerel geliştirme için örnek verileri ve `demo@derstakip.com` hesabını yükler. Örnek verileri yenilemek için `npm run db:seed` çalıştırın.
 
 Platform yöneticisi `/admin` panelinden hesap ve kurum açar, ardından kullanıcıları kurumlara ekler. Mevcut bir hesabı platform yöneticisi yapmak için `npm run admin:set -- <e-posta>` çalıştırın. İlk yönetici hesabını boş veritabanında oluşturmak için dağıtım rehberindeki 5.6 adımını izleyin.
 

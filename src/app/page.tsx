@@ -78,7 +78,7 @@ export default function Home() {
         <div className="max-w-xl">
           <h1 className="text-[2.6rem] leading-[1.05] font-semibold sm:text-[3.4rem]">Dershanenin günü: deneme, yoklama, plan ve veli karnesi bir arada</h1>
           <p className="mt-5 max-w-[56ch] text-lg text-lead">
-            SınavKur deneme sınavlarını optik formdan okur, neti ve sıralamayı hesaplar. Yoklamayı, ödevleri ve yıllık ders planını takip eder, velilere karne gönderir.
+            DersTakip deneme sınavlarını optik formdan okur, neti ve sıralamayı hesaplar. Yoklamayı, ödevleri ve yıllık ders planını takip eder, velilere karne gönderir.
           </p>
           <div className="mt-8">
             <Link href="/giris" className="btn-primary px-5 py-2.5 text-base">Giriş yap</Link>

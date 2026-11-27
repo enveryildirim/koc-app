@@ -9,7 +9,7 @@ const body = Lexend({ subsets: ["latin", "latin-ext"], variable: "--font-body", 
 const head = Instrument_Sans({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-head", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "SınavKur – Kurum için deneme, takip ve soru havuzu",
+  title: "DersTakip – Kurum için deneme, takip ve soru havuzu",
   description: "Deneme sınavları, optik okuma, karneler, soru havuzu, ödev ve yoklama takibi tek yerde.",
 };
 
@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main className="flex-1">{children}</main>
         {!bare && (
           <footer className="no-print border-t border-rule py-6 text-center text-sm text-lead">
-            SınavKur, {new Date().getFullYear()}
+            DersTakip, {new Date().getFullYear()}
           </footer>
         )}
       </body>

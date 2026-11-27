@@ -1,6 +1,6 @@
 # Yayına alma (Dokploy)
 
-SınavKur'u bir sunucuda **Dokploy** ile yayınlama rehberi: hazırlık, ilk kurulum, güncelleme, yedek ve sorun giderme.
+DersTakip'i bir sunucuda **Dokploy** ile yayınlama rehberi: hazırlık, ilk kurulum, güncelleme, yedek ve sorun giderme.
 
 > **Durum (25 Kasım 2026):** Bölüm 2'deki maddelerin hepsi yapıldı. Üretim kipinde (`NODE_ENV=production`, standalone sunucu) yerelde denendi: anahtarsız / kısa anahtarla açılmama, güvenli çerez, demo ve kayıt kapalı, sağlık kontrolü, istek sınırları, güvenlik başlıkları, boş veritabanına `migrate deploy`, yedek betiği. Docker imajı henüz derlenip denenmedi (yerelde Docker çalışmıyordu); ilk Dokploy dağıtımında günlükleri izleyin.
 
@@ -9,9 +9,9 @@ SınavKur'u bir sunucuda **Dokploy** ile yayınlama rehberi: hazırlık, ilk kur
 ## 1. Genel yapı
 
 ```
-İnternet ──HTTPS──> Traefik (Dokploy) ──:3000──> sinavkur container (Next.js, tek kopya)
+İnternet ──HTTPS──> Traefik (Dokploy) ──:3000──> derstakip container (Next.js, tek kopya)
                                                      │
-                                                     └── /app/data   (adlandırılmış volume: sinavkur-data)
+                                                     └── /app/data   (adlandırılmış volume: derstakip-data)
                                                            ├── app.db         SQLite veritabanı
                                                            ├── storage/       kesim görselleri, kaynak PDF'ler
                                                            └── backups/       günlük tutarlı veritabanı kopyaları
@@ -85,7 +85,7 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 | Ne | Not |
 |---|---|
 | Sunucu | Dokploy kurulu. En az 2 GB RAM (derleme sunucuda yapılacaksa); daha küçükse bölüm 9.2 |
-| Alan adı | Ör. `sinavkur.<kurum>.com`; A kaydı sunucunun IPv4 adresine |
+| Alan adı | Ör. `derstakip.<kurum>.com`; A kaydı sunucunun IPv4 adresine |
 | Git deposu | GitHub / GitLab / Gitea. Proje henüz bir uzak depoya gönderilmedi: önce gönderin (`git remote add origin …`, `git push`) |
 | S3 alanı | Yedekler için: AWS S3, Cloudflare R2, Backblaze B2 vb. |
 
@@ -100,8 +100,8 @@ Dokploy → uygulama → **Environment**.
 | `AUTH_SECRET` | 48+ karakter rastgele | Evet | Üretmek için: `openssl rand -base64 48`. Değişirse herkesin oturumu kapanır |
 | `DATABASE_URL` | `file:/app/data/app.db` | Evet | Mutlak yol; volume içinde |
 | `STORAGE_DIR` | `/app/data/storage` | Evet | Kesim görselleri ve kaynak dosyalar |
-| `APP_URL` | `https://sinavkur.<kurum>.com` | Evet | Kitapçık ve karnelere basılan çözüm QR'larının adresi. Yoksa `MCP_APP_URL`, o da yoksa isteğin adresi kullanılır |
-| `MCP_APP_URL` | `https://sinavkur.<kurum>.com` | Evet | Yapay zekâ bağlantısındaki adres ve onay bağlantıları |
+| `APP_URL` | `https://derstakip.<kurum>.com` | Evet | Kitapçık ve karnelere basılan çözüm QR'larının adresi. Yoksa `MCP_APP_URL`, o da yoksa isteğin adresi kullanılır |
+| `MCP_APP_URL` | `https://derstakip.<kurum>.com` | Evet | Yapay zekâ bağlantısındaki adres ve onay bağlantıları |
 | `APP_TIME_ZONE` | `Europe/Istanbul` | Hayır | Varsayılan zaten bu |
 | `COOKIE_SECURE` | — | Hayır | Yalnızca yerelde HTTP üzerinden üretim derlemesi denerken `false`. Yayında boş bırakın |
 
@@ -112,8 +112,8 @@ Dokploy → uygulama → **Environment**.
 ## 5. İlk kurulum (Dokploy)
 
 **5.1 Proje ve uygulama**
-1. Dokploy → **Create Project** → ad: *SınavKur*.
-2. Proje içinde **Create Service → Application** → ad: *sinavkur*.
+1. Dokploy → **Create Project** → ad: *DersTakip*.
+2. Proje içinde **Create Service → Application** → ad: *derstakip*.
 
 **5.2 Kaynak**
 - **Provider:** Git sağlayıcınız → depo → dal (ör. `main`).
@@ -121,14 +121,14 @@ Dokploy → uygulama → **Environment**.
 
 **5.3 Kalıcı veri (volume)**
 - **Advanced → Volumes / Mounts → Add → Volume Mount** (bind mount değil).
-- Volume adı: `sinavkur-data`. Mount yolu: `/app/data`.
+- Volume adı: `derstakip-data`. Mount yolu: `/app/data`.
 - Yedekler yalnızca adlandırılmış volume ile çalışır.
 
 **5.4 Ortam değişkenleri**
 - Bölüm 4'teki tabloyu girin.
 
 **5.5 Alan adı ve HTTPS**
-1. DNS'te A kaydı: `sinavkur.<kurum>.com` → sunucu IP'si.
+1. DNS'te A kaydı: `derstakip.<kurum>.com` → sunucu IP'si.
 2. Dokploy → **Domains → Add Domain**:
    - Host: alan adınız
    - Container port: **3000**
@@ -166,9 +166,9 @@ Dokploy → uygulama → **Environment**.
    - Bu özellik sürümünüzde yoksa sunucunun crontab'ına ekleyin:
 
    ```
-   15 3 * * * docker exec $(docker ps -qf "name=sinavkur") npm run db:backup
+   15 3 * * * docker exec $(docker ps -qf "name=derstakip") npm run db:backup
    ```
-2. **Volume yedeği.** Dokploy → **Volume Backups** → volume `sinavkur-data` → S3 hedefi → günlük, ör. 03:30 ([Volume Backups](https://docs.dokploy.com/docs/core/volume-backups)).
+2. **Volume yedeği.** Dokploy → **Volume Backups** → volume `derstakip-data` → S3 hedefi → günlük, ör. 03:30 ([Volume Backups](https://docs.dokploy.com/docs/core/volume-backups)).
    - Volume'un içindeki `backups/` klasörü tutarlı veritabanı kopyalarını, `storage/` dosyaları taşır.
    - Çalışan `app.db`'nin kendisi tutarsız kopyalanabilir; geri dönüşte `backups/` içindeki dosyayı kullanın.
 
@@ -200,7 +200,7 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 **Veri kaybı / bozulma**
 1. Uygulamayı durdurun (**Stop**).
 2. Volume'daki `backups/app-YYYYMMDD.db` dosyasını `app.db` olarak kopyalayın:
-   - konteynerin dışından `docker run --rm -v sinavkur-data:/d alpine cp /d/backups/app-20261117.db /d/app.db`
+   - konteynerin dışından `docker run --rm -v derstakip-data:/d alpine cp /d/backups/app-20261117.db /d/app.db`
    - ya da S3'teki volume yedeğinden geri yükleyin.
 3. **Start** → `/api/health` kontrolü.
 

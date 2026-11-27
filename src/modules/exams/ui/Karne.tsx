@@ -45,7 +45,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
     <article className="karne mx-auto max-w-[210mm] bg-surface p-8 text-sm shadow-sm ring-1 ring-rule print:p-6 print:shadow-none print:ring-0">
       <header className="flex items-start justify-between border-b-4 border-brand-600 pb-3">
         <div>
-          <div className="text-xs font-bold tracking-widest text-brand-600">SınavKur · Öğrenci Karnesi</div>
+          <div className="text-xs font-bold tracking-widest text-brand-600">DersTakip · Öğrenci Karnesi</div>
           <h1 className="text-xl font-extrabold">{exam.name}</h1>
           <div className="text-xs text-lead">
             {EXAM_TYPES[exam.type]?.label ?? exam.type} · {fmtDate(exam.date)} · {exam.wrongPer ? `${exam.wrongPer} yanlış 1 doğruyu götürür` : "yanlış götürmez"}

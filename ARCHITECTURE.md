@@ -1,6 +1,6 @@
 # Mimari — Modüler monolit
 
-SınavKur tek bir Next.js uygulaması ve tek bir veritabanı olarak çalışır. Kod ise iş alanına göre **modüllere** bölünmüştür. Her modül kendi tablolarının sahibidir. Dışarıya küçük bir arayüz sunar, iç işleyişini gizler. Modüller arasındaki kurallar ESLint ile otomatik denetlenir.
+DersTakip tek bir Next.js uygulaması ve tek bir veritabanı olarak çalışır. Kod ise iş alanına göre **modüllere** bölünmüştür. Her modül kendi tablolarının sahibidir. Dışarıya küçük bir arayüz sunar, iç işleyişini gizler. Modüller arasındaki kurallar ESLint ile otomatik denetlenir.
 
 ## Katmanlar
 

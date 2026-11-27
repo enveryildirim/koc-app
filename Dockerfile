@@ -1,4 +1,4 @@
-# SınavKur üretim imajı (Dokploy). Ayrıntı: DEPLOY.md
+# DersTakip üretim imajı (Dokploy). Ayrıntı: DEPLOY.md
 # Debian tabanlı: Prisma motoru (OpenSSL) ve sharp için.
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -50,7 +50,7 @@ COPY --from=build --chown=node:node /app/node_modules/bcryptjs ./node_modules/bc
 COPY --from=prisma-cli --chown=node:node /cli/node_modules ./prisma-cli/node_modules
 COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
 
-# Kalıcı veri: Dokploy'da adlandırılmış volume buraya bağlanır (sinavkur-data → /app/data).
+# Kalıcı veri: Dokploy'da adlandırılmış volume buraya bağlanır (derstakip-data → /app/data).
 # Klasör imajda node kullanıcısına ait olduğu için yeni volume da bu sahiplikle oluşur.
 RUN mkdir -p /app/data/storage /app/data/backups && chown -R node:node /app/data && chmod +x docker-entrypoint.sh
 

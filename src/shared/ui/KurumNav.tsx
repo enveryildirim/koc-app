@@ -97,9 +97,9 @@ export function KurumMobileBar({ org, email, add, switcher }: { org: string; ema
   return (
     <div className="no-print sticky top-0 z-30 lg:hidden">
       <div className="flex h-12 items-center gap-3 border-b border-rule bg-sidebar/95 px-4 backdrop-blur">
-        <Link href="/kurum" aria-label="SınavKur ana sayfa" className="flex items-center gap-2">
+        <Link href="/kurum" aria-label="DersTakip ana sayfa" className="flex items-center gap-2">
           <AnswerRow size={8} />
-          <span className="font-display text-[1.05rem] leading-none font-semibold [font-stretch:80%]">SınavKur</span>
+          <span className="font-display text-[1.05rem] leading-none font-semibold [font-stretch:80%]">DersTakip</span>
         </Link>
         {current && <span className="min-w-0 truncate border-l border-rule pl-3 text-[13.5px] text-lead">{current}</span>}
         {add && <span className="ml-auto">{add}</span>}

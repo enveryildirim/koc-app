@@ -1,4 +1,4 @@
-# PROJECT_MEMORY — SınavKur
+# PROJECT_MEMORY — DersTakip
 
 Bu dosya projede ne yapıldığını, neden öyle yapıldığını ve kalan işleri kaydeder. Projeye yeni başlayan bir geliştirici veya yapay zekâ asistanı önce bunu okumalı.
 
@@ -8,14 +8,14 @@ Son güncelleme: 7 Kasım 2026 · Dal: `dahili-ders-takip`
 
 ## 1. Proje nedir?
 
-**SınavKur**, dershane ve kurslar için bir eğitim destek sistemidir. Proje iki aşamada gelişti:
+**DersTakip**, dershane ve kurslar için bir eğitim destek sistemidir. Proje iki aşamada gelişti:
 
 | Aşama | Dal | İlham alınan ürün | İçerik |
 |---|---|---|---|
 | 1 | `feature/sinavkur` | onlinetestmaker.net | Online sınav hazırlama, link ile paylaşma, otomatik puanlama, optik form okuma |
 | 2 | `deneme-sinavza` | edesis.com (Edesis / Sınavza) | Kurum paneli: kayıt, deneme sınavı okuma ve karneler, ödev takibi, ders programı ve yoklama |
 
-**Önemli kural:** Ürünler **işlevsel olarak** örnek alındı; ad, logo, metin ve görseller kopyalanmadı. Marka adı "SınavKur". İleride yapılacak değişikliklerde de başka ürünlerin markası, metni veya görseli kullanılmamalı.
+**Önemli kural:** Ürünler **işlevsel olarak** örnek alındı; ad, logo, metin ve görseller kopyalanmadı. Marka adı "DersTakip". İleride yapılacak değişikliklerde de başka ürünlerin markası, metni veya görseli kullanılmamalı.
 
 ### Referans sitelerin analizi (REA ile)
 - **onlinetestmaker.net:** otomatik istekleri engelliyor (HTTP 403), içerik alınamadı. Özellikler genel bilgiye göre tasarlandı.
@@ -42,7 +42,7 @@ npm run db:setup   # prisma migrate deploy + seed
 npm run dev        # http://localhost:3000
 ```
 
-- **Demo hesap:** `demo@sinavkur.com` / `demo1234`. Giriş sayfasında "Demo hesabıyla gir" düğmesi var; `/giris?demo=1` adresi de otomatik giriş yapar. Girişten sonra `/kurum` açılır.
+- **Demo hesap:** `demo@derstakip.com` / `demo1234`. Giriş sayfasında "Demo hesabıyla gir" düğmesi var; `/giris?demo=1` adresi de otomatik giriş yapar. Girişten sonra `/kurum` açılır.
 - **Veriyi sıfırlama:** `npm run db:seed`. Seed, demo kullanıcıyı ve tüm kurum tablolarını silip yeniden oluşturur.
 - **npm 11 notu:** install script'leri onay gerektiriyor. Prisma ve esbuild `package.json > allowScripts` içinde onaylı. `fsevents` uyarısı önemsiz.
 - **Şema değişikliği migration ile:** `npm run db:migrate -- --name <ad>` (25 Kasım 2026'dan beri; başlangıç `prisma/migrations/0_init`). `db push` kullanılmaz. Ayrıntı: DEPLOY.md bölüm 2.
