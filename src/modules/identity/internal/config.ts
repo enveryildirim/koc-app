@@ -1,10 +1,8 @@
 /**
- * Kimlikle ilgili yayın ayarları (ortam değişkenleri). Geliştirmede her şey açık; üretimde (NODE_ENV=production)
- * güvenli varsayılanlar: gizli anahtar zorunlu, çerez yalnızca HTTPS, demo girişi ve kayıt kapalı.
+ * Kimlikle ilgili yayın ayarları. Üretimde gizli anahtar zorunludur ve oturum çerezi varsayılan olarak yalnızca HTTPS ile gönderilir.
  * Değerler istek anında okunur (derleme anında gömülmez).
  */
 const isProd = () => process.env.NODE_ENV === "production";
-const flag = (name: string) => process.env[name] === "true";
 
 export const AUTH_SECRET_MIN = 32;
 
@@ -26,9 +24,3 @@ export function authSecret(): Uint8Array {
 
 /** Oturum çerezi yalnızca HTTPS ile gönderilsin mi. Üretimde evet; yerelde HTTP ile `next start` için COOKIE_SECURE=false. */
 export const secureCookies = () => isProd() && process.env.COOKIE_SECURE !== "false";
-
-/** "Demo hesabıyla gir" düğmesi. Üretimde yalnızca SHOW_DEMO_LOGIN=true iken. */
-export const showDemoLogin = () => !isProd() || flag("SHOW_DEMO_LOGIN");
-
-/** Yeni kurum hesabı açma (/kayit). Üretimde yalnızca ALLOW_REGISTRATION=true iken. */
-export const allowRegistration = () => !isProd() || flag("ALLOW_REGISTRATION");

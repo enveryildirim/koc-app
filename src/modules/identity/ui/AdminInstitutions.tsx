@@ -1,0 +1,111 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+type Member = { role: string; user: { id: string; name: string; email: string } };
+type Institution = { id: string; name: string; memberships: Member[] };
+
+export default function AdminInstitutions({ institutions }: { institutions: Institution[] }) {
+  const router = useRouter();
+  const [selected, select] = useState(institutions[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const active = institutions.find((i) => i.id === selected) ?? institutions[0];
+
+  async function send(path: string, body: Record<string, unknown>, result: string) {
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.error ?? "İşlem tamamlanamadı.");
+      setMessage({ text: result });
+      router.refresh();
+      return json;
+    } catch (e) {
+      setMessage({ text: e instanceof Error ? e.message : "İşlem tamamlanamadı.", error: true });
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
+      <aside className="space-y-4">
+        <form className="card space-y-2 p-4" method="post" onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const data = new FormData(form);
+          const result = await send("/api/admin/hesaplar", {
+            name: data.get("name"), email: data.get("email"), password: data.get("password"),
+          }, "Hesap açıldı.");
+          if (result) form.reset();
+        }}>
+          <h2 className="font-semibold">Yeni hesap</h2>
+          <label className="label" htmlFor="admin-account-name">Ad soyad</label>
+          <input className="input w-full" id="admin-account-name" name="name" autoComplete="name" maxLength={120} required />
+          <label className="label" htmlFor="admin-account-email">E-posta</label>
+          <input className="input w-full" id="admin-account-email" name="email" type="email" autoComplete="email" maxLength={254} required />
+          <label className="label" htmlFor="admin-account-password">Şifre</label>
+          <input className="input w-full" id="admin-account-password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+          <button className="btn-primary w-full" disabled={busy}>Hesap aç</button>
+        </form>
+        <form className="card space-y-2 p-4" onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const result = await send("/api/admin/kurumlar", { name: new FormData(form).get("name") }, "Kurum eklendi.");
+          if (result?.id) {
+            select(result.id);
+            form.reset();
+          }
+        }}>
+          <label className="label" htmlFor="institution-name">Yeni kurum</label>
+          <input className="input w-full" id="institution-name" name="name" maxLength={120} placeholder="Kurum adı" required />
+          <button className="btn-primary w-full" disabled={busy}>Kurum ekle</button>
+        </form>
+        <nav aria-label="Kurumlar" className="space-y-1">
+          {institutions.map((institution) => (
+            <button key={institution.id} type="button" onClick={() => { select(institution.id); setMessage(undefined); }}
+              aria-current={active?.id === institution.id ? "true" : undefined}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active?.id === institution.id ? "bg-ink-soft font-semibold text-ink" : "hover:bg-mist"}`}>
+              <span>{institution.name}</span><span className="text-xs tabular-nums">{institution.memberships.length}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <section className="card self-start p-4 sm:p-6">
+        {message && <p role={message.error ? "alert" : "status"} className={`mb-4 text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+        {active ? (
+          <>
+            <h2 className="text-xl font-semibold">{active.name}</h2>
+            <form key={active.id} className="mt-4 grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const data = new FormData(form);
+              const result = await send(`/api/admin/kurumlar/${active.id}/uyeler`, { email: data.get("email"), role: data.get("role") }, "Üyelik kaydedildi.");
+              if (result) form.reset();
+            }}>
+              <label className="label">Kullanıcı e-postası<input className="input mt-1 w-full" name="email" type="email" required /></label>
+              <label className="label">Rol<select className="input mt-1 w-full" name="role"><option value="MEMBER">Üye</option><option value="OWNER">Kurum yöneticisi</option></select></label>
+              <button className="btn-primary" disabled={busy}>Üyeliği kaydet</button>
+            </form>
+            <ul className="mt-6 divide-y divide-rule border-t border-rule">
+              {active.memberships.map(({ role, user }) => (
+                <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={user.id}>
+                  <div><p className="font-medium">{user.name}</p><p className="break-all text-lead">{user.email}</p></div>
+                  <span className="ml-auto text-lead">{role === "OWNER" ? "Kurum yöneticisi" : "Üye"}</span>
+                  <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => {
+                    if (confirm(`${user.name} bu kurumdan çıkarılsın mı?`)) void send(`/api/admin/kurumlar/${active.id}/uyeler`, { action: "remove", userId: user.id }, "Üyelik kaldırıldı.");
+                  }}>Üyeliği kaldır</button>
+                </li>
+              ))}
+            </ul>
+            {!active.memberships.length && <p className="mt-4 text-sm text-lead">Bu kuruma henüz kullanıcı eklenmedi.</p>}
+          </>
+        ) : <p className="text-sm text-lead">Üyelik yönetimi için önce bir kurum ekleyin.</p>}
+      </section>
+    </div>
+  );
+}

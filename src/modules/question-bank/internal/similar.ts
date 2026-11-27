@@ -55,7 +55,7 @@ async function poolOf(ownerId: string, subjects: string[]) {
   const names = (await prisma.questionItem.groupBy({ by: ["subject"], where: { ownerId } })).map((g) => g.subject).filter((s) => keys.has(subjectKey(s)));
   if (!names.length) return [];
   const rows = await prisma.questionItem.findMany({
-    where: { ownerId, subject: { in: names }, ...TEXTED },
+    where: { ownerId, subject: { in: names }, withdrawnByAuthorAt: null, ...TEXTED },
     select: { id: true, subject: true, topic: true, grade: true, type: true, answer: true, content: true, transcript: true, imageKey: true, needsReview: true, archivedAt: true },
   });
   return rows.flatMap((r) => {
@@ -101,7 +101,7 @@ export async function similarForItems(ownerId: string, ids: string[], top?: numb
   // Kesilmiş sorular: aynı görsel (parmak izi) önce; metni varsa metin benzerliği de eklenir
   for (const [id, list] of await imageMatches(ownerId, ids)) out.set(id, list);
   const own = await selectById(ids, (batch) => prisma.questionItem.findMany({
-    where: { ownerId, id: { in: batch }, ...TEXTED },
+    where: { ownerId, id: { in: batch }, withdrawnByAuthorAt: null, ...TEXTED },
     select: { id: true, subject: true },
   }));
   if (!own.length) return out;
@@ -124,13 +124,13 @@ export async function similarForItems(ownerId: string, ids: string[], top?: numb
 async function imageMatches(ownerId: string, ids: string[]) {
   const out = new Map<string, SimilarQuestion[]>();
   const own = await selectById(ids, (batch) => prisma.questionItem.findMany({
-    where: { ownerId, id: { in: batch }, content: "", imageHash: { not: "" } },
+    where: { ownerId, id: { in: batch }, withdrawnByAuthorAt: null, content: "", imageHash: { not: "" } },
     select: { id: true, imageHash: true },
   }));
   const valid = own.filter((o) => o.imageHash.length > 1);
   if (!valid.length) return out;
   const all = await prisma.questionItem.findMany({
-    where: { ownerId, content: "", imageHash: { not: "" } },
+    where: { ownerId, withdrawnByAuthorAt: null, content: "", imageHash: { not: "" } },
     select: { id: true, subject: true, topic: true, grade: true, type: true, answer: true, content: true, transcript: true, imageKey: true, needsReview: true, archivedAt: true, imageHash: true },
   });
   for (const o of valid) {

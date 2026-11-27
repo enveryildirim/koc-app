@@ -4,3 +4,4 @@ export * from "./internal/sources";
 export * from "./internal/items";
 export * from "./internal/for-exams";
 export * from "./internal/similar";
+export * from "./internal/sharing";

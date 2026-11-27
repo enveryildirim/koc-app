@@ -6,6 +6,7 @@ import { stripEmphasis, ANSWERS, answerLabel, BASIS, DIFFICULTY, isBasis, OPTION
 import { COGNITIVE_LEVELS } from "@/shared/cognitive";
 import Drawer from "@/shared/ui/Drawer";
 import QuestionView from "./QuestionView";
+import { PublishControls } from "./ShareControls";
 
 export type GridItem = {
   id: string;
@@ -23,6 +24,8 @@ export type GridItem = {
   content: QuestionContent | null;
   hasImage: boolean;
   archived: boolean;
+  generalPublished: boolean;
+  fromPersonal: boolean;
   /** Yapay zekâ ile eklendi, öğretmen henüz onaylamadı (havuzda ve sınav kurarken görünmez) */
   needsReview: boolean;
   /** Agent'ın emin olmadığı noktalar (yapay zekâ sorusunda; boş = not yok) */
@@ -57,6 +60,7 @@ const EMPTY_BULK = { subject: "", topic: "", grade: "", difficulty: "", level: "
  */
 export default function QuestionGrid({
   items,
+  institutionId,
   subjects,
   topics,
   grades,
@@ -67,6 +71,7 @@ export default function QuestionGrid({
   reviewAll,
 }: {
   items: GridItem[];
+  institutionId: string;
   subjects: string[];
   topics: Record<string, string[]>;
   /** Sınıf / seviye seçenekleri: sınıfların düzeyi (ör. Seviye-2), müfredat ve havuzdaki sorular; sabit liste yok */
@@ -334,6 +339,9 @@ export default function QuestionGrid({
                     <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Kaynakta cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
                   )}
                   <SimilarBadge s={similar[q.id]} onOpen={() => setDetail(q.id)} />
+                  {q.generalPublished && !q.archived && !q.needsReview && (
+                    <button type="button" onClick={() => setDetail(q.id)} className="badge shrink-0 bg-ink-soft text-ink">Genel yayında</button>
+                  )}
                   <span className="badge shrink-0 bg-mist text-graphite" title={`Soru türü: ${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type}`}>{QUESTION_TYPES[q.type as QuestionType]?.short ?? q.type}</span>
                   {q.level && <span className="badge badge-plain ml-auto bg-mist text-lead" title="Bilişsel düzey">{q.level}</span>}
                   <span className={`badge bg-mist text-graphite ${q.level ? "" : "ml-auto"}`} title="Zorluk">{DIFFICULTY[q.difficulty]}</span>
@@ -412,6 +420,7 @@ export default function QuestionGrid({
           <UsageDetail
             key={shown.id}
             q={shown}
+            institutionId={institutionId}
             u={usage[shown.id]}
             busy={busy}
             onDifficulty={(d) => send("PATCH", [shown.id], { difficulty: d })}
@@ -431,7 +440,12 @@ const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
 
 /** Kart üzerindeki tek satırlık kullanım özeti; tıklanınca ayrıntı açılır. */
 function UsageLine({ q, u, onOpen }: { q: GridItem; u?: BankUsage; onOpen: () => void }) {
-  if (!u) return <p className="border-t border-rule px-2.5 py-1 text-xs text-lead/80">Hiç kullanılmadı</p>;
+  if (!u) return (
+    <button type="button" onClick={onOpen} className="flex w-full justify-between gap-2 border-t border-rule px-2.5 py-1 text-left text-xs text-lead hover:bg-mist/60">
+      <span>Hiç kullanılmadı</span>
+      <span className="font-semibold text-graphite">Ayrıntı</span>
+    </button>
+  );
   const parts = [
     u.exams ? `${u.exams} sınav` : "",
     u.worksheets ? `${u.worksheets} çalışma kağıdı` : "",
@@ -441,7 +455,10 @@ function UsageLine({ q, u, onOpen }: { q: GridItem; u?: BankUsage; onOpen: () =>
   const off = u.measured && u.measured !== q.difficulty;
   return (
     <button type="button" onClick={onOpen} className="block w-full border-t border-rule px-2.5 py-1 text-left text-xs text-lead hover:bg-mist/60" title="Kullanım geçmişini aç">
-      <span className="block truncate">{parts.join(" · ")}</span>
+      <span className="flex justify-between gap-2">
+        <span className="truncate">{parts.join(" · ")}</span>
+        <span className="shrink-0 font-semibold text-graphite">Ayrıntı</span>
+      </span>
       {(u.flag || off || u.classIds.length > 0) && (
         <span className="flex min-w-0 gap-2">
           {u.flag && <span className="shrink-0 font-semibold text-red-700">{u.flag}</span>}
@@ -456,6 +473,7 @@ function UsageLine({ q, u, onOpen }: { q: GridItem; u?: BankUsage; onOpen: () =>
 /** Yan panel: her kullanım (sınav / çalışma kağıdı, tarih, gören sınıflar, sonuç) ve ölçülen zorluk. */
 function UsageDetail({
   q,
+  institutionId,
   u,
   busy,
   onDifficulty,
@@ -463,6 +481,7 @@ function UsageDetail({
   onNotes,
 }: {
   q: GridItem;
+  institutionId: string;
   u?: BankUsage;
   busy: boolean;
   onDifficulty: (d: number) => void;
@@ -477,6 +496,12 @@ function UsageDetail({
     <div className="space-y-4 text-sm">
       <p dir="auto" className="line-clamp-3 text-lead">{title}</p>
       {q.agentNote && <AgentNote note={q.agentNote} className="rounded-md px-3 py-2" />}
+      {(q.generalPublished || (!q.archived && !q.needsReview && !q.fromPersonal)) && (
+        <section className="space-y-2 rounded-md px-3 py-2.5 ring-1 ring-rule">
+          <h3 className="text-[13px] font-semibold">Genel paylaşım</h3>
+          <PublishControls id={q.id} institutionId={institutionId} mode="publication" general={q.generalPublished} />
+        </section>
+      )}
       <div className="space-y-2 rounded-md ring-1 ring-rule px-3 py-2.5">
         <label className="block">
           <span className="text-xs text-lead">Çözüm / açıklama</span>

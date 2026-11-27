@@ -34,10 +34,10 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
   - Üretimde değişken yoksa ya da kısaysa (32 karakterden az) uygulama açılmamalı.
 - [x] **2.2 Güvenli çerez.** Oturum çerezi üretimde `secure: true` (yalnızca HTTPS).
 - [x] **2.3 Demo kapalı.**
-  - Giriş sayfasındaki "Demo hesabıyla gir" düğmesi üretimde görünmez (`SHOW_DEMO_LOGIN=true` ile açılabilir).
+  - Ana sayfa ve giriş ekranından demo erişimi kaldırıldı.
   - Üretimde `prisma db seed` çalıştırılmaz.
-- [x] **2.4 Kayıt kapalı.**
-  - `/kayit` sayfası ve `POST /api/auth/register` yalnızca `ALLOW_REGISTRATION=true` iken çalışır. Varsayılan kapalı.
+- [x] **2.4 Hesap ve kurum açma.**
+  - Hesapları ve kurumları platform yöneticisi `/admin` panelinden açar. Eski `/kayit` adresi giriş ekranına yönlenir.
 - [x] **2.5 Dockerfile ve `.dockerignore`.**
   - `next.config.ts`'de `output: "standalone"`.
   - Çok aşamalı imaj (Debian tabanlı `node:22-slim`; sharp ve Prisma için).
@@ -64,12 +64,13 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 
 | Madde | Dosya |
 |---|---|
-| 2.1–2.4 | `src/modules/identity/internal/config.ts` (ayarlar), `src/instrumentation.ts` (açılış denetimi) |
+| 2.1–2.2 | `src/modules/identity/internal/config.ts` (ayarlar), `src/instrumentation.ts` (açılış denetimi) |
+| 2.3–2.4 | `src/app/giris/`, `src/app/admin/`, `src/app/api/admin/` |
 | 2.5 | `Dockerfile`, `docker-entrypoint.sh`, `.dockerignore`, `next.config.ts` |
 | 2.6 | `prisma/migrations/` |
 | 2.7 | `src/app/api/health/route.ts` |
 | 2.8 | `scripts/db-backup.mjs` |
-| 2.9 | `src/shared/rateLimit.ts`: giriş 15 dakikada adres başına 30, e-posta başına 10; kayıt saatte 5; `/api/mcp` dakikada 300, geçersiz anahtarla 10 dakikada 20. Sayaçlar bellekte (tek kopya), yeniden başlatmada sıfırlanır |
+| 2.9 | `src/shared/rateLimit.ts`: giriş 15 dakikada adres başına 30, e-posta başına 10; `/api/mcp` dakikada 300, geçersiz anahtarla 10 dakikada 20. Sayaçlar bellekte (tek kopya), yeniden başlatmada sıfırlanır |
 | 2.10 | `next.config.ts` |
 
 **Geliştiriciler için (migration düzeni)**
@@ -102,8 +103,6 @@ Dokploy → uygulama → **Environment**.
 | `APP_URL` | `https://sinavkur.<kurum>.com` | Evet | Kitapçık ve karnelere basılan çözüm QR'larının adresi. Yoksa `MCP_APP_URL`, o da yoksa isteğin adresi kullanılır |
 | `MCP_APP_URL` | `https://sinavkur.<kurum>.com` | Evet | Yapay zekâ bağlantısındaki adres ve onay bağlantıları |
 | `APP_TIME_ZONE` | `Europe/Istanbul` | Hayır | Varsayılan zaten bu |
-| `ALLOW_REGISTRATION` | `false` | Hayır | İlk kurum hesabını açarken geçici olarak `true` (bölüm 5.6) |
-| `SHOW_DEMO_LOGIN` | `false` | Hayır | Tanıtım sunucusunda `true` |
 | `COOKIE_SECURE` | — | Hayır | Yalnızca yerelde HTTP üzerinden üretim derlemesi denerken `false`. Yayında boş bırakın |
 
 `AUTH_SECRET` ve diğer gizli değerleri **build argümanı olarak değil**, çalışma zamanı ortam değişkeni olarak girin; build argümanları imajın içinde kalabilir.
@@ -126,7 +125,7 @@ Dokploy → uygulama → **Environment**.
 - Yedekler yalnızca adlandırılmış volume ile çalışır.
 
 **5.4 Ortam değişkenleri**
-- Bölüm 4'teki tabloyu girin. İlk kurulumda `ALLOW_REGISTRATION=true`.
+- Bölüm 4'teki tabloyu girin.
 
 **5.5 Alan adı ve HTTPS**
 1. DNS'te A kaydı: `sinavkur.<kurum>.com` → sunucu IP'si.
@@ -136,12 +135,21 @@ Dokploy → uygulama → **Environment**.
    - HTTPS: açık
    - Certificate: **letsencrypt**
 
-**5.6 İlk dağıtım ve kurum hesabı**
+**5.6 İlk dağıtım ve platform yöneticisi**
 1. **Deploy**. Açılışta migration'lar uygulanır, boş veritabanı oluşur.
 2. `https://<alan adı>/api/health` → `{"ok":true}`.
-3. `https://<alan adı>/kayit` → kurum adı, e-posta, güçlü bir şifre → hesap açılır.
-4. Environment'ta `ALLOW_REGISTRATION=false` yapın → **Redeploy**.
-5. `/kayit` artık kapalı olmalı; kontrol edin.
+3. Sunucuda Bash üzerinden ilk yönetici hesabını oluşturun. `<container>` yerine çalışan uygulama container'ının adını veya kimliğini yazın.
+
+   ```bash
+   read -rsp 'Yönetici şifresi: ' PLATFORM_ADMIN_PASSWORD
+   printf '\n'
+   export PLATFORM_ADMIN_PASSWORD
+   docker exec -e PLATFORM_ADMIN_PASSWORD <container> node scripts/set-platform-admin.mjs admin@example.com 'Ad Soyad'
+   unset PLATFORM_ADMIN_PASSWORD
+   ```
+
+   Mevcut bir hesabı platform yöneticisi olarak atamak için betiğe yalnızca hesabın e-posta adresini verin.
+4. `/giris` üzerinden platform yöneticisi olarak giriş yapın. `/admin` panelinde kurum ve kullanıcı hesabı açın, ardından kullanıcıya kurumda **Kurum yöneticisi** veya **Üye** rolü verin.
 
 **5.7 Sağlık kontrolü** ([Going Production](https://docs.dokploy.com/docs/core/applications/going-production))
 - Dokploy'da uygulamanın sağlık kontrolü (healthcheck) ayarına:

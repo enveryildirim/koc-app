@@ -45,6 +45,8 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/prisma/schema.prisma ./prisma/schema.prisma
 COPY --from=build --chown=node:node /app/prisma/migrations ./prisma/migrations
 COPY --from=build --chown=node:node /app/scripts ./scripts
+# Yönetici kurulum betiği, Next.js paketinin dışından bcryptjs kullanır.
+COPY --from=build --chown=node:node /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --from=prisma-cli --chown=node:node /cli/node_modules ./prisma-cli/node_modules
 COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
 

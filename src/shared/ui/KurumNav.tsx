@@ -78,7 +78,7 @@ export default function KurumNav() {
  * Telefonda kenar çubuğu yerine: kurum adı ve bulunulan sayfa tek satırda, menü düğmesiyle açılan gruplu liste.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function KurumMobileBar({ org, email, add }: { org: string; email: string; add?: React.ReactNode }) {
+export function KurumMobileBar({ org, email, add, switcher }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode }) {
   const { path, isActive } = useIsActive();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -126,6 +126,7 @@ export function KurumMobileBar({ org, email, add }: { org: string; email: string
           <button type="button" aria-label="Menüyü kapat" onClick={() => setOpen(false)} className="fixed inset-0 top-12 bg-graphite/25" />
           <div id="kurum-mobil-menu" className="absolute inset-x-0 top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-rule bg-sidebar px-3 pt-3 pb-4 shadow-lg">
             <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>
+            {switcher && <div className="mx-2 mb-3 max-w-xs">{switcher}</div>}
             <nav aria-label="Kurum menüsü" className="grid grid-cols-2 gap-x-2 gap-y-3.5">
               {GROUPS.map((g) => (
                 <div key={g.title} className="flex flex-col gap-0.5">

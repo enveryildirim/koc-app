@@ -9,6 +9,12 @@ async function main() {
   // storage/<ownerId>/ dosyaları) seed'e dahil değildir; hesap yeniden oluşturulsaydı sahipsiz kalırdı.
   const demo = { name: "Örnek Eğitim Kurumu", email: "demo@sinavkur.com", passwordHash: await bcrypt.hash("demo1234", 10) };
   const user = await prisma.user.upsert({ where: { email: demo.email }, update: demo, create: demo });
+  await prisma.institution.upsert({ where: { id: user.id }, create: { id: user.id, name: demo.name }, update: {} });
+  await prisma.institutionMembership.upsert({
+    where: { userId_institutionId: { userId: user.id, institutionId: user.id } },
+    create: { userId: user.id, institutionId: user.id, role: "OWNER" },
+    update: {},
+  });
 
   await seedKurum(prisma, user.id);
 

@@ -13,8 +13,9 @@ npm run db:setup   # SQLite veritabanını oluşturur ve demo verileri yükler
 npm run dev        # http://localhost:3000
 ```
 
-Demo hesap: **demo@sinavkur.com / demo1234** → giriş sonrası **Kurum Paneli** (`/kurum`) açılır (giriş sayfasında “Demo hesabıyla gir” düğmesi de var).
-Demo verilerini sıfırlamak için: `npm run db:seed`
+`npm run db:setup` yerel geliştirme için örnek verileri ve `demo@sinavkur.com` hesabını yükler. Örnek verileri yenilemek için `npm run db:seed` çalıştırın.
+
+Platform yöneticisi `/admin` panelinden hesap ve kurum açar, ardından kullanıcıları kurumlara ekler. Mevcut bir hesabı platform yöneticisi yapmak için `npm run admin:set -- <e-posta>` çalıştırın. İlk yönetici hesabını boş veritabanında oluşturmak için dağıtım rehberindeki 5.6 adımını izleyin.
 
 Yayına alma (Dokploy): [DEPLOY.md](DEPLOY.md).
 

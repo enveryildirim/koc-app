@@ -19,7 +19,7 @@ type StudentWithClass = Student & { classroom: Classroom | null };
 
 async function buildParentReport(student: StudentWithClass, from: string, to: string) {
   const studentId = student.id;
-  const owner = await prisma.user.findUniqueOrThrow({ where: { id: student.ownerId }, select: { name: true } });
+  const owner = await prisma.institution.findUniqueOrThrow({ where: { id: student.ownerId }, select: { name: true } });
   const start = new Date(from + "T00:00:00");
   const end = new Date(to + "T23:59:59");
 

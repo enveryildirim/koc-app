@@ -152,7 +152,7 @@ function cleanPatch(p: Record<string, unknown>): Patch {
  * Yazılan sorunun içeriğini ve cevabını doğrular. `label` hata iletisinin başına eklenir ("3. soru: …").
  * Görsel varsa kök boş olabilir (ör. ekran görüntüsü + yazılmış şıklar).
  */
-function cleanWritten(m: WrittenMeta, hasImage: boolean, label = "") {
+export function cleanWritten(m: WrittenMeta, hasImage: boolean, label = "") {
   const fail = (msg: string) => invalid(label ? `${label}: ${msg}` : msg);
   if (!isQuestionType(m?.type)) throw fail("Soru türü geçersiz.");
   const type = m.type as QuestionType;
@@ -340,7 +340,7 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
  * Kesilmiş soruların içeriği görseldedir; onlar yalnızca etiket ve cevapla (updateItems) düzenlenir.
  */
 export async function updateWrittenItem(ownerId: string, id: string, meta: unknown, image?: Uint8Array | "remove") {
-  const it = await prisma.questionItem.findFirst({ where: { id, ownerId }, select: { id: true, content: true, imageKey: true } });
+  const it = await prisma.questionItem.findFirst({ where: { id, ownerId, withdrawnByAuthorAt: null }, select: { id: true, content: true, imageKey: true } });
   if (!it) throw notFound("Soru bulunamadı.");
   if (!it.content) throw invalid("Kesilmiş sorunun içeriği görseldedir; yalnızca etiketleri düzenlenebilir.");
   const img = image instanceof Uint8Array ? image : null;
@@ -368,7 +368,7 @@ export async function updateWrittenItem(ownerId: string, id: string, meta: unkno
 /** Düzenleme ekranı için yazılan soru; kesilmiş ya da başka kurumun sorusunda null. */
 export async function findWrittenItem(ownerId: string, id: string) {
   const it = await prisma.questionItem.findFirst({
-    where: { id, ownerId },
+    where: { id, ownerId, withdrawnByAuthorAt: null },
     select: {
       id: true, type: true, content: true, answer: true, subject: true, topic: true, grade: true, difficulty: true, level: true, imageKey: true,
       explanation: true, sourceNote: true,
@@ -383,6 +383,7 @@ export async function findWrittenItem(ownerId: string, id: string) {
 
 export type ItemFilter = {
   subject?: string;
+  grade?: string;
   topic?: string;
   difficulty?: string;
   sourceId?: string;
@@ -408,9 +409,10 @@ const NO_ANSWER: Prisma.QuestionItemWhereInput = { answer: "", type: { not: "OPE
 
 /** Süzgeçten veritabanı koşulu (liste ve onay kuyruğu ortak). */
 function whereOf(ownerId: string, f: ItemFilter) {
-  const where: Prisma.QuestionItemWhereInput = { ownerId, archivedAt: f.archived ? { not: null } : null, needsReview: !!f.review && !f.archived };
+  const where: Prisma.QuestionItemWhereInput = { ownerId, archivedAt: f.archived ? { not: null } : null, needsReview: !!f.review && !f.archived, withdrawnByAuthorAt: null };
   if (f.archived) delete where.needsReview;
   if (f.subject) where.subject = f.subject;
+  if (f.grade) where.grade = f.grade;
   if (f.topic) where.topic = f.topic;
   if (f.difficulty) where.difficulty = cleanDifficulty(f.difficulty);
   if (f.sourceId) where.sourceId = f.sourceId;
@@ -432,6 +434,7 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
     id: true, subject: true, topic: true, grade: true, difficulty: true, level: true, answer: true, origin: true, page: true,
     type: true, content: true, imageKey: true, curriculumTopicId: true, archivedAt: true, explanation: true, sourceNote: true,
     needsReview: true, agentNote: true, basis: true, answerBy: true, transcript: true, transcriptBy: true, source: { select: { name: true } },
+    personalQuestionId: true, publication: { select: { questionId: true } },
   } satisfies Prisma.QuestionItemSelect;
   const orderBy: Prisma.QuestionItemOrderByWithRelationInput[] = [{ createdAt: "desc" }, { page: "asc" }];
   const skip = (Math.max(1, page) - 1) * PAGE_SIZE;
@@ -459,7 +462,7 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
     [total, rows] = await Promise.all([prisma.questionItem.count({ where }), prisma.questionItem.findMany({ where, orderBy, skip, take: PAGE_SIZE, select })]);
   }
   const outcomes = rows.some((r) => r.curriculumTopicId) ? new Map((await curriculumOutcomes(ownerId)).map((o) => [o.id, o])) : new Map<string, OutcomeRow>();
-  const items = rows.map(({ imageKey, content, curriculumTopicId, archivedAt, transcript, ...r }) => {
+  const items = rows.map(({ imageKey, content, curriculumTopicId, archivedAt, transcript, publication, personalQuestionId, ...r }) => {
     const o = curriculumTopicId ? outcomes.get(curriculumTopicId) : undefined;
     return {
       ...r,
@@ -467,6 +470,8 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
       transcript: parseContent(transcript),
       hasImage: !!imageKey,
       archived: !!archivedAt,
+      generalPublished: !!publication,
+      fromPersonal: !!personalQuestionId,
       outcome: o ? { code: o.code, text: o.outcome, unit: o.unit } : null,
     };
   });
@@ -483,7 +488,7 @@ export async function bankSummary(ownerId: string, used?: string[]) {
   const [total, noAnswer, archived, pendingGroups, unused, groups, types, gradeRows] = await Promise.all([
     prisma.questionItem.count({ where: active }),
     prisma.questionItem.count({ where: { ...active, ...NO_ANSWER } }),
-    prisma.questionItem.count({ where: { ownerId, archivedAt: { not: null } } }),
+    prisma.questionItem.count({ where: { ownerId, archivedAt: { not: null }, withdrawnByAuthorAt: null } }),
     prisma.questionItem.groupBy({ by: ["subject"], where: { ownerId, archivedAt: null, needsReview: true }, _count: { _all: true } }),
     used ? prisma.questionItem.count({ where: { ...active, id: { notIn: used } } }) : Promise.resolve(null),
     prisma.questionItem.groupBy({ by: ["subject", "topic"], where: active, _count: { _all: true } }),
@@ -530,7 +535,7 @@ export async function updateItems(ownerId: string, ids: unknown, patch: unknown)
   const data = cleanPatch(p);
   const hasAnswer = "answer" in p;
   if (!Object.keys(data).length && !hasAnswer) throw invalid("Değiştirilecek alan yok.");
-  const where = { ownerId, id: { in: ids.map(String) } };
+  const where = { ownerId, id: { in: ids.map(String) }, withdrawnByAuthorAt: null };
   let updated = 0;
   if (Object.keys(data).length) updated = (await prisma.questionItem.updateMany({ where, data })).count;
   if ("subject" in data || "topic" in data || "grade" in data || "sourceNote" in data) {
@@ -565,10 +570,12 @@ export async function updateItems(ownerId: string, ids: unknown, patch: unknown)
 /** Seçili soruları ve görsellerini siler. */
 export async function deleteItems(ownerId: string, ids: unknown) {
   if (!Array.isArray(ids) || !ids.length) throw invalid("Soru seçin.");
-  const where = { ownerId, id: { in: ids.map(String) } };
-  const rows = await prisma.questionItem.findMany({ where, select: { imageKey: true } });
-  await prisma.questionItem.deleteMany({ where });
-  await removeFiles(ownerId, rows.map((r) => r.imageKey));
+  const where = { ownerId, id: { in: ids.map(String) }, withdrawnByAuthorAt: null };
+  const [rows] = await prisma.$transaction([
+    prisma.questionItem.findMany({ where, select: { imageKey: true, publication: { select: { imageKey: true } } } }),
+    prisma.questionItem.deleteMany({ where }),
+  ]);
+  await removeFiles(ownerId, rows.flatMap((r) => [r.imageKey, r.publication?.imageKey ?? ""]));
   return { deleted: rows.length };
 }
 

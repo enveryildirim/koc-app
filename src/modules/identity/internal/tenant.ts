@@ -31,8 +31,9 @@ export type Actor = { ownerId: string; teacherId: string | null; role: "OWNER" |
 export async function actorOrThrow(): Promise<Actor> {
   const s = await getSession();
   if (!s) throw unauthorized();
-  if (!s.staff) return { ownerId: s.ownerId, teacherId: null, role: "OWNER" };
-  return { ownerId: s.ownerId, teacherId: s.staff.teacherId, role: s.staff.role };
+  if (s.staff) return { ownerId: s.ownerId, teacherId: s.staff.teacherId, role: s.staff.role };
+  if (s.active?.role !== "OWNER") throw unauthorized();
+  return { ownerId: s.active.id, teacherId: null, role: "OWNER" };
 }
 
 /** Öğretmen ekranı (/ogretmen) için: kişisel linkle girilmiş oturum. Kurum hesabı panele, girişsiz kullanıcı girişe gider. */

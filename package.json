@@ -14,6 +14,7 @@
     "dev:test": "DATABASE_URL=file:./test.db next dev",
     "db:test:reset": "rm -f prisma/test.db prisma/test.db-journal && DATABASE_URL=file:./test.db prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
+    "admin:set": "node --env-file-if-exists=.env scripts/set-platform-admin.mjs",
     "db:backup": "node scripts/db-backup.mjs"
   },
   "dependencies": {

@@ -12,5 +12,5 @@ export const POST = api(async (req) => {
   for (const r of [hit(`login:ip:${clientIp(req)}`, 30, WINDOW), hit(`login:email:${email}`, 10, WINDOW)]) {
     if (!r.ok) throw tooMany(r.retryAfter);
   }
-  await login(body);
+  return login(body);
 });

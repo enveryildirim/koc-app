@@ -42,8 +42,8 @@ export async function ownerFromApiKey(key: string | null | undefined) {
   if (!k.startsWith(PREFIX) || k.length < 20) return null;
   const row = await prisma.apiKey.findUnique({ where: { hash: hashOf(k) }, select: { id: true, ownerId: true, revokedAt: true, lastUsedAt: true } });
   if (!row || row.revokedAt) return null;
-  const user = await prisma.user.findUnique({ where: { id: row.ownerId }, select: { id: true, name: true } });
-  if (!user) return null;
+  const institution = await prisma.institution.findUnique({ where: { id: row.ownerId }, select: { id: true, name: true } });
+  if (!institution) return null;
   if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) await prisma.apiKey.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
-  return user;
+  return institution;
 }

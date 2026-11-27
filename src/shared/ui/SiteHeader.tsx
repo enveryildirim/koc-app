@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { allowRegistration, getUser } from "@/modules/identity/server";
+import { getSession } from "@/modules/identity/server";
 import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 
 export default async function SiteHeader() {
-  const user = await getUser();
+  const session = await getSession();
   return (
     <header className="no-print sticky top-0 z-20 border-b border-rule bg-paper/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
@@ -14,26 +14,19 @@ export default async function SiteHeader() {
         </Link>
         <nav className="flex items-center gap-2 text-sm">
           <ThemeToggle />
-          {user ? (
+          {session ? (
             <>
-              <Link href="/kurum" className="btn-secondary whitespace-nowrap">
-                <span className="sm:hidden">Panel</span>
-                <span className="hidden sm:inline">Kurum paneline dön</span>
-              </Link>
-              <form action="/api/auth/logout" method="post" className="hidden sm:block">
-                <button className="btn text-lead hover:text-graphite">Çıkış yap</button>
+              {session.admin && <Link href="/admin" className="btn whitespace-nowrap">Yönetim</Link>}
+              {session.active?.role !== "OWNER" && session.staff?.role !== "MENTOR" && (
+                <Link href="/sorular" className="btn-secondary whitespace-nowrap">Soru havuzu</Link>
+              )}
+              {(session.active?.role === "OWNER" || session.staff) && <Link href={session.staff?.role === "TEACHER" ? "/ogretmen" : "/kurum"} className="btn whitespace-nowrap">Panel</Link>}
+              <form action="/api/auth/logout" method="post">
+                <button className="btn whitespace-nowrap text-lead hover:text-graphite">Çıkış</button>
               </form>
             </>
           ) : (
-            <>
-              <Link href="/giris" className="btn whitespace-nowrap text-graphite hover:bg-surface">Giriş yap</Link>
-              {allowRegistration() && (
-                <Link href="/kayit" className="btn-primary whitespace-nowrap">
-                  <span className="sm:hidden">Hesap açın</span>
-                  <span className="hidden sm:inline">Kurum hesabı açın</span>
-                </Link>
-              )}
-            </>
+            <Link href="/giris" className="btn whitespace-nowrap text-graphite hover:bg-surface">Giriş yap</Link>
           )}
         </nav>
       </div>

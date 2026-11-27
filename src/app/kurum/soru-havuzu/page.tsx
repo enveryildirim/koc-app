@@ -1,19 +1,22 @@
 import Link from "next/link";
-import { requireOwner } from "@/modules/identity/server";
+import { redirect } from "next/navigation";
+import { getSession, requireUser } from "@/modules/identity/server";
 import { DIFFICULTY, QUESTION_TYPES, TYPE_ORDER } from "@/modules/question-bank";
-import { bankSummary, hashMissingImages, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, tidyBank, type ReviewGroup } from "@/modules/question-bank/server";
+import { bankSummary, countShareRequests, hashMissingImages, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, tidyBank, type ReviewGroup } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
 import { listCourses } from "@/modules/schedule/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { curriculumOutcomes, curriculumTopicNames } from "@/modules/curriculum/server";
 import { bankUsage } from "@/modules/exams/server";
 import QuestionGrid from "@/modules/question-bank/ui/QuestionGrid";
+import QuestionBankTabs, { MANAGED_BANK, type BankSearch } from "@/modules/question-bank/ui/QuestionBankTabs";
+import SharedQuestionViews from "@/modules/question-bank/ui/SharedQuestionViews";
 import SubjectTopicFilter from "@/modules/question-bank/ui/SubjectTopicFilter";
 import { Empty, Kpi, PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-type Search = { ders?: string; konu?: string; zorluk?: string; tur?: string; kaynak?: string; eksik?: string; kullanim?: string; gormedi?: string; durum?: string; onay?: string; q?: string; s?: string };
+type Search = BankSearch & { konu?: string; zorluk?: string; tur?: string; kaynak?: string; eksik?: string; kullanim?: string; gormedi?: string; durum?: string; onay?: string; q?: string; s?: string };
 
 /** Kullanım süzgeçleri: kullanım kayıtta değil, denemelerden hesaplanır (exams > bankUsage). */
 function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: Search) {
@@ -30,20 +33,24 @@ function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: 
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
-  const ownerId = await requireOwner();
-  const sp = await searchParams;
+  const [session, sp] = await Promise.all([getSession(), searchParams]);
+  const { id: ownerId } = await requireUser(session);
+  if (sp.gorunum === "kisisel" && !session?.account) redirect(MANAGED_BANK);
+  if (session && (sp.gorunum === "kisisel" || sp.gorunum === "genel" || sp.gorunum === "inceleme")) {
+    return <SharedQuestionViews session={session} search={sp} view={sp.gorunum} managed />;
+  }
   const page = Math.max(1, Number(sp.s) || 1);
   // Havuz toparlanır: ders / konu yazılışları birleşir, kazanım bağları ve arama anahtarı yenilenir (müfredat ya da Dersler değişmiş olabilir)
   // Parmak izi olmayan eski kesilmiş sorular da tamamlanır (aynı görselin yeniden kesilmesini yakalamak için)
   const [usage] = await Promise.all([bankUsage(ownerId), tidyBank(ownerId), hashMissingImages(ownerId)]);
   const archive = sp.durum === "arsiv";
   const review = sp.durum === "onay";
-  const filter = { subject: sp.ders, topic: sp.konu, difficulty: sp.zorluk, type: sp.tur, sourceId: sp.kaynak, missing: sp.eksik, q: sp.q, archived: archive, review, ...usageFilter(usage.usage, sp) };
+  const filter = { subject: sp.ders, grade: sp.seviye, topic: sp.konu, difficulty: sp.zorluk, type: sp.tur, sourceId: sp.kaynak, missing: sp.eksik, q: sp.q, archived: archive, review, ...usageFilter(usage.usage, sp) };
   // Onay kuyruğu: süzgece uyan bütün onay bekleyenler gruplara ayrılır; ?onay= ile bir grup gösterilir
   const queue = review ? await reviewQueue(ownerId, filter) : null;
   const group: ReviewGroup | null = review && isReviewGroup(sp.onay) ? sp.onay : null;
   if (queue && group) filter.only = filter.only ? queue.groups[group].filter((id) => filter.only!.includes(id)) : queue.groups[group];
-  const [summary, sources, list, curTopics, courses, cur, rooms] = await Promise.all([
+  const [summary, sources, list, curTopics, courses, cur, rooms, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage)),
     listSources(ownerId),
     listItems(ownerId, filter, page),
@@ -51,6 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     listCourses(ownerId),
     curriculumOutcomes(ownerId),
     classroomsOf(ownerId),
+    countShareRequests(ownerId),
   ]);
   // Toplu değiştirmede sınıf / seviye seçenekleri (soru yazma ekranıyla aynı): sınıfların düzeyi (ör. Seviye-2), müfredat, havuz; sabit liste yok
   const grades = mergeGrades(rooms.map((r) => r.level), cur.map((r) => r.grade), summary.grades);
@@ -88,6 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </>
         }
       />
+      <QuestionBankTabs active="kurum" managed personal={!!session?.account} pending={shareRequests} />
 
       <div className="mb-4 grid grid-cols-3 gap-2">
         <Kpi
@@ -122,6 +131,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <>
           <form className="no-print mb-3 flex flex-wrap items-center gap-2">
             <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.ders} topic={sp.konu} />
+            {grades.length > 0 && <select name="seviye" defaultValue={sp.seviye ?? ""} className="input w-auto" aria-label="Seviye">
+              <option value="">Her seviye</option>
+              {grades.map((grade) => <option key={grade} value={grade}>{/^\d+$/.test(grade) ? `${grade}. sınıf` : grade}</option>)}
+            </select>}
             <select name="zorluk" defaultValue={sp.zorluk ?? ""} className="input w-auto" aria-label="Zorluk">
               <option value="">Her zorluk</option>
               {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -190,7 +203,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           {list.items.length === 0 ? (
             <Empty>{archive ? "Arşivde bu filtreye uygun soru yok." : review ? "Onay bekleyen soru yok." : "Bu filtreye uygun soru yok."}</Empty>
           ) : (
-            <QuestionGrid items={list.items} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
+            <QuestionGrid items={list.items} institutionId={ownerId} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
           )}
 
           {pages > 1 && (

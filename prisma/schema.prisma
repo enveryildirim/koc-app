@@ -8,11 +8,65 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
+  id            String                  @id @default(cuid())
+  name          String
+  email         String                  @unique
+  passwordHash  String
+  createdAt     DateTime                @default(now())
+  memberships   InstitutionMembership[]
+  platformAdmin PlatformAdmin?
+  questions     PersonalQuestion[]
+}
+
+model Institution {
+  id          String                  @id @default(cuid())
+  name        String
+  createdAt   DateTime                @default(now())
+  memberships InstitutionMembership[]
+  submissions PersonalQuestion[]
+}
+
+model InstitutionMembership {
+  userId        String
+  institutionId String
+  /// OWNER: kurum yönetimi. MEMBER: kurumun soru havuzu.
+  role          String      @default("MEMBER")
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+
+  @@id([userId, institutionId])
+  @@index([institutionId, role])
+}
+
+/// migration.sql id'yi 1 ile sınırlar.
+model PlatformAdmin {
+  id     Int    @id @default(1)
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Kullanıcının kendi sorusu. Talep açıldığında seçilen kurumun onay kuyruğuna da girer.
+model PersonalQuestion {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject        String
+  grade          String        @default("")
+  type           String
+  content        String
+  answer         String        @default("")
+  explanation    String        @default("")
+  institutionId  String?
+  institution    Institution?  @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  requestedScope String?
+  requestedAt    DateTime?
+  sharedItem     QuestionItem?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([institutionId, requestedAt])
 }
 
 /// Kurumun API anahtarı: yapay zekâ agent'larının uzaktan MCP bağlantısı (/api/mcp). identity modülünündür.
@@ -380,6 +434,10 @@ model QuestionSource {
 model QuestionItem {
   id         String          @id @default(cuid())
   ownerId    String
+  personalQuestionId String? @unique
+  personalQuestion PersonalQuestion? @relation(fields: [personalQuestionId], references: [id], onDelete: SetNull)
+  publication QuestionPublication?
+  withdrawnByAuthorAt DateTime?
   sourceId   String?
   source     QuestionSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
   /// Kaynaktaki sayfa (1 tabanlı) ve kesim kutusu (sayfaya göre 0–1 oranlı JSON {x,y,w,h})
@@ -439,6 +497,21 @@ model QuestionItem {
   createdAt  DateTime        @default(now())
 
   @@index([ownerId, subject])
+}
+
+/// Genel havuzda yalnızca onaylanan sürüm görünür.
+model QuestionPublication {
+  questionId  String       @id
+  question    QuestionItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  ownerId     String
+  subject     String
+  grade       String       @default("")
+  type        String
+  content     String
+  imageKey    String       @default("")
+  publishedAt DateTime     @default(now())
+
+  @@index([publishedAt])
 }
 
 /// Müfredat: ders + düzey için ünite / konu / kazanım listesi (kurum bir kez tanımlar).
