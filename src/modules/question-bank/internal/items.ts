@@ -437,14 +437,23 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
   const skip = (Math.max(1, page) - 1) * PAGE_SIZE;
   let total: number;
   let rows: Prisma.QuestionItemGetPayload<{ select: typeof select }>[];
-  if (f.rank?.length) {
-    // Sıra veritabanında değil (kullanım hesaplanır): eşleşen kimlikler sıralanıp sayfa kesilir
-    const pos = new Map(f.rank.map((id, i) => [id, i]));
-    const ids = (await prisma.questionItem.findMany({ where, orderBy, select: { id: true } })).map((r) => r.id);
-    ids.sort((a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity));
+  const manyIds = (f.only?.length ?? 0) + (f.except?.length ?? 0) > 500;
+  if (f.rank?.length || manyIds) {
+    // Uzun kimlik listelerini SQLite'a göndermeden süz; sayfa için yalnızca gerekli kayıtları getir.
+    if (manyIds) delete where.id;
+    let ids = (await prisma.questionItem.findMany({ where, orderBy, select: { id: true } })).map((r) => r.id);
+    if (manyIds) {
+      const only = f.only && new Set(f.only);
+      const except = f.except && new Set(f.except);
+      ids = ids.filter((id) => (!only || only.has(id)) && !except?.has(id));
+    }
+    if (f.rank?.length) {
+      const pos = new Map(f.rank.map((id, i) => [id, i]));
+      ids.sort((a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity));
+    }
     total = ids.length;
     const slice = ids.slice(skip, skip + PAGE_SIZE);
-    const got = new Map((await prisma.questionItem.findMany({ where: { id: { in: slice } }, select })).map((r) => [r.id, r]));
+    const got = new Map((await prisma.questionItem.findMany({ where: { ownerId, id: { in: slice } }, select })).map((r) => [r.id, r]));
     rows = slice.map((id) => got.get(id)!).filter(Boolean);
   } else {
     [total, rows] = await Promise.all([prisma.questionItem.count({ where }), prisma.questionItem.findMany({ where, orderBy, skip, take: PAGE_SIZE, select })]);
@@ -471,11 +480,11 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
  */
 export async function bankSummary(ownerId: string, used?: string[]) {
   const active = { ownerId, archivedAt: null, needsReview: false };
-  const [total, noAnswer, archived, pending, unused, groups, types, gradeRows] = await Promise.all([
+  const [total, noAnswer, archived, pendingGroups, unused, groups, types, gradeRows] = await Promise.all([
     prisma.questionItem.count({ where: active }),
     prisma.questionItem.count({ where: { ...active, ...NO_ANSWER } }),
     prisma.questionItem.count({ where: { ownerId, archivedAt: { not: null } } }),
-    prisma.questionItem.count({ where: { ownerId, archivedAt: null, needsReview: true } }),
+    prisma.questionItem.groupBy({ by: ["subject"], where: { ownerId, archivedAt: null, needsReview: true }, _count: { _all: true } }),
     used ? prisma.questionItem.count({ where: { ...active, id: { notIn: used } } }) : Promise.resolve(null),
     prisma.questionItem.groupBy({ by: ["subject", "topic"], where: active, _count: { _all: true } }),
     prisma.questionItem.groupBy({ by: ["type"], where: active, _count: { _all: true } }),
@@ -488,9 +497,11 @@ export async function bankSummary(ownerId: string, used?: string[]) {
   }
   for (const s of Object.keys(topics)) topics[s].sort((a, b) => a.localeCompare(b, "tr"));
   const subjects = Object.keys(topics).sort((a, b) => a.localeCompare(b, "tr"));
+  const pending = pendingGroups.reduce((sum, g) => sum + g._count._all, 0);
+  const pendingSubjects = pendingGroups.map((g) => g.subject).sort((a, b) => a.localeCompare(b, "tr"));
   const byType = Object.fromEntries(types.map((t) => [t.type, t._count._all])) as Partial<Record<QuestionType, number>>;
   const grades = gradeRows.map((g) => g.grade).filter(Boolean);
-  return { total, noAnswer, archived, pending, unused, subjects, topics, byType, grades };
+  return { total, noAnswer, archived, pending, pendingSubjects, unused, subjects, topics, byType, grades };
 }
 
 /**

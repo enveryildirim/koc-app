@@ -31,6 +31,17 @@ const TEXTED = { OR: [{ content: { not: "" } }, { transcript: { not: "" } }] };
 /** Yazılı içerik, yoksa kesilmiş sorunun yazıya geçirilmiş metni. */
 const contentOf = (r: { content: string; transcript: string }) => parseContent(r.content) ?? parseContent(r.transcript);
 
+/** SQLite'ta Prisma, olumsuz süzgeç içeren uzun IN sorgularını kendi bölemez. */
+async function selectById<T>(ids: string[], select: (batch: string[]) => PromiseLike<T[]>): Promise<T[]> {
+  const unique = [...new Set(ids)];
+  const rows: T[] = [];
+  const batchSize = 500;
+  for (let start = 0; start < unique.length; start += batchSize) {
+    rows.push(...await select(unique.slice(start, start + batchSize)));
+  }
+  return rows;
+}
+
 const doc = (id: string, c: QuestionContent, type = "", answer = ""): SimDoc => ({ id, stem: c.stem, options: c.options, key: answerKey(type, answer, c.options) });
 
 /**
@@ -89,7 +100,10 @@ export async function similarForItems(ownerId: string, ids: string[], top?: numb
   if (!ids.length) return out;
   // Kesilmiş sorular: aynı görsel (parmak izi) önce; metni varsa metin benzerliği de eklenir
   for (const [id, list] of await imageMatches(ownerId, ids)) out.set(id, list);
-  const own = await prisma.questionItem.findMany({ where: { ownerId, id: { in: ids }, ...TEXTED }, select: { id: true, subject: true } });
+  const own = await selectById(ids, (batch) => prisma.questionItem.findMany({
+    where: { ownerId, id: { in: batch }, ...TEXTED },
+    select: { id: true, subject: true },
+  }));
   if (!own.length) return out;
   const pool = await poolOf(ownerId, [...new Set(own.map((o) => o.subject))]);
   const rowOf = new Map(pool.map((r) => [r.id, r]));
@@ -109,7 +123,10 @@ export async function similarForItems(ownerId: string, ids: string[], top?: numb
 /** Kesilmiş sorular arası aynı görsel (parmak izi farkı ≤ IMAGE_SAME): kimlik → "Aynı soru" listesi. Ders gözetilmez. */
 async function imageMatches(ownerId: string, ids: string[]) {
   const out = new Map<string, SimilarQuestion[]>();
-  const own = await prisma.questionItem.findMany({ where: { ownerId, id: { in: ids }, content: "", imageHash: { not: "" } }, select: { id: true, imageHash: true } });
+  const own = await selectById(ids, (batch) => prisma.questionItem.findMany({
+    where: { ownerId, id: { in: batch }, content: "", imageHash: { not: "" } },
+    select: { id: true, imageHash: true },
+  }));
   const valid = own.filter((o) => o.imageHash.length > 1);
   if (!valid.length) return out;
   const all = await prisma.questionItem.findMany({

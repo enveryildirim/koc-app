@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const pageUsage = Object.fromEntries(list.items.flatMap((i) => (usage.usage[i.id] ? [[i.id, usage.usage[i.id]]] : [])));
   // Düzenleme önerileri: müfredat konuları önce (havuzda olmasa da seçilebilsin)
   const suggestions = mergeTopicSuggestions(curTopics, summary.topics);
-  const subjects = mergeSubjectNames(courses.filter((c) => c.kind !== "STUDY").map((c) => c.name), summary.subjects, Object.keys(curTopics));
+  const subjects = mergeSubjectNames(courses.filter((c) => c.kind !== "STUDY").map((c) => c.name), summary.subjects, review ? summary.pendingSubjects : [], Object.keys(curTopics));
   // Süzgeçteki konular: her dersin havuzdaki konuları, müfredat sırasıyla (müfredatta olmayanlar sonda, alfabetik)
   const topicsBySubject = Object.fromEntries(
     Object.entries(summary.topics).map(([s, list]) => {
@@ -121,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       ) : (
         <>
           <form className="no-print mb-3 flex flex-wrap items-center gap-2">
-            <SubjectTopicFilter subjects={summary.subjects} topics={topicsBySubject} subject={sp.ders} topic={sp.konu} />
+            <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.ders} topic={sp.konu} />
             <select name="zorluk" defaultValue={sp.zorluk ?? ""} className="input w-auto" aria-label="Zorluk">
               <option value="">Her zorluk</option>
               {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
