@@ -34,11 +34,24 @@ export async function listInstitutionsForAdmin() {
   });
 }
 
+function institutionNameInput(value: unknown) {
+  const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!name || name.length > 120) throw invalid("1–120 karakterlik bir kurum adı girin.");
+  return name;
+}
+
 export async function createInstitution(nameInput: unknown) {
   await adminOrThrow();
-  const name = String(nameInput ?? "").trim().replace(/\s+/g, " ");
-  if (!name || name.length > 120) throw invalid("1–120 karakterlik bir kurum adı girin.");
+  const name = institutionNameInput(nameInput);
   return prisma.institution.create({ data: { name } });
+}
+
+export async function renameInstitution(id: string, nameInput: unknown) {
+  await adminOrThrow();
+  const name = institutionNameInput(nameInput);
+  const result = await prisma.institution.updateMany({ where: { id }, data: { name } });
+  if (!result.count) throw notFound("Kurum bulunamadı.");
+  return { id, name };
 }
 
 export async function changeMembership(institutionId: string, body: Record<string, unknown>) {

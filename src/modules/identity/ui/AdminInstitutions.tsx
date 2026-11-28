@@ -13,11 +13,11 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const active = institutions.find((i) => i.id === selected) ?? institutions[0];
 
-  async function send(path: string, body: Record<string, unknown>, result: string) {
+  async function send(path: string, body: Record<string, unknown>, result: string, method: "POST" | "PATCH" = "POST") {
     setBusy(true);
     setMessage(undefined);
     try {
-      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await response.json();
       if (!response.ok) throw new Error(json.error ?? "İşlem tamamlanamadı.");
       setMessage({ text: result });
@@ -80,6 +80,19 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
         {active ? (
           <>
             <h2 className="text-xl font-semibold">{active.name}</h2>
+            <details key={active.id} className="mt-2">
+              <summary className="btn-secondary inline-flex cursor-pointer list-none [&::-webkit-details-marker]:hidden">Kurum adını düzenle</summary>
+              <form key={active.name} className="mt-3 flex flex-wrap items-end gap-2" method="post" onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const name = new FormData(form).get("name");
+                const result = await send(`/api/admin/kurumlar/${active.id}`, { name }, "Kurum adı güncellendi.", "PATCH");
+                if (result) form.closest("details")?.removeAttribute("open");
+              }}>
+                <label className="label basis-64">Kurum adı<input className="input mt-1 w-full" name="name" defaultValue={active.name} maxLength={120} required /></label>
+                <button className="btn-primary" disabled={busy}>Adı kaydet</button>
+              </form>
+            </details>
             <form key={active.id} className="mt-4 grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onSubmit={async (e) => {
               e.preventDefault();
               const form = e.currentTarget;
