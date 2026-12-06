@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { addMonths, monthGrid, monthLabel } from "@/shared/date";
 import { ALL_KINDS, covers, EVENT_KINDS, schoolYearLabel, schoolYearMonths, schoolYearOf, type CalendarItem } from "../calendar";
 import EventForm, { type EventDraft } from "./EventForm";
+import { startNavProgress } from "@/shared/ui/NavProgress";
 
 export type CalendarViewMode = "ay" | "yil" | "liste";
 
@@ -44,7 +45,10 @@ export default function CalendarView(p: Props) {
   const open = (i: CalendarItem) => {
     if (i.eventId)
       setDraft({ id: i.eventId, title: i.title, kind: i.kind, startDate: i.start, endDate: i.end, classroomId: i.classroomId ?? "", note: i.note, parentVisible: i.parentVisible });
-    else if (i.href) router.push(i.href);
+    else if (i.href) {
+      startNavProgress();
+      router.push(i.href);
+    }
   };
 
   async function addHolidays() {
@@ -94,7 +98,10 @@ export default function CalendarView(p: Props) {
           Bugün
         </Link>
         <div className="flex-1" />
-        <select className="input w-auto" value={p.classroomId} onChange={(e) => router.push(href({ sinif: e.target.value }))}>
+        <select className="input w-auto" value={p.classroomId} onChange={(e) => {
+            startNavProgress();
+            router.push(href({ sinif: e.target.value }));
+          }}>
           <option value="">Tüm kurum</option>
           {p.classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>

@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GROUPS } from "@/shared/ui/KurumNav";
+import { startNavProgress } from "@/shared/ui/NavProgress";
 
 /**
  * Hızlı arama (⌘K / Ctrl+K): öğrenci, sınıf, ders, öğretmen ve menü sayfaları. Dizin ilk açılışta bir kez çekilir,
@@ -95,6 +96,7 @@ export default function Search({ compact = false }: { compact?: boolean }) {
   function go(h: Hit | undefined) {
     if (!h) return;
     setOpen(false);
+    if (h.href !== `${location.pathname}${location.search}`) startNavProgress();
     router.push(h.href);
   }
   function onKey(e: React.KeyboardEvent) {
@@ -159,6 +161,7 @@ export default function Search({ compact = false }: { compact?: boolean }) {
                   </li>
                 ))}
                 {q.trim() && !hits.length && <li className="px-4 py-3 text-sm text-lead">{index ? "Sonuç yok." : error || "Yükleniyor…"}</li>}
+                {q.trim() && hits.length > 0 && !index && <li className="px-4 py-2 text-[13px] text-lead">{error || "Öğrenci ve sınıflar yükleniyor…"}</li>}
                 {!q.trim() && <li className="px-4 py-3 text-[13px] text-lead">Ör. “ozturk”, “2046”, “9-b”, “yoklama”. ↑ ↓ ile seçin, Enter ile açın.</li>}
               </ul>
             </div>

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Instrument_Sans, Lexend } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import SiteHeader from "@/shared/ui/SiteHeader";
 import { THEME_SCRIPT } from "@/shared/ui/ThemeToggle";
+import NavProgress from "@/shared/ui/NavProgress";
 
 const body = Lexend({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
 const head = Instrument_Sans({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-head", display: "swap" });
@@ -24,6 +26,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col antialiased">
+        <Suspense fallback={null}>
+          <NavProgress />
+        </Suspense>
         {!bare && <SiteHeader />}
         <main className="flex-1">{children}</main>
         {!bare && (

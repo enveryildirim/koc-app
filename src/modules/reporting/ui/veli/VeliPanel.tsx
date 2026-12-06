@@ -5,6 +5,7 @@ import { useState } from "react";
 import { waPhone } from "@/shared/phone";
 import { manageLinks, reportUrl, saveNote, shareMessage, ShareStudent, whatsappUrl } from "./share";
 import { fmtDateTime } from "@/shared/date";
+import { startNavProgress } from "@/shared/ui/NavProgress";
 
 type Props = {
   institution: string;
@@ -29,6 +30,7 @@ export default function VeliPanel({ institution, classes, sinif, from, to, stude
 
   const go = (p: Record<string, string>) => {
     const q = new URLSearchParams({ sinif, bas: period.from, bit: period.to, ...p });
+    startNavProgress();
     router.push(`/kurum/veli-karnesi?${q}`);
   };
   const notify = (t: string) => {

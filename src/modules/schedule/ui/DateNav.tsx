@@ -1,10 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { startNavProgress } from "@/shared/ui/NavProgress";
 
 /** Tarih seçici: önceki/sonraki gün, bugün ve takvim girişi. */
 export default function DateNav({ date, today, base }: { date: string; today: string; base: string }) {
   const router = useRouter();
-  const go = (d: string) => router.push(`${base}?tarih=${d}`);
+  const go = (d: string) => {
+    startNavProgress();
+    router.push(`${base}?tarih=${d}`);
+  };
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");
     d.setDate(d.getDate() + n);

@@ -1,5 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { startNavProgress } from "@/shared/ui/NavProgress";
 
 type Filter = { name: string; label: string; options: { value: string; label: string }[] };
 
@@ -20,6 +21,7 @@ export default function FilterBar({ filters }: { filters: Filter[] }) {
             const p = new URLSearchParams(params.toString());
             if (e.target.value) p.set(f.name, e.target.value);
             else p.delete(f.name);
+            startNavProgress();
             router.push(`${path}${p.size ? `?${p}` : ""}`);
           }}
         >
