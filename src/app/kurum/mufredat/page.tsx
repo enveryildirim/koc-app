@@ -15,7 +15,7 @@ import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ ders?: string; sinif?: string; sekme?: string; yeni?: string }>;
+type SP = Promise<{ subject?: string; grade?: string; tab?: string; new?: string }>;
 
 const q = (p: Record<string, string>) => `/kurum/mufredat?${new URLSearchParams(p)}`;
 
@@ -39,8 +39,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     unlinkedTopics(ownerId),
     catalogNames(ownerId),
   ]);
-  const current = sets.find((s) => s.subject === sp.ders && s.grade === sp.sinif) ?? (sp.yeni ? null : sets[0]);
-  const tab = sp.sekme === "duzenle" ? "duzenle" : "takip";
+  const current = sets.find((s) => s.subject === sp.subject && s.grade === sp.grade) ?? (sp.new ? null : sets[0]);
+  const tab = sp.tab === "edit" ? "edit" : "tracking";
   // Ders ve düzey seçenekleri ders kataloğundan
   const subjectNames = catalog.subjects;
   const courseNames = [...new Set(courses.map((c) => c.name))];
@@ -64,11 +64,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <span key={i}>
           {i > 0 && " · "}
           {m.subject} {m.grade ? gradeLabel(m.grade) : "(düzeysiz)"}{" "}
-          <Link href={`/kurum/soru-havuzu?${new URLSearchParams({ ders: m.subject, eksik: "kazanim" })}`} className="underline">{m.count} soru</Link>
+          <Link href={`/kurum/soru-havuzu?${new URLSearchParams({ subject: m.subject, missing: "kazanim" })}`} className="underline">{m.count} soru</Link>
         </span>
       ))}
       <p className="mt-0.5 text-xs text-amber-800">
-        Bu sorular kazanıma bağlanamıyor. Müfredatı <Link href={q({ yeni: "1" })} className="underline">ekleyince</Link> konu adı eşleşen sorular kendiliğinden bağlanır.
+        Bu sorular kazanıma bağlanamıyor. Müfredatı <Link href={q({ new: "1" })} className="underline">ekleyince</Link> konu adı eşleşen sorular kendiliğinden bağlanır.
       </p>
     </div>
   );
@@ -82,20 +82,20 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <>
           <ExportButton fileName="müfredat şablonu" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={[["Matematik", "8. sınıf", "1. Ünite: Sayılar ve İşlemler", "Çarpanlar ve Katlar", "M.8.1.1", "Pozitif tam sayıların çarpanlarını bulur.", 3]]} label="Şablon indir" sheet="Müfredat" />
           {all.length > 0 && <ExportButton fileName="müfredat" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={exportRows} label="Excel'e aktar" sheet="Müfredat" />}
-          <Link href={q({ yeni: "1" })} className="btn-primary">+ Müfredat ekle</Link>
+          <Link href={q({ new: "1" })} className="btn-primary">+ Müfredat ekle</Link>
         </>
       }
     />
   );
 
-  if (!sets.length && !sp.yeni) {
+  if (!sets.length && !sp.new) {
     return (
       <div>
         {header}
         <CurriculumImport hasData={false} courseNames={subjectNames} grades={grades} existing={sets} />
         {missingNote}
         <Empty>
-          Henüz müfredat yok. Excel dosyası yükleyin, örnek müfredatı yükleyin ya da <Link href={q({ yeni: "1" })} className="font-semibold text-graphite underline">elle girin</Link>.
+          Henüz müfredat yok. Excel dosyası yükleyin, örnek müfredatı yükleyin ya da <Link href={q({ new: "1" })} className="font-semibold text-graphite underline">elle girin</Link>.
         </Empty>
       </div>
     );
@@ -122,7 +122,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                 return (
                   <Link
                     key={s.subject}
-                    href={q({ ders: s.subject, sinif: s.grade, ...(tab === "duzenle" ? { sekme: "duzenle" } : {}) })}
+                    href={q({ subject: s.subject, grade: s.grade, ...(tab === "edit" ? { tab: "edit" } : {}) })}
                     aria-current={on ? "page" : undefined}
                     className={`flex items-baseline justify-between gap-2 rounded-md px-2 py-1 text-[14px] ${on ? "bg-surface font-semibold ring-1 ring-rule" : "text-graphite/85 hover:bg-paper"}`}
                   >
@@ -133,11 +133,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               })}
             </div>
           ))}
-          {sp.yeni && <div className="rounded-md bg-surface px-2 py-1 text-[14px] font-semibold ring-1 ring-rule">Yeni müfredat</div>}
+          {sp.new && <div className="rounded-md bg-surface px-2 py-1 text-[14px] font-semibold ring-1 ring-rule">Yeni müfredat</div>}
         </nav>
 
         <div className="min-w-0">
-          {sp.yeni || !current ? (
+          {sp.new || !current ? (
             <>
               <h2 className="mb-3 font-semibold">Yeni müfredat</h2>
               <CurriculumEditor key="yeni" rows={[]} courseNames={subjectNames} grades={grades} />
@@ -152,10 +152,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 }
 
 async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { ownerId: string; subject: string; grade: string; tab: string; users: ClassUse[]; isCourse: boolean }) {
-  const base = { ders: subject, sinif: grade };
+  const base = { subject, grade };
   const tabs = [
-    { key: "takip", label: "Takip", href: q(base) },
-    { key: "duzenle", label: "Konuları düzenle", href: q({ ...base, sekme: "duzenle" }) },
+    { key: "tracking", label: "Takip", href: q(base) },
+    { key: "edit", label: "Konuları düzenle", href: q({ ...base, tab: "edit" }) },
   ];
   const title = (
     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
@@ -163,7 +163,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
         {subject} <span className="font-normal text-lead">· {gradeLabel(grade)}</span>
       </h2>
       <Link
-        href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ ders: subject, ...(users[0] ? { sinif: users[0].id } : {}) })}`}
+        href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ subject, ...(users[0] ? { class: users[0].id } : {}) })}`}
         className="text-[13px] text-lead hover:text-graphite"
       >
         Bu müfredattan yıllık plan oluştur ›
@@ -190,12 +190,12 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
     </div>
   );
 
-  if (tab === "duzenle") {
+  if (tab === "edit") {
     const rows = await curriculumTopics(ownerId, subject, grade);
     return (
       <>
         {title}
-        <Tabs tabs={tabs} active="duzenle" />
+        <Tabs tabs={tabs} active="edit" />
         <CurriculumEditor key={`${subject}|${grade}`} subject={subject} grade={grade} rows={rows.map((r) => ({ unit: r.unit, topic: r.topic, code: r.code, outcome: r.outcome, weeks: r.weeks }))} />
       </>
     );
@@ -227,7 +227,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
   return (
     <>
       {title}
-      <Tabs tabs={tabs} active="takip" />
+      <Tabs tabs={tabs} active="tracking" />
       <div className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <Kpi label="Planda işlenen" value={`${doneTopics}/${n}`} hint={t.classes ? `${t.classes} sınıfın planı · ${plannedTopics} konu planlı` : "Bu düzeyde yıllık plan yok"} />
         <Kpi label="Geciken konu" value={lateTopics} hint="planlanan haftası geçti, işlenmedi (en az bir sınıfta)" />
@@ -274,7 +274,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                   <td className={`${td} font-medium`}>{c.name}</td>
                   <td className={`${td} text-lead`} colSpan={2}>Yıllık plan yok; işlenen konular takip edilemez.</td>
                   <td className={`${td} text-right`}>
-                    <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ sinif: c.id, ders: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
+                    <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ class: c.id, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
                       Plan oluştur ›
                     </Link>
                   </td>
@@ -339,7 +339,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                     </td>
                     <td className={`${td} num text-right`}>
                       {r.bank ? (
-                        <Link href={`/kurum/soru-havuzu?ders=${encodeURIComponent(subject)}&konu=${encodeURIComponent(r.topic)}`} className="underline decoration-rule underline-offset-2 hover:decoration-graphite">
+                        <Link href={`/kurum/soru-havuzu?subject=${encodeURIComponent(subject)}&topic=${encodeURIComponent(r.topic)}`} className="underline decoration-rule underline-offset-2 hover:decoration-graphite">
                           {r.bank}
                         </Link>
                       ) : (

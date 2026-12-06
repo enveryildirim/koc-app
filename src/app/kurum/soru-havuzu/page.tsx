@@ -15,38 +15,38 @@ import { Empty, Kpi, PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-type Search = BankSearch & { konu?: string; zorluk?: string; tur?: string; kaynak?: string; eksik?: string; kullanim?: string; gormedi?: string; durum?: string; onay?: string; q?: string; s?: string };
+type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; q?: string };
 
 /** Kullanım süzgeçleri: kullanım kayıtta değil, denemelerden hesaplanır (exams > bankUsage). */
 function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: Search) {
   const used = Object.keys(usage);
   const f: { only?: string[]; except?: string[]; rank?: string[] } = {};
-  if (sp.kullanim === "hic") f.except = used;
-  if (sp.kullanim === "cok") {
+  if (sp.usage === "unused") f.except = used;
+  if (sp.usage === "most") {
     f.only = used;
     f.rank = [...used].sort((a, b) => usage[b].uses.length - usage[a].uses.length || (usage[b].last ?? "").localeCompare(usage[a].last ?? ""));
   }
-  if (sp.kullanim === "sorunlu") f.only = used.filter((id) => usage[id].flag);
-  if (sp.gormedi) f.except = [...(f.except ?? []), ...used.filter((id) => usage[id].classIds.includes(sp.gormedi!))];
+  if (sp.usage === "flagged") f.only = used.filter((id) => usage[id].flag);
+  if (sp.unseen) f.except = [...(f.except ?? []), ...used.filter((id) => usage[id].classIds.includes(sp.unseen!))];
   return f;
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const [session, sp] = await Promise.all([getSession(), searchParams]);
   const { id: ownerId } = await requireUser(session);
-  if (sp.gorunum === "kisisel" && !session?.account) redirect(MANAGED_BANK);
-  if (session && (sp.gorunum === "kisisel" || sp.gorunum === "genel" || sp.gorunum === "inceleme")) {
-    return <SharedQuestionViews session={session} search={sp} view={sp.gorunum} managed />;
+  if (sp.view === "personal" && !session?.account) redirect(MANAGED_BANK);
+  if (session && (sp.view === "personal" || sp.view === "general" || sp.view === "review")) {
+    return <SharedQuestionViews session={session} search={sp} view={sp.view} managed />;
   }
-  const page = Math.max(1, Number(sp.s) || 1);
+  const page = Math.max(1, Number(sp.page) || 1);
   // Sayfa okur, yazmaz: havuzun toparlanması (tidyBank) müfredat / katalog değişince, görsel parmak izi sunucu açılışında yapılır
   const usage = await bankUsage(ownerId);
-  const archive = sp.durum === "arsiv";
-  const review = sp.durum === "onay";
-  const filter = { subject: sp.ders, grade: sp.seviye, topic: sp.konu, difficulty: sp.zorluk, type: sp.tur, sourceId: sp.kaynak, missing: sp.eksik, q: sp.q, archived: archive, review, ...usageFilter(usage.usage, sp) };
-  // Onay kuyruğu: süzgece uyan bütün onay bekleyenler gruplara ayrılır; ?onay= ile bir grup gösterilir
+  const archive = sp.status === "archived";
+  const review = sp.status === "review";
+  const filter = { subject: sp.subject, grade: sp.grade, topic: sp.topic, difficulty: sp.difficulty, type: sp.type, sourceId: sp.source, missing: sp.missing, q: sp.q, archived: archive, review, ...usageFilter(usage.usage, sp) };
+  // Onay kuyruğu: süzgece uyan bütün onay bekleyenler gruplara ayrılır; ?review= ile bir grup gösterilir
   const queue = review ? await reviewQueue(ownerId, filter) : null;
-  const group: ReviewGroup | null = review && isReviewGroup(sp.onay) ? sp.onay : null;
+  const group: ReviewGroup | null = review && isReviewGroup(sp.review) ? sp.review : null;
   if (queue && group) filter.only = filter.only ? queue.groups[group].filter((id) => filter.only!.includes(id)) : queue.groups[group];
   const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage)),
@@ -75,8 +75,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     }),
   );
   const pages = Math.ceil(list.total / list.pageSize);
-  const filtered = Object.entries(sp).some(([k, v]) => k !== "s" && v);
-  const href = (s: number) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v)), s: String(s) })}`;
+  const filtered = Object.entries(sp).some(([k, v]) => k !== "page" && v);
+  const href = (s: number) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v)), page: String(s) })}`;
 
   return (
     <div>
@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </>
         }
       />
-      <QuestionBankTabs active="kurum" managed personal={!!session?.account} pending={shareRequests} />
+      <QuestionBankTabs active="org" managed personal={!!session?.account} pending={shareRequests} />
 
       <div className="mb-4 grid grid-cols-3 gap-2">
         <Kpi
@@ -104,58 +104,58 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           label="Cevabı girilmemiş"
           value={summary.noAnswer}
           hint={
-            summary.noAnswer ? <Link href="?eksik=cevap" className="underline">Listele</Link> : "Hepsi tamam"
+            summary.noAnswer ? <Link href="?missing=cevap" className="underline">Listele</Link> : "Hepsi tamam"
           }
         />
-        <Kpi label="Hiç kullanılmamış" value={unused} hint={unused ? <Link href="?kullanim=hic" className="underline">Listele</Link> : "Hepsi kullanıldı"} />
+        <Kpi label="Hiç kullanılmamış" value={unused} hint={unused ? <Link href="?usage=unused" className="underline">Listele</Link> : "Hepsi kullanıldı"} />
       </div>
 
       {summary.pending > 0 && !review && (
         <p className="mb-3 rounded-md bg-mist px-3 py-2 text-sm">
           Yapay zekâ ile eklenen <b className="num">{summary.pending}</b> soru onay bekliyor; onaylanana kadar havuzda ve sınav kurarken görünmez.{" "}
-          <Link href="?durum=onay" className="font-semibold text-graphite underline">İncele ve onayla</Link>
+          <Link href="?status=review" className="font-semibold text-graphite underline">İncele ve onayla</Link>
         </p>
       )}
 
       {summary.total === 0 && !summary.archived && !summary.pending ? (
         <Empty>
           Havuz boş. <Link href="/kurum/soru-havuzu/yaz" className="font-semibold text-graphite underline">Soru yazın</Link>,{" "}
-          <Link href="/kurum/soru-havuzu/yaz?mod=yapistir" className="font-semibold text-graphite underline">Word&apos;deki soruları yapıştırın</Link> ya da{" "}
+          <Link href="/kurum/soru-havuzu/yaz?mode=paste" className="font-semibold text-graphite underline">Word&apos;deki soruları yapıştırın</Link> ya da{" "}
           <Link href="/kurum/soru-havuzu/kaynaklar" className="font-semibold text-graphite underline">bir PDF / sayfa fotoğrafı yükleyin</Link>, sorular otomatik bulunsun.
         </Empty>
       ) : (
         <>
           <form className="no-print mb-3 flex flex-wrap items-center gap-2">
-            <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.ders} topic={sp.konu} />
-            {grades.length > 0 && <select name="seviye" defaultValue={sp.seviye ?? ""} className="input w-auto" aria-label="Düzey">
+            <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.subject} topic={sp.topic} />
+            {grades.length > 0 && <select name="grade" defaultValue={sp.grade ?? ""} className="input w-auto" aria-label="Düzey">
               <option value="">Her düzey</option>
               {grades.map((grade) => <option key={grade} value={grade}>{/^\d+$/.test(grade) ? `${grade}. sınıf` : grade}</option>)}
             </select>}
-            <select name="zorluk" defaultValue={sp.zorluk ?? ""} className="input w-auto" aria-label="Zorluk">
+            <select name="difficulty" defaultValue={sp.difficulty ?? ""} className="input w-auto" aria-label="Zorluk">
               <option value="">Her zorluk</option>
               {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <select name="tur" defaultValue={sp.tur ?? ""} className="input w-auto" aria-label="Soru türü">
+            <select name="type" defaultValue={sp.type ?? ""} className="input w-auto" aria-label="Soru türü">
               <option value="">Her tür</option>
               {TYPE_ORDER.map((t) => <option key={t} value={t}>{QUESTION_TYPES[t].label}</option>)}
             </select>
-            <select name="kaynak" defaultValue={sp.kaynak ?? ""} className="input w-auto max-w-56" aria-label="Kaynak">
+            <select name="source" defaultValue={sp.source ?? ""} className="input w-auto max-w-56" aria-label="Kaynak">
               <option value="">Tüm kaynaklar</option>
               {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <select name="kullanim" defaultValue={sp.kullanim ?? ""} className="input w-auto" aria-label="Kullanım">
+            <select name="usage" defaultValue={sp.usage ?? ""} className="input w-auto" aria-label="Kullanım">
               <option value="">Kullanım: hepsi</option>
-              <option value="hic">Hiç kullanılmamış</option>
-              <option value="cok">En çok kullanılan</option>
-              <option value="sorunlu">Sorunlu (sonuçlara göre)</option>
+              <option value="unused">Hiç kullanılmamış</option>
+              <option value="most">En çok kullanılan</option>
+              <option value="flagged">Sorunlu (sonuçlara göre)</option>
             </select>
             {usage.classes.length > 0 && (
-              <select name="gormedi" defaultValue={sp.gormedi ?? ""} className="input w-auto" aria-label="Görmeyen sınıf">
+              <select name="unseen" defaultValue={sp.unseen ?? ""} className="input w-auto" aria-label="Görmeyen sınıf">
                 <option value="">Sınıf: hepsi</option>
                 {usage.classes.map((c) => <option key={c.id} value={c.id}>{c.name} görmedi</option>)}
               </select>
             )}
-            <select name="eksik" defaultValue={sp.eksik ?? ""} className="input w-auto" aria-label="Eksik bilgi">
+            <select name="missing" defaultValue={sp.missing ?? ""} className="input w-auto" aria-label="Eksik bilgi">
               <option value="">Eksik bilgi: hepsi</option>
               <option value="cevap">Cevabı girilmemiş</option>
               <option value="konu">Konusu girilmemiş</option>
@@ -163,13 +163,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
               <option value="cozum">Çözümü yazılmamış</option>
             </select>
             {(summary.archived > 0 || summary.pending > 0 || archive || review) && (
-              <select name="durum" defaultValue={sp.durum ?? ""} className="input w-auto" aria-label="Durum">
+              <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Durum">
                 <option value="">Kullanımda</option>
-                <option value="onay">Onay bekleyen ({summary.pending})</option>
-                <option value="arsiv">Arşiv ({summary.archived})</option>
+                <option value="review">Onay bekleyen ({summary.pending})</option>
+                <option value="archived">Arşiv ({summary.archived})</option>
               </select>
             )}
-            {group && <input type="hidden" name="onay" value={group} />}
+            {group && <input type="hidden" name="review" value={group} />}
             <input name="q" defaultValue={sp.q ?? ""} placeholder="Ders, konu ya da metinde ara" className="input w-40" />
             <button className="btn-secondary">Filtrele</button>
             {filtered && <Link href="/kurum/soru-havuzu" className="text-[13px] text-lead hover:text-graphite">Temizle</Link>}
@@ -181,7 +181,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
               <span className="mr-1 text-lead">Onay bekleyen {queue.total} soru:</span>
               {([null, ...Object.keys(REVIEW_GROUPS)] as (ReviewGroup | null)[]).map((g) => {
                 const n = g ? queue.groups[g].length : queue.total;
-                const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "onay" && k !== "s")), ...(g ? { onay: g } : {}) });
+                const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "review" && k !== "page")), ...(g ? { review: g } : {}) });
                 return (
                   <Link
                     key={g ?? "hepsi"}

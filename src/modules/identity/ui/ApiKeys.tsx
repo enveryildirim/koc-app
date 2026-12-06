@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { fmtDateTime } from "@/shared/date";
+import { send } from "@/shared/ui/request";
 
 type Key = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 
-const API = "/api/kurum/api-anahtarlari";
+const API = "/api/org/api-keys";
 // Sunucu ve tarayıcı aynı metni üretsin diye uygulamanın saat dilimiyle
 const fmt = (iso: string) => fmtDateTime(iso, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: undefined });
 
@@ -21,20 +22,18 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
   async function create() {
     setBusy(true);
     setMsg(null);
-    const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ key: string }>(API, "POST", { name });
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Oluşturulamadı." });
-    setFresh({ name, key: json.key });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    setFresh({ name, key: r.data.key });
     setName("");
     router.refresh();
   }
 
   async function revoke(k: Key) {
     if (!confirm(`“${k.name}” anahtarı iptal edilsin mi? Bu anahtarla bağlanan agent'lar artık havuza erişemez.`)) return;
-    const res = await fetch(`${API}/${k.id}`, { method: "DELETE" });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "İptal edilemedi." });
+    const r = await send(`${API}/${k.id}`, "DELETE");
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     setMsg({ ok: true, text: "Anahtar iptal edildi." });
     router.refresh();
   }

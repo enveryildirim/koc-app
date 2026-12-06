@@ -47,12 +47,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div>
       <PageHeader
-        back={{ href: teacher.role === "MENTOR" ? "/kurum/personel?rol=mesul" : "/kurum/personel", label: "Personel" }}
+        back={{ href: teacher.role === "MENTOR" ? "/kurum/personel?role=mentor" : "/kurum/personel", label: "Personel" }}
         title={teacher.name}
         sub={`${teacherSub(teacher)} · ${fmt(thisWeek, { day: "numeric", month: "long" })} haftası`}
         actions={
           <>
-            <Link href={`/kurum/ders-programi?gorunum=ogretmen&ogretmen=${teacher.id}`} className="btn-secondary">Programı düzenle</Link>
+            <Link href={`/kurum/ders-programi?view=teacher&teacher=${teacher.id}`} className="btn-secondary">Programı düzenle</Link>
             <PrintButton />
           </>
         }
@@ -93,7 +93,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                       {!p.plan ? (
                         <td className={`${td} text-lead`} colSpan={3}>
                           Yıllık plan yok.{" "}
-                          <Link href={`/kurum/takvim/plan/yeni?sinif=${p.classroomId}&ders=${encodeURIComponent(p.subject)}`} className="text-brand-700 hover:underline">
+                          <Link href={`/kurum/takvim/plan/yeni?class=${p.classroomId}&subject=${encodeURIComponent(p.subject)}`} className="text-brand-700 hover:underline">
                             Plan oluştur
                           </Link>
                         </td>

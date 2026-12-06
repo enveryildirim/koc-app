@@ -12,17 +12,17 @@ import { Kpi, PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ duzenle?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const ownerId = await requireOwner();
   const { id } = await params;
-  const { duzenle } = await searchParams;
+  const { edit } = await searchParams;
   const plan = await findPlan(ownerId, id);
   if (!plan) notFound();
   const today = ymd();
   const title = `${plan.subject} · ${plan.classroom.name}`;
-  const back = { href: `/kurum/takvim/plan?yil=${plan.year}`, label: "Yıllık ders planı" };
+  const back = { href: `/kurum/takvim/plan?year=${plan.year}`, label: "Yıllık ders planı" };
 
-  if (duzenle) {
+  if (edit) {
     const data = await planEditorData(ownerId, plan.year);
     return (
       <div>

@@ -2,8 +2,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GROUPS } from "@/shared/ui/KurumNav";
+import { GROUPS } from "@/shared/ui/OrgNav";
 import { startNavProgress } from "@/shared/ui/NavProgress";
+import { send } from "@/shared/ui/request";
 
 /**
  * Hızlı arama (⌘K / Ctrl+K): öğrenci, sınıf, ders, öğretmen ve menü sayfaları. Dizin ilk açılışta bir kez çekilir,
@@ -44,7 +45,7 @@ function search(index: Index | null, q: string): Hit[] {
       ...index.courses
         .filter((c) => match(`${c.name} ${c.cls}`))
         .slice(0, 5)
-        .map((c) => ({ key: `d${c.id}`, label: `${c.cls} · ${c.name}`, sub: c.teacher, href: `/kurum/dersler?sinif=${c.classroomId}&ders=${c.id}`, group: "Dersler" })),
+        .map((c) => ({ key: `d${c.id}`, label: `${c.cls} · ${c.name}`, sub: c.teacher, href: `/kurum/dersler?class=${c.classroomId}&course=${c.id}`, group: "Dersler" })),
       ...index.teachers
         .filter((t) => match(`${t.name} ${t.branch}`))
         .slice(0, 4)
@@ -84,10 +85,7 @@ export default function Search({ compact = false }: { compact?: boolean }) {
     setSel(0);
     setTimeout(() => input.current?.focus(), 0);
     if (!index)
-      fetch("/api/kurum/ara")
-        .then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then(setIndex)
-        .catch(() => setError("Arama dizini yüklenemedi."));
+      void send<Index>("/api/org/search", "GET").then((r) => (r.ok ? setIndex(r.data) : setError("Arama dizini yüklenemedi.")));
   }, [open, index]);
 
   const hits = useMemo(() => search(index, q), [index, q]);

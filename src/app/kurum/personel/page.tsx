@@ -8,7 +8,7 @@ import PersonnelManager from "@/modules/schedule/ui/PersonnelManager";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ rol?: string; yeni?: string }>;
+type SP = Promise<{ role?: string; new?: string }>;
 
 /**
  * Personel: kuruma girişi olan kişiler, role göre sekmelerde (KROKI.md > Roller).
@@ -17,8 +17,8 @@ type SP = Promise<{ rol?: string; yeni?: string }>;
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
-  const { rol = "ogretmen", yeni } = await searchParams;
-  const tab = rol === "mesul" || rol === "yonetici" ? rol : "ogretmen";
+  const { role = "teacher", new: adding } = await searchParams;
+  const tab = role === "mentor" || role === "admin" ? role : "teacher";
   const accountOwner = await isAccountOwner();
   // Giriş linkleri (token) yalnızca kurum hesabına gönderilir; etüt mesulü başkasının linkiyle giremesin
   const [teachers, links, classrooms, courses, user, archived] = await Promise.all([
@@ -47,11 +47,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const plain = people.filter((p) => p.role !== "MENTOR");
 
   const tabs = [
-    { key: "ogretmen", label: `Öğretmenler (${plain.length})`, href: "/kurum/personel" },
-    { key: "mesul", label: `Etüt mesulleri (${mentors.length})`, href: "/kurum/personel?rol=mesul" },
-    { key: "yonetici", label: "Yönetici", href: "/kurum/personel?rol=yonetici" },
+    { key: "teacher", label: `Öğretmenler (${plain.length})`, href: "/kurum/personel" },
+    { key: "mentor", label: `Etüt mesulleri (${mentors.length})`, href: "/kurum/personel?role=mentor" },
+    { key: "admin", label: "Yönetici", href: "/kurum/personel?role=admin" },
   ];
-  const addLabel = tab === "mesul" ? "+ Etüt mesulü ekle" : "+ Öğretmen ekle";
+  const addLabel = tab === "mentor" ? "+ Etüt mesulü ekle" : "+ Öğretmen ekle";
   const unassigned = classrooms.filter((c) => !c.mentorId);
 
   return (
@@ -59,11 +59,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <PageHeader
         title="Personel"
         sub="Öğretmenler ve etüt mesulleri; telefondan kişisel linkle girerler"
-        actions={tab !== "yonetici" ? <Link href={`?${new URLSearchParams({ ...(tab === "mesul" ? { rol: "mesul" } : {}), yeni: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link> : undefined}
+        actions={tab !== "admin" ? <Link href={`?${new URLSearchParams({ ...(tab === "mentor" ? { role: "mentor" } : {}), new: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link> : undefined}
       />
       <Tabs tabs={tabs} active={tab} />
 
-      {tab === "yonetici" ? (
+      {tab === "admin" ? (
         <div className="max-w-2xl space-y-3">
           <div className="card px-4 py-3">
             <div className="font-semibold">{user?.name}</div>
@@ -76,21 +76,21 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         </div>
       ) : (
         <>
-          {tab === "mesul" && unassigned.length > 0 && classrooms.length > 0 && (
+          {tab === "mentor" && unassigned.length > 0 && classrooms.length > 0 && (
             <p className="mb-3 text-sm text-amber-700">Etüt mesulü atanmamış sınıflar: {unassigned.map((c) => c.name).join(", ")}.</p>
           )}
           <PersonnelManager
             key={tab}
-            role={tab === "mesul" ? "MENTOR" : "TEACHER"}
-            people={tab === "mesul" ? mentors : plain}
+            role={tab === "mentor" ? "MENTOR" : "TEACHER"}
+            people={tab === "mentor" ? mentors : plain}
             classes={classrooms.map((c) => ({ id: c.id, name: c.name, mentorId: c.mentorId, mentorName: c.mentor?.name ?? null }))}
-            open={yeni === "1"}
+            open={adding === "1"}
             canManageLinks={accountOwner}
           />
           <ArchiveList
-            restoreBase="/api/kurum/ogretmenler"
+            restoreBase="/api/org/teachers"
             note="Yoklama aldığı dersler olduğu için silinmeyen kişiler. Geri alınca giriş linki yeniden oluşturulmalı; program ve dersler yeniden atanır."
-            items={archived.filter((t) => (tab === "mesul") === (t.role === "MENTOR")).map((t) => ({ id: t.id, name: t.name, detail: t.branch, archivedAt: (t.archivedAt ?? new Date()).toISOString() }))}
+            items={archived.filter((t) => (tab === "mentor") === (t.role === "MENTOR")).map((t) => ({ id: t.id, name: t.name, detail: t.branch, archivedAt: (t.archivedAt ?? new Date()).toISOString() }))}
           />
         </>
       )}

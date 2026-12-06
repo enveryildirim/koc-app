@@ -33,7 +33,7 @@ export default async function Page() {
           <div className="min-w-0 space-y-2">
           {combinedType && (
             <p className="text-right text-sm">
-              <Link href={`/kurum/analiz?tab=birlesik&tur=${combinedType}`} className="text-lead hover:text-graphite">Denemeleri birlikte değerlendir →</Link>
+              <Link href={`/kurum/analiz?tab=combined&type=${combinedType}`} className="text-lead hover:text-graphite">Denemeleri birlikte değerlendir →</Link>
             </p>
           )}
           {/* Telefonda kart: sınav adı ve ortalama net önde; tür, tarih, katılım ve anahtar durumu altında. */}

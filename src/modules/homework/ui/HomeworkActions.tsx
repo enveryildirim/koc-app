@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import HomeworkForm from "./HomeworkForm";
 
 /** Ödev detay sayfasında düzenle / sil. */
@@ -18,13 +19,13 @@ export default function HomeworkActions({
   async function remove() {
     if (!confirm("Bu ödev ve tüm öğrenci durumları silinsin mi?")) return;
     setBusy(true);
-    const res = await fetch(`/api/kurum/odevler/${homework.id}`, { method: "DELETE" });
-    if (res.ok) {
+    const r = await send(`/api/org/homework/${homework.id}`, "DELETE");
+    if (r.ok) {
       router.push("/kurum/odevler");
       router.refresh();
     } else {
       setBusy(false);
-      alert("Silinemedi.");
+      alert(r.error);
     }
   }
 

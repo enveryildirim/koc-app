@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send } from "@/shared/ui/request";
 
 type Choice = { id: string; name: string; role: "OWNER" | "MEMBER" };
 
@@ -17,19 +18,13 @@ export default function InstitutionSwitcher({ institutions, activeId, fromPanel 
       e.preventDefault();
       setBusy(true);
       setError("");
-      try {
-        const res = await fetch("/api/auth/institution", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ institutionId: selected }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Kurum değiştirilemedi.");
-        window.location.assign(fromPanel && data.role === "OWNER" ? "/kurum" : "/sorular?gorunum=kurum");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Kurum değiştirilemedi.");
+      const r = await send<{ role?: string }>("/api/auth/institution", "POST", { institutionId: selected });
+      if (!r.ok) {
+        setError(r.error);
         setBusy(false);
+        return;
       }
+      window.location.assign(fromPanel && r.data.role === "OWNER" ? "/kurum" : "/sorular?view=org");
     }}>
       <label className="block text-xs font-semibold text-lead">
         Aktif kurum

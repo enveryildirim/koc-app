@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /** Denemenin bağlı olduğu ders (hocanın sınavı) ya da kurum denemesi. */
 export default function ExamCourse({ examId, courseId, courses }: { examId: string; courseId: string | null; courses: { id: string; label: string }[] }) {
@@ -17,15 +18,11 @@ export default function ExamCourse({ examId, courseId, courses }: { examId: stri
         const next = e.target.value;
         setV(next);
         setBusy(true);
-        const res = await fetch(`/api/kurum/denemeler/${examId}/ders`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ courseId: next || null }),
-        });
+        const r = await send(`/api/org/exams/${examId}/course`, "PUT", { courseId: next || null });
         setBusy(false);
-        if (!res.ok) {
+        if (!r.ok) {
           setV(courseId ?? "");
-          return alert((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+          return alert(r.error);
         }
         router.refresh();
       }}

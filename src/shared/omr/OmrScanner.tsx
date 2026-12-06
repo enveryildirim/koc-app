@@ -5,6 +5,7 @@ import { CHOICES, computeLayout, FormSpec, type FormVersion } from "./layout";
 import { scanForm, ScanResult } from "./scan";
 import { renderSampleScan } from "./draw";
 import { qrMatrix } from "./qr";
+import { send } from "@/shared/ui/request";
 
 export type KeyItem = { points: number; correct: number[]; number: number; section?: string };
 
@@ -142,16 +143,12 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "t
 
   async function saveAll() {
     setSaving(true);
-    const res = await fetch(saveUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sheets: ready.map((s) => ({ name: s.name, studentNo: s.studentNo, booklet: s.booklet, answers: s.answers })),
-      }),
+    const r = await send<{ saved?: number; ids?: string[]; skipped?: string[]; badBooklet?: string[] }>(saveUrl, "POST", {
+      sheets: ready.map((s) => ({ name: s.name, studentNo: s.studentNo, booklet: s.booklet, answers: s.answers })),
     });
     setSaving(false);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) return alert(json.error ?? "Kaydedilemedi.");
+    if (!r.ok) return alert(r.error);
+    const json = r.data;
     setSaved({ n: json.saved ?? json.ids?.length ?? ready.length, skipped: json.skipped ?? [], badBooklet: json.badBooklet ?? [] });
     setSheets((s) => s.filter((x) => x.status !== "done"));
   }

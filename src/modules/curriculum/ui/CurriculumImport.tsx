@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { CURRICULUM_COLUMNS, gradeLabel, normGrade, parseCurriculumTable, subjectKey, type CurriculumRow } from "../index";
 
 function parseDelimited(text: string): string[][] {
@@ -57,20 +58,19 @@ export default function CurriculumImport({
   async function post(url: string, body?: unknown) {
     setBusy(true);
     setMsg(null);
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ rows: number; sets: number }>(url, "POST", body);
     setBusy(false);
-    if (!res.ok) {
-      setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) {
+      setMsg({ ok: false, text: r.error });
       return null;
     }
     router.refresh();
-    return json;
+    return r.data;
   }
 
   async function importRows() {
     if (!parsed?.rows.length) return;
-    const r = await post("/api/kurum/mufredat/ice-aktar", { rows: parsed.rows, mode });
+    const r = await post("/api/org/curriculum/import", { rows: parsed.rows, mode });
     if (r) {
       setMsg({ ok: true, text: `${r.rows} konu, ${r.sets} sete aktarıldı.` });
       setParsed(null);
@@ -79,7 +79,7 @@ export default function CurriculumImport({
   }
 
   async function loadSample() {
-    const r = await post("/api/kurum/mufredat/ornek");
+    const r = await post("/api/org/curriculum/sample");
     if (r) setMsg({ ok: true, text: r.rows ? `Örnek müfredat yüklendi: ${r.sets} set, ${r.rows} konu.` : "Örnek setlerin hepsi zaten var." });
   }
 

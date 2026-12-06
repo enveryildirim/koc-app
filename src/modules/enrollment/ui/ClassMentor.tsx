@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /** Sınıfın etüt mesulünü seçme. Yalnızca etüt mesulü rolündeki öğretmenler listelenir. */
 export default function ClassMentor({ classroomId, mentorId, mentors }: { classroomId: string; mentorId: string | null; mentors: { id: string; name: string }[] }) {
@@ -14,14 +15,10 @@ export default function ClassMentor({ classroomId, mentorId, mentors }: { classr
     setValue(next);
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/kurum/siniflar/${classroomId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mentorId: next || null }),
-    });
+    const r = await send(`/api/org/classes/${classroomId}`, "PATCH", { mentorId: next || null });
     setBusy(false);
-    if (!res.ok) {
-      setError((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+    if (!r.ok) {
+      setError(r.error);
       setValue(mentorId ?? "");
       return;
     }
@@ -39,7 +36,7 @@ export default function ClassMentor({ classroomId, mentorId, mentors }: { classr
       </select>
       {!mentors.length && (
         <p className="mt-1 text-[13px] text-lead">
-          Listede kimse yok. <Link href="/kurum/personel?rol=mesul&yeni=1" className="font-medium text-brand-600 hover:underline">Etüt mesulü ekleyin</Link> ya da Personel&apos;de bir öğretmenin rolünü değiştirin.
+          Listede kimse yok. <Link href="/kurum/personel?role=mentor&new=1" className="font-medium text-brand-600 hover:underline">Etüt mesulü ekleyin</Link> ya da Personel&apos;de bir öğretmenin rolünü değiştirin.
         </p>
       )}
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { send as request } from "@/shared/ui/request";
 import { QUESTION_TYPES, TYPE_ORDER, type QuestionContent } from "../written";
 
 type Command = Record<string, unknown>;
@@ -14,21 +15,15 @@ function useQuestionRequest() {
   async function send(id: string | null, body: Command) {
     setBusy(true);
     setFeedback(undefined);
-    try {
-      const res = await fetch(id ? `/api/sorular/${encodeURIComponent(id)}` : "/api/sorular", {
-        method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "İşlem tamamlanamadı.");
-      setFeedback({ text: "Kaydedildi." });
-      router.refresh();
-      return true;
-    } catch (e) {
-      setFeedback({ error: true, text: e instanceof Error ? e.message : "İşlem tamamlanamadı." });
+    const r = await request(id ? `/api/questions/${encodeURIComponent(id)}` : "/api/questions", id ? "PATCH" : "POST", body);
+    setBusy(false);
+    if (!r.ok) {
+      setFeedback({ error: true, text: r.error });
       return false;
-    } finally {
-      setBusy(false);
     }
+    setFeedback({ text: "Kaydedildi." });
+    router.refresh();
+    return true;
   }
   return { busy, feedback, send };
 }

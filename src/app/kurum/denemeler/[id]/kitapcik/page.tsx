@@ -140,7 +140,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Link>
         )}
         <span className="ml-auto flex items-center gap-2">
-          <Link href={`/kurum/denemeler/${id}?tab=anahtar`} className="text-[13px] text-lead hover:text-graphite">Cevap anahtarı</Link>
+          <Link href={`/kurum/denemeler/${id}?tab=key`} className="text-[13px] text-lead hover:text-graphite">Cevap anahtarı</Link>
           {!worksheet && !withForm && <Link href={`/kurum/denemeler/${id}/form`} target="_blank" className="btn-secondary">Optik formu yazdır</Link>}
           <PrintButton label={worksheet ? "Çalışma kağıdını yazdır" : withForm ? "Kitapçık + optik formu yazdır" : "Kitapçığı yazdır"} />
         </span>
@@ -190,12 +190,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       <b className="w-6 shrink-0 pt-0.5 text-right text-[13px]">{n}.</b>
                       {q?.content ? (
                         <div className="min-w-0 flex-1 text-[13px]">
-                          <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? `/api/kurum/soru-havuzu/sorular/${q.id}/gorsel` : null} print optical={!worksheet} narrow={cols === 2} />
+                          <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? `/api/org/question-bank/questions/${q.id}/image` : null} print optical={!worksheet} narrow={cols === 2} />
                         </div>
                       ) : q ? (
                         <div className="relative min-w-0 flex-1">
                           {/* eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel */}
-                          <img src={`/api/kurum/soru-havuzu/sorular/${q.id}/gorsel`} alt={`${n}. soru`} className="block h-auto" style={{ width: q.widthMm ? `min(100%, ${q.widthMm}mm)` : "100%" }} />
+                          <img src={`/api/org/question-bank/questions/${q.id}/image`} alt={`${n}. soru`} className="block h-auto" style={{ width: q.widthMm ? `min(100%, ${q.widthMm}mm)` : "100%" }} />
                         </div>
                       ) : (
                         <div className="h-16 flex-1 border border-dashed border-black/40" />

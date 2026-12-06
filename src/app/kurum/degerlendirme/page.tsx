@@ -12,24 +12,24 @@ import NewAssessmentForm from "@/modules/assessment/ui/NewAssessmentForm";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; sinif?: string; uc?: string }>;
+type SP = Promise<{ tab?: string; class?: string; outliers?: string }>;
 
 /** Sözlü, yazılı ve uygulama değerlendirmeleri; puan cetvelleri (yönetici). */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
-  const { tab = "liste", sinif = "", uc: ucParam } = await searchParams;
-  const uc = outliersOn(ucParam);
+  const { tab = "list", class: classId = "", outliers } = await searchParams;
+  const uc = outliersOn(outliers);
   const rubrics = await listRubrics(ownerId);
   const tabs = [
-    { key: "liste", label: "Değerlendirmeler", href: "/kurum/degerlendirme" },
-    { key: "yeni", label: "Yeni", href: "/kurum/degerlendirme?tab=yeni" },
-    { key: "cetveller", label: `Puan cetvelleri (${rubrics.length})`, href: "/kurum/puan-cetvelleri" },
+    { key: "list", label: "Değerlendirmeler", href: "/kurum/degerlendirme" },
+    { key: "new", label: "Yeni", href: "/kurum/degerlendirme?tab=new" },
+    { key: "rubrics", label: `Puan cetvelleri (${rubrics.length})`, href: "/kurum/puan-cetvelleri" },
   ];
   const header = <PageHeader title="Sözlü ve yazılı" sub="Puan cetveliyle yapılan sözlü, yazılı ve uygulama değerlendirmeleri. Öğretmenler telefondan girer." />;
 
   // Eski adres: puan cetvelleri artık kendi menü maddesinde (sekme oraya götürür)
-  if (tab === "cetveller") redirect("/kurum/puan-cetvelleri");
-  if (tab === "yeni") {
+  if (tab === "rubrics") redirect("/kurum/puan-cetvelleri");
+  if (tab === "new") {
     const courses = await listCourses(ownerId);
     return (
       <>
@@ -48,21 +48,21 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
 
-  const [classes, items] = await Promise.all([classroomsOf(ownerId), listAssessments(ownerId, sinif ? { classroomId: sinif } : {})]);
+  const [classes, items] = await Promise.all([classroomsOf(ownerId), listAssessments(ownerId, classId ? { classroomId: classId } : {})]);
   return (
     <>
       {header}
       <Tabs tabs={tabs} active={tab} />
       <form className="mb-3 flex flex-wrap gap-2">
-        <select name="sinif" defaultValue={sinif} className="input w-auto">
+        <select name="class" defaultValue={classId} className="input w-auto">
           <option value="">Tüm sınıflar</option>
           {classes.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
-        {uc && <input type="hidden" name="uc" value="1" />}
+        {uc && <input type="hidden" name="outliers" value="1" />}
         <button className="btn-secondary">Filtrele</button>
-        <OutlierToggle on={uc} href={withOutliers(`/kurum/degerlendirme${sinif ? `?sinif=${sinif}` : ""}`, !uc)} />
+        <OutlierToggle on={uc} href={withOutliers(`/kurum/degerlendirme${classId ? `?class=${classId}` : ""}`, !uc)} />
         <span className="ml-auto self-center text-sm text-lead">{items.length} değerlendirme</span>
       </form>
       <AssessmentList items={items} trim={uc} hrefBase="/kurum/degerlendirme" empty="Henüz değerlendirme yok. Öğretmenler telefondan başlatabilir ya da “Yeni” sekmesinden açabilirsiniz." />

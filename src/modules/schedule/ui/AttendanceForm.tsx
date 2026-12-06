@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { ATTENDANCE } from "@/modules/schedule";
 
 type Stu = { id: string; no: string; name: string };
@@ -33,16 +34,9 @@ export default function AttendanceForm({
   async function save() {
     setBusy(true);
     setMsg("");
-    const res = await fetch("/api/kurum/yoklama", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...target, date, statuses: st }),
-    });
+    const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st });
     setBusy(false);
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      return setMsg(j.error ?? "Kaydedilemedi.");
-    }
+    if (!r.ok) return setMsg(r.error);
     router.push(backHref);
     router.refresh();
   }
@@ -85,7 +79,7 @@ export default function AttendanceForm({
             disabled={busy}
             onClick={async () => {
               if (!confirm("Bu ders ve yoklaması silinsin mi?")) return;
-              await fetch(`/api/kurum/yoklama/${deletable}`, { method: "DELETE" });
+              await send(`/api/org/attendance/${deletable}`, "DELETE");
               router.push(backHref);
               router.refresh();
             }}

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /** Kaynağı (yüklenen dosyayı) siler; kesilmiş sorular havuzda kalır. Silme ve liste yenilenirken düğme kilitlidir. */
 export default function DeleteSource({ id, name }: { id: string; name: string }) {
@@ -15,9 +16,9 @@ export default function DeleteSource({ id, name }: { id: string; name: string })
       onClick={async () => {
         if (!confirm(`"${name}" kaynağı silinsin mi? Kesilmiş sorular havuzda kalır.`)) return;
         setBusy(true);
-        const res = await fetch(`/api/kurum/soru-havuzu/kaynaklar/${id}`, { method: "DELETE" }).catch(() => null);
+        const r = await send(`/api/org/question-bank/sources/${id}`, "DELETE");
         setBusy(false);
-        if (!res?.ok) alert((await res?.json().catch(() => ({})))?.error ?? "Silinemedi.");
+        if (!r.ok) alert(r.error);
         startTransition(() => router.refresh());
       }}
     >

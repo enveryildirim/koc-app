@@ -10,7 +10,7 @@ const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions = { weekday: "long
   new Date(d + "T12:00:00").toLocaleDateString("tr-TR", opts);
 
 function href(l: AgendaLesson) {
-  return l.sessionId ? `/ogretmen/ders?ders=${l.sessionId}` : `/ogretmen/ders?program=${l.slotId}&tarih=${l.date}`;
+  return l.sessionId ? `/ogretmen/ders?session=${l.sessionId}` : `/ogretmen/ders?slot=${l.slotId}&date=${l.date}`;
 }
 
 function Chip({ ok, label, muted }: { ok: boolean; label: string; muted?: boolean }) {
@@ -19,11 +19,11 @@ function Chip({ ok, label, muted }: { ok: boolean; label: string; muted?: boolea
 }
 
 /** Öğretmen ana ekranı: eksik girişler tek satırlık açılır uyarı (günün derslerini aşağı itmez), altında günün dersleri. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ tarih?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const me = await requireStaff();
   const today = ymd();
   const sp = await searchParams;
-  const date = sp.tarih && YMD.test(sp.tarih) ? sp.tarih : today;
+  const date = sp.date && YMD.test(sp.date) ? sp.date : today;
   const { lessons, missing } = await teacherAgenda(me.ownerId, me.teacherId, date, today);
   const pending = lessons.filter((l) => !l.taken && !l.holiday).length;
 
@@ -57,12 +57,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       )}
       <section>
         <div className="mb-2 flex items-center gap-2">
-          <Link href={`/ogretmen?tarih=${addDays(date, -1)}`} className="btn-secondary size-11 text-lg" aria-label="Önceki gün">‹</Link>
+          <Link href={`/ogretmen?date=${addDays(date, -1)}`} className="btn-secondary size-11 text-lg" aria-label="Önceki gün">‹</Link>
           <div className="min-w-0 flex-1 text-center leading-tight">
             <div className="font-semibold">{date === today ? "Bugün" : dayLabel(date, { weekday: "long" })}</div>
             <div className="text-[13px] text-lead">{dayLabel(date, { day: "numeric", month: "long", year: "numeric" })}</div>
           </div>
-          <Link href={`/ogretmen?tarih=${addDays(date, 1)}`} className="btn-secondary size-11 text-lg" aria-label="Sonraki gün">›</Link>
+          <Link href={`/ogretmen?date=${addDays(date, 1)}`} className="btn-secondary size-11 text-lg" aria-label="Sonraki gün">›</Link>
         </div>
         {date !== today && (
           <p className="mb-2 text-center text-[13px]"><Link href="/ogretmen" className="text-brand-700">Bugüne dön</Link></p>

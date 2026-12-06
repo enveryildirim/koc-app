@@ -11,15 +11,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Ban
   if (!session) redirect("/giris");
   const search = await searchParams;
   const managed = mayReviewShares(session);
-  const requested = BANK_TABS.find(({ key }) => key === search.gorunum)?.key;
-  const preferred = requested ?? (managed || !session.account ? "kurum" : "kisisel");
-  const view: BankView = search.gorunum === "inceleme" && managed ? "inceleme" : preferred;
-  const visibleView = view === "kisisel" && !session.account ? "kurum" : view;
+  const requested = BANK_TABS.find(({ key }) => key === search.view)?.key;
+  const preferred = requested ?? (managed || !session.account ? "org" : "personal");
+  const view: BankView = search.view === "review" && managed ? "review" : preferred;
+  const visibleView = view === "personal" && !session.account ? "org" : view;
   if (managed) {
     const filters: Record<string, string> = {};
-    if (typeof search.ders === "string" && search.ders) filters.ders = search.ders;
-    if (typeof search.seviye === "string" && search.seviye) filters.seviye = search.seviye;
-    if (visibleView !== "kurum" && typeof search.sayfa === "string" && search.sayfa) filters.sayfa = search.sayfa;
+    if (typeof search.subject === "string" && search.subject) filters.subject = search.subject;
+    if (typeof search.grade === "string" && search.grade) filters.grade = search.grade;
+    if (visibleView !== "org" && typeof search.page === "string" && search.page) filters.page = search.page;
     redirect(bankHref(visibleView, true, filters));
   }
   return <SharedQuestionViews session={session} search={search} view={visibleView} />;

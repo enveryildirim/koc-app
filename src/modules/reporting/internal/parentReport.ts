@@ -213,7 +213,7 @@ export async function parentReportByToken(token: string, from: string, to: strin
   return report;
 }
 
-/** Veli paylaşım panelinin öğrenci satırı (ui/veli/share.ts > ShareStudent ile aynı şekil). */
+/** Veli paylaşım panelinin öğrenci satırı (ui/parent/share.ts > ShareStudent ile aynı şekil). */
 function shareRow(s: StudentWithClass) {
   return {
     id: s.id,

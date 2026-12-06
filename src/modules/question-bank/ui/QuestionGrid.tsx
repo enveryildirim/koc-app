@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { send as request } from "@/shared/ui/request";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { stripEmphasis, ANSWERS, answerLabel, BASIS, DIFFICULTY, isBasis, OPTION_LETTERS, QUESTION_TYPES, SIMILAR_KINDS, type BankUsage, type QuestionContent, type QuestionPatch, type QuestionType, type SimilarKind } from "../index";
@@ -46,7 +47,8 @@ export type GridItem = {
   sourceNote: string;
 };
 
-const API = "/api/kurum/soru-havuzu/sorular";
+const API = "/api/org/question-bank/questions";
+type BulkResult = { updated?: number; skipped?: number };
 
 /** "9" → "9. sınıf"; "Seviye-2", "LGS" olduğu gibi */
 const gradeLabel = (g: string) => (/^\d+$/.test(g) ? `${g}. sınıf` : g);
@@ -96,18 +98,18 @@ export default function QuestionGrid({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  /** Toplu düzenleme (PATCH) ya da toplu silme (bulk-delete; DELETE gövde taşımaz). */
   async function send(method: "PATCH" | "DELETE", ids: string[], set?: QuestionPatch) {
     setBusy(true);
     setMsg(null);
-    const res = await fetch(API, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, set }) });
-    const json = await res.json().catch(() => ({}));
+    const r = method === "PATCH" ? await request<BulkResult>(API, "PATCH", { ids, set }) : await request<BulkResult>(`${API}/bulk-delete`, "POST", { ids });
     setBusy(false);
-    if (!res.ok) {
-      setMsg({ ok: false, text: json.error ?? "İşlem yapılamadı." });
+    if (!r.ok) {
+      setMsg({ ok: false, text: r.error });
       return false;
     }
     router.refresh();
-    return json as { updated?: number; skipped?: number };
+    return r.data;
   }
 
   async function applyBulk() {
@@ -369,10 +371,10 @@ export default function QuestionGrid({
               {q.needsReview && q.agentNote && <AgentNote note={q.agentNote} className="border-b border-rule/60 px-2.5 py-1.5" />}
               {q.content ? (
                 <div className="relative max-h-80 flex-1 overflow-hidden bg-surface p-3 text-graphite">
-                  <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? `${API}/${q.id}/gorsel` : null} answer={q.answer} card />
+                  <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? `${API}/${q.id}/image` : null} answer={q.answer} card />
                 </div>
               ) : (
-                <CutImage src={`${API}/${q.id}/gorsel`} alt={`${q.subject} sorusu`} />
+                <CutImage src={`${API}/${q.id}/image`} alt={`${q.subject} sorusu`} />
               )}
               <UsageLine q={q} u={usage[q.id]} onOpen={() => setDetail(q.id)} />
               <div className="flex items-center gap-2 border-t border-rule px-2.5 py-1.5">
@@ -675,10 +677,11 @@ function SimilarList({ id }: { id: string }) {
   const [err, setErr] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch(`${API}/${id}/benzer`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => live && setRows(j.similar ?? []))
-      .catch(() => live && setErr(true));
+    request<{ similar?: SimilarRow[] }>(`${API}/${id}/similar`, "GET").then((r) => {
+      if (!live) return;
+      if (r.ok) setRows(r.data.similar ?? []);
+      else setErr(true);
+    });
     return () => {
       live = false;
     };
@@ -702,9 +705,9 @@ function SimilarList({ id }: { id: string }) {
             <div className="max-h-48 overflow-hidden bg-surface p-2.5 text-graphite">
               {r.cut ? (
                 // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
-                <img src={`${API}/${r.id}/gorsel`} alt="" loading="lazy" className="max-h-44 w-auto bg-white object-contain" />
+                <img src={`${API}/${r.id}/image`} alt="" loading="lazy" className="max-h-44 w-auto bg-white object-contain" />
               ) : (
-                <QuestionView type={r.type} content={{ stem: r.stem, options: r.options }} imageSrc={r.hasImage ? `${API}/${r.id}/gorsel` : null} answer={r.answer} compact />
+                <QuestionView type={r.type} content={{ stem: r.stem, options: r.options }} imageSrc={r.hasImage ? `${API}/${r.id}/image` : null} answer={r.answer} compact />
               )}
             </div>
           </li>
@@ -731,14 +734,9 @@ function TranscriptEditor({ q }: { q: GridItem }) {
   async function save() {
     setBusy(true);
     setMsg(null);
-    const res = await fetch(`${API}/${q.id}/metin`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stem, options: mc ? options.split("\n").map((o) => o.trim()).filter(Boolean) : undefined }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await request(`${API}/${q.id}/transcript`, "PUT", { stem, options: mc ? options.split("\n").map((o) => o.trim()).filter(Boolean) : undefined });
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     setMsg({ ok: true, text: stem.trim() ? "Metin kaydedildi." : "Metin silindi." });
     router.refresh();
   }

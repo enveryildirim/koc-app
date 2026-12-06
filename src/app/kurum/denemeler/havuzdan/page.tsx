@@ -14,15 +14,15 @@ import { Empty, PageHeader } from "@/shared/ui/kurum";
 export const dynamic = "force-dynamic";
 
 /**
- * `?ders=` ile ders seçili açılır (sınıf sayfasından "çalışma kağıdı / sınav hazırla").
- * `?sec=id1,id2&amac=calisma&ad=…`: sorular seçili açılır (yanlışlara benzer sorular sayfasından).
- * `?duzenle=<deneme>`: havuzdan kurulmuş, sonucu girilmemiş denemenin soruları düzenlenir.
+ * `?course=` ile ders seçili açılır (sınıf sayfasından "çalışma kağıdı / sınav hazırla").
+ * `?select=id1,id2&purpose=worksheet&name=…`: sorular seçili açılır (yanlışlara benzer sorular sayfasından).
+ * `?edit=<deneme>`: havuzdan kurulmuş, sonucu girilmemiş denemenin soruları düzenlenir.
  */
-export default async function Page({ searchParams }: { searchParams: Promise<{ ders?: string; sec?: string; amac?: string; ad?: string; duzenle?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ course?: string; select?: string; purpose?: string; name?: string; edit?: string }> }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
-  const exam = sp.duzenle ? await findExam(ownerId, sp.duzenle) : null;
-  if (sp.duzenle && !exam) notFound();
+  const exam = sp.edit ? await findExam(ownerId, sp.edit) : null;
+  if (sp.edit && !exam) notFound();
   const inExam = exam ? exam.secs.flatMap((s) => s.items ?? []) : [];
   if (exam && (!inExam.length || exam.resultCount)) redirect(`/kurum/denemeler/${exam.id}`);
   const [bank, usage, courses, similar, curTopics, rooms] = await Promise.all([
@@ -56,8 +56,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       }
     : undefined;
   const known = new Set(bank.map((q) => q.id));
-  const picked = [...new Set((sp.sec ?? "").split(",").filter((x) => known.has(x)))];
-  const preset = picked.length ? { items: picked, name: (sp.ad ?? "").slice(0, 120), worksheet: sp.amac === "calisma" } : undefined;
+  const picked = [...new Set((sp.select ?? "").split(",").filter((x) => known.has(x)))];
+  const preset = picked.length ? { items: picked, name: (sp.name ?? "").slice(0, 120), worksheet: sp.purpose === "worksheet" } : undefined;
   const items = bank.map((q) => ({ ...q, uses: usage.usage[q.id]?.uses.length ?? 0, classIds: usage.usage[q.id]?.classIds ?? [] }));
   return (
     <div>
@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           courses={courses
             .filter((c) => c.kind !== "STUDY")
             .map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}`, classroomId: c.classroomId, classroomName: c.classroomName, subject: c.name, level: levelOf.get(c.classroomId) ?? "" }))}
-          initialCourse={courses.some((c) => c.id === sp.ders) ? sp.ders : ""}
+          initialCourse={courses.some((c) => c.id === sp.course) ? sp.course : ""}
         />
       )}
     </div>

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STATUS, STATUS_ORDER } from "@/modules/homework";
+import { send as request } from "@/shared/ui/request";
 
 type Row = { studentId: string; studentNo: string; name: string; status: string; note: string };
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -20,12 +21,8 @@ export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId
   }, [rows]);
 
   async function send(updates: { studentId: string; status?: string; note?: string }[]) {
-    const res = await fetch(`/api/kurum/odevler/${homeworkId}/durum`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ updates }),
-    });
-    return res.ok;
+    const r = await request(`/api/org/homework/${homeworkId}/statuses`, "PATCH", { updates });
+    return r.ok;
   }
 
   async function update(studentId: string, patch: { status?: string; note?: string }) {

@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { getUser } from "@/modules/identity/server";
 import { normalizePeriod, parentReportByToken } from "@/modules/reporting/server";
-import VeliKarne from "@/modules/reporting/ui/veli/VeliKarne";
+import ParentReport from "@/modules/reporting/ui/parent/ParentReport";
 import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Veli Karnesi", robots: { index: false, follow: false } };
 
-type SP = Promise<{ bas?: string; bit?: string }>;
+/** `bas` / `bit`: eski paylaşım bağlantıları (velilere gönderilmiş linkler çalışmaya devam eder). */
+type SP = Promise<{ from?: string; to?: string; bas?: string; bit?: string }>;
 
 /** Giriş gerektirmeyen veli karnesi. Erişim yalnızca tahmin edilemez paylaşım anahtarıyla. */
 export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: SP }) {
   const { token } = await params;
   const sp = await searchParams;
-  const { from, to } = normalizePeriod(sp.bas, sp.bit);
+  const { from, to } = normalizePeriod(sp.from ?? sp.bas, sp.to ?? sp.bit);
   const viewer = await getUser();
   const report = await parentReportByToken(token, from, to, viewer?.id ?? null);
   if (!report) {
@@ -31,7 +32,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="no-print mx-auto mb-3 flex max-w-[210mm] justify-end">
         <PrintButton label="Yazdır / PDF olarak kaydet" />
       </div>
-      <VeliKarne r={report} />
+      <ParentReport r={report} />
     </div>
   );
 }

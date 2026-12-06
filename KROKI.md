@@ -42,7 +42,7 @@ Düzey serbest metindir (9, 10, Seviye-2…). Müfredat düzeyleri bu değerlerd
 ### Öğrenci (`Student`, `ClassMember`)
 | | |
 |---|---|
-| Oluşur | Yönetim → **Öğrenciler** → "+ Öğrenci ekle" (yan panel, `?yeni=1`; "Kaydet ve yenisini ekle", Enter) ya da "Excel'den yükle" (listenin üstünde, `?yukle=1`). Eklenenler listede yeşil (`?eklendi=`) |
+| Oluşur | Yönetim → **Öğrenciler** → "+ Öğrenci ekle" (yan panel, `?new=1`; "Kaydet ve yenisini ekle", Enter) ya da "Excel'den yükle" (listenin üstünde, `?upload=1`). Eklenenler listede yeşil (`?added=`) |
 | Düzenlenir | Öğrenci profili `/kurum/ogrenciler/[id]` |
 | Ek sınıf üyeliği | Sınıf sayfası → "+ Başka sınıftan ekle" (ör. SEVİYE-2) |
 | Kullanılır | Yoklama, Sözlü/yazılı, Ödev, Deneme sonuçları (öğrenci no ile eşleşir), Veli karnesi, Takip |
@@ -54,13 +54,13 @@ Düzey serbest metindir (9, 10, Seviye-2…). Müfredat düzeyleri bu değerlerd
 ### Öğretmen / etüt mesulü (`Teacher`) ve kişisel link (`AccessLink`)
 | | |
 |---|---|
-| Oluşur | Yönetim → **Personel** → Öğretmenler sekmesi "+ Öğretmen ekle" (ad, branş) · Etüt mesulleri sekmesi "+ Etüt mesulü ekle" (ad, sorumlu olduğu sınıflar). Yan panel, `?yeni=1` |
+| Oluşur | Yönetim → **Personel** → Öğretmenler sekmesi "+ Öğretmen ekle" (ad, branş) · Etüt mesulleri sekmesi "+ Etüt mesulü ekle" (ad, sorumlu olduğu sınıflar). Yan panel, `?new=1` |
 | Düzenlenir | Aynı sayfa → Düzenle (yan panel): ad, rol, branş / sınıflar; silme. Rol değişince kişi öbür sekmeye geçer, link korunur; öğretmene dönen mesulün sınıfları boşa çıkar |
 | Link | Aynı sayfa → "Giriş linki": oluştur, kopyala, WhatsApp, yenile, kaldır |
 | Sınıfın etüt mesulü | Personel → etüt mesulünün sınıfları **ya da** sınıf sayfasındaki "Etüt mesulü" seçimi (ikisi aynı alanı yazar: `Classroom.mentorId`) |
 | Kullanılır | Ders sorumlusu, Ders programı, Sınıfın etüt mesulü, Takip → Öğretmenler |
 | Kim | Yönetici, etüt mesulü |
-| Kod | `modules/schedule/internal/teachers.ts` · `ui/PersonnelManager.tsx` · `app/kurum/personel` · `enrollment > setMentorClasses` · `PUT /api/kurum/ogretmenler/[id]/siniflar` · `modules/identity/internal/access.ts` |
+| Kod | `modules/schedule/internal/teachers.ts` · `ui/PersonnelManager.tsx` · `app/kurum/personel` · `enrollment > setMentorClasses` · `PUT /api/org/teachers/[id]/classes` · `modules/identity/internal/access.ts` |
 
 Etüt mesulünün branşı yoktur (boş kaydedilir; listelerde "Etüt mesulü" yazar). Telefonda iki satırlık liste; giriş linki satırın içinde.
 
@@ -73,15 +73,15 @@ Kurumun ders ve düzey listesidir, sınıftan bağımsız. Sınıf dersi, sını
 | Düzenlenir / silinir | Ders kataloğu → satıra tıkla: ad, kod, (derste) tür. **Ad değişince her yere yansır** (sınıf dersleri, program, ödev, plan, soru, müfredat; düzeyde sınıflar, soru, müfredat). Kullanılan kayıt silinmez. Yazılışı aynı sayılan ad başka kayıtta varsa reddedilir |
 | Seçilir | Sınıf dersi formu, Müfredat, Soru havuzu (yaz, kes, süzgeç, toplu değiştir), MCP, Sınıflar (düzey önerisi) |
 | Kim | Yönetici |
-| Kod | `modules/catalog/` · `ui/CatalogAdmin.tsx` · `app/api/kurum/katalog/*` (`propagate.ts`) |
+| Kod | `modules/catalog/` · `ui/CatalogAdmin.tsx` · `app/api/org/catalog/*` (`propagate.ts`) |
 
 ### Ders (`Course`)
 Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: Okul · Mesleki · Dini · Hazırlık · Etüt. "Başka kurumda alınıyor" işaretli olabilir.
 
 | | |
 |---|---|
-| Oluşur | **Yalnızca** Yönetim → **Dersler** → "+ Ders ekle" (yan panel, `?yeni=1`). Birden fazla sınıf seçilebilir |
-| Düzenlenir / silinir | Dersler → satıra tıkla (yan panel, `?ders=<id>`): ders, tür, sorumlu, dışarıda. Ders değişirse sınıfın dersi başka bir katalog dersine geçer; programdaki satırlar, sınıfın o dersteki ödevleri ve yıllık planı da geçer (yazılışı düzeltmek Ders kataloğu'ndan yapılır). Programda saati olan ders silinmez |
+| Oluşur | **Yalnızca** Yönetim → **Dersler** → "+ Ders ekle" (yan panel, `?new=1`). Birden fazla sınıf seçilebilir |
+| Düzenlenir / silinir | Dersler → satıra tıkla (yan panel, `?course=<id>`): ders, tür, sorumlu, dışarıda. Ders değişirse sınıfın dersi başka bir katalog dersine geçer; programdaki satırlar, sınıfın o dersteki ödevleri ve yıllık planı da geçer (yazılışı düzeltmek Ders kataloğu'ndan yapılır). Programda saati olan ders silinmez |
 | Görüntülenir | Sınıf sayfası (salt okunur; ders Dersler'deki paneli açar), ⌘K arama (paneli açar) |
 | Seçilir | Ders programı ve ek ders (kimlik ile; sunucu da var olan ders ister), Sözlü/yazılı (kimlik ile), Deneme → derse bağla (kimlik ile), Ödev ve Yıllık plan (sınıfın derslerinden seçilen ad ile), Takip → Dersler (ad ile birleşir) |
 | Kim | Yönetici, etüt mesulü |
@@ -203,7 +203,7 @@ Takibat
   Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderim
 Araçlar
   Soru havuzu             /kurum/soru-havuzu     Sorular (tür ve kullanım süzgeçleri, "sınıf görmedi", kartta cevap ve kullanım özeti → yan panelde geçmiş; yazılanda Düzenle) · Kaynaklar ve kesme
-    └ Soru yaz            /kurum/soru-havuzu/yaz Tek tek yaz (önizlemeli) · Yapıştır ve böl (?mod=yapistir) · düzenleme (?id=)
+    └ Soru yaz            /kurum/soru-havuzu/yaz Tek tek yaz (önizlemeli) · Yapıştır ve böl (?mode=paste) · düzenleme (?id=)
 Yönetim
   Öğrenciler              /kurum/ogrenciler      Liste; + Öğrenci ekle → yan panel; Excel'den yükle → listenin üstünde
   Personel                /kurum/personel        Sekmeler: Öğretmenler · Etüt mesulleri · Yönetici; + ekle / Düzenle → yan panel; giriş linki
@@ -218,7 +218,7 @@ Yönetim
 
 Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
-**Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?yeni=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
+**Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?new=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
 
 **Kurulum sırası** (Özet'teki rehber, `reporting > setupSteps`): Sınıflar → Personel → Öğrenciler → Dersler → Ders programı → Takvim.
 

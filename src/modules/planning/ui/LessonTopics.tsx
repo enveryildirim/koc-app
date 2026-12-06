@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 type Topic = { id: string; topic: string; unit?: string; doneDate: string | null; state: "done" | "late" | "current" | "upcoming" };
 
@@ -13,13 +14,9 @@ export default function LessonTopics({ planId, items, date, sessionId, planLink 
 
   async function toggle(t: Topic) {
     setPending(t.id);
-    const res = await fetch(`/api/kurum/plan/konu/${t.id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ done: !t.doneDate, date, sessionId }),
-    });
+    const r = await send(`/api/org/plans/items/${t.id}`, "PATCH", { done: !t.doneDate, date, sessionId });
     setPending(null);
-    if (!res.ok) return alert((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+    if (!r.ok) return alert(r.error);
     router.refresh();
   }
 

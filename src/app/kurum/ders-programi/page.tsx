@@ -9,14 +9,14 @@ import ScheduleBoard from "@/modules/schedule/ui/ScheduleBoard";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ gorunum?: string; sinif?: string; ogretmen?: string }>;
+type SP = Promise<{ view?: string; class?: string; teacher?: string }>;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   // Eski adres: öğretmenler artık kendi menü maddesinde
-  if (sp.gorunum === "ogretmenler") redirect("/kurum/personel");
-  const tab = sp.gorunum === "ogretmen" ? "ogretmen" : "sinif";
+  if (sp.view === "teachers") redirect("/kurum/personel");
+  const tab = sp.view === "teacher" ? "teacher" : "class";
 
   await syncCourses(ownerId); // derse bağlanmamış eski program satırları
   const [classrooms, teachers, clashes, courses, allSlots] = await Promise.all([
@@ -35,8 +35,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   }
 
   const tabs = [
-    { key: "sinif", label: "Sınıfa göre", href: "/kurum/ders-programi" },
-    { key: "ogretmen", label: "Öğretmene göre", href: "/kurum/ders-programi?gorunum=ogretmen" },
+    { key: "class", label: "Sınıfa göre", href: "/kurum/ders-programi" },
+    { key: "teacher", label: "Öğretmene göre", href: "/kurum/ders-programi?view=teacher" },
   ];
 
   const header = (
@@ -51,21 +51,21 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return (
       <div>
         {header}
-        <Empty>Ders programı oluşturmak için önce <Link href="/kurum/siniflar?yeni=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
+        <Empty>Ders programı oluşturmak için önce <Link href="/kurum/siniflar?new=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
       </div>
     );
   }
 
   // Seçim yoksa programında ders olan ilk sınıf / öğretmen açılır (boş bir sınıfla "program yok" izlenimi vermesin)
-  const selClass = tab === "sinif" ? classrooms.find((c) => c.id === sp.sinif) ?? classrooms.find((c) => perClass.has(c.id)) ?? classrooms[0] : null;
-  const selTeacher = tab === "ogretmen" ? teachers.find((t) => t.id === sp.ogretmen) ?? teachers.find((t) => perTeacher.has(t.id)) ?? teachers[0] : null;
+  const selClass = tab === "class" ? classrooms.find((c) => c.id === sp.class) ?? classrooms.find((c) => perClass.has(c.id)) ?? classrooms[0] : null;
+  const selTeacher = tab === "teacher" ? teachers.find((t) => t.id === sp.teacher) ?? teachers.find((t) => perTeacher.has(t.id)) ?? teachers[0] : null;
 
   const slots = allSlots.filter((s) => (selClass ? s.classroomId === selClass.id : s.teacherId === selTeacher?.id));
   const weeklyMinutes = slots.reduce((s, x) => s + minutes(x.startTime, x.endTime), 0);
 
-  const chips = tab === "sinif"
-    ? classrooms.map((c) => ({ id: c.id, label: c.name, count: perClass.get(c.id) ?? 0, href: `/kurum/ders-programi?sinif=${c.id}`, active: c.id === selClass?.id }))
-    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, count: perTeacher.get(t.id) ?? 0, href: `/kurum/ders-programi?gorunum=ogretmen&ogretmen=${t.id}`, active: t.id === selTeacher?.id }));
+  const chips = tab === "class"
+    ? classrooms.map((c) => ({ id: c.id, label: c.name, count: perClass.get(c.id) ?? 0, href: `/kurum/ders-programi?class=${c.id}`, active: c.id === selClass?.id }))
+    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, count: perTeacher.get(t.id) ?? 0, href: `/kurum/ders-programi?view=teacher&teacher=${t.id}`, active: t.id === selTeacher?.id }));
 
   return (
     <div>
@@ -87,11 +87,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           Haftalık {slots.length} ders · {(weeklyMinutes / 60).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} saat
         </span>
       </div>
-      {tab === "ogretmen" && !teachers.length ? (
-        <Empty>Henüz öğretmen yok. <Link href="/kurum/personel?yeni=1" className="font-semibold text-brand-600">Personel</Link> sayfasından ekleyin.</Empty>
+      {tab === "teacher" && !teachers.length ? (
+        <Empty>Henüz öğretmen yok. <Link href="/kurum/personel?new=1" className="font-semibold text-brand-600">Personel</Link> sayfasından ekleyin.</Empty>
       ) : (
         <ScheduleBoard
-          view={tab === "sinif" ? "sinif" : "ogretmen"}
+          view={tab}
           defaults={{ classroomId: selClass?.id, teacherId: selTeacher?.id }}
           classrooms={classrooms.map((c) => ({ id: c.id, name: c.name }))}
           courses={courses.map((c) => ({ id: c.id, classroomId: c.classroomId, name: c.name, kind: c.kind, teacherId: c.teacherId }))}
@@ -133,7 +133,7 @@ function ClashList({ clashes }: { clashes: Clash[] }) {
         {clashes.map((c) => (
           <li key={c.message} className="flex gap-2">
             <span className={`mt-0.5 shrink-0 text-xs font-semibold ${c.hard ? "text-red-700" : "text-amber-700"}`}>{c.hard ? "Çakışma" : "Uyarı"}</span>
-            <Link href={`/kurum/ders-programi?sinif=${c.classroomId}`} className="text-graphite hover:underline">{c.message}</Link>
+            <Link href={`/kurum/ders-programi?class=${c.classroomId}`} className="text-graphite hover:underline">{c.message}</Link>
           </li>
         ))}
       </ul>

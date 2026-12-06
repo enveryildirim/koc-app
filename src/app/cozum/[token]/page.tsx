@@ -29,7 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </Notice>
     );
 
-  const imgSrc = (id: string) => `/api/cozum/${encodeURIComponent(token)}/gorsel/${id}`;
+  const imgSrc = (id: string) => `/api/solutions/${encodeURIComponent(token)}/image/${id}`;
   const count = s.sections.reduce((n, x) => n + x.questions.length, 0);
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">

@@ -12,15 +12,15 @@ import { ODEV_TABS } from "@/modules/homework/ui/tabs";
 
 export const dynamic = "force-dynamic";
 
-type Sort = "oran" | "oran-desc" | "ad" | "no";
+type Sort = "rate" | "rate-desc" | "name" | "no";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ sinif?: string; sirala?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; sort?: string }> }) {
   const ownerId = await requireOwner();
-  const { sinif, sirala } = await searchParams;
-  const sort = (["oran", "oran-desc", "ad", "no"].includes(sirala ?? "") ? sirala : "oran") as Sort;
+  const { class: classId, sort: askedSort } = await searchParams;
+  const sort = (["rate", "rate-desc", "name", "no"].includes(askedSort ?? "") ? askedSort : "rate") as Sort;
   const classrooms = await classroomsOf(ownerId);
 
-  const students = await listStudents(ownerId, { external: false, ...(sinif ? { classroomId: sinif } : {}) });
+  const students = await listStudents(ownerId, { external: false, ...(classId ? { classroomId: classId } : {}) });
   const counts = await homeworkCountsByStudent(ownerId, students.map((s) => s.id));
 
   const rows = students.map((s) => {
@@ -35,13 +35,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     };
   });
   rows.sort((a, b) => {
-    if (sort === "ad") return a.name.localeCompare(b.name, "tr");
+    if (sort === "name") return a.name.localeCompare(b.name, "tr");
     if (sort === "no") return a.no.localeCompare(b.no, "tr", { numeric: true });
     const ra = a.rate ?? 101;
     const rb = b.rate ?? 101;
-    return sort === "oran" ? ra - rb : rb - ra;
+    return sort === "rate" ? ra - rb : rb - ra;
   });
-  const clsName = classrooms.find((c) => c.id === sinif)?.name;
+  const clsName = classrooms.find((c) => c.id === classId)?.name;
 
   return (
     <div>
@@ -56,14 +56,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         />
         <FilterBar
           filters={[
-            { name: "sinif", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },
+            { name: "class", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },
             {
-              name: "sirala",
+              name: "sort",
               label: "Sıralama",
               options: [
                 { value: "", label: "Yapma oranı (düşükten)" },
-                { value: "oran-desc", label: "Yapma oranı (yüksekten)" },
-                { value: "ad", label: "Ada göre" },
+                { value: "rate-desc", label: "Yapma oranı (yüksekten)" },
+                { value: "name", label: "Ada göre" },
                 { value: "no", label: "Numaraya göre" },
               ],
             },

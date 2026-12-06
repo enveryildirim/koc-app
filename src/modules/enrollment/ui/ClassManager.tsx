@@ -3,12 +3,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import { send } from "@/shared/ui/request";
 
 export type ClassRow = { id: string; name: string; level: string; students: number; members: number; courses: number; mentor: string | null };
 
 /**
  * Sınıflar listesi (masaüstünde tablo, telefonda iki satırlık liste) ve "Yeni sınıf" paneli.
- * Panel, sayfa başlığındaki "+ Yeni sınıf" bağlantısıyla (`?yeni=1`) açılır; kaydedilen sınıf listede vurgulanır.
+ * Panel, sayfa başlığındaki "+ Yeni sınıf" bağlantısıyla (`?new=1`) açılır; kaydedilen sınıf listede vurgulanır.
  */
 export default function ClassManager({ classes, open, levels = [] }: { classes: ClassRow[]; open: boolean; /** Düzey listesi (ders kataloğu) */ levels?: string[] }) {
   const router = useRouter();
@@ -27,11 +28,11 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
   async function add(again: boolean) {
     setBusy(true);
     setErr("");
-    const res = await fetch("/api/kurum/siniflar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, level }) });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ id: string }>("/api/org/classes", "POST", { name, level });
     setBusy(false);
-    if (!res.ok) return setErr(json.error ?? "Kaydedilemedi.");
-    setAdded((a) => [...a, json.id]);
+    if (!r.ok) return setErr(r.error);
+    const { id } = r.data;
+    setAdded((a) => [...a, id]);
     setName("");
     if (!again) {
       setLevel("");
@@ -42,10 +43,9 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
 
   async function del(c: ClassRow) {
     if (!confirm(`${c.name} kaldırılsın mı? Programı kaldırılır. Yoklama, ödev, plan ya da notu varsa silinmez, arşivlenir; yoksa dersleriyle birlikte silinir.`)) return;
-    const res = await fetch(`/api/kurum/siniflar/${c.id}`, { method: "DELETE" });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) return alert(json.error ?? "Kaldırılamadı.");
-    if (json.archived) alert(`${c.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
+    const r = await send<{ archived?: boolean }>(`/api/org/classes/${c.id}`, "DELETE");
+    if (!r.ok) return alert(r.error);
+    if (r.data.archived) alert(`${c.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
     router.refresh();
   }
 
@@ -58,7 +58,7 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
       {classes.length === 0 ? (
         <div className="card p-6 text-sm text-lead">
           Henüz sınıf yok. Sınıflar öğrenci, ders ve ders programının temelidir.{" "}
-          <Link href="?yeni=1" scroll={false} className="font-semibold text-brand-600">İlk sınıfı ekleyin</Link>.
+          <Link href="?new=1" scroll={false} className="font-semibold text-brand-600">İlk sınıfı ekleyin</Link>.
         </div>
       ) : (
         <>

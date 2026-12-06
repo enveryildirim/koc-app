@@ -49,7 +49,7 @@ export default async function Page() {
             <tbody className="divide-y divide-rule/70">
               {rows.map((r) => (
                 <tr key={`${r.classroomId}-${r.subject}`}>
-                  <td className={td}><Link href={`/kurum/odevler?sinif=${r.classroomId}`} className="font-medium hover:underline">{r.classroom}</Link></td>
+                  <td className={td}><Link href={`/kurum/odevler?class=${r.classroomId}`} className="font-medium hover:underline">{r.classroom}</Link></td>
                   <td className={td}>{r.subject}</td>
                   <td className={`${td} num text-right`}>{r.count}</td>
                   <td className={`${td} num text-right text-emerald-700`}>{r.counts.DONE}</td>

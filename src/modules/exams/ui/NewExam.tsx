@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { useState } from "react";
 import { EXAM_TYPES } from "../domain";
 
@@ -20,15 +21,10 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const res = await fetch("/api/kurum/denemeler", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, type, date, booklets, courseId: courseId || null, readerFrom: readerFrom || null }),
-    });
-    const json = await res.json();
+    const r = await send<{ id: string }>("/api/org/exams", "POST", { name, type, date, booklets, courseId: courseId || null, readerFrom: readerFrom || null });
     setBusy(false);
-    if (!res.ok) return setErr(json.error);
-    router.push(`/kurum/denemeler/${json.id}?tab=anahtar`);
+    if (!r.ok) return setErr(r.error);
+    router.push(`/kurum/denemeler/${r.data.id}?tab=key`);
   }
 
   const t = EXAM_TYPES[type];

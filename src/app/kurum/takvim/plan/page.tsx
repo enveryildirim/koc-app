@@ -9,19 +9,19 @@ import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ yil?: string; sinif?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ year?: string; class?: string }> }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const today = ymd();
-  const year = Number(sp.yil) >= 2000 && Number(sp.yil) <= 2100 ? Number(sp.yil) : schoolYearOf(today);
+  const year = Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(today);
   const classrooms = await classroomsOf(ownerId);
-  const classroomId = classrooms.some((c) => c.id === sp.sinif) ? sp.sinif! : "";
+  const classroomId = classrooms.some((c) => c.id === sp.class) ? sp.class! : "";
   const rows = await planOverview(ownerId, year, today, classroomId || undefined);
 
   const planned = rows.filter((r) => r.plan);
   const behind = planned.filter((r) => r.plan!.progress.behindWeeks > 0);
-  const q = (x: { yil?: number; sinif?: string }) =>
-    `/kurum/takvim/plan?yil=${x.yil ?? year}${(x.sinif ?? classroomId) ? `&sinif=${x.sinif ?? classroomId}` : ""}`;
+  const q = (x: { year?: number; classId?: string }) =>
+    `/kurum/takvim/plan?year=${x.year ?? year}${(x.classId ?? classroomId) ? `&class=${x.classId ?? classroomId}` : ""}`;
 
   return (
     <div>
@@ -31,20 +31,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
         actions={
           <>
             <Link href="/kurum/takvim/plan/haftalik" className="btn-secondary">Haftalık planı içe aktar</Link>
-            <Link href={`/kurum/takvim/plan/yeni?yil=${year}${classroomId ? `&sinif=${classroomId}` : ""}`} className="btn-primary">+ Yeni plan</Link>
+            <Link href={`/kurum/takvim/plan/yeni?year=${year}${classroomId ? `&class=${classroomId}` : ""}`} className="btn-primary">+ Yeni plan</Link>
           </>
         }
       />
       <Tabs tabs={PLANNING_TABS} active="plan" />
 
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <Link href={q({ yil: year - 1 })} className="btn-secondary px-2 py-1">‹</Link>
+        <Link href={q({ year: year - 1 })} className="btn-secondary px-2 py-1">‹</Link>
         <span className="font-semibold">{schoolYearLabel(year)}</span>
-        <Link href={q({ yil: year + 1 })} className="btn-secondary px-2 py-1">›</Link>
+        <Link href={q({ year: year + 1 })} className="btn-secondary px-2 py-1">›</Link>
         <div className="flex-1" />
-        <Link href={q({ sinif: "" })} className={`rounded-lg px-3 py-1 ${!classroomId ? "bg-graphite text-surface" : "text-lead hover:bg-surface"}`}>Tümü</Link>
+        <Link href={q({ classId: "" })} className={`rounded-lg px-3 py-1 ${!classroomId ? "bg-graphite text-surface" : "text-lead hover:bg-surface"}`}>Tümü</Link>
         {classrooms.map((c) => (
-          <Link key={c.id} href={q({ sinif: c.id })} className={`rounded-lg px-3 py-1 ${classroomId === c.id ? "bg-graphite text-surface" : "text-lead hover:bg-surface"}`}>
+          <Link key={c.id} href={q({ classId: c.id })} className={`rounded-lg px-3 py-1 ${classroomId === c.id ? "bg-graphite text-surface" : "text-lead hover:bg-surface"}`}>
             {c.name}
           </Link>
         ))}
@@ -113,7 +113,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                         <Link href={`/kurum/takvim/plan/${r.plan.id}`} className="text-brand-700 hover:underline">Aç</Link>
                       ) : (
                         <Link
-                          href={`/kurum/takvim/plan/yeni?yil=${year}&sinif=${r.classroomId}&ders=${encodeURIComponent(r.subject)}`}
+                          href={`/kurum/takvim/plan/yeni?year=${year}&class=${r.classroomId}&subject=${encodeURIComponent(r.subject)}`}
                           className="text-brand-700 hover:underline"
                         >
                           Plan oluştur

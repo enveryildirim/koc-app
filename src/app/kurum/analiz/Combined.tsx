@@ -11,31 +11,31 @@ const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a
  * Analiz → Birleştirilmiş karne: aynı türdeki birden fazla denemeyi birlikte değerlendirir. İki görünüm: seçili sınavların öğrenci
  * ortalamaları ve bir sınıfın deneme deneme karnesi. (Eskiden /kurum/denemeler/birlesik; o adres buraya yönlenir.)
  */
-export default async function Combined({ ownerId, gorunum, tur: askedType, sinav, sinif }: { ownerId: string; gorunum?: string; tur?: string; sinav?: string | string[]; sinif: string }) {
-  const tab = gorunum === "sinif" ? "sinif" : "secili";
+export default async function Combined({ ownerId, view, type: askedType, examIds, classId }: { ownerId: string; view?: string; type?: string; examIds?: string | string[]; classId: string }) {
+  const tab = view === "class" ? "class" : "selected";
   const allExams = await listExams(ownerId, "asc");
   const types = [...new Set(allExams.map((e) => e.type))];
-  const tur = askedType && types.includes(askedType) ? askedType : types[0];
-  const exams = allExams.filter((e) => e.type === tur);
-  const picked = ([] as string[]).concat(sinav ?? []).filter((id) => exams.some((e) => e.id === id));
+  const examType = askedType && types.includes(askedType) ? askedType : types[0];
+  const exams = allExams.filter((e) => e.type === examType);
+  const picked = ([] as string[]).concat(examIds ?? []).filter((id) => exams.some((e) => e.id === id));
   const selected = picked.length ? exams.filter((e) => picked.includes(e.id)) : exams;
   const classes = await classroomsOf(ownerId);
 
   const q = (p: Record<string, string | string[]>) => {
-    const u = new URLSearchParams({ tab: "birlesik" });
-    const all = { gorunum: tab, tur: tur ?? "", ...(sinif ? { sinif } : {}), sinav: picked, ...p };
+    const u = new URLSearchParams({ tab: "combined" });
+    const all = { view: tab, type: examType ?? "", ...(classId ? { class: classId } : {}), exam: picked, ...p };
     for (const [k, v] of Object.entries(all)) ([] as string[]).concat(v).forEach((x) => x && u.append(k, x));
     return `/kurum/analiz?${u}`;
   };
   const chip = (on: boolean) => (on ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs");
   const header = (
     <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-      <Link href={q({ gorunum: "secili" })} className={chip(tab === "secili")}>Seçili sınavlar ortalaması</Link>
-      <Link href={q({ gorunum: "sinif" })} className={chip(tab === "sinif")}>Sınıf birleştirilmiş karne</Link>
+      <Link href={q({ view: "selected" })} className={chip(tab === "selected")}>Seçili sınavlar ortalaması</Link>
+      <Link href={q({ view: "class" })} className={chip(tab === "class")}>Sınıf birleştirilmiş karne</Link>
       <span className="text-sm text-lead">Aynı türdeki birden fazla denemeyi birlikte değerlendirin. Puanlar tahminidir.</span>
     </div>
   );
-  if (!tur || exams.length === 0) return <>{header}<Empty>Henüz deneme yok.</Empty></>;
+  if (!examType || exams.length === 0) return <>{header}<Empty>Henüz deneme yok.</Empty></>;
 
   // Bölüm adları (sıralı birleşim)
   const sectionNames: string[] = [];
@@ -55,11 +55,11 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
   const filters = (
     <form className="no-print card mb-4 space-y-3 p-4" action="/kurum/analiz">
       <input type="hidden" name="tab" value="birlesik" />
-      <input type="hidden" name="gorunum" value={tab} />
+      <input type="hidden" name="view" value={tab} />
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label className="label">Sınav türü</label>
-          <select name="tur" defaultValue={tur} className="input w-auto">
+          <select name="type" defaultValue={examType} className="input w-auto">
             {types.map((t) => (
               <option key={t} value={t}>{EXAM_TYPES[t]?.label ?? t}</option>
             ))}
@@ -67,9 +67,9 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
         </div>
         <div>
           <label className="label">Sınıf</label>
-          <select name="sinif" defaultValue={sinif} className="input w-auto">
-            {tab === "secili" && <option value="">Tüm sınıflar</option>}
-            {tab === "sinif" && <option value="">— Sınıf seçin —</option>}
+          <select name="class" defaultValue={classId} className="input w-auto">
+            {tab === "selected" && <option value="">Tüm sınıflar</option>}
+            {tab === "class" && <option value="">— Sınıf seçin —</option>}
             {classes.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -82,7 +82,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
         <div className="flex flex-wrap gap-2">
           {exams.map((e) => (
             <label key={e.id} className="flex items-center gap-1.5 rounded-lg bg-paper px-3 py-1.5 text-sm ring-1 ring-rule">
-              <input type="checkbox" name="sinav" value={e.id} defaultChecked={picked.includes(e.id)} className="accent-brand-600" />
+              <input type="checkbox" name="exam" value={e.id} defaultChecked={picked.includes(e.id)} className="accent-brand-600" />
               {e.name} <span className="text-xs text-lead">{fmtDate(e.date)}</span>
             </label>
           ))}
@@ -92,10 +92,10 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
   );
 
   /* ------------------------- Seçili sınavlar ortalaması ------------------------- */
-  if (tab === "secili") {
+  if (tab === "selected") {
     const byStudent = new Map<string, (typeof results)[number][]>();
     for (const r of results) {
-      if (sinif && r.student.classroomId !== sinif) continue;
+      if (classId && r.student.classroomId !== classId) continue;
       byStudent.set(r.studentId, [...(byStudent.get(r.studentId) ?? []), r]);
     }
     const rows = [...byStudent.values()]
@@ -123,7 +123,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
             {selected.length} deneme · {rows.length} öğrenci. Ortalamalar öğrencinin girdiği denemeler üzerinden hesaplanır.
           </p>
           <ExportButton
-            fileName={`Seçili sınavlar ortalaması - ${tur}`}
+            fileName={`Seçili sınavlar ortalaması - ${examType}`}
             headers={["Sıra", "No", "Ad Soyad", "Sınıf", "Girdiği", ...sectionNames.map((n) => `${n} ort. net`), "Ort. net", "Ort. puan"]}
             rows={rows.map((r, i) => [i + 1, r.no, r.name, r.cls, r.count, ...r.sections, r.net, r.score])}
           />
@@ -153,7 +153,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
                     <td className={`${td} font-bold`}>{i + 1}</td>
                     <td className={`${td} num`}>{r.no}</td>
                     <td className={td}>
-                      <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${r.id}/birlesik?tur=${tur}`}>{r.name}</Link>
+                      <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${r.id}/birlesik?type=${examType}`}>{r.name}</Link>
                     </td>
                     <td className={td}>{r.cls}</td>
                     <td className={`${td} text-right ${r.count < selected.length ? "text-amber-600" : ""}`}>{r.count}/{selected.length}</td>
@@ -173,7 +173,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
   }
 
   /* ------------------------- Sınıf birleştirilmiş karne ------------------------- */
-  const cls = classes.find((c) => c.id === sinif);
+  const cls = classes.find((c) => c.id === classId);
   if (!cls) return <>{header}{filters}<Empty>Bir sınıf seçin.</Empty></>;
 
   const perExam = selected.map((e) => {
@@ -203,12 +203,12 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
       {header}
       {filters}
       <div className="hidden print:block">
-        <h1 className="text-xl font-bold">{cls.name} – {EXAM_TYPES[tur]?.label ?? tur} Birleştirilmiş Karne</h1>
+        <h1 className="text-xl font-bold">{cls.name} – {EXAM_TYPES[examType]?.label ?? examType} Birleştirilmiş Karne</h1>
       </div>
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-semibold">{cls.name} · deneme bazında sınıf ortalamaları</h2>
         <ExportButton
-          fileName={`${cls.name} birleştirilmiş karne - ${tur}`}
+          fileName={`${cls.name} birleştirilmiş karne - ${examType}`}
           headers={["Deneme", "Tarih", "Katılım", ...sectionNames, "Sınıf ort. net", "Kurum ort. net", "Ort. puan"]}
           rows={perExam.map((p) => [p.exam.name, fmtDate(p.exam.date), p.n, ...p.sections, p.net, p.kurumNet, p.score])}
         />
@@ -234,7 +234,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
               return (
                 <tr key={p.exam.id}>
                   <td className={`${td} font-medium`}>
-                    <Link href={`/kurum/denemeler/${p.exam.id}?sinif=${cls.id}`} className="hover:text-brand-600">{p.exam.name}</Link>
+                    <Link href={`/kurum/denemeler/${p.exam.id}?class=${cls.id}`} className="hover:text-brand-600">{p.exam.name}</Link>
                   </td>
                   <td className={`${td} text-lead`}>{fmtDate(p.exam.date)}</td>
                   <td className={`${td} text-right`}>{p.n}</td>
@@ -266,7 +266,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-semibold">Öğrenci bazında toplam netler</h2>
         <ExportButton
-          fileName={`${cls.name} öğrenci netleri - ${tur}`}
+          fileName={`${cls.name} öğrenci netleri - ${examType}`}
           headers={["No", "Ad Soyad", ...selected.map((e) => e.name), "Ortalama", "Değişim (ilk→son)"]}
           rows={matrix.map((m) => [m.st.studentNo, `${m.st.firstName} ${m.st.lastName}`, ...m.nets, m.avg, m.trend])}
         />
@@ -289,7 +289,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
               <tr key={m.st.id}>
                 <td className={`${td} num`}>{m.st.studentNo}</td>
                 <td className={td}>
-                  <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${m.st.id}/birlesik?tur=${tur}`}>{m.st.firstName} {m.st.lastName}</Link>
+                  <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${m.st.id}/birlesik?type=${examType}`}>{m.st.firstName} {m.st.lastName}</Link>
                 </td>
                 {m.nets.map((n, j) => (
                   <td key={j} className={`${td} text-right tabular-nums`}>{n === null ? <span className="text-amber-600">girmedi</span> : fmtNet(n)}</td>

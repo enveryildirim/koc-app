@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { ATTENDANCE } from "../labels";
 
 type Stu = { id: string; no: string; name: string; guest?: string | null };
@@ -36,13 +37,9 @@ export default function QuickAttendance({
   async function save() {
     setBusy(true);
     setMsg("");
-    const res = await fetch("/api/kurum/yoklama", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...target, date, statuses: st }),
-    });
+    const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st });
     setBusy(false);
-    if (!res.ok) return setMsg((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+    if (!r.ok) return setMsg(r.error);
     router.push(doneHref);
     router.refresh();
   }

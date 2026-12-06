@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import { send, type Method } from "@/shared/ui/request";
 import { CODE_MAX } from "../index";
 
 type SubjectUses = { courses: number; questions: number; topics: number; homeworks: number; plans: number };
@@ -43,16 +44,15 @@ export default function CatalogAdmin({ subjects, levels, kinds }: { subjects: Ca
     setPanel(null);
   };
   const current = panel?.id ? (panel.what === "subject" ? subjects.find((s) => s.id === panel.id) : levels.find((l) => l.id === panel.id)) : undefined;
-  const base = panel?.what === "subject" ? "/api/kurum/katalog/dersler" : "/api/kurum/katalog/duzeyler";
+  const base = panel?.what === "subject" ? "/api/org/catalog/subjects" : "/api/org/catalog/levels";
 
-  async function call(url: string, method: string, body?: unknown) {
+  async function call(url: string, method: Method, body?: unknown) {
     setBusy(true);
     setError("");
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
+    const r = await send(url, method, body);
     setBusy(false);
-    if (!res.ok) {
-      setError(json.error ?? "Kaydedilemedi.");
+    if (!r.ok) {
+      setError(r.error);
       return false;
     }
     router.refresh();

@@ -12,11 +12,11 @@ import LessonDay from "@/modules/schedule/ui/LessonDay";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tarih?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const ownerId = await requireOwner();
-  const { tarih } = await searchParams;
+  const { date: asked } = await searchParams;
   const today = ymd();
-  const date = tarih && /^\d{4}-\d{2}-\d{2}$/.test(tarih) ? tarih : today;
+  const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
   const dow = dayOfWeek(date);
 
   const [lessons, classrooms, teachers, holidays, courses] = await Promise.all([
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     const holiday = l.taken ? undefined : holidayFor(l.classroomId);
     return {
       key: l.extra ? l.sessionId! : l.slotId!,
-      href: l.extra ? `/kurum/yoklama/al?ders=${l.sessionId}` : `/kurum/yoklama/al?program=${l.slotId}&tarih=${date}`,
+      href: l.extra ? `/kurum/yoklama/al?session=${l.sessionId}` : `/kurum/yoklama/al?slot=${l.slotId}&date=${date}`,
       startTime: l.startTime,
       endTime: l.endTime,
       classroom: l.classroom,
@@ -81,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       {holidays.length > 0 && (
         <p className="mb-5 rounded-md border-l-[3px] border-red-700 bg-surface px-4 py-3 text-[15px]">
           Takvimde tatil: {holidays.map((h) => `${h.title}${h.classroom ? ` (${h.classroom.name})` : ""}`).join(", ")}.{" "}
-          <Link href={`/kurum/takvim?ay=${date.slice(0, 7)}`} className="font-semibold underline decoration-ink/40 underline-offset-4">Takvimde gör</Link>
+          <Link href={`/kurum/takvim?view=month&month=${date.slice(0, 7)}`} className="font-semibold underline decoration-ink/40 underline-offset-4">Takvimde gör</Link>
         </p>
       )}
 

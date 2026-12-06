@@ -41,5 +41,8 @@ export function api<Ctx = unknown>(handler: (req: Request, ctx: Ctx) => Promise<
   };
 }
 
+/** Oluşturma yanıtı: 201 + oluşan kayıt (en azından `id`). */
+export const created = (body: unknown) => NextResponse.json(body, { status: 201 });
+
 /** Next 15 dinamik route parametreleri için bağlam tipi. */
 export type Params<P extends Record<string, string>> = { params: Promise<P> };

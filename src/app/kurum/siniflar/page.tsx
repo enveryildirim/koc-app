@@ -9,10 +9,10 @@ import ArchiveList from "@/shared/ui/ArchiveList";
 
 export const dynamic = "force-dynamic";
 
-/** Sınıflar: liste, ekleme (yan panel, `?yeni=1`), silme. Sınıfa tıklayınca dersleri, üyeleri ve etüt mesulü. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ yeni?: string }> }) {
+/** Sınıflar: liste, ekleme (yan panel, `?new=1`), silme. Sınıfa tıklayınca dersleri, üyeleri ve etüt mesulü. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   const ownerId = await requireOwner();
-  const { yeni } = await searchParams;
+  const { new: adding } = await searchParams;
   const [classes, courses, levels, archived] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listLevels(ownerId), classroomsOf(ownerId, { archived: true })]);
   const courseCount = (id: string) => courses.filter((c) => c.classroomId === id).length;
   return (
@@ -20,10 +20,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       <PageHeader
         title="Sınıflar"
         sub="Sınıfa tıklayarak derslerini, öğrencilerini ve etüt mesulünü düzenleyin."
-        actions={<Link href="?yeni=1" scroll={false} className="btn-primary">+ Yeni sınıf</Link>}
+        actions={<Link href="?new=1" scroll={false} className="btn-primary">+ Yeni sınıf</Link>}
       />
       <ClassManager
-        open={yeni === "1"}
+        open={adding === "1"}
         levels={levels.map((l) => l.name)}
         classes={classes.map((c) => ({
           id: c.id,
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
         }))}
       />
       <ArchiveList
-        restoreBase="/api/kurum/siniflar"
+        restoreBase="/api/org/classes"
         note="Geçmişi (yoklama, ödev, plan, not) olduğu için silinmeyen sınıflar. Raporlarda görünmeye devam ederler."
         items={archived.map((c) => ({ id: c.id, name: c.name, archivedAt: (c.archivedAt ?? new Date()).toISOString() }))}
       />

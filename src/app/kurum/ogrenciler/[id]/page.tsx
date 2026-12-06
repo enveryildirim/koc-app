@@ -8,7 +8,7 @@ import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
-import VeliCard from "@/modules/reporting/ui/veli/VeliCard";
+import ParentCard from "@/modules/reporting/ui/parent/ParentCard";
 import { combinedTopics } from "@/modules/exams";
 import { defaultPeriod, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
 import ScoreCard from "@/modules/reporting/ui/score/ScoreCard";
@@ -83,7 +83,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <StudentAssessments items={assessments} hrefBase="/kurum/degerlendirme" />
 
-      <VeliCard
+      <ParentCard
         institution={institution}
         from={period.from}
         to={period.to}
@@ -115,7 +115,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 px-4 py-3">
                 <h3 className="font-semibold">
                   {EXAM_TYPES[type]?.label ?? type} · {results.length} sınav
-                  <Link href={`/kurum/ogrenciler/${st.id}/birlesik?tur=${type}`} className="no-print ml-3 text-xs font-medium text-brand-600 hover:underline">
+                  <Link href={`/kurum/ogrenciler/${st.id}/birlesik?type=${type}`} className="no-print ml-3 text-xs font-medium text-brand-600 hover:underline">
                     Birleştirilmiş karne
                   </Link>
                 </h3>

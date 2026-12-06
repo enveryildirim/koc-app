@@ -1,9 +1,9 @@
 /** Analiz sekmeleri. Devam raporları ayrı bir adreste (/kurum/raporlar) ama burada sekme olarak görünür. */
 export const ANALYSIS_TABS = [
-  { key: "gelisim", label: "Sınıf gelişimi", href: "/kurum/analiz?tab=gelisim" },
-  { key: "birlesik", label: "Birleştirilmiş karne", href: "/kurum/analiz?tab=birlesik" },
-  { key: "skor", label: "Başarı skoru", href: "/kurum/analiz?tab=skor" },
-  { key: "ogretmen", label: "Öğretmen & ders performansı", href: "/kurum/analiz?tab=ogretmen" },
+  { key: "progress", label: "Sınıf gelişimi", href: "/kurum/analiz?tab=progress" },
+  { key: "combined", label: "Birleştirilmiş karne", href: "/kurum/analiz?tab=combined" },
+  { key: "score", label: "Başarı skoru", href: "/kurum/analiz?tab=score" },
+  { key: "teachers", label: "Öğretmen & ders performansı", href: "/kurum/analiz?tab=teachers" },
   { key: "plan", label: "Yıllık plan", href: "/kurum/analiz?tab=plan" },
-  { key: "devam", label: "Devam raporları", href: "/kurum/raporlar" },
+  { key: "attendance", label: "Devam raporları", href: "/kurum/raporlar" },
 ];

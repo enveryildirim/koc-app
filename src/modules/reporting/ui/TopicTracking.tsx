@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { addDays } from "@/shared/date";
 import { isHolidayWeek, mondayOf, type Range } from "@/modules/planning";
 import type { TopicRow } from "../internal/topicTracking";
+import { send } from "@/shared/ui/request";
 
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 
@@ -39,13 +40,9 @@ export default function TopicTracking({ rows, holidays, today, startDate }: { ro
 
   async function toggle(r: TopicRow) {
     setPending(r.id);
-    const res = await fetch(`/api/kurum/plan/konu/${r.id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ done: !r.doneDate, date: today }),
-    });
+    const res = await send(`/api/org/plans/items/${r.id}`, "PATCH", { done: !r.doneDate, date: today });
     setPending(null);
-    if (!res.ok) return alert((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+    if (!res.ok) return alert(res.error);
     router.refresh();
   }
 
@@ -164,7 +161,7 @@ function Row({ r, first, current, pending, onToggle, showUnit }: { r: TopicRow; 
         <span className={`badge ${st.cls}`}>{st.label}</span>
         {r.doneDate &&
           (r.sessionId ? (
-            <Link href={`/kurum/yoklama/al?ders=${r.sessionId}`} className="ml-1 text-xs text-lead underline decoration-rule underline-offset-2 hover:text-graphite" title="İşlendiği dersin yoklaması">
+            <Link href={`/kurum/yoklama/al?session=${r.sessionId}`} className="ml-1 text-xs text-lead underline decoration-rule underline-offset-2 hover:text-graphite" title="İşlendiği dersin yoklaması">
               {fmt(r.doneDate)}
             </Link>
           ) : (

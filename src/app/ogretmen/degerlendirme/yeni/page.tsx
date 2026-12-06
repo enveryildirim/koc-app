@@ -9,12 +9,12 @@ import { staffCourses } from "../../staff-courses";
 
 export const dynamic = "force-dynamic";
 
-/** Yeni değerlendirme (telefon). `?ders=` ders kimliği. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ ders?: string }> }) {
+/** Yeni değerlendirme (telefon). `?course=` ders kimliği. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ course?: string }> }) {
   const me = await requireStaff();
-  const { ders } = await searchParams;
+  const { course: courseId } = await searchParams;
   const courses = await staffCourses(me);
-  const course = courses.find((c) => c.id === ders);
+  const course = courses.find((c) => c.id === courseId);
   if (!course) notFound();
   const today = ymd();
   const [rubrics, plan] = await Promise.all([listRubrics(me.ownerId), topicsForLesson(me.ownerId, course.classroomId, course.name, today, 8)]);

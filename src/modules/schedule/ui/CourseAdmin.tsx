@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { send } from "@/shared/ui/request";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import { subjectKey } from "@/modules/catalog";
 import { COURSE_KINDS, COURSE_KIND_KEYS, guessCourseKind, staffLabel } from "../labels";
@@ -16,7 +17,7 @@ const hours = (min: number) => (min / 60).toLocaleString("tr-TR", { maximumFract
 /**
  * Yönetim → Dersler: dersin oluştuğu tek yer. Bütün sınıfların dersleri tek listede (sayfa sınıfa göre süzer);
  * ekleme ve düzenleme yan panelde. Eklemede birden fazla sınıf seçilebilir (aynı ders birkaç sınıfa birden).
- * Panel `?yeni=1` ile ekleme, `?ders=<id>` ile düzenleme için açılır.
+ * Panel `?new=1` ile ekleme, `?course=<id>` ile düzenleme için açılır.
  */
 export default function CourseAdmin({
   courses,
@@ -51,22 +52,17 @@ export default function CourseAdmin({
     editing ? { name: editing.name, kind: editing.kind, teacherId: editing.teacherId ?? "", external: editing.external, classroomIds: [editing.classroomId] } : null,
   );
 
-  /** Paneli kapatır: adresten `yeni` / `ders` kalkar, sınıf süzgeci kalır. */
+  /** Paneli kapatır: adresten `new` / `course` kalkar, sınıf süzgeci kalır. */
   const close = () => {
     setError("");
     setEdit(null);
-    router.replace(classroomId ? `${path}?sinif=${classroomId}` : path, { scroll: false });
+    router.replace(classroomId ? `${path}?class=${classroomId}` : path, { scroll: false });
   };
   const openEdit = (c: Row) => {
     setError("");
     setEdit({ name: c.name, kind: c.kind, teacherId: c.teacherId ?? "", external: c.external, classroomIds: [c.classroomId] });
-    router.replace(`${path}?${new URLSearchParams({ ...(classroomId ? { sinif: classroomId } : {}), ders: c.id })}`, { scroll: false });
+    router.replace(`${path}?${new URLSearchParams({ ...(classroomId ? { class: classroomId } : {}), course: c.id })}`, { scroll: false });
   };
-
-  async function call(url: string, method: string, body?: unknown) {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    return { ok: res.ok, json: await res.json().catch(() => ({})) };
-  }
 
   async function add(again: boolean) {
     setBusy(true);
@@ -74,9 +70,9 @@ export default function CourseAdmin({
     const fails: string[] = [];
     const ok: string[] = [];
     for (const cid of draft.classroomIds) {
-      const r = await call("/api/kurum/dersler", "POST", { classroomId: cid, name: draft.name, kind: draft.kind, teacherId: draft.teacherId || null, external: draft.external });
-      if (r.ok) ok.push(r.json.id);
-      else fails.push(`${classrooms.find((c) => c.id === cid)?.name}: ${r.json.error ?? "kaydedilemedi"}`);
+      const r = await send<{ id: string }>("/api/org/courses", "POST", { classroomId: cid, name: draft.name, kind: draft.kind, teacherId: draft.teacherId || null, external: draft.external });
+      if (r.ok) ok.push(r.data.id);
+      else fails.push(`${classrooms.find((c) => c.id === cid)?.name}: ${r.error}`);
     }
     setBusy(false);
     setAdded((a) => [...a, ...ok]);
@@ -92,9 +88,9 @@ export default function CourseAdmin({
     if (!edit || !editId) return;
     setBusy(true);
     setError("");
-    const r = await call(`/api/kurum/dersler/${editId}`, "PATCH", { name: edit.name, kind: edit.kind, teacherId: edit.teacherId || null, external: edit.external });
+    const r = await send(`/api/org/courses/${editId}`, "PATCH", { name: edit.name, kind: edit.kind, teacherId: edit.teacherId || null, external: edit.external });
     setBusy(false);
-    if (!r.ok) return setError(r.json.error ?? "Kaydedilemedi.");
+    if (!r.ok) return setError(r.error);
     router.refresh();
     close();
   }
@@ -102,10 +98,10 @@ export default function CourseAdmin({
   async function remove() {
     if (!editing || !confirm(`${editing.classroomName} · “${editing.name}” dersi kaldırılsın mı? Sözlü / yazılı notu varsa silinmez, arşivlenir.`)) return;
     setBusy(true);
-    const r = await call(`/api/kurum/dersler/${editing.id}`, "DELETE");
+    const r = await send<{ archived?: boolean }>(`/api/org/courses/${editing.id}`, "DELETE");
     setBusy(false);
-    if (!r.ok) return setError(r.json.error ?? "Silinemedi.");
-    if (r.json.archived) alert(`${editing.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
+    if (!r.ok) return setError(r.error);
+    if (r.data.archived) alert(`${editing.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
     router.refresh();
     close();
   }
@@ -124,7 +120,7 @@ export default function CourseAdmin({
   const nameHint = (name: string, adding: boolean) => {
     const hit = name.trim() ? inCatalog(name) : undefined;
     const small = "mt-1 text-[12.5px]";
-    if (!name.trim()) return <p className={`${small} text-lead`}>Ders, kataloğundan seçilir. Adı ve kodu <Link href="/kurum/dersler?gorunum=katalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>nda değişir.</p>;
+    if (!name.trim()) return <p className={`${small} text-lead`}>Ders, kataloğundan seçilir. Adı ve kodu <Link href="/kurum/dersler?view=catalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>nda değişir.</p>;
     if (!hit)
       return (
         <p className={`${small} text-amber-800`}>

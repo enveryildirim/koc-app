@@ -12,18 +12,18 @@ import QuickAttendance from "@/modules/schedule/ui/QuickAttendance";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ program?: string; tarih?: string; ders?: string }>;
+type SP = Promise<{ slot?: string; date?: string; session?: string }>;
 
 /** Ders ekranı (telefon): işlenen konu ve yoklama tek sayfada. */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const me = await requireStaff();
   const sp = await searchParams;
   // Parametresiz açılış (yer imi, eski bağlantı): boş 404 yerine Bugün ekranı
-  if (!sp.ders && !(sp.program && sp.tarih)) redirect("/ogretmen");
-  const sheet = sp.ders
-    ? await attendanceSheet(me.ownerId, { sessionId: sp.ders })
-    : sp.program && sp.tarih
-      ? await attendanceSheet(me.ownerId, { slotId: sp.program, date: sp.tarih })
+  if (!sp.session && !(sp.slot && sp.date)) redirect("/ogretmen");
+  const sheet = sp.session
+    ? await attendanceSheet(me.ownerId, { sessionId: sp.session })
+    : sp.slot && sp.date
+      ? await attendanceSheet(me.ownerId, { slotId: sp.slot, date: sp.date })
       : null;
   if (!sheet) notFound();
   const { lesson, sessionId, students, marks } = sheet;
@@ -36,11 +36,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   ]);
   const course = courses.find((c) => c.name === lesson.subject);
   const homework = await homeworkForLesson(me.ownerId, lesson.classroomId, lesson.subject, lesson.date);
-  const here = sp.ders ? `/ogretmen/ders?ders=${sp.ders}` : `/ogretmen/ders?program=${sp.program}&tarih=${sp.tarih}`;
+  const here = sp.session ? `/ogretmen/ders?session=${sp.session}` : `/ogretmen/ders?slot=${sp.slot}&date=${sp.date}`;
   const todays = course ? (await listAssessments(me.ownerId, { courseIds: [course.id], from: lesson.date })).filter((a) => a.date === lesson.date) : [];
   const taken = Object.keys(marks).length > 0;
   const dateLabel = new Date(lesson.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
-  const back = `/ogretmen?tarih=${lesson.date}`;
+  const back = `/ogretmen?date=${lesson.date}`;
 
   return (
     <div className="space-y-3">
@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           guest: s.classroomId !== lesson.classroomId ? (s.classroom?.name ?? null) : null,
         }))}
         initial={marks}
-        target={sp.ders ? { sessionId: sp.ders } : { slotId: sp.program }}
+        target={sp.session ? { sessionId: sp.session } : { slotId: sp.slot }}
         date={lesson.date}
         doneHref={back}
       />
@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Sözlü / yazılı</h2>
-            <Link href={`/ogretmen/degerlendirme/yeni?ders=${course.id}`} className="btn-secondary py-2">+ Başlat</Link>
+            <Link href={`/ogretmen/degerlendirme/yeni?course=${course.id}`} className="btn-secondary py-2">+ Başlat</Link>
           </div>
           {todays.length > 0 && <AssessmentList items={todays} hrefBase="/ogretmen/degerlendirme" empty="" />}
         </section>
@@ -77,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Ödev</h2>
-          <Link href={`/ogretmen/odev/yeni?sinif=${lesson.classroomId}&ders=${encodeURIComponent(lesson.subject)}&geri=${encodeURIComponent(here)}`} className="btn-secondary py-2">+ Ödev ver</Link>
+          <Link href={`/ogretmen/odev/yeni?class=${lesson.classroomId}&subject=${encodeURIComponent(lesson.subject)}&back=${encodeURIComponent(here)}`} className="btn-secondary py-2">+ Ödev ver</Link>
         </div>
         {homework.length > 0 && (
           <ul className="card divide-y divide-rule/70">

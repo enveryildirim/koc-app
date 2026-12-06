@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OUTLIER_MIN_N } from "@/shared/stats";
 
 /**
- * "Uç değerleri ayır" düğmesi. Bağlantıdır (adresteki uc=1); sayfa sunucuda yeniden hesaplanır.
+ * "Uç değerleri ayır" düğmesi. Bağlantıdır (adresteki outliers=1); sayfa sunucuda yeniden hesaplanır.
  * Varsayılan kapalı: kullanıcı ne gördüğünü bilsin.
  */
 export function OutlierToggle({ on, href }: { on: boolean; href: string }) {
@@ -59,12 +59,12 @@ export function OutlierBox({ items, title = "Uç değerler", note }: { items: Ou
   );
 }
 
-/** Sayfa adresine uc=1 ekler ya da çıkarır (diğer parametreler korunur). */
+/** Sayfa adresine outliers=1 ekler ya da çıkarır (diğer parametreler korunur). */
 export function withOutliers(href: string, on: boolean) {
   const [path, q = ""] = href.split("?");
   const s = new URLSearchParams(q);
-  if (on) s.set("uc", "1");
-  else s.delete("uc");
+  if (on) s.set("outliers", "1");
+  else s.delete("outliers");
   const qs = s.toString();
   return qs ? `${path}?${qs}` : path;
 }

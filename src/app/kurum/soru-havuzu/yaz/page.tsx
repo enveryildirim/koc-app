@@ -9,8 +9,8 @@ import { PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-/** Soru yazma: `?mod=yapistir` yapıştır-böl kipinde açılır; `?id=` yazılan bir soruyu düzenler. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string; mod?: string }> }) {
+/** Soru yazma: `?mode=paste` yapıştır-böl kipinde açılır; `?id=` yazılan bir soruyu düzenler. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string; mode?: string }> }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const [summary, curTopics, cur, catalog, edit] = await Promise.all([
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
         sub={edit ? undefined : "Tek tek yazın ya da Word'deki soruları yapıştırıp bölün. PDF ya da fotoğraftan kesmek için Soru havuzu → Kaynaktan soru kes."}
         back={{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }}
       />
-      <QuestionWriter subjects={subjects} topics={mergeTopicSuggestions(curTopics, summary.topics)} grades={grades} outcomes={cur} edit={edit} initialMode={sp.mod === "yapistir" ? "yapistir" : "tek"} />
+      <QuestionWriter subjects={subjects} topics={mergeTopicSuggestions(curTopics, summary.topics)} grades={grades} outcomes={cur} edit={edit} initialMode={sp.mode === "paste" ? "paste" : "single"} />
     </div>
   );
 }

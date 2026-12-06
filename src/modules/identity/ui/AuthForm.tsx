@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 export default function AuthForm() {
   const router = useRouter();
@@ -16,21 +17,11 @@ export default function AuthForm() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const json = await res.json();
-      if (!res.ok) return setError(json.error ?? "Giriş yapılamadı.");
-      router.push(json.redirectTo ?? "/sorular");
-      router.refresh();
-    } catch {
-      setError("Giriş yapılamadı. Tekrar deneyin.");
-    } finally {
-      setBusy(false);
-    }
+    const r = await send<{ redirectTo?: string }>("/api/auth/login", "POST", { email, password });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    router.push(r.data.redirectTo ?? "/sorular");
+    router.refresh();
   }
 
   return (

@@ -7,17 +7,17 @@ import { Empty, PageHeader } from "@/shared/ui/kurum";
 export const dynamic = "force-dynamic";
 
 /**
- * Yanlış yapılan soruların benzerleri (öğretmen isteyince açılır). `?sonuc=` tek öğrenci (karneden), `?sinif=` bir sınıf;
+ * Yanlış yapılan soruların benzerleri (öğretmen isteyince açılır). `?result=` tek öğrenci (karneden), `?class=` bir sınıf;
  * ikisi de yoksa denemeye giren herkes.
  */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sonuc?: string; sinif?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; class?: string }> }) {
   const ownerId = await requireOwner();
   const { id } = await params;
   const sp = await searchParams;
-  const data = await practiceSuggestions(ownerId, id, { resultId: sp.sonuc, classId: sp.sinif });
+  const data = await practiceSuggestions(ownerId, id, { resultId: sp.result, classId: sp.class });
   if (!data) notFound();
   const who = data.student ?? (data.students ? `${data.students} öğrenci` : "");
-  const back = sp.sonuc ? { href: `/kurum/denemeler/${id}/karne/${sp.sonuc}`, label: "Karne" } : { href: `/kurum/denemeler/${id}`, label: data.exam.name };
+  const back = sp.result ? { href: `/kurum/denemeler/${id}/karne/${sp.result}`, label: "Karne" } : { href: `/kurum/denemeler/${id}`, label: data.exam.name };
   const name = `${data.exam.name} · tekrar${data.student ? ` · ${data.student}` : ""}`.slice(0, 120);
   return (
     <div>

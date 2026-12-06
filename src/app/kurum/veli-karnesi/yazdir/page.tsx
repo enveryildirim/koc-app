@@ -1,25 +1,25 @@
 import { requireOwner } from "@/modules/identity/server";
 import { normalizePeriod, parentReports } from "@/modules/reporting/server";
-import VeliKarne from "@/modules/reporting/ui/veli/VeliKarne";
+import ParentReport from "@/modules/reporting/ui/parent/ParentReport";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ sinif?: string; ogrenci?: string; bas?: string; bit?: string }>;
+type SP = Promise<{ class?: string; student?: string; from?: string; to?: string }>;
 
 /** Bir sınıfın (veya tek öğrencinin) veli karnelerini yazdırma / önizleme. */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
-  const { from, to } = normalizePeriod(sp.bas, sp.bit);
-  const filter = sp.ogrenci ? { ids: [sp.ogrenci] } : sp.sinif === "_dis" ? { external: true } : { classroomId: sp.sinif ?? "" };
+  const { from, to } = normalizePeriod(sp.from, sp.to);
+  const filter = sp.student ? { ids: [sp.student] } : sp.class === "_external" ? { external: true } : { classroomId: sp.class ?? "" };
   const reports = await parentReports(ownerId, filter, from, to);
-  const back = sp.ogrenci ? `/kurum/ogrenciler/${sp.ogrenci}` : `/kurum/veli-karnesi?sinif=${sp.sinif ?? ""}&bas=${from}&bit=${to}`;
+  const back = sp.student ? `/kurum/ogrenciler/${sp.student}` : `/kurum/veli-karnesi?class=${sp.class ?? ""}&from=${from}&to=${to}`;
   return (
     <>
       <PageHeader
-        title={sp.ogrenci ? "Veli karnesi önizleme" : `Veli karneleri · ${reports.length} öğrenci`}
+        title={sp.student ? "Veli karnesi önizleme" : `Veli karneleri · ${reports.length} öğrenci`}
         sub="Yazdırırken her karne ayrı sayfaya basılır."
         back={{ href: back, label: "Geri" }}
         actions={<PrintButton label="Yazdır" />}
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <div className="space-y-6 print:space-y-0">
         {reports.map((r) => (
           <div key={r.student.id} className="break-after-page">
-            <VeliKarne r={r} />
+            <ParentReport r={r} />
           </div>
         ))}
       </div>

@@ -23,24 +23,24 @@ function Preview({ row, image }: { row: { subject: string; grade: string; type: 
 export default async function SharedQuestionViews({ session, search: sp, view, managed = false }: {
   session: Session; search: BankSearch; view: BankView; managed?: boolean;
 }) {
-  const page = Math.max(1, Math.min(10000, Number.parseInt(sp.sayfa ?? "", 10) || 1));
-  const subject = (sp.ders ?? "").slice(0, 60);
-  const grade = (sp.seviye ?? "").slice(0, 20);
-  const personal = view === "kisisel" ? await listPersonalQuestions(session, page) : null;
-  const institution = view === "kurum" && session.ownerId ? await listInstitutionQuestions(session, page, subject, grade) : null;
-  const general = view === "genel" ? await listGeneralQuestions(session, page, subject, grade) : null;
-  const review = view === "inceleme" ? await listShareRequests(session, page) : null;
+  const page = Math.max(1, Math.min(10000, Number.parseInt(sp.page ?? "", 10) || 1));
+  const subject = (sp.subject ?? "").slice(0, 60);
+  const grade = (sp.grade ?? "").slice(0, 20);
+  const personal = view === "personal" ? await listPersonalQuestions(session, page) : null;
+  const institution = view === "org" && session.ownerId ? await listInstitutionQuestions(session, page, subject, grade) : null;
+  const general = view === "general" ? await listGeneralQuestions(session, page, subject, grade) : null;
+  const review = view === "review" ? await listShareRequests(session, page) : null;
   const result = personal ?? institution ?? general ?? review;
   const filters = institution?.filters ?? general?.filters ?? [];
   const subjects = [...new Set(filters.map((f) => f.subject))].sort((a, b) => a.localeCompare(b, "tr"));
   const grades = [...new Set(filters.map((f) => f.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr", { numeric: true }));
   const href = (n: number) => bankHref(view, managed, {
-    ...(subject ? { ders: subject } : {}),
-    ...(grade ? { seviye: grade } : {}),
-    sayfa: String(n),
+    ...(subject ? { subject } : {}),
+    ...(grade ? { grade } : {}),
+    page: String(n),
   });
   const pageCount = result ? Math.ceil(result.total / result.pageSize) : 0;
-  const img = (id: string, general = false) => `/api/sorular/${encodeURIComponent(id)}/gorsel${general ? "?gorunum=genel" : ""}`;
+  const img = (id: string, general = false) => `/api/questions/${encodeURIComponent(id)}/image${general ? "?view=general" : ""}`;
   return (
     <div className={managed ? undefined : "mx-auto max-w-6xl px-4 py-6 sm:px-6"}>
       {/* Öğretmen bağlantısıyla girenler öğretmen çerçevesinden gelir: dönüş yolu görünür olsun */}
@@ -58,14 +58,14 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
       </details>}
       {(institution || general) && !!filters.length && (
         <form className="mt-4 flex flex-wrap items-end gap-3">
-          <input type="hidden" name="gorunum" value={view} />
+          <input type="hidden" name="view" value={view} />
           <label className="label">Ders
-            <select className="input mt-1 block min-w-32" name="ders" defaultValue={subject}><option value="">Tümü</option>
+            <select className="input mt-1 block min-w-32" name="subject" defaultValue={subject}><option value="">Tümü</option>
               {subjects.map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
           <label className="label">Düzey
-            <select className="input mt-1 block min-w-32" name="seviye" defaultValue={grade}><option value="">Tümü</option>
+            <select className="input mt-1 block min-w-32" name="grade" defaultValue={grade}><option value="">Tümü</option>
               {grades.map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>

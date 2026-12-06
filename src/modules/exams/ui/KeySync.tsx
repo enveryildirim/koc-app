@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 type Drift = { section: string; no: number; was: string; now: string };
 
@@ -16,9 +17,9 @@ export default function KeySync({ examId, drift, results, multi }: { examId: str
     if (results && !confirm(`Anahtar güncellenince ${results} sonuç yeniden puanlanır. Devam edilsin mi?`)) return;
     setBusy(true);
     setErr("");
-    const res = await fetch(`/api/kurum/denemeler/${examId}/anahtar-esitle`, { method: "POST" });
+    const r = await send(`/api/org/exams/${examId}/key-sync`, "POST");
     setBusy(false);
-    if (!res.ok) return setErr("Güncellenemedi.");
+    if (!r.ok) return setErr(r.error);
     router.refresh();
   }
   return (

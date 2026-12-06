@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send as request } from "@/shared/ui/request";
 import { EVENT_KINDS } from "../calendar";
 
 export type EventDraft = {
@@ -36,15 +37,10 @@ export default function EventForm({
     if (method === "DELETE" && !confirm(`"${f.title}" silinsin mi?`)) return;
     setBusy(true);
     setError("");
-    const url = f.id ? `/api/kurum/takvim/${f.id}` : "/api/kurum/takvim";
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: method === "DELETE" ? undefined : JSON.stringify(f),
-    });
-    const json = await res.json().catch(() => ({}));
+    const url = f.id ? `/api/org/calendar/${f.id}` : "/api/org/calendar";
+    const r = await request(url, method, method === "DELETE" ? undefined : f);
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "İşlem başarısız.");
+    if (!r.ok) return setError(r.error);
     onClose();
     router.refresh();
   }

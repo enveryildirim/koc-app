@@ -17,15 +17,15 @@ src/
 | Modül | Sahip olduğu tablolar | Bağımlı olduğu modüller | Ekranlar |
 |---|---|---|---|
 | `identity` | User, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
-| `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?gorunum=katalog`, `/api/kurum/katalog/*` |
-| `enrollment` | Classroom, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/kurum/{siniflar,ogrenciler}` |
-| `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/kurum/denemeler/*` |
-| `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/kurum/odevler/*` |
-| `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/kurum/{ogretmenler,dersler,program,yoklama}` |
-| `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/kurum/soru-havuzu/*` |
-| `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/kurum/mufredat/*` |
-| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/kurum/{takvim,plan}/*` |
-| `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/kurum/{degerlendirme,puan-cetvelleri}/*` |
+| `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
+| `enrollment` | Classroom, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
+| `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
+| `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
+| `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
+| `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
+| `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/org/curriculum/*` |
+| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
+| `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
 
 Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`). Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
@@ -57,6 +57,40 @@ modules/<m>/
 5. **Herkese açık akışlar açıkça adlandırılır.** Giriş gerektirmeyen fonksiyonlar `ownerId` almaz ve adlarından anlaşılır: `parentReportByToken`. Cevap anahtarı gibi gizli verinin gösterilip gösterilmeyeceğine bu fonksiyonlar karar verir.
 6. **Geçmişi olan kayıt silinmez, arşivlenir.** Öğretmen (ders oturumu varsa), sınıf (yoklama, ödev, plan ya da değerlendirmesi varsa) ve ders (değerlendirmesi varsa) `archivedAt` ile arşivlenir; cascade ile yoklama ve not geçmişi gitmez. Geçmişi yoksa gerçekten silinir. Silme route'u `{ archived }` döner; geri alma `POST …/[id]/restore`. Geçmişin başka modüllerdeki sayımını route toplar ve modüle `keepHistory` olarak verir (ör. sınıf: `sessionCountForClassroom`, `homeworkCountForClassroom`, `planCountForClassroom`, `assessmentCount`). Listeler ve seçimler arşivdekileri göstermez (`listTeachers`, `classroomsOf`, `listCourses`; arşivdeki sınıfın dersleri de gizlenir); geçmişi gösteren raporlar gösterir. Arşivlenen sınıfın adı "(ARŞİV)" ekiyle boşalır, aynı ders sınıfa yeniden eklenince arşivdeki ders geri alınır.
 
+7. **API sözleşmesi tek biçimdir.**
+   - **Adlar:** API yolları, sorgu parametreleri ve JSON alanları İngilizcedir (`/api/org/exams/[id]/results`, `?class=…&from=…`). Sayfa adresleri ve arayüz metni Türkçedir (`/kurum/denemeler`). Yorumlar Türkçe kalabilir.
+   - **Yöntemler:**
+
+     | Yöntem | Ne zaman | Yanıt |
+     |---|---|---|
+     | `GET` | Okuma | 200 |
+     | `POST` | Yeni kayıt oluşturma | **201**, `created({ id })` ile |
+     | `POST …/<eylem>` | Eylem (`restore`, `copy`, `bulk-delete`, `key-sync`, `import`) | 200 |
+     | `PATCH` | Kısmi güncelleme: yalnızca gönderilen alanlar değişir | 200 |
+     | `PUT` | Bütün form ya da bütün küme yerine yazılır (ayarlar, öğretmenin sınıfları, veli notu, düzenleme formu) | 200 |
+     | `DELETE` | Tek kaydı siler ya da arşivler. Gövde taşımaz | 200 |
+
+     Toplu silme `DELETE` gövdesiyle değil, `POST …/bulk-delete` ile yapılır.
+   - **Hata ve onay:** Hata yanıtı her zaman `{ error }` gövdesi taşır. Kullanıcının onayı gerekiyorsa 409 ile `{ confirm: true, error }` döner. İstemci onayı kendi ekranında sorar, sonra gövdeye `confirm: true` ekleyip isteği yeniden gönderir.
+   - **İstemci:** Bileşenler `fetch` yazmaz; `shared/ui/request > send(url, method, body)` kullanır. `send` nesne gövdeyi JSON olarak, `FormData`'yı olduğu gibi gönderir. Ağ hatasında fırlatmaz, `{ ok: false, error }` döner. İkili veri ya da akış okuyan çağrılar istisnadır.
+
+## Sözlük
+
+Kodda İngilizce ad, ekranda Türkçe ad:
+
+| Kod | Ekran | | Kod | Ekran |
+|---|---|---|---|---|
+| owner / org | kurum | | session | ders (oturum), yoklama alınan ders |
+| institution | kurum (yönetici paneli) | | slot | ders programı satırı |
+| classroom / class | sınıf | | attendance | yoklama |
+| subject | ders (katalog) | | assessment | değerlendirme (yazılı/sözlü not) |
+| level | düzey | | rubric | ölçek |
+| course | sınıfta okutulan ders | | exam | deneme |
+| teacher (role MENTOR) | öğretmen (etüt mesulü) | | homework | ödev |
+| curriculum topic | müfredat konusu, kazanım | | plan / plan item | yıllık plan / konu |
+| question bank / source | soru havuzu / kaynak | | parent link | veli bağlantısı, karne |
+| written | yazılı (soru kağıdı) | | outliers | uç değerler |
+
 ## Denetim
 
 - `npm run lint` modül sınırlarını denetler:
@@ -86,7 +120,7 @@ modules/<m>/
 - **Programla bağ:** derse bağlanmamış eski program satırları `syncCourses` → `courseIdFor` ile bağlanır (gerekirse ders açılır; tür addan: `guessCourseKind`). Ders yeniden adlandırılırsa program satırlarının adı da değişir; geçmiş yoklama oturumları değişmez.
 - **Program çakışması** (`schedule/internal/clashes.ts`): kesin çakışma 409; uyarı 409 + `{ confirm: true }` (`shared/errors > needsConfirm`), istemci onaylayıp `confirm: true` ile yeniden gönderir.
 - **Ana sınıf ve ek üyelik (enrollment):** `Student.classroomId` ana sınıftır; mevcut özellikler (deneme, karne, skor) buna bakar. `ClassMember` ek sınıflardır. Bir sınıfın bütün öğrencileri `listStudents({ inClass })`; yoklama bunu kullanır.
-- **Etüt mesulü:** `Teacher.role = MENTOR`; sınıfa `Classroom.mentorId` ile bağlanır. Classroom enrollment'ındır ama Teacher schedule'ındır; bu yüzden öğretmenin etüt mesulü olduğu route'ta (`schedule > findTeacher`) doğrulanır, sonra `enrollment > setClassroomMentor` yazar; Personel sayfasından toplu atama `enrollment > setMentorClasses` (`PUT /api/kurum/ogretmenler/[id]/siniflar`) ile. Branşı yoktur.
+- **Etüt mesulü:** `Teacher.role = MENTOR`; sınıfa `Classroom.mentorId` ile bağlanır. Classroom enrollment'ındır ama Teacher schedule'ındır; bu yüzden öğretmenin etüt mesulü olduğu route'ta (`schedule > findTeacher`) doğrulanır, sonra `enrollment > setClassroomMentor` yazar; Personel sayfasından toplu atama `enrollment > setMentorClasses` (`PUT /api/org/teachers/[id]/classes`) ile. Branşı yoktur.
 
 ## Roller ve kişisel giriş linki
 

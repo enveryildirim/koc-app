@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { LIMITS } from "../index";
 
 /** Kaynak yükleme: tek PDF ya da bir veya daha çok resim. Yükleme bitince kesme ekranına geçer. */
@@ -20,13 +21,12 @@ export default function SourceUpload() {
     form.set("name", name);
     // Resimler dosya adına göre sıralanır (telefon fotoğrafları çekim sırasıyla adlanır).
     [...files].sort((a, b) => a.name.localeCompare(b.name, "tr", { numeric: true })).forEach((f) => form.append("files", f));
-    const res = await fetch("/api/kurum/soru-havuzu/kaynaklar", { method: "POST", body: form });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    const r = await send<{ id: string }>("/api/org/question-bank/sources", "POST", form);
+    if (!r.ok) {
       setBusy(false);
-      return setErr(json.error ?? "Yüklenemedi.");
+      return setErr(r.error);
     }
-    router.push(`/kurum/soru-havuzu/kes/${json.id}`);
+    router.push(`/kurum/soru-havuzu/kes/${r.data.id}`);
   }
 
   return (

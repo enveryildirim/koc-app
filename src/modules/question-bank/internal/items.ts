@@ -593,7 +593,7 @@ export async function itemImage(ownerId: string, id: string) {
   return f;
 }
 
-/** Onay kuyruğundaki gruplar (`?onay=`). */
+/** Onay kuyruğundaki gruplar (`?review=`). */
 export const REVIEW_GROUPS = {
   tekrar: "Havuzda aynısı var",
   not: "Agent notu var",

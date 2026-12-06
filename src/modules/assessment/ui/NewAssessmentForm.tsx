@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { ASSESSMENT_TYPES, ASSESSMENT_TYPE_KEYS, maxTotalOf, type Criterion } from "../index";
 
 type Course = { id: string; name: string; classroom: string; kind: string };
@@ -48,15 +49,10 @@ export default function NewAssessmentForm({
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/kurum/degerlendirme", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ courseId: course, type, rubricId, planItemId: planItemId || null, date, title }),
-    });
-    const j = await res.json().catch(() => ({}));
+    const r = await send<{ id: string }>("/api/org/assessments", "POST", { courseId: course, type, rubricId, planItemId: planItemId || null, date, title });
     setBusy(false);
-    if (!res.ok) return setError(j.error ?? "Oluşturulamadı.");
-    router.push(`${nextBase}/${j.id}`);
+    if (!r.ok) return setError(r.error);
+    router.push(`${nextBase}/${r.data.id}`);
   }
 
   if (!rubrics.length) {

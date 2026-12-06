@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { fmtPercent, percentTone, quickValues, type Criterion } from "../index";
 
 type Score = { scores: number[]; total: number | null; percent: number | null; note: string; absent: boolean };
@@ -39,14 +40,10 @@ export default function ScoreEntry({ assessmentId, criteria, maxTotal, students 
   async function save(r: Row, body: Record<string, unknown>) {
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/kurum/degerlendirme/${assessmentId}/puan`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentId: r.id, ...body }),
-    });
-    const j = await res.json().catch(() => ({}));
+    const res = await send<{ total?: number | null; percent?: number | null }>(`/api/org/assessments/${assessmentId}/scores`, "POST", { studentId: r.id, ...body });
     setBusy(false);
-    if (!res.ok) return setError(j.error ?? "Kaydedilemedi.");
+    if (!res.ok) return setError(res.error);
+    const j = res.data;
     const score: Score | null = body.clear
       ? null
       : { scores: (body.scores as number[]) ?? [], total: j.total ?? null, percent: j.percent ?? null, note: String(body.note ?? ""), absent: !!body.absent };

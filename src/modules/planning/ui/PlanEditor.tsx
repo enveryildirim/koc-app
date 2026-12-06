@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { schoolYearLabel, schoolYearRange } from "../calendar";
 import { isHolidayWeek, layoutPlan, mondayOf, parsePlan, PLAN_HELP, type Range } from "../plan";
 import { addDays } from "@/shared/date";
@@ -66,15 +67,10 @@ export default function PlanEditor(p: Props) {
   async function save() {
     setBusy(true);
     setError("");
-    const res = await fetch(editing ? `/api/kurum/plan/${p.planId}` : "/api/kurum/plan", {
-      method: editing ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, year: p.year }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ id?: string }>(editing ? `/api/org/plans/${p.planId}` : "/api/org/plans", editing ? "PUT" : "POST", { ...f, year: p.year });
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "Kaydedilemedi.");
-    router.push(`/kurum/takvim/plan/${editing ? p.planId : json.id}`);
+    if (!r.ok) return setError(r.error);
+    router.push(`/kurum/takvim/plan/${editing ? p.planId : r.data.id}`);
     router.refresh();
   }
 
@@ -105,7 +101,7 @@ export default function PlanEditor(p: Props) {
             ) : (
               <p className="pt-2 text-sm text-amber-700">
                 Bu sınıfın dersi yok.{" "}
-                <Link href={`/kurum/dersler?sinif=${f.classroomId}&yeni=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>.
+                <Link href={`/kurum/dersler?class=${f.classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>.
               </p>
             )}
           </div>
@@ -123,7 +119,7 @@ export default function PlanEditor(p: Props) {
           {templates.length === 0 && subjects.length > 0 && (
             <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
               Bu ders ve sınıf düzeyi için müfredat yok. Konuları elle yazabilirsiniz ama müfredat takibine girmez.{" "}
-              <Link href="/kurum/mufredat?yeni=1" className="font-medium underline">Müfredat ekle</Link>
+              <Link href="/kurum/mufredat?new=1" className="font-medium underline">Müfredat ekle</Link>
             </p>
           )}
           {templates.length > 0 && (

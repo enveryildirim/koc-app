@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { LESSON_TYPES } from "@/modules/schedule";
 import { Opt } from "../types";
 
@@ -37,15 +38,10 @@ export default function ExtraLessonForm({ date, classrooms, teachers, courses }:
   async function create() {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/kurum/yoklama", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, extra: f, statuses: {} }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ sessionId: string }>("/api/org/attendance", "POST", { date, extra: f, statuses: {} });
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "Oluşturulamadı.");
-    router.push(`/kurum/yoklama/al?ders=${json.sessionId}`);
+    if (!r.ok) return setError(r.error);
+    router.push(`/kurum/yoklama/al?session=${r.data.sessionId}`);
   }
 
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
@@ -76,7 +72,7 @@ export default function ExtraLessonForm({ date, classrooms, teachers, courses }:
             ) : (
               <p className="text-sm text-amber-700">
                 Bu sınıfın dersi yok.{" "}
-                <Link href={`/kurum/dersler?sinif=${f.classroomId}&yeni=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>.
+                <Link href={`/kurum/dersler?class=${f.classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>.
               </p>
             )}
           </div>

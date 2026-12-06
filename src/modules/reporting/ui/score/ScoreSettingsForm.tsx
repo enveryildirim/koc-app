@@ -2,6 +2,7 @@
 /** Başarı skoru ağırlık ve eşikleri: kaydırıcılar, canlı dağılım önizlemesi, kaydet / varsayılana dön. */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import {
   DEFAULT_SCORE_SETTINGS,
   DIM_KEYS,
@@ -36,18 +37,13 @@ export default function ScoreSettingsForm({ initial, dims }: Props) {
   async function save(settings: ScoreSettings | null) {
     setBusy(true);
     setMsg("");
-    const res = await fetch("/api/kurum/ayarlar/skor", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ settings }),
-    });
+    const r = await send<{ settings: ScoreSettings }>("/api/org/settings/score", "PUT", { settings });
     setBusy(false);
-    if (!res.ok) {
-      setMsg((await res.json().catch(() => null))?.error ?? "Kaydedilemedi.");
+    if (!r.ok) {
+      setMsg(r.error);
       return;
     }
-    const out = (await res.json()) as { settings: ScoreSettings };
-    setS(out.settings);
+    setS(r.data.settings);
     setMsg("Kaydedildi.");
     router.refresh();
   }

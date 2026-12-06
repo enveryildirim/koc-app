@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { DAYS, DAYS_SHORT, LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { Opt, SlotRow, TYPE_STYLE } from "../types";
 
@@ -35,7 +36,7 @@ export default function ScheduleBoard({
   classrooms: Opt[];
   courses: CourseOpt[];
   teachers: (Opt & { branch: string; role: string })[];
-  view: "sinif" | "ogretmen";
+  view: "class" | "teacher";
   /** Yeni ders formu için önceden seçili sınıf/öğretmen */
   defaults: { classroomId?: string; teacherId?: string };
   /** Çakışan program satırları: kesin çakışma (hard) ya da uyarı (soft) */
@@ -56,7 +57,7 @@ export default function ScheduleBoard({
     courseId: c?.id ?? null,
     subject: c?.name ?? "",
     lessonType: c?.kind === "STUDY" ? "ETUT" : "GRUP",
-    teacherId: view === "ogretmen" ? teacherId : c?.teacherId ?? teacherId,
+    teacherId: view === "teacher" ? teacherId : c?.teacherId ?? teacherId,
   });
   /** Sınıfın ilk dersi; öğretmen görünümünde önce o öğretmenin dersi. */
   const firstCourse = (classroomId: string) => {
@@ -88,15 +89,14 @@ export default function ScheduleBoard({
     setBusy(true);
     setError("");
     setWarn("");
-    const res = await fetch(draft.id ? `/api/kurum/program/${draft.id}` : "/api/kurum/program", {
-      method: draft.id ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...draft, dayOfWeeks: draft.days ?? [draft.dayOfWeek], confirm }),
+    const r = await send(draft.id ? `/api/org/schedule/${draft.id}` : "/api/org/schedule", draft.id ? "PUT" : "POST", {
+      ...draft,
+      dayOfWeeks: draft.days ?? [draft.dayOfWeek],
+      confirm,
     });
-    const json = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok && json.confirm) return setWarn(json.error);
-    if (!res.ok) return setError(json.error ?? "Kaydedilemedi.");
+    if (!r.ok && r.confirm) return setWarn(r.error);
+    if (!r.ok) return setError(r.error);
     setDraft(null);
     router.refresh();
   }
@@ -105,7 +105,7 @@ export default function ScheduleBoard({
   async function remove() {
     if (!draft?.id || !confirm(`${DAYS[draft.dayOfWeek]} günündeki bu ders saati programdan silinsin mi? Ders ve geçmiş yoklamalar korunur.`)) return;
     setBusy(true);
-    await fetch(`/api/kurum/program/${draft.id}`, { method: "DELETE" });
+    await send(`/api/org/schedule/${draft.id}`, "DELETE");
     setBusy(false);
     setDraft(null);
     router.refresh();
@@ -149,7 +149,7 @@ export default function ScheduleBoard({
                     )}
                     <div className="num font-semibold">{s.startTime}–{s.endTime}</div>
                     <div className="mt-0.5 text-sm font-semibold">{s.subject}</div>
-                    <div className="opacity-80">{view === "sinif" ? s.teacherName : `Sınıf ${s.classroomName}`}</div>
+                    <div className="opacity-80">{view === "class" ? s.teacherName : `Sınıf ${s.classroomName}`}</div>
                     {s.lessonType !== "GRUP" && <div className="mt-0.5 font-medium">{LESSON_TYPES[s.lessonType]}</div>}
                   </button>
                 ))}
@@ -204,7 +204,7 @@ export default function ScheduleBoard({
               </div>
               <p className="col-span-2 -mt-1 text-[12.5px] text-lead">
                 Ders listede yok mu?{" "}
-                <Link href={`/kurum/dersler?sinif=${draft.classroomId}&yeni=1`} className="font-medium text-brand-600 hover:underline">
+                <Link href={`/kurum/dersler?class=${draft.classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">
                   Dersler sayfasında ekleyin
                 </Link>
                 ; programa oradaki dersler eklenir.

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /**
  * Sınavın optik form ayarı: öğrenci numarası alanı var / yok. Kitapçık, form sayfası ve okuyucu aynı ayarı kullanır.
@@ -14,9 +15,9 @@ export default function FormStudentNo({ examId, on, compact = false }: { examId:
     if (v === on || busy) return;
     setBusy(true);
     setErr("");
-    const res = await fetch(`/api/kurum/denemeler/${examId}/form-ayar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ studentNo: v }) });
+    const r = await send(`/api/org/exams/${examId}/form-settings`, "PUT", { studentNo: v });
     setBusy(false);
-    if (!res.ok) return setErr("Kaydedilemedi.");
+    if (!r.ok) return setErr(r.error);
     router.refresh();
   }
   const pill = (active: boolean) =>

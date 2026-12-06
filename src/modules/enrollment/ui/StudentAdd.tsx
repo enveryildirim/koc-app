@@ -2,11 +2,12 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import { send } from "@/shared/ui/request";
 import { EMPTY_STUDENT, StudentFields, type StudentValues } from "./StudentForm";
 
 /**
- * Öğrenciler sayfasındaki "+ Öğrenci ekle" paneli (`?yeni=1`).
- * Kaydet → panel kapanır, eklenenler listede vurgulanır (`?eklendi=<id,…>`).
+ * Öğrenciler sayfasındaki "+ Öğrenci ekle" paneli (`?new=1`).
+ * Kaydet → panel kapanır, eklenenler listede vurgulanır (`?added=<id,…>`).
  * Kaydet ve yenisini ekle → panel açık kalır; sınıf korunur, numara bir sonrakine geçer.
  */
 export default function StudentAdd({
@@ -34,8 +35,8 @@ export default function StudentAdd({
   /** Paneli kapatır; bu oturumda eklenenler listede vurgulanır. */
   const close = (ids = added.map((a) => a.id)) => {
     const p = new URLSearchParams(params);
-    p.delete("yeni");
-    if (ids.length) p.set("eklendi", ids.slice(-50).join(","));
+    p.delete("new");
+    if (ids.length) p.set("added", ids.slice(-50).join(","));
     setAdded([]);
     setError("");
     router.replace(`${path}${p.size ? `?${p}` : ""}`, { scroll: false });
@@ -44,11 +45,10 @@ export default function StudentAdd({
   async function save(again: boolean) {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/kurum/ogrenciler", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ id: string }>("/api/org/students", "POST", v);
     setBusy(false);
-    if (!res.ok) return setError(json.error ?? "Kaydedilemedi.");
-    const list = [...added, { id: json.id as string, name: `${v.firstName} ${v.lastName}` }];
+    if (!r.ok) return setError(r.error);
+    const list = [...added, { id: r.data.id, name: `${v.firstName} ${v.lastName}` }];
     // Sıradaki numara: önerilen numaradan küçük elle bir numara girildiyse öneriye döner
     const following = Math.max(Number(nextNo) || 0, Number(v.studentNo) + 1);
     const no = following <= 999_999 ? String(following) : "";

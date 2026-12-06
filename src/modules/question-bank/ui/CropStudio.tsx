@@ -1,5 +1,6 @@
 "use client";
 import { COGNITIVE_LEVELS } from "@/shared/cognitive";
+import { send } from "@/shared/ui/request";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
@@ -86,7 +87,7 @@ export default function CropStudio(props: {
       const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
       try {
         if (source.kind === "PDF") {
-          pdfRef.current ??= await loadPdf(`/api/kurum/soru-havuzu/kaynaklar/${source.id}/dosya/0`);
+          pdfRef.current ??= await loadPdf(`/api/org/question-bank/sources/${source.id}/files/0`);
           if (cancelled) return;
           setPageCount(pdfRef.current.numPages);
           const p = await pdfRef.current.getPage(page);
@@ -99,7 +100,7 @@ export default function CropStudio(props: {
           await p.render({ canvasContext: ctx, viewport: vp }).promise;
         } else {
           const img = new Image();
-          img.src = `/api/kurum/soru-havuzu/kaynaklar/${source.id}/dosya/${page - 1}`;
+          img.src = `/api/org/question-bank/sources/${source.id}/files/${page - 1}`;
           await img.decode();
           const scale = Math.min(1, 2400 / img.naturalWidth);
           canvas.width = Math.round(img.naturalWidth * scale);
@@ -270,16 +271,15 @@ export default function CropStudio(props: {
       setBusy(false);
       return setMsg({ ok: false, text: "Görseller hazırlanamadı." });
     }
-    const res = await fetch("/api/kurum/soru-havuzu/sorular", { method: "POST", body: form });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ created: number }>("/api/org/question-bank/questions", "POST", form);
     setBusy(false);
-    if (!res.ok && json.confirm) return setMsg({ ok: false, text: json.error, confirm: () => save(true) });
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok && r.confirm) return setMsg({ ok: false, text: r.error, confirm: () => save(true) });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     const ids = new Set(list.map((b) => b.id));
     setPageBoxes((l) => l.filter((b) => !ids.has(b.id)));
     setSelected(null);
     const missing = list.filter((b) => !b.answer).length;
-    setMsg({ ok: true, text: `${json.created} soru havuza eklendi.${missing ? ` ${missing} sorunun cevabı boş; havuzdan girebilirsiniz.` : ""}` });
+    setMsg({ ok: true, text: `${r.data.created} soru havuza eklendi.${missing ? ` ${missing} sorunun cevabı boş; havuzdan girebilirsiniz.` : ""}` });
     router.refresh();
   }
 

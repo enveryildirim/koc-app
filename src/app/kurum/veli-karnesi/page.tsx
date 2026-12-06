@@ -2,21 +2,21 @@ import { classroomsOf } from "@/modules/enrollment/server";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { normalizePeriod, parentShares } from "@/modules/reporting/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
-import VeliPanel from "@/modules/reporting/ui/veli/VeliPanel";
+import ParentPanel from "@/modules/reporting/ui/parent/ParentPanel";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ sinif?: string; bas?: string; bit?: string }>;
+type SP = Promise<{ class?: string; from?: string; to?: string }>;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const classes = await classroomsOf(ownerId);
   const institution = await institutionName(ownerId);
-  const sinif = sp.sinif ?? classes[0]?.id ?? "";
-  const { from, to } = normalizePeriod(sp.bas, sp.bit);
+  const classId = sp.class ?? classes[0]?.id ?? "";
+  const { from, to } = normalizePeriod(sp.from, sp.to);
 
-  const students = await parentShares(ownerId, sinif === "_dis" ? { external: true } : { classroomId: sinif });
+  const students = await parentShares(ownerId, classId === "_external" ? { external: true } : { classroomId: classId });
 
   return (
     <>
@@ -27,10 +27,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {classes.length === 0 ? (
         <Empty>Önce sınıf ve öğrenci ekleyin.</Empty>
       ) : (
-        <VeliPanel
+        <ParentPanel
           institution={institution}
-          classes={[...classes.map((c) => ({ id: c.id, name: c.name })), { id: "_dis", name: "Kurum dışı" }]}
-          sinif={sinif}
+          classes={[...classes.map((c) => ({ id: c.id, name: c.name })), { id: "_external", name: "Kurum dışı" }]}
+          classId={classId}
           from={from}
           to={to}
           students={students}

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/ogretmen", label: "Bugün", match: (p: string) => p === "/ogretmen" || p.startsWith("/ogretmen/ders") || p.startsWith("/ogretmen/odev") },
   { href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı", match: (p: string) => p.startsWith("/ogretmen/degerlendirme") },
-  { href: "/sorular?gorunum=kurum", label: "Soru havuzu", match: (p: string) => p.startsWith("/sorular") },
+  { href: "/sorular?view=org", label: "Soru havuzu", match: (p: string) => p.startsWith("/sorular") },
 ];
 
 /** Öğretmen menüsü: kurum panelindeki sekmeyle aynı görünüm; aktif sayfa koyu dolgulu ve aria-current taşır. */

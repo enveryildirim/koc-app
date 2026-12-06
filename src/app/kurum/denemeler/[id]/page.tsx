@@ -29,7 +29,7 @@ import { outliersOn } from "@/shared/stats";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; sinif?: string; kitapcik?: string; uc?: string }>;
+type SP = Promise<{ tab?: string; class?: string; booklet?: string; outliers?: string }>;
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const ownerId = await requireOwner();
@@ -42,23 +42,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const keyed = sectionsKeyed(exam.secs, exam.letters.length);
   const multi = exam.letters.length > 1;
   const worksheet = exam.purpose === "WORKSHEET";
-  const tab = worksheet ? "anahtar" : (sp.tab ?? (keyed ? "sonuclar" : "anahtar"));
+  const tab = worksheet ? "key" : (sp.tab ?? (keyed ? "results" : "key"));
   const base = `/kurum/denemeler/${id}`;
   // "Uç değerleri ayır" sekmeler arasında açık kalır
-  const uc = outliersOn(sp.uc);
+  const uc = outliersOn(sp.outliers);
   const allTabs = [
-    { key: "sonuclar", label: "Sıralı liste", href: `${base}?tab=sonuclar` },
-    { key: "anahtar", label: "Cevap anahtarı", href: `${base}?tab=anahtar` },
-    { key: "optik", label: "Optik form tara", href: `${base}?tab=optik` },
+    { key: "results", label: "Sıralı liste", href: `${base}?tab=results` },
+    { key: "key", label: "Cevap anahtarı", href: `${base}?tab=key` },
+    { key: "scan", label: "Optik form tara", href: `${base}?tab=scan` },
     { key: "txt", label: "Okuyucu dosyası (TXT)", href: `${base}?tab=txt` },
-    { key: "konu", label: "Konu analizi", href: `${base}?tab=konu` },
+    { key: "topics", label: "Konu analizi", href: `${base}?tab=topics` },
     { key: "plan", label: "Plan uyumu", href: `${base}?tab=plan` },
-    { key: "analiz", label: "Madde analizi", href: `${base}?tab=analiz` },
-    { key: "siniflar", label: "Sınıf ortalamaları", href: `${base}?tab=siniflar` },
-    { key: "girmeyenler", label: "Girmeyenler", href: `${base}?tab=girmeyenler` },
+    { key: "items", label: "Madde analizi", href: `${base}?tab=items` },
+    { key: "classes", label: "Sınıf ortalamaları", href: `${base}?tab=classes` },
+    { key: "absent", label: "Girmeyenler", href: `${base}?tab=absent` },
   ];
   // Çalışma kağıdı puanlanmaz: yalnızca cevap anahtarı (isteğe bağlı) ve kitapçık
-  const tabs = (worksheet ? allTabs.filter((t) => t.key === "anahtar") : allTabs).map((t) => ({ ...t, href: withOutliers(t.href, uc) }));
+  const tabs = (worksheet ? allTabs.filter((t) => t.key === "key") : allTabs).map((t) => ({ ...t, href: withOutliers(t.href, uc) }));
   const courses = await listCourses(ownerId);
   const fileBase = exam.name;
   const header = (
@@ -78,13 +78,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <SolutionsToggle examId={id} open={exam.solutionsOpen} url={exam.solutionsOpen && exam.solutionToken ? `${await publicOrigin()}/cozum/${exam.solutionToken}` : null} />
             )}
             {exam.secs.some((s) => s.items?.length) && !exam.resultCount && (
-              <Link href={`/kurum/denemeler/havuzdan?${new URLSearchParams({ duzenle: id })}`} className="btn-secondary" title="Soru ekleyin, çıkarın ya da sırasını değiştirin. Sorunun kendisi soru havuzunda düzenlenir.">
+              <Link href={`/kurum/denemeler/havuzdan?${new URLSearchParams({ edit: id })}`} className="btn-secondary" title="Soru ekleyin, çıkarın ya da sırasını değiştirin. Sorunun kendisi soru havuzunda düzenlenir.">
                 Soruları düzenle
               </Link>
             )}
             {exam.secs.some((s) => s.items?.length) && <Link href={`${base}/kitapcik`} className={worksheet ? "btn-primary" : "btn-secondary"}>{worksheet ? "Çalışma kağıdını yazdır" : "Soru kitapçığı"}</Link>}
             {!worksheet && exam.secs.some((s) => s.items?.length) && (
-              <Link href={`${base}/benzer${sp.sinif ? `?${new URLSearchParams({ sinif: sp.sinif })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan soruların havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
+              <Link href={`${base}/benzer${sp.class ? `?${new URLSearchParams({ class: sp.class })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan soruların havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
                 Yanlışlara benzer soru
               </Link>
             )}
@@ -94,16 +94,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       />
       {drift.length > 0 && <KeySync examId={id} drift={drift} results={exam.resultCount} multi={exam.secs.length > 1} />}
       <Tabs tabs={tabs} active={tab} />
-      {!keyed && !worksheet && tab !== "anahtar" && (
+      {!keyed && !worksheet && tab !== "key" && (
         <p className="no-print mb-4 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
-          Cevap anahtarı eksik. Sonuçlar anahtar girildiğinde otomatik yeniden hesaplanır. <Link className="font-semibold underline" href={`${base}?tab=anahtar`}>Anahtarı gir</Link>
+          Cevap anahtarı eksik. Sonuçlar anahtar girildiğinde otomatik yeniden hesaplanır. <Link className="font-semibold underline" href={`${base}?tab=key`}>Anahtarı gir</Link>
         </p>
       )}
     </>
   );
 
   /* ------------------------------ Cevap anahtarı ------------------------------ */
-  if (tab === "anahtar") {
+  if (tab === "key") {
     return (
       <>
         {header}
@@ -121,7 +121,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* ------------------------------- Optik okuma -------------------------------- */
-  if (tab === "optik" || tab === "txt") {
+  if (tab === "scan" || tab === "txt") {
     const students = await listStudents(ownerId);
     const map = Object.fromEntries(
       students.map((s) => [normNo(s.studentNo), `${s.firstName} ${s.lastName} (${s.classroom?.name ?? (s.external ? "Kurum dışı" : "—")})`]),
@@ -164,7 +164,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </div>
               <FormSvg info={spec} className="mt-3 w-full rounded ring-1 ring-rule" />
               <Link href={`${base}/form`} target="_blank" className="btn-primary mt-3 w-full">Formu yazdır</Link>
-              <Link href={`${base}/form?kisisel=1`} target="_blank" className="btn-secondary mt-2 w-full">Kişisel formları yazdır</Link>
+              <Link href={`${base}/form?personal=1`} target="_blank" className="btn-secondary mt-2 w-full">Kişisel formları yazdır</Link>
               <p className="mt-2 text-xs text-lead">
                 Kişisel formda öğrencinin adı, numarası ve QR kodu basılıdır; numara kodlanmaz, okuyucu alt kenardaki şeritten okur. Ters ya da yan çekilen
                 fotoğraflar yön işaretiyle düzeltilir.
@@ -180,8 +180,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <OmrScanner
             spec={spec}
             keys={examKeys(exam.secs, exam.letters)}
-            saveUrl={`/api/kurum/denemeler/${id}/sonuclar`}
-            resultsHref={`${base}?tab=sonuclar`}
+            saveUrl={`/api/org/exams/${id}/results`}
+            resultsHref={`${base}?tab=results`}
             mode="exam"
             students={map}
             wrongPer={exam.wrongPer}
@@ -194,15 +194,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const report = await examReport(ownerId, id);
   if (!report) notFound();
   const classes = (await classroomsOf(ownerId)).filter((c) => report.classAvg.has(c.id));
-  const sinif = sp.sinif ?? "";
-  const rows = sinif ? report.rows.filter((r) => r.classId === sinif) : report.rows;
+  const classId = sp.class ?? "";
+  const rows = classId ? report.rows.filter((r) => r.classId === classId) : report.rows;
 
   if (report.rows.length === 0) {
     return (
       <>
         {header}
         <Empty>
-          Henüz sonuç yok. <Link className="font-semibold text-brand-600" href={`${base}?tab=optik`}>Optik form tarayın</Link> veya{" "}
+          Henüz sonuç yok. <Link className="font-semibold text-brand-600" href={`${base}?tab=scan`}>Optik form tarayın</Link> veya{" "}
           <Link className="font-semibold text-brand-600" href={`${base}?tab=txt`}>okuyucu dosyası yükleyin</Link>.
         </Empty>
       </>
@@ -210,13 +210,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* -------------------------------- Girmeyenler -------------------------------- */
-  if (tab === "girmeyenler") {
-    const { expected, missing, scope } = await examAbsentees(ownerId, id, sinif || undefined);
+  if (tab === "absent") {
+    const { expected, missing, scope } = await examAbsentees(ownerId, id, classId || undefined);
     return (
       <>
         {header}
         <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-          <ClassFilter base={base} tab="girmeyenler" classes={classes} sinif={sinif} />
+          <ClassFilter base={base} tab="absent" classes={classes} classId={classId} />
           <ExportButton
             fileName={`${fileBase} - girmeyenler`}
             headers={["No", "Ad Soyad", "Sınıf", "Telefon", "Veli", "Veli telefonu"]}
@@ -263,13 +263,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   /* ------------------------------ Yıllık plan uyumu ------------------------------ */
   if (tab === "plan") {
     const cov = await examPlanCoverage(ownerId, id);
-    const shown = (cov?.classes ?? []).filter((c) => !sinif || c.classroomId === sinif);
+    const shown = (cov?.classes ?? []).filter((c) => !classId || c.classroomId === classId);
     return (
       <>
         {header}
         {!cov?.hasTopics ? (
           <Empty>
-            Plan uyumu için sorulara konu atanmış olmalı. <Link className="font-semibold text-brand-600" href={`${base}?tab=anahtar`}>Cevap anahtarı</Link> ekranındaki
+            Plan uyumu için sorulara konu atanmış olmalı. <Link className="font-semibold text-brand-600" href={`${base}?tab=key`}>Cevap anahtarı</Link> ekranındaki
             “Konular / kazanımlar” bölümünden ekleyebilirsiniz.
           </Empty>
         ) : shown.length === 0 ? (
@@ -277,7 +277,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         ) : (
           <>
             <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-              <ClassFilter base={base} tab="plan" classes={classes} sinif={sinif} />
+              <ClassFilter base={base} tab="plan" classes={classes} classId={classId} />
             </div>
             <ExamPlanCoverage classes={shown} examDate={cov.exam.date} />
           </>
@@ -287,14 +287,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* -------------------------------- Konu analizi ------------------------------- */
-  if (tab === "konu") {
+  if (tab === "topics") {
     const stats = topicStats(exam.secs, rows).sort((a, b) => a.rate - b.rate);
-    const general = sinif ? topicStats(exam.secs, report.rows) : stats;
+    const general = classId ? topicStats(exam.secs, report.rows) : stats;
     const genRate = new Map(general.map((g) => [g.section + "|" + g.topic, g.rate]));
     const noTopics = exam.secs.every((s) => !s.topics?.some(Boolean));
     const missingMap = exam.letters.filter((b) => b !== "A" && exam.secs.some((s) => s.topics?.some(Boolean) && !orderFor(s, b)));
     const levels = levelStats(exam.secs, rows);
-    const genLevel = new Map((sinif ? levelStats(exam.secs, report.rows) : levels).map((l) => [l.level, l.rate]));
+    const genLevel = new Map((classId ? levelStats(exam.secs, report.rows) : levels).map((l) => [l.level, l.rate]));
     return (
       <>
         {header}
@@ -315,7 +315,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <div className={`h-full ${l.rate < 50 ? "bg-red-400" : l.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${l.rate}%` }} />
                   </div>
                   <div className="mt-0.5 text-xs text-lead">
-                    {l.questions} soru{sinif ? ` · kurum %${genLevel.get(l.level) ?? "—"}` : ""}
+                    {l.questions} soru{classId ? ` · kurum %${genLevel.get(l.level) ?? "—"}` : ""}
                   </div>
                 </div>
               ))}
@@ -324,17 +324,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         )}
         {noTopics ? (
           <Empty>
-            Bu denemede sorulara konu atanmamış. <Link className="font-semibold text-brand-600" href={`${base}?tab=anahtar`}>Cevap anahtarı</Link> ekranındaki
+            Bu denemede sorulara konu atanmamış. <Link className="font-semibold text-brand-600" href={`${base}?tab=key`}>Cevap anahtarı</Link> ekranındaki
             “Konular / kazanımlar” bölümünden ekleyebilirsiniz.
           </Empty>
         ) : (
           <>
             <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-              <ClassFilter base={base} tab="konu" classes={classes} sinif={sinif} />
+              <ClassFilter base={base} tab="topics" classes={classes} classId={classId} />
               <ExportButton
                 fileName={`${fileBase} - konu analizi`}
-                headers={["Ders", "Konu", "Soru sayısı", "Doğru oranı %", ...(sinif ? ["Kurum %"] : [])]}
-                rows={stats.map((t) => [t.section, t.topic, t.questions, t.rate, ...(sinif ? [genRate.get(t.section + "|" + t.topic) ?? null] : [])])}
+                headers={["Ders", "Konu", "Soru sayısı", "Doğru oranı %", ...(classId ? ["Kurum %"] : [])]}
+                rows={stats.map((t) => [t.section, t.topic, t.questions, t.rate, ...(classId ? [genRate.get(t.section + "|" + t.topic) ?? null] : [])])}
               />
             </div>
             {missingMap.length > 0 && (
@@ -351,7 +351,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <th className={th}>Konu</th>
                     <th className={`${th} text-right`}>Soru</th>
                     <th className={th}>Doğru oranı</th>
-                    {sinif && <th className={`${th} text-right`}>Kurum</th>}
+                    {classId && <th className={`${th} text-right`}>Kurum</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule/70">
@@ -368,7 +368,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                           <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-600" : ""}`}>%{t.rate}</span>
                         </div>
                       </td>
-                      {sinif && <td className={`${td} text-right text-lead`}>%{genRate.get(t.section + "|" + t.topic) ?? "—"}</td>}
+                      {classId && <td className={`${td} text-right text-lead`}>%{genRate.get(t.section + "|" + t.topic) ?? "—"}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -381,12 +381,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* ------------------------------ Madde analizi ------------------------------ */
-  if (tab === "analiz") {
+  if (tab === "items") {
     const c = choicesFor(exam.type);
     const letters = LETTERS.slice(0, c).split("");
     // Uç değerler (düğme açıkken) madde analizine katılmaz: yanlış kitapçıklı bir kâğıt bütün soruların
     // güçlüğünü düşürür ve ayırt ediciliği bozar. Grup: seçili sınıf ya da kurum.
-    const scopeA = sinif ? report.classAvg.get(sinif) : report.general;
+    const scopeA = classId ? report.classAvg.get(classId) : report.general;
     const outIds = new Set(uc && scopeA ? [...scopeA.low, ...scopeA.high].map((o) => o.id) : []);
     const { items, skipped } = itemAnalysis(exam.secs, rows.filter((r) => !outIds.has(r.id)), c);
     const hasTopics = items.some((x) => x.topic);
@@ -405,8 +405,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Kpi label="Çok kolay" value={items.filter((x) => x.p > ITEM_RULES.easy).length} hint={`doğru oranı %${ITEM_RULES.easy} üstü`} />
         </div>
         <div className="no-print mb-3 flex flex-wrap items-center gap-2">
-          <ClassFilter base={base} tab="analiz" classes={classes} sinif={sinif} extra={uc ? "&uc=1" : ""} />
-          <OutlierToggle on={uc} href={withOutliers(`${base}?tab=analiz${sinif ? `&sinif=${sinif}` : ""}`, !uc)} />
+          <ClassFilter base={base} tab="items" classes={classes} classId={classId} extra={uc ? "&outliers=1" : ""} />
+          <OutlierToggle on={uc} href={withOutliers(`${base}?tab=items${classId ? `&class=${classId}` : ""}`, !uc)} />
           {uc && (
             <span className="text-[13px] text-lead">
               {!scopeA?.fences ? "Grup küçük, ayrılmadı." : outIds.size ? `${outIds.size} uç değer analize katılmadı: ${[...scopeA.low, ...scopeA.high].map((o) => o.name).join(", ")}.` : "Uç değer yok."}
@@ -433,7 +433,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="mb-3 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
             Kitapçık eşlemesi olmadığı için analize katılmayanlar:{" "}
             {skipped.map((x) => `${x.section}, ${x.booklet} kitapçığı (${x.count} öğrenci)`).join("; ")}.{" "}
-            <Link className="font-semibold underline" href={`${base}?tab=anahtar`}>Cevap anahtarında eşlemeyi girin</Link>.
+            <Link className="font-semibold underline" href={`${base}?tab=key`}>Cevap anahtarında eşlemeyi girin</Link>.
           </p>
         )}
         <p className="mb-4 text-sm text-lead">
@@ -521,7 +521,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* ----------------------------- Sınıf ortalamaları ---------------------------- */
-  if (tab === "siniflar") {
+  if (tab === "classes") {
     // Düğme açıkken her satır kendi grubunda uç değerleri ayrılmış ortalamayı gösterir (grup küçükse olduğu gibi)
     type Avg = { sections: number[]; total: number; score: number };
     const view = (c: Avg & { trimmed: Avg | null }): Avg => (uc && c.trimmed ? c.trimmed : c);
@@ -540,7 +540,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <>
         {header}
         <div className="no-print mb-3 flex flex-wrap items-center gap-3">
-          <OutlierToggle on={uc} href={withOutliers(`${base}?tab=siniflar`, !uc)} />
+          <OutlierToggle on={uc} href={withOutliers(`${base}?tab=classes`, !uc)} />
           {uc && (
             <span className="text-[13px] text-lead">
               Her sınıfın uç değerleri kendi içinde ayrıldı.{small.length ? ` ${small.join(", ")}: kişi sayısı az, ayrılmadı.` : ""}
@@ -623,7 +623,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   /* -------------------------------- Sıralı liste ------------------------------- */
-  const sel = sinif ? report.classAvg.get(sinif) : null;
+  const sel = classId ? report.classAvg.get(classId) : null;
   // Uç değerler seçili grubun (sınıf ya da kurum) içinde; sıra ve yüzdelik dilim değişmez, yalnızca ortalamalar
   const scope = sel ?? report.general;
   const shown = uc && scope.trimmed ? scope.trimmed : scope;
@@ -644,9 +644,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Kpi label="Net aralığı" value={`${fmtNet(Math.min(...rows.map((r) => r.totalNet)))} – ${fmtNet(Math.max(...rows.map((r) => r.totalNet)))}`} />
       </div>
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-        <ClassFilter base={base} tab="sonuclar" classes={classes} sinif={sinif} extra={uc ? "&uc=1" : ""} />
-        <OutlierToggle on={uc} href={withOutliers(`${base}?tab=sonuclar${sinif ? `&sinif=${sinif}` : ""}`, !uc)} />
-        <Link href={`${base}/karneler${sinif ? `?sinif=${sinif}` : ""}`} className="btn-secondary">Tüm karneleri yazdır</Link>
+        <ClassFilter base={base} tab="results" classes={classes} classId={classId} extra={uc ? "&outliers=1" : ""} />
+        <OutlierToggle on={uc} href={withOutliers(`${base}?tab=results${classId ? `&class=${classId}` : ""}`, !uc)} />
+        <Link href={`${base}/karneler${classId ? `?class=${classId}` : ""}`} className="btn-secondary">Tüm karneleri yazdır</Link>
         <ExportButton
           fileName={`${fileBase} - sıralı liste`}
           headers={[
@@ -714,7 +714,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <td className={`${td} text-right tabular-nums`}>{fmtNet(r.score)}</td>
                 <td className={`${td} text-right tabular-nums text-lead`}>{r.percentile}</td>
                 <td className={`${td} no-print text-right`}>
-                  <DeleteResult url={`/api/kurum/denemeler/${id}/sonuclar/${r.id}`} />
+                  <DeleteResult url={`/api/org/exams/${id}/results/${r.id}`} />
                 </td>
               </tr>
             ))}
@@ -750,12 +750,12 @@ function Cells({ s }: { s: { d: number; y: number; net: number } }) {
   );
 }
 
-function ClassFilter({ base, tab, classes, sinif, extra = "" }: { base: string; tab: string; classes: { id: string; name: string }[]; sinif: string; extra?: string }) {
+function ClassFilter({ base, tab, classes, classId, extra = "" }: { base: string; tab: string; classes: { id: string; name: string }[]; classId: string; extra?: string }) {
   return (
     <div className="flex flex-wrap gap-1">
-      <Link href={`${base}?tab=${tab}${extra}`} className={!sinif ? "btn-primary" : "btn-secondary"}>Tümü</Link>
+      <Link href={`${base}?tab=${tab}${extra}`} className={!classId ? "btn-primary" : "btn-secondary"}>Tümü</Link>
       {classes.map((c) => (
-        <Link key={c.id} href={`${base}?tab=${tab}&sinif=${c.id}${extra}`} className={sinif === c.id ? "btn-primary" : "btn-secondary"}>
+        <Link key={c.id} href={`${base}?tab=${tab}&class=${c.id}${extra}`} className={classId === c.id ? "btn-primary" : "btn-secondary"}>
           {c.name}
         </Link>
       ))}

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { gradeLabel } from "../index";
 
 type Row = { unit: string; topic: string; code: string; outcome: string; weeks: number };
@@ -50,25 +51,22 @@ export default function CurriculumEditor({
     if (!list.length) return setMsg({ ok: false, text: "En az bir konu girin." });
     setBusy(true);
     setMsg(null);
-    const res = await fetch("/api/kurum/mufredat", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: meta.subject, grade: meta.grade, rows: list }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ saved: number; subject?: string; grade?: string }>("/api/org/curriculum", "PUT", { subject: meta.subject, grade: meta.grade, rows: list });
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    const json = r.data;
     setMsg({ ok: true, text: `${json.saved} konu kaydedildi.` });
     // Sunucu adı katalogdaki yazılışa çevirir ("belagat" → "Belâgat"); o adla açılır
     const subject = String(json.subject ?? meta.subject.trim());
     const grade = String(json.grade ?? meta.grade);
-    router.push(`/kurum/mufredat?ders=${encodeURIComponent(subject)}&sinif=${encodeURIComponent(grade)}&sekme=duzenle`);
+    router.push(`/kurum/mufredat?subject=${encodeURIComponent(subject)}&grade=${encodeURIComponent(grade)}&tab=edit`);
     router.refresh();
   }
 
   async function removeSet() {
     if (!confirm(`${meta.subject} · ${gradeLabel(meta.grade)} müfredatı silinsin mi? Yıllık planlar, havuz soruları ve denemeler etkilenmez.`)) return;
-    await fetch("/api/kurum/mufredat", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(meta) });
+    const r = await send(`/api/org/curriculum?${new URLSearchParams({ subject: meta.subject, grade: meta.grade })}`, "DELETE");
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     router.push("/kurum/mufredat");
     router.refresh();
   }
@@ -87,7 +85,7 @@ export default function CurriculumEditor({
                 </select>
               ) : (
                 <span className="block pt-2 text-sm text-amber-700">
-                  Ders kataloğu boş. <Link href="/kurum/dersler?gorunum=katalog" className="font-medium text-brand-600 hover:underline">Ders kataloğuna ekleyin</Link>.
+                  Ders kataloğu boş. <Link href="/kurum/dersler?view=catalog" className="font-medium text-brand-600 hover:underline">Ders kataloğuna ekleyin</Link>.
                 </span>
               )}
             </label>
@@ -99,13 +97,13 @@ export default function CurriculumEditor({
                 </select>
               ) : (
                 <span className="block pt-2 text-sm text-amber-700">
-                  Düzey listesi boş. <Link href="/kurum/dersler?gorunum=katalog" className="font-medium text-brand-600 hover:underline">Ders kataloğunda düzey ekleyin</Link>.
+                  Düzey listesi boş. <Link href="/kurum/dersler?view=catalog" className="font-medium text-brand-600 hover:underline">Ders kataloğunda düzey ekleyin</Link>.
                 </span>
               )}
             </label>
           </div>
           <p className="mt-2 text-[12.5px] text-lead">
-            Ders ve düzey <Link href="/kurum/dersler?gorunum=katalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>ndan seçilir. Bu düzeydeki ve
+            Ders ve düzey <Link href="/kurum/dersler?view=catalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>ndan seçilir. Bu düzeydeki ve
             bu dersi alan bütün sınıflar müfredatı kullanır.
           </p>
         </div>

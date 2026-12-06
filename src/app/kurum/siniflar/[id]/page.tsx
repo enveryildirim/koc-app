@@ -49,7 +49,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         title={cls.name}
         sub={sub}
         back={{ href: "/kurum/siniflar", label: "Sınıflar" }}
-        actions={<Link href={`/kurum/ders-programi?sinif=${cls.id}`} className="btn-secondary">Ders programı</Link>}
+        actions={<Link href={`/kurum/ders-programi?class=${cls.id}`} className="btn-secondary">Ders programı</Link>}
       />
       <div className="card max-w-md p-3.5">
         <ClassMentor
@@ -90,12 +90,12 @@ function CourseList({ classroomId, courses, notes }: { classroomId: string; cour
     <section className="card">
       <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
         <h2 className="font-semibold">Dersler <span className="font-normal text-lead">({courses.length})</span></h2>
-        <Link href={`/kurum/dersler?sinif=${classroomId}`} className="text-sm font-medium text-brand-600 hover:underline">Dersleri düzenle</Link>
+        <Link href={`/kurum/dersler?class=${classroomId}`} className="text-sm font-medium text-brand-600 hover:underline">Dersleri düzenle</Link>
       </div>
       <ul className="divide-y divide-rule/70">
         {courses.map((c) => (
           <li key={c.id}>
-            <Link href={`/kurum/dersler?sinif=${classroomId}&ders=${c.id}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-paper active:bg-paper">
+            <Link href={`/kurum/dersler?class=${classroomId}&course=${c.id}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-paper active:bg-paper">
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{c.name}</span>
@@ -114,7 +114,7 @@ function CourseList({ classroomId, courses, notes }: { classroomId: string; cour
         {courses.length === 0 && (
           <li className="px-3.5 py-4 text-sm text-lead">
             Henüz ders yok.{" "}
-            <Link href={`/kurum/dersler?sinif=${classroomId}&yeni=1`} className="font-medium text-brand-600 hover:underline">Ders ekleyin</Link>.
+            <Link href={`/kurum/dersler?class=${classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Ders ekleyin</Link>.
           </li>
         )}
       </ul>

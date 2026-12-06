@@ -10,13 +10,13 @@ import { outliersOn, splitOutliers } from "@/shared/stats";
 
 export const dynamic = "force-dynamic";
 
-/** Değerlendirme sonucu: öğrenci × kriter tablosu, kriter ortalamaları; `?gir=1` ile puan girişi. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ gir?: string; uc?: string }> }) {
+/** Değerlendirme sonucu: öğrenci × kriter tablosu, kriter ortalamaları; `?entry=1` ile puan girişi. */
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ entry?: string; outliers?: string }> }) {
   const ownerId = await requireOwner();
   const sheet = await assessmentSheet(ownerId, (await params).id);
   if (!sheet) notFound();
-  const { gir, uc: ucParam } = await searchParams;
-  const uc = outliersOn(ucParam) && !gir;
+  const { entry, outliers } = await searchParams;
+  const uc = outliersOn(outliers) && !entry;
   const { assessment: a, course, students } = sheet;
   const allScored = students.filter((s) => s.score && !s.score.absent && s.score.percent !== null);
   // Uç değerler (düğme açıkken) ortalamaya ve kriter ortalamalarına katılmaz; tabloda işaretli kalır
@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         actions={
           <>
             <Link href={`/kurum/degerlendirme/${a.id}/form`} className="btn-secondary">Kâğıt form</Link>
-            <Link href={gir ? `/kurum/degerlendirme/${a.id}` : `/kurum/degerlendirme/${a.id}?gir=1`} className="btn-primary">{gir ? "Sonuç tablosu" : "Puan gir"}</Link>
+            <Link href={entry ? `/kurum/degerlendirme/${a.id}` : `/kurum/degerlendirme/${a.id}?entry=1`} className="btn-primary">{entry ? "Sonuç tablosu" : "Puan gir"}</Link>
           </>
         }
       />
@@ -56,13 +56,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         ))}
       </div>
 
-      {!gir && (
+      {!entry && (
         <div className="flex flex-wrap items-center gap-3">
           <OutlierToggle on={uc} href={withOutliers(`/kurum/degerlendirme/${a.id}`, !uc)} />
           {uc && <span className="text-[13px] text-lead">{split.fences ? (mark.size ? "İşaretli puanlar ortalamalara katılmadı." : "Uç değer yok.") : "Puanlanan öğrenci az, ayrılmadı."}</span>}
         </div>
       )}
-      {gir ? (
+      {entry ? (
         <div className="max-w-2xl">
           <ScoreEntry assessmentId={a.id} criteria={a.criteria} maxTotal={a.maxTotal} students={students.map((s) => ({ id: s.id, no: s.no, name: s.name, guest: s.guest, score: s.score }))} />
         </div>

@@ -21,7 +21,7 @@ export default async function Page() {
         <ul className="card divide-y divide-rule/70">
           {courses.map((c) => (
             <li key={c.id}>
-              <Link href={`/ogretmen/degerlendirme/yeni?ders=${c.id}`} className="flex items-center gap-3 px-3.5 py-2.5 active:bg-paper">
+              <Link href={`/ogretmen/degerlendirme/yeni?course=${c.id}`} className="flex items-center gap-3 px-3.5 py-2.5 active:bg-paper">
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium">{c.name}</span>

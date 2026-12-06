@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /**
  * Çözümleri yayınla / kapat. Kitapçıktaki ve karnedeki QR'lar yayınlanana kadar "henüz açılmadı" sayfasını gösterir.
@@ -15,9 +16,9 @@ export default function SolutionsToggle({ examId, open, url }: { examId: string;
     if (v && !confirm("Çözümler yayınlansın mı? Kitapçıktaki ve karnelerdeki QR okutulunca cevaplar ve çözümler görünür.")) return;
     setBusy(true);
     setErr("");
-    const res = await fetch(`/api/kurum/denemeler/${examId}/cozum`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ open: v }) });
+    const r = await send(`/api/org/exams/${examId}/solutions`, "PUT", { open: v });
     setBusy(false);
-    if (!res.ok) return setErr("Kaydedilemedi.");
+    if (!r.ok) return setErr(r.error);
     router.refresh();
   }
   if (!open)

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 /**
  * Soru havuzu süzgecindeki ders + konu seçimi. Ders değişince konu listesi hemen o dersin konularına daralır
- * (Filtrele'ye basmayı beklemeden); seçili konu yeni derste yoksa sıfırlanır. Form GET ile gönderilir: name="ders" / "konu".
+ * (Filtrele'ye basmayı beklemeden); seçili konu yeni derste yoksa sıfırlanır. Form GET ile gönderilir: name="subject" / "topic".
  */
 export default function SubjectTopicFilter({
   subjects,
@@ -27,7 +27,7 @@ export default function SubjectTopicFilter({
   return (
     <>
       <select
-        name="ders"
+        name="subject"
         value={subject}
         onChange={(e) => {
           const next = e.target.value;
@@ -40,7 +40,7 @@ export default function SubjectTopicFilter({
         <option value="">Tüm dersler</option>
         {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
-      <select name="konu" value={topic} onChange={(e) => setTopic(e.target.value)} className="input w-auto max-w-56" aria-label="Konu">
+      <select name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className="input w-auto max-w-56" aria-label="Konu">
         <option value="">{subject ? `Tüm konular (${choices.length})` : "Tüm konular"}</option>
         {choices.map((t) => <option key={t} value={t}>{t}</option>)}
       </select>

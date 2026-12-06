@@ -7,7 +7,7 @@ export default function DateNav({ date, today, base }: { date: string; today: st
   const router = useRouter();
   const go = (d: string) => {
     startNavProgress();
-    router.push(`${base}?tarih=${d}`);
+    router.push(`${base}?date=${d}`);
   };
   const shift = (n: number) => {
     const d = new Date(date + "T12:00:00");

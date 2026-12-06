@@ -13,14 +13,14 @@ export const dynamic = "force-dynamic";
 
 const fmt = (d: Date) => d.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ sinif?: string; ders?: string; yeni?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; subject?: string; new?: string }> }) {
   const ownerId = await requireOwner();
-  const { sinif, ders, yeni } = await searchParams;
+  const { class: classId, subject, new: adding } = await searchParams;
   const [classrooms, courses] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId)]);
 
   const all = await listHomework(ownerId);
   const subjects = [...new Set(all.map((h) => h.subject))].sort((a, b) => a.localeCompare(b, "tr"));
-  const list = all.filter((h) => (!sinif || h.classroomId === sinif) && (!ders || h.subject === ders));
+  const list = all.filter((h) => (!classId || h.classroomId === classId) && (!subject || h.subject === subject));
 
   const now = new Date();
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -46,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
 
       <NewHomework
         classrooms={classrooms.map((c) => ({ id: c.id, name: c.name }))}
-        defaultOpen={yeni === "1"}
+        defaultOpen={adding === "1"}
         subjects={subjects}
         subjectsByClass={courses.reduce<Record<string, string[]>>((m, c) => ({ ...m, [c.classroomId]: [...(m[c.classroomId] ?? []), c.name] }), {})}
       />
@@ -55,8 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         <h2 className="font-semibold">Ödevler <span className="font-normal text-lead">({list.length})</span></h2>
         <FilterBar
           filters={[
-            { name: "sinif", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },
-            { name: "ders", label: "Ders", options: [{ value: "", label: "Tüm dersler" }, ...subjects.map((s) => ({ value: s, label: s }))] },
+            { name: "class", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },
+            { name: "subject", label: "Ders", options: [{ value: "", label: "Tüm dersler" }, ...subjects.map((s) => ({ value: s, label: s }))] },
           ]}
         />
       </div>

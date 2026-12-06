@@ -51,7 +51,7 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
                       <td className="px-4 py-2 font-medium">{s.section}</td>
                       <td className="px-4 py-2 text-lead" colSpan={3}>
                         Bu ders için {c.classroom} yıllık planı yok.{" "}
-                        <Link href={`/kurum/takvim/plan/yeni?sinif=${c.classroomId}&ders=${encodeURIComponent(s.section)}`} className="text-brand-700 hover:underline">
+                        <Link href={`/kurum/takvim/plan/yeni?class=${c.classroomId}&subject=${encodeURIComponent(s.section)}`} className="text-brand-700 hover:underline">
                           Plan oluştur
                         </Link>
                       </td>

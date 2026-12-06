@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { send } from "@/shared/ui/request";
 import { buildSubjectPlans, izinRanges, parseDelimitedTable, parseWeeklyTable, type WeeklyTable } from "../weekly";
 
 type Cls = { id: string; name: string; level: string; courses: string[] };
@@ -76,22 +77,17 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
     setBusy(true);
     setError("");
     setResult(null);
-    const res = await fetch("/api/kurum/plan/haftalik", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        classroomIds: selected,
-        plans: plans.map((p) => ({ subject: subjectName(p.subject), startDate: p.startDate, source: p.source })),
-        izin: izin.map((z) => ({ start: z.start, end: z.end, label: z.label })),
-        teachWeeks: table!.weeks.filter((w) => !w.izin).map((w) => w.monday),
-        addHolidays,
-        replace,
-      }),
+    const r = await send<Result>("/api/org/plans/weekly", "POST", {
+      classroomIds: selected,
+      plans: plans.map((p) => ({ subject: subjectName(p.subject), startDate: p.startDate, source: p.source })),
+      izin: izin.map((z) => ({ start: z.start, end: z.end, label: z.label })),
+      teachWeeks: table!.weeks.filter((w) => !w.izin).map((w) => w.monday),
+      addHolidays,
+      replace,
     });
-    const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(j.error ?? "Kaydedilemedi.");
-    setResult(j);
+    if (!r.ok) return setError(r.error);
+    setResult(r.data);
   }
 
   return (

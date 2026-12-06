@@ -20,15 +20,15 @@ import Combined from "./Combined";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; tur?: string; ders?: string; sinif?: string; seviye?: string; uc?: string; gorunum?: string; sinav?: string | string[] }>;
+type SP = Promise<{ tab?: string; type?: string; section?: string; class?: string; level?: string; outliers?: string; view?: string; exam?: string | string[] }>;
 
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   // Eski "risk" bağlantıları Başarı skoru sekmesine gider.
-  const asked = sp.tab === "risk" ? "skor" : sp.tab;
-  const tab = ANALYSIS_TABS.some((t) => t.key === asked && t.key !== "devam") ? asked! : "gelisim";
+  const asked = sp.tab === "risk" ? "score" : sp.tab;
+  const tab = ANALYSIS_TABS.some((t) => t.key === asked && t.key !== "attendance") ? asked! : "progress";
 
   return (
     <div>
@@ -38,10 +38,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         actions={<PrintButton />}
       />
       <Tabs tabs={ANALYSIS_TABS} active={tab} />
-      {tab === "gelisim" && <Progress ownerId={ownerId} tur={sp.tur} ders={sp.ders ?? ""} uc={outliersOn(sp.uc)} />}
-      {tab === "birlesik" && <Combined ownerId={ownerId} gorunum={sp.gorunum} tur={sp.tur} sinav={sp.sinav} sinif={sp.sinif ?? ""} />}
-      {tab === "skor" && <Score ownerId={ownerId} sinif={sp.sinif ?? ""} seviye={sp.seviye ?? ""} />}
-      {tab === "ogretmen" && <Teachers ownerId={ownerId} />}
+      {tab === "progress" && <Progress ownerId={ownerId} type={sp.type} section={sp.section ?? ""} uc={outliersOn(sp.outliers)} />}
+      {tab === "combined" && <Combined ownerId={ownerId} view={sp.view} type={sp.type} examIds={sp.exam} classId={sp.class ?? ""} />}
+      {tab === "score" && <Score ownerId={ownerId} classId={sp.class ?? ""} level={sp.level ?? ""} />}
+      {tab === "teachers" && <Teachers ownerId={ownerId} />}
       {tab === "plan" && <PlanTab ownerId={ownerId} />}
     </div>
   );
@@ -49,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
 /* ================================ Sınıf gelişimi ================================ */
 
-async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: string; ders: string; uc: boolean }) {
+async function Progress({ ownerId, type: askedType, section, uc }: { ownerId: string; type?: string; section: string; uc: boolean }) {
   const types = await examTypesOf(ownerId);
   if (!types.length) {
     return (
@@ -60,10 +60,10 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
       </Empty>
     );
   }
-  const type = tur && types.includes(tur) ? tur : types[0];
-  const p = await classProgress(ownerId, type, ders, uc);
+  const type = askedType && types.includes(askedType) ? askedType : types[0];
+  const p = await classProgress(ownerId, type, section, uc);
   const href = (q: Record<string, string>) => {
-    const s = new URLSearchParams({ tab: "gelisim", tur: type, ...(p.section ? { ders: p.section } : {}), ...(uc ? { uc: "1" } : {}), ...q });
+    const s = new URLSearchParams({ tab: "progress", type, ...(p.section ? { section: p.section } : {}), ...(uc ? { outliers: "1" } : {}), ...q });
     for (const [k, v] of [...s.entries()]) if (!v) s.delete(k);
     return `/kurum/analiz?${s}`;
   };
@@ -83,22 +83,22 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
         <span className="text-sm font-medium text-lead">Sınav türü</span>
         <div className="flex flex-wrap gap-1">
           {types.map((t) => (
-            <Link key={t} href={href({ tur: t, ders: "" })} className={t === type ? "btn-primary" : "btn-secondary"}>
+            <Link key={t} href={href({ type: t, section: "" })} className={t === type ? "btn-primary" : "btn-secondary"}>
               {EXAM_TYPES[t]?.label ?? t}
             </Link>
           ))}
         </div>
         <span className="ml-2 text-sm font-medium text-lead">Ders</span>
         <div className="flex flex-wrap gap-1">
-          <Link href={href({ ders: "" })} className={!p.section ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>Toplam</Link>
+          <Link href={href({ section: "" })} className={!p.section ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>Toplam</Link>
           {p.sectionNames.map((n) => (
-            <Link key={n} href={href({ ders: n })} className={p.section === n ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>
+            <Link key={n} href={href({ section: n })} className={p.section === n ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>
               {n}
             </Link>
           ))}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <OutlierToggle on={uc} href={href({ uc: uc ? "" : "1" })} />
+          <OutlierToggle on={uc} href={href({ outliers: uc ? "" : "1" })} />
           <ExportButton
             fileName={`sinif_gelisimi_${type}${p.section ? "_" + p.section : ""}${uc ? "_uc_degerler_ayrildi" : ""}`}
             headers={["Sınıf", ...p.exams.map((e) => `${e.name} (${fmtDate(e.date)})`), ...(p.section ? [] : ["Son deneme ort. tahmini puan"])]}
@@ -114,7 +114,7 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
               <th className={`${th} pin`}>Sınıf</th>
               {p.exams.map((e) => (
                 <th key={e.id} className={`${th} text-right`}>
-                  <Link href={`/kurum/denemeler/${e.id}?tab=siniflar`} className="hover:text-brand-600">{e.name}</Link>
+                  <Link href={`/kurum/denemeler/${e.id}?tab=classes`} className="hover:text-brand-600">{e.name}</Link>
                   <div className="font-normal normal-case text-lead">{fmtDate(e.date)}</div>
                 </th>
               ))}
@@ -142,7 +142,7 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
                           <div className="text-[10px] text-lead">
                             {c.n} öğr.
                             {c.removed > 0 && (
-                              <Link href={`/kurum/denemeler/${p.exams[i].id}?tab=siniflar&uc=1`} className="ml-1 text-amber-700 hover:underline" title="Uç değerler ortalamaya katılmadı; kim olduklarını görmek için tıklayın">
+                              <Link href={`/kurum/denemeler/${p.exams[i].id}?tab=classes&outliers=1`} className="ml-1 text-amber-700 hover:underline" title="Uç değerler ortalamaya katılmadı; kim olduklarını görmek için tıklayın">
                                 · {c.removed} ayrıldı
                               </Link>
                             )}
@@ -221,15 +221,15 @@ const LEVEL_FILTERS = [
   { key: "GOOD", label: LEVELS.GOOD.label },
 ];
 
-async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: string; seviye: string }) {
+async function Score({ ownerId, classId, level }: { ownerId: string; classId: string; level: string }) {
   const classes = await classroomsOf(ownerId);
-  const cls = classes.find((c) => c.id === sinif)?.id ?? "";
+  const cls = classes.find((c) => c.id === classId)?.id ?? "";
   const r = await successScores(ownerId, { classroomId: cls || undefined });
-  const lv = LEVEL_FILTERS.some((f) => f.key === seviye) ? seviye : "";
+  const lv = LEVEL_FILTERS.some((f) => f.key === level) ? level : "";
   const rows = lv ? r.rows.filter((x) => x.level === lv) : r.rows;
   const className = classes.find((c) => c.id === cls)?.name;
   const href = (q: Record<string, string>) => {
-    const s = new URLSearchParams({ tab: "skor", sinif: cls, seviye: lv, ...q });
+    const s = new URLSearchParams({ tab: "score", class: cls, level: lv, ...q });
     for (const [k, v] of [...s.entries()]) if (!v) s.delete(k);
     return `/kurum/analiz?${s}`;
   };
@@ -247,13 +247,13 @@ async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: strin
 
       <div className="no-print card flex flex-wrap items-center gap-2 p-4">
         <span className="text-sm font-medium text-lead">Sınıf</span>
-        <Link href={href({ sinif: "" })} className={chip(!cls)}>Tümü</Link>
+        <Link href={href({ class: "" })} className={chip(!cls)}>Tümü</Link>
         {classes.map((c) => (
-          <Link key={c.id} href={href({ sinif: c.id })} className={chip(cls === c.id)}>{c.name}</Link>
+          <Link key={c.id} href={href({ class: c.id })} className={chip(cls === c.id)}>{c.name}</Link>
         ))}
         <span className="ml-2 text-sm font-medium text-lead">Risk durumu</span>
         {LEVEL_FILTERS.map((f) => (
-          <Link key={f.key} href={href({ seviye: f.key })} className={chip(lv === f.key)}>{f.label}</Link>
+          <Link key={f.key} href={href({ level: f.key })} className={chip(lv === f.key)}>{f.label}</Link>
         ))}
         <div className="ml-auto">
           <ExportButton
@@ -543,7 +543,7 @@ async function PlanTab({ ownerId }: { ownerId: string }) {
                     {a.late.map((e) => (
                       <tr key={`${e.examId}|${e.classroomId}|${e.section}|${e.topic}`}>
                         <td className={td}>
-                          <Link href={`/kurum/denemeler/${e.examId}?tab=plan&sinif=${e.classroomId}`} className="hover:text-brand-700">{e.exam}</Link>
+                          <Link href={`/kurum/denemeler/${e.examId}?tab=plan&class=${e.classroomId}`} className="hover:text-brand-700">{e.exam}</Link>
                           <div className="text-xs text-lead">{fmtShort(e.date)}</div>
                         </td>
                         <td className={`${td} font-medium`}>{e.classroom}</td>

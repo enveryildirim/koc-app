@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 /** Öğrencinin deneme sonucunu siler. Silme ve liste yenilenirken düğme kilitlidir. */
 export default function DeleteResult({ url }: { url: string }) {
@@ -17,9 +18,9 @@ export default function DeleteResult({ url }: { url: string }) {
       onClick={async () => {
         if (!confirm("Bu öğrencinin sonucu silinsin mi?")) return;
         setBusy(true);
-        const res = await fetch(url, { method: "DELETE" }).catch(() => null);
+        const r = await send(url, "DELETE");
         setBusy(false);
-        if (!res?.ok) return alert((await res?.json().catch(() => ({})))?.error ?? "Silinemedi.");
+        if (!r.ok) return alert(r.error);
         startTransition(() => router.refresh());
       }}
     >

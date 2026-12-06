@@ -1,8 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { send } from "@/shared/ui/request";
 
 type Row = Record<Field, string>;
+type ImportResult = { created: number; updated: number; numbered?: number; errors: string[] };
 type Field = "studentNo" | "firstName" | "lastName" | "className" | "phone" | "parentName" | "parentPhone";
 
 const FIELDS: { key: Field; label: string; aliases: string[] }[] = [
@@ -93,7 +95,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
   const [info, setInfo] = useState("");
   const [paste, setPaste] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ created: number; updated: number; numbered?: number; errors: string[] } | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
 
   function load(table: string[][], from: string) {
     const { rows, missing } = mapRows(table);
@@ -150,11 +152,10 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
 
   async function submit() {
     setBusy(true);
-    const res = await fetch("/api/kurum/ogrenciler/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows }) });
-    const json = await res.json();
+    const r = await send<ImportResult>("/api/org/students/import", "POST", { rows });
     setBusy(false);
-    if (!res.ok) return setInfo(json.error ?? "Yüklenemedi.");
-    setResult(json);
+    if (!r.ok) return setInfo(r.error);
+    setResult(r.data);
     setRows([]);
     router.refresh();
   }

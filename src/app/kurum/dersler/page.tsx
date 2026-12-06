@@ -13,23 +13,23 @@ export const dynamic = "force-dynamic";
 
 /**
  * Dersler: dersin oluştuğu ve düzenlendiği tek yer (KROKI.md > Ders). İki görünüm:
- * - Sınıf dersleri: bütün sınıfların dersleri tek listede, sınıfa göre süzülür. `?sinif=` süzgeç, `?yeni=1` ekleme paneli,
- *   `?ders=<id>` düzenleme paneli. Ders programı, ek ders, ödev ve yıllık plan dersi buradan açılmış derslerden seçer.
- * - `?gorunum=katalog`: ders kataloğu ve düzey listesi. Ad ve kod orada değişir, her yere yansır.
+ * - Sınıf dersleri: bütün sınıfların dersleri tek listede, sınıfa göre süzülür. `?class=` süzgeç, `?new=1` ekleme paneli,
+ *   `?course=<id>` düzenleme paneli. Ders programı, ek ders, ödev ve yıllık plan dersi buradan açılmış derslerden seçer.
+ * - `?view=catalog`: ders kataloğu ve düzey listesi. Ad ve kod orada değişir, her yere yansır.
  */
-export default async function Page({ searchParams }: { searchParams: Promise<{ sinif?: string; yeni?: string; ders?: string; gorunum?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; new?: string; course?: string; view?: string }> }) {
   const ownerId = await requireOwner();
-  const { sinif = "", yeni, ders, gorunum } = await searchParams;
+  const { class: classId = "", new: adding, course: courseId, view } = await searchParams;
   const tabs = (catalog: boolean) => (
     <Tabs
-      active={catalog ? "katalog" : "siniflar"}
+      active={catalog ? "catalog" : "classes"}
       tabs={[
-        { key: "siniflar", label: "Sınıf dersleri", href: "/kurum/dersler" },
-        { key: "katalog", label: "Ders kataloğu", href: "/kurum/dersler?gorunum=katalog" },
+        { key: "classes", label: "Sınıf dersleri", href: "/kurum/dersler" },
+        { key: "catalog", label: "Ders kataloğu", href: "/kurum/dersler?view=catalog" },
       ]}
     />
   );
-  if (gorunum === "katalog") {
+  if (view === "catalog") {
     const cat = await catalogOverview(ownerId);
     return (
       <>
@@ -41,13 +41,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   }
   await syncCourses(ownerId);
   const [classes, all, teachers, cat, archived] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listTeachers(ownerId), catalogOverview(ownerId), listCourses(ownerId, { archived: true })]);
-  const sel = classes.find((c) => c.id === sinif);
+  const sel = classes.find((c) => c.id === classId);
   const header = (
     <>
       <PageHeader
         title="Dersler"
         sub="Sınıfların dersleri; program, yoklama, ödev ve plan buradan seçer"
-        actions={classes.length ? <Link href={`?${new URLSearchParams({ ...(sel ? { sinif: sel.id } : {}), yeni: "1" })}`} scroll={false} className="btn-primary">+ Ders ekle</Link> : undefined}
+        actions={classes.length ? <Link href={`?${new URLSearchParams({ ...(sel ? { class: sel.id } : {}), new: "1" })}`} scroll={false} className="btn-primary">+ Ders ekle</Link> : undefined}
       />
       {tabs(false)}
     </>
@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     return (
       <>
         {header}
-        <Empty>Önce <Link href="/kurum/siniflar?yeni=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
+        <Empty>Önce <Link href="/kurum/siniflar?new=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
       </>
     );
   }
@@ -71,7 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           Tümü <span className={!sel ? "text-surface/70" : "text-lead"}>{all.length}</span>
         </Link>
         {classes.map((c) => (
-          <Link key={c.id} href={`/kurum/dersler?sinif=${c.id}`} className={chip(c.id === sel?.id)}>
+          <Link key={c.id} href={`/kurum/dersler?class=${c.id}`} className={chip(c.id === sel?.id)}>
             {c.name} <span className={c.id === sel?.id ? "text-surface/70" : "text-lead"}>{count(c.id)}</span>
           </Link>
         ))}
@@ -82,17 +82,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         )}
       </div>
       <CourseAdmin
-        key={`${sel?.id ?? ""}|${ders ?? ""}`}
+        key={`${sel?.id ?? ""}|${courseId ?? ""}`}
         courses={courses}
         classrooms={classes.map((c) => ({ id: c.id, name: c.name }))}
         teachers={teachers.map((t) => ({ id: t.id, name: t.name, role: t.role }))}
         catalog={cat.subjects.map((s) => ({ name: s.name, kind: s.kind }))}
         classroomId={sel?.id ?? ""}
-        open={yeni === "1"}
-        editId={ders}
+        open={adding === "1"}
+        editId={courseId}
       />
       <ArchiveList
-        restoreBase="/api/kurum/dersler"
+        restoreBase="/api/org/courses"
         note="Sözlü / yazılı notu olduğu için silinmeyen dersler. Aynı dersi sınıfa yeniden eklemek de arşivden geri alır."
         items={(sel ? archived.filter((c) => c.classroomId === sel.id) : archived).map((c) => ({ id: c.id, name: c.name, detail: c.classroomName, archivedAt: c.archivedAt ?? new Date().toISOString() }))}
       />

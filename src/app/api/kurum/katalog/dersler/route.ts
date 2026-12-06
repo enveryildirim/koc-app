@@ -1,9 +1,0 @@
-import { api } from "@/shared/http";
-import { ownerOrThrow } from "@/modules/identity/server";
-import { createSubject } from "@/modules/catalog/server";
-
-/** Kataloğa ders. Gövde: { name, code?, kind? } */
-export const POST = api(async (req) => {
-  const s = await createSubject(await ownerOrThrow(), await req.json());
-  return { id: s.id };
-});

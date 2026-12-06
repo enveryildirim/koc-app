@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string; r
         actions={
           <>
             {report.secs.some((s) => s.items?.length) && (
-              <Link href={`/kurum/denemeler/${id}/benzer?${new URLSearchParams({ sonuc: resultId })}`} className="btn-secondary" title="Bu öğrencinin yanlış ya da boş bıraktığı soruların havuzdaki benzerleri">
+              <Link href={`/kurum/denemeler/${id}/benzer?${new URLSearchParams({ result: resultId })}`} className="btn-secondary" title="Bu öğrencinin yanlış ya da boş bıraktığı soruların havuzdaki benzerleri">
                 Benzer soru öner
               </Link>
             )}

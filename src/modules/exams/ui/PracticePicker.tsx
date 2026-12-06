@@ -5,7 +5,7 @@ import { QUESTION_TYPES, SIMILAR_KINDS, type QuestionType } from "@/modules/ques
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import type { PracticeSuggestions } from "../internal/for-practice";
 
-const IMG = (id: string) => `/api/kurum/soru-havuzu/sorular/${id}/gorsel`;
+const IMG = (id: string) => `/api/org/question-bank/questions/${id}/image`;
 
 /**
  * Yanlış yapılan soruların benzerleri: öğretmen işaretler, seçtikleriyle çalışma kağıdı hazırlamaya geçer
@@ -23,10 +23,10 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
       return c ? [c.id] : [];
     }).filter((id, k, a) => a.indexOf(id) === k));
   const href = `/kurum/denemeler/havuzdan?${new URLSearchParams({
-    sec: sel.join(","),
-    amac: "calisma",
-    ad: name,
-    ...(data.exam.courseId ? { ders: data.exam.courseId } : {}),
+    select: sel.join(","),
+    purpose: "worksheet",
+    name,
+    ...(data.exam.courseId ? { course: data.exam.courseId } : {}),
   })}`;
 
   return (

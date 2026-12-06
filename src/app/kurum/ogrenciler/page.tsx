@@ -9,37 +9,37 @@ import StudentAdd from "@/modules/enrollment/ui/StudentAdd";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; sinif?: string; q?: string; yeni?: string; yukle?: string; eklendi?: string }>;
+type SP = Promise<{ tab?: string; class?: string; q?: string; new?: string; upload?: string; added?: string }>;
 
 /**
- * Öğrenciler: sayfa listedir. "+ Öğrenci ekle" yan panel (`?yeni=1`), "Excel'den yükle" listenin üstünde (`?yukle=1`).
- * Panelden eklenenler listede vurgulanır (`?eklendi=<id,…>`).
+ * Öğrenciler: sayfa listedir. "+ Öğrenci ekle" yan panel (`?new=1`), "Excel'den yükle" listenin üstünde (`?upload=1`).
+ * Panelden eklenenler listede vurgulanır (`?added=<id,…>`).
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
-  const { tab, sinif = "", q = "", yeni, yukle, eklendi = "" } = await searchParams;
+  const { tab, class: classId = "", q = "", new: adding, upload, added: addedIds = "" } = await searchParams;
   // Eski sekme adresleri
-  if (tab === "yeni") redirect("/kurum/ogrenciler?yeni=1");
-  if (tab === "ice-aktar") redirect("/kurum/ogrenciler?yukle=1");
+  if (tab === "yeni") redirect("/kurum/ogrenciler?new=1");
+  if (tab === "ice-aktar") redirect("/kurum/ogrenciler?upload=1");
   if (tab === "siniflar") redirect("/kurum/siniflar");
 
   const classes = await classroomsOf(ownerId);
-  const realClass = classes.some((c) => c.id === sinif) ? sinif : "";
+  const realClass = classes.some((c) => c.id === classId) ? classId : "";
   const link = (p: Record<string, string>) => {
-    const s = new URLSearchParams({ ...(sinif ? { sinif } : {}), ...(q ? { q } : {}), ...p });
+    const s = new URLSearchParams({ ...(classId ? { class: classId } : {}), ...(q ? { q } : {}), ...p });
     return `/kurum/ogrenciler${s.size ? `?${s}` : ""}`;
   };
 
   const filter: StudentFilter =
-    sinif === "_dis" ? { external: true } : sinif === "_yok" ? { classroomId: null, external: false } : sinif ? { classroomId: sinif } : {};
+    classId === "_external" ? { external: true } : classId === "_none" ? { classroomId: null, external: false } : classId ? { classroomId: classId } : {};
   const [students, resultCounts, total, nextNo] = await Promise.all([
     listStudents(ownerId, { ...filter, q }),
     resultCountsByStudent(ownerId),
-    sinif || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
+    classId || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
     nextStudentNo(ownerId),
   ]);
   const isEmpty = (total === -1 ? students.length : total) === 0;
-  const added = new Set(eklendi.split(",").filter(Boolean));
+  const added = new Set(addedIds.split(",").filter(Boolean));
   const shownAdded = students.filter((s) => added.has(s.id)).length;
   const rowCls = (id: string) => (added.has(id) ? "bg-emerald-50" : "");
 
@@ -50,13 +50,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         sub="Öğrenci listesi. Tek tek ekleyin ya da Excel ile toplu yükleyin."
         actions={
           <>
-            <Link href={link({ yukle: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
-            <Link href={link({ yeni: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>
+            <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
+            <Link href={link({ new: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>
           </>
         }
       />
 
-      {yukle === "1" && (
+      {upload === "1" && (
         <section className="mb-5">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-semibold">Excel&apos;den yükle</h2>
@@ -66,13 +66,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         </section>
       )}
 
-      {isEmpty && yukle !== "1" ? (
+      {isEmpty && upload !== "1" ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Link href={link({ yeni: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
+          <Link href={link({ new: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
             <div className="font-semibold">Tek tek ekle</div>
             <p className="mt-1 text-sm text-lead">Numara sırayla gelir; “Kaydet ve yenisini ekle” ile arka arkaya girin.</p>
           </Link>
-          <Link href={link({ yukle: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
+          <Link href={link({ upload: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
             <div className="font-semibold">Excel&apos;den yükle</div>
             <p className="mt-1 text-sm text-lead">Ad, Soyad, Sınıf sütunları yeterli; numara boşsa sırayla verilir. Excel&apos;den kopyalayıp yapıştırabilirsiniz.</p>
           </Link>
@@ -80,13 +80,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       ) : (
         <>
           <form className="mb-4 flex flex-wrap gap-2">
-            <select name="sinif" defaultValue={sinif} className="input w-auto">
+            <select name="class" defaultValue={classId} className="input w-auto">
               <option value="">Tüm sınıflar</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-              <option value="_yok">Sınıfsız</option>
-              <option value="_dis">Kurum dışı (STS)</option>
+              <option value="_none">Sınıfsız</option>
+              <option value="_external">Kurum dışı (STS)</option>
             </select>
             <input name="q" defaultValue={q} placeholder="Ad, soyad veya numara…" className="input max-w-xs" />
             <button className="btn-secondary">Filtrele</button>
@@ -171,7 +171,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
       <StudentAdd
         key={realClass}
-        open={yeni === "1"}
+        open={adding === "1"}
         classes={classes.map((c) => ({ id: c.id, name: c.name }))}
         nextNo={nextNo}
         defaultClassId={realClass}

@@ -12,10 +12,10 @@ import { outliersOn } from "@/shared/stats";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; kapsam?: string; sinif?: string; uc?: string }>;
+type SP = Promise<{ tab?: string; scope?: string; class?: string; outliers?: string }>;
 
-const KIND_LABEL = { devam: "Devam", not: "Not", odev: "Ödev", uc: "Uç değer" } as const;
-const KIND_CLS = { devam: "bg-red-50 text-red-700", not: "bg-amber-50 text-amber-800", odev: "bg-violet-50 text-violet-700", uc: "bg-sky-50 text-sky-800" } as const;
+const KIND_LABEL = { attendance: "Devam", grade: "Not", homework: "Ödev", outlier: "Uç değer" } as const;
+const KIND_CLS = { attendance: "bg-red-50 text-red-700", grade: "bg-amber-50 text-amber-800", homework: "bg-violet-50 text-violet-700", outlier: "bg-sky-50 text-sky-800" } as const;
 const shortDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : "—");
 
 /**
@@ -26,40 +26,40 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
   const ownerId = user.id;
   const sp = await searchParams;
-  const tab = ["siniflar", "dersler", "ogretmenler"].includes(sp.tab ?? "") ? sp.tab! : "dikkat";
+  const tab = ["classes", "courses", "teachers"].includes(sp.tab ?? "") ? sp.tab! : "attention";
   const today = ymd();
-  const uc = outliersOn(sp.uc);
+  const uc = outliersOn(sp.outliers);
   const classes = await classroomsOf(ownerId);
   const mine = user.staff ? classes.filter((c) => c.mentorId === user.staff!.teacherId) : [];
-  const wide = sp.kapsam === "kurum" || !mine.length;
-  const classIds = sp.sinif ? [sp.sinif] : wide ? null : mine.map((c) => c.id);
-  const scopeLabel = sp.sinif ? classes.find((c) => c.id === sp.sinif)?.name ?? "" : wide ? "Tüm kurum" : mine.map((c) => c.name).join(", ");
+  const wide = sp.scope === "org" || !mine.length;
+  const classIds = sp.class ? [sp.class] : wide ? null : mine.map((c) => c.id);
+  const scopeLabel = sp.class ? classes.find((c) => c.id === sp.class)?.name ?? "" : wide ? "Tüm kurum" : mine.map((c) => c.name).join(", ");
 
   const q = (p: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ tab: tab === "dikkat" ? undefined : tab, kapsam: sp.kapsam, sinif: sp.sinif, uc: uc ? "1" : undefined, ...p })) if (v) u.set(k, v);
+    for (const [k, v] of Object.entries({ tab: tab === "attention" ? undefined : tab, scope: sp.scope, class: sp.class, outliers: uc ? "1" : undefined, ...p })) if (v) u.set(k, v);
     const s = u.toString();
     return `/kurum/takip${s ? `?${s}` : ""}`;
   };
   const tabs = [
-    { key: "dikkat", label: "Dikkat isteyenler", href: q({ tab: undefined }) },
-    { key: "siniflar", label: "Sınıflar", href: q({ tab: "siniflar" }) },
-    { key: "dersler", label: "Dersler", href: q({ tab: "dersler" }) },
-    { key: "ogretmenler", label: "Öğretmenler", href: q({ tab: "ogretmenler" }) },
+    { key: "attention", label: "Dikkat isteyenler", href: q({ tab: undefined }) },
+    { key: "classes", label: "Sınıflar", href: q({ tab: "classes" }) },
+    { key: "courses", label: "Dersler", href: q({ tab: "courses" }) },
+    { key: "teachers", label: "Öğretmenler", href: q({ tab: "teachers" }) },
   ];
 
   const scope = (
     <div className="mb-3 flex flex-wrap items-center gap-2">
       {mine.length > 0 && (
         <>
-          <Link href={q({ kapsam: undefined, sinif: undefined })} className={`rounded-full px-3 py-1 text-sm font-medium ${!wide && !sp.sinif ? "bg-graphite text-surface" : "bg-surface ring-1 ring-rule"}`}>Sınıfım</Link>
-          <Link href={q({ kapsam: "kurum", sinif: undefined })} className={`rounded-full px-3 py-1 text-sm font-medium ${wide && !sp.sinif ? "bg-graphite text-surface" : "bg-surface ring-1 ring-rule"}`}>Tüm kurum</Link>
+          <Link href={q({ scope: undefined, class: undefined })} className={`rounded-full px-3 py-1 text-sm font-medium ${!wide && !sp.class ? "bg-graphite text-surface" : "bg-surface ring-1 ring-rule"}`}>Sınıfım</Link>
+          <Link href={q({ scope: "org", class: undefined })} className={`rounded-full px-3 py-1 text-sm font-medium ${wide && !sp.class ? "bg-graphite text-surface" : "bg-surface ring-1 ring-rule"}`}>Tüm kurum</Link>
         </>
       )}
       <form className="flex gap-2">
-        {tab !== "dikkat" && <input type="hidden" name="tab" value={tab} />}
-        {uc && <input type="hidden" name="uc" value="1" />}
-        <select name="sinif" defaultValue={sp.sinif ?? ""} className="input w-auto py-1">
+        {tab !== "attention" && <input type="hidden" name="tab" value={tab} />}
+        {uc && <input type="hidden" name="outliers" value="1" />}
+        <select name="class" defaultValue={sp.class ?? ""} className="input w-auto py-1">
           <option value="">{mine.length ? "Sınıf seç…" : "Tüm sınıflar"}</option>
           {classes.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
@@ -68,16 +68,16 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <button className="btn-secondary py-1">Göster</button>
       </form>
       <span className="text-[13px] text-lead">Kapsam: {scopeLabel}</span>
-      {(tab === "siniflar" || tab === "dersler") && (
+      {(tab === "classes" || tab === "courses") && (
         <span className="ml-auto">
-          <OutlierToggle on={uc} href={q({ uc: uc ? "" : "1" })} />
+          <OutlierToggle on={uc} href={q({ outliers: uc ? "" : "1" })} />
         </span>
       )}
     </div>
   );
   const header = <PageHeader title="Takip" sub="Bu hafta kime, hangi derse, hangi hocaya bakmalı?" />;
 
-  if (tab === "siniflar") {
+  if (tab === "classes") {
     const rows = await classComparison(ownerId, today, classIds, uc);
     return (
       <>
@@ -121,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
 
-  if (tab === "dersler") {
+  if (tab === "courses") {
     const groups = await courseAnalysis(ownerId, today, classIds, uc);
     return (
       <>
@@ -171,7 +171,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
 
-  if (tab === "ogretmenler") {
+  if (tab === "teachers") {
     const rows = await teacherActivity(ownerId, today);
     return (
       <>

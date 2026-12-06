@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send, type Method } from "@/shared/ui/request";
 
 /** Plan sayfası düğmeleri: düzenle, başka sınıflara kopyala, sil. */
 export default function PlanActions({ planId, classrooms }: { planId: string; classrooms: { id: string; name: string }[] }) {
@@ -10,20 +11,19 @@ export default function PlanActions({ planId, classrooms }: { planId: string; cl
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
-  async function call(url: string, method: string, body?: unknown) {
+  async function call<T = Record<string, unknown>>(url: string, method: Method, body?: unknown) {
     setBusy(true);
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<T>(url, method, body);
     setBusy(false);
-    if (!res.ok) {
-      alert(json.error ?? "İşlem başarısız.");
+    if (!r.ok) {
+      alert(r.error);
       return null;
     }
-    return json;
+    return r.data;
   }
 
   async function copy() {
-    const r = await call(`/api/kurum/plan/${planId}/kopyala`, "POST", { classroomIds: sel });
+    const r = await call<{ created: string[]; skipped: string[] }>(`/api/org/plans/${planId}/copy`, "POST", { classroomIds: sel });
     if (!r) return;
     alert(
       [r.created.length ? `Kopyalandı: ${r.created.join(", ")}` : "", r.skipped.length ? `Zaten planı olduğu için atlandı: ${r.skipped.join(", ")}` : ""]
@@ -37,12 +37,12 @@ export default function PlanActions({ planId, classrooms }: { planId: string; cl
 
   async function remove() {
     if (!confirm("Plan ve tüm konu işaretleri silinsin mi?")) return;
-    if (await call(`/api/kurum/plan/${planId}`, "DELETE")) router.push("/kurum/takvim/plan");
+    if (await call(`/api/org/plans/${planId}`, "DELETE")) router.push("/kurum/takvim/plan");
   }
 
   return (
     <>
-      <Link href={`/kurum/takvim/plan/${planId}?duzenle=1`} className="btn-secondary">Düzenle</Link>
+      <Link href={`/kurum/takvim/plan/${planId}?edit=1`} className="btn-secondary">Düzenle</Link>
       <button className="btn-secondary" onClick={() => setCopyOpen(true)} disabled={!classrooms.length}>Diğer sınıflara kopyala</button>
       <button className="btn-danger" onClick={remove} disabled={busy}>Sil</button>
       {copyOpen && (

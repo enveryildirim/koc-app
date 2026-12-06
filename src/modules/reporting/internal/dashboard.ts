@@ -82,10 +82,10 @@ export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
     prisma.calendarEvent.count({ where: { ownerId } }),
   ]);
   return [
-    { key: "siniflar", label: "Sınıflar", count: classes, unit: "sınıf", href: "/kurum/siniflar?yeni=1", action: "Sınıf ekle" },
-    { key: "personel", label: "Personel", count: teachers, unit: "kişi", href: "/kurum/personel?yeni=1", action: "Öğretmen ekle" },
+    { key: "siniflar", label: "Sınıflar", count: classes, unit: "sınıf", href: "/kurum/siniflar?new=1", action: "Sınıf ekle" },
+    { key: "personel", label: "Personel", count: teachers, unit: "kişi", href: "/kurum/personel?new=1", action: "Öğretmen ekle" },
     { key: "ogrenciler", label: "Öğrenciler", count: students, unit: "öğrenci", href: "/kurum/ogrenciler", action: "Öğrenci ekle" },
-    { key: "dersler", label: "Dersler", count: courses, unit: "ders", href: "/kurum/dersler?yeni=1", action: "Ders ekle" },
+    { key: "dersler", label: "Dersler", count: courses, unit: "ders", href: "/kurum/dersler?new=1", action: "Ders ekle" },
     { key: "program", label: "Ders programı", count: slots, unit: "saat", href: "/kurum/ders-programi", action: "Programı kur" },
     { key: "takvim", label: "Takvim", count: events, unit: "kayıt", href: "/kurum/takvim", action: "Tatilleri ekle" },
   ];

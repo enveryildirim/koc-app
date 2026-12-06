@@ -10,20 +10,20 @@ import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ gorunum?: string; ay?: string; yil?: string; sinif?: string }>;
+type SP = Promise<{ view?: string; month?: string; year?: string; class?: string }>;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const today = ymd();
-  const view: CalendarViewMode = sp.gorunum === "yil" || sp.gorunum === "liste" ? sp.gorunum : "ay";
-  const month = sp.ay && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.ay) ? sp.ay : today.slice(0, 7);
-  const year = view === "ay" ? schoolYearOf(`${month}-01`) : Number(sp.yil) >= 2000 && Number(sp.yil) <= 2100 ? Number(sp.yil) : schoolYearOf(today);
+  const view: CalendarViewMode = sp.view === "year" || sp.view === "list" ? sp.view : "month";
+  const month = sp.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month) ? sp.month : today.slice(0, 7);
+  const year = view === "month" ? schoolYearOf(`${month}-01`) : Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(today);
 
   const classrooms = await classroomsOf(ownerId);
-  const classroomId = classrooms.some((c) => c.id === sp.sinif) ? sp.sinif! : "";
+  const classroomId = classrooms.some((c) => c.id === sp.class) ? sp.class! : "";
   const grid = monthGrid(month);
-  const range = view === "ay" ? { from: grid[0][0], to: grid[grid.length - 1][6] } : schoolYearRange(year);
+  const range = view === "month" ? { from: grid[0][0], to: grid[grid.length - 1][6] } : schoolYearRange(year);
   const items = await calendarFeed(ownerId, range, classroomId || undefined);
   const className = classrooms.find((c) => c.id === classroomId)?.name;
 
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <PageHeader
         title="Yıllık takvim"
         sub={`${schoolYearLabel(year)} eğitim yılı · ${className ? `${className} ve kurum geneli` : "tüm kurum"} · denemeler ve ödev teslimleri otomatik eklenir`}
-        actions={view === "liste" ? <PrintButton /> : undefined}
+        actions={view === "list" ? <PrintButton /> : undefined}
       />
       <Tabs tabs={PLANNING_TABS} active="takvim" />
       <h1 className="mb-4 hidden text-xl font-bold print:block">

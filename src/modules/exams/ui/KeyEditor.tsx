@@ -1,5 +1,6 @@
 "use client";
 import { COGNITIVE_LEVELS } from "@/shared/cognitive";
+import { send } from "@/shared/ui/request";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sameSubject } from "@/modules/catalog";
@@ -88,21 +89,16 @@ export default function KeyEditor({
       sections.push(sec);
     }
     setBusy(true);
-    const res = await fetch(`/api/kurum/denemeler/${examId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...v, sections, scoring }),
-    });
-    const json = await res.json();
+    const r = await send(`/api/org/exams/${examId}`, "PUT", { ...v, sections, scoring });
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     setMsg({ ok: true, text: hasResults ? "Kaydedildi; tüm sonuçlar ve puanlar yeniden hesaplandı." : "Kaydedildi." });
     router.refresh();
   }
 
   async function remove() {
     if (!confirm("Deneme ve tüm sonuçları silinsin mi?")) return;
-    await fetch(`/api/kurum/denemeler/${examId}`, { method: "DELETE" });
+    await send(`/api/org/exams/${examId}`, "DELETE");
     router.push("/kurum/denemeler");
     router.refresh();
   }

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send as request } from "@/shared/ui/request";
 
 /**
  * Öğretmenin kişisel giriş linki: oluştur, kopyala, WhatsApp ile gönder, yenile, kaldır.
@@ -16,9 +17,9 @@ export default function AccessLinkPanel({ teacherId, name, link }: { teacherId: 
   async function send(method: "POST" | "DELETE") {
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/kurum/ogretmenler/${teacherId}/link`, { method });
+    const r = await request(`/api/org/teachers/${teacherId}/link`, method);
     setBusy(false);
-    if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "İşlem başarısız.");
+    if (!r.ok) return setError(r.error);
     router.refresh();
   }
 

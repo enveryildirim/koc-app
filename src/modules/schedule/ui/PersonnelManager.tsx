@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import { send, type Method } from "@/shared/ui/request";
 import { TeacherRow } from "../types";
 import { TEACHER_ROLES, TEACHER_ROLE_KEYS } from "../labels";
 import AccessLinkPanel from "./AccessLinkPanel";
@@ -16,7 +17,7 @@ const empty = (role: Role): Form => ({ name: "", role, branch: "", classroomIds:
 /**
  * Personel: bir rolün listesi (Öğretmenler ya da Etüt mesulleri sekmesi) ve o rolün formu.
  * Öğretmen: ad + branş. Etüt mesulü: ad + sorumlu olduğu sınıflar (branşı yoktur).
- * Ekleme `?yeni=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer;
+ * Ekleme `?new=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer;
  * giriş linki korunur. Eklenenler listede vurgulanır.
  */
 /** `canManageLinks`: giriş linklerini yalnızca kurum hesabı görür ve yönetir; etüt mesulüne gizlenir. */
@@ -31,14 +32,13 @@ export default function PersonnelManager({ role, people, classes, open, canManag
   const [busy, setBusy] = useState(false);
   const isMentor = role === "MENTOR";
   /** Ekleme paneli adresi: sekme (rol) korunur */
-  const addHref = `?${new URLSearchParams({ ...Object.fromEntries(params), yeni: "1" })}`;
+  const addHref = `?${new URLSearchParams({ ...Object.fromEntries(params), new: "1" })}`;
   const noun = isMentor ? "etüt mesulü" : "öğretmen";
 
-  async function call(url: string, method: string, body?: unknown) {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error ?? "İşlem başarısız.");
-    return json as { id?: string; archived?: boolean };
+  async function call(url: string, method: Method, body?: unknown) {
+    const r = await send<{ id?: string; archived?: boolean }>(url, method, body);
+    if (!r.ok) throw new Error(r.error);
+    return r.data;
   }
   /** Kişiyi kaydeder; etüt mesulüyse sınıflarını da yazar. Hata mesajını gösterir, başarıda kimliği döndürür. */
   async function persist(f: Form) {
@@ -46,9 +46,9 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     setError("");
     try {
       const body = { name: f.name, role: f.role, branch: f.role === "MENTOR" ? "" : f.branch };
-      const id = f.id ?? (await call("/api/kurum/ogretmenler", "POST", body)).id!;
-      if (f.id) await call(`/api/kurum/ogretmenler/${f.id}`, "PUT", body);
-      if (f.role === "MENTOR") await call(`/api/kurum/ogretmenler/${id}/siniflar`, "PUT", { classroomIds: f.classroomIds });
+      const id = f.id ?? (await call("/api/org/teachers", "POST", body)).id!;
+      if (f.id) await call(`/api/org/teachers/${f.id}`, "PUT", body);
+      if (f.role === "MENTOR") await call(`/api/org/teachers/${id}/classes`, "PUT", { classroomIds: f.classroomIds });
       router.refresh();
       return id;
     } catch (e) {
@@ -62,7 +62,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
   const closeAdd = () => {
     setError("");
     const p = new URLSearchParams(params);
-    p.delete("yeni");
+    p.delete("new");
     router.replace(`${path}${p.size ? `?${p}` : ""}`, { scroll: false });
   };
   async function add(again: boolean) {
@@ -84,7 +84,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     if (!confirm(msg)) return;
     setBusy(true);
     try {
-      const r = await call(`/api/kurum/ogretmenler/${t.id}`, "DELETE");
+      const r = await call(`/api/org/teachers/${t.id}`, "DELETE");
       if (r.archived) alert(`${t.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
       setEdit(null);
       router.refresh();
@@ -128,7 +128,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
         </div>
       ) : (
         <p className="text-sm text-lead">
-          Henüz sınıf yok. <Link href="/kurum/siniflar?yeni=1" className="font-medium text-brand-600 hover:underline">Sınıf ekleyin</Link>; sonra buradan atayın.
+          Henüz sınıf yok. <Link href="/kurum/siniflar?new=1" className="font-medium text-brand-600 hover:underline">Sınıf ekleyin</Link>; sonra buradan atayın.
         </p>
       )}
       <p className="mt-1 text-[12.5px] text-lead">Başka mesulü olan sınıfı seçerseniz sınıf bu kişiye geçer. Sınıfın mesulü sınıf sayfasından da değiştirilebilir.</p>

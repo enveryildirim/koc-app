@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { ANSWERS, answerLabel, DIFFICULTY, isOptical, opticalLetter, OPTION_LETTERS, QUESTION_TYPES, SIMILAR_KINDS, type QuestionContent, type QuestionType, type SimilarKind } from "@/modules/question-bank";
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import { sameSubject } from "@/modules/catalog";
@@ -26,7 +27,7 @@ type Sec = { name: string; target: number; items: string[] };
 /** Soru → havuzdaki aynı / benzer sorular (iki yönlü; question-bank > similarPairs) */
 type SimilarMap = Record<string, { id: string; kind: SimilarKind }[]>;
 
-const IMG = (id: string) => `/api/kurum/soru-havuzu/sorular/${id}/gorsel`;
+const IMG = (id: string) => `/api/org/question-bank/questions/${id}/image`;
 const PAGE = 40;
 
 /** Soru önizlemesi: kesilmiş soruda görsel, yazılanda küçük metin görünümü. */
@@ -323,12 +324,8 @@ export default function BankExamBuilder({
   const [answeredHere, setAnsweredHere] = useState<Set<string>>(() => new Set());
   /** Cevabı olmayan soruya cevap: soru havuzundaki soruya kaydedilir. */
   async function setAnswer(id: string, answer: string) {
-    const res = await fetch("/api/kurum/soru-havuzu/sorular", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: [id], set: { answer } }),
-    });
-    if (!res.ok) return setMsg({ ok: false, text: "Cevap kaydedilemedi." });
+    const r = await send("/api/org/question-bank/questions", "PATCH", { ids: [id], set: { answer } });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     setItems((l) => l.map((q) => (q.id === id ? { ...q, answer } : q)));
     setAnsweredHere((x) => new Set(x).add(id));
     setMsg({ ok: true, text: `Cevap (${answer}) soru havuzundaki soruya da kaydedildi.` });
@@ -385,23 +382,23 @@ export default function BankExamBuilder({
     if (pairs.same && !confirm(`Bu ${worksheet ? "çalışma kağıdında" : "denemede"} ${pairs.same} çift aynı soru var (işaretli sorular). Yine de ${edit ? "kaydedilsin" : "oluşturulsun"} mi?`)) return;
     setBusy(true);
     setMsg(null);
-    const res = await fetch(edit ? `/api/kurum/denemeler/${edit.id}/sorular` : "/api/kurum/denemeler/havuzdan", {
-      method: edit ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...meta, name, courseId: meta.courseId || null, sections: secs.map((s) => ({ name: s.name, items: s.items })) }),
+    const r = await send<{ id: string }>(edit ? `/api/org/exams/${edit.id}/questions` : "/api/org/exams/from-bank", edit ? "PUT" : "POST", {
+      ...meta,
+      name,
+      courseId: meta.courseId || null,
+      sections: secs.map((s) => ({ name: s.name, items: s.items })),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    if (!r.ok) {
       setBusy(false);
-      return setMsg({ ok: false, text: json.error ?? (edit ? "Kaydedilemedi." : "Oluşturulamadı.") });
+      return setMsg({ ok: false, text: r.error });
     }
     if (edit) {
       setMsg({ ok: true, text: "Kaydedildi; deneme açılıyor…" });
       return router.push(`/kurum/denemeler/${edit.id}`);
     }
-    setCreated(json.id);
+    setCreated(r.data.id);
     setMsg({ ok: true, text: worksheet ? "Çalışma kağıdı oluşturuldu; kitapçık açılıyor…" : "Sınav oluşturuldu; kitapçık açılıyor…" });
-    router.push(`/kurum/denemeler/${json.id}/kitapcik`);
+    router.push(`/kurum/denemeler/${r.data.id}/kitapcik`);
   }
 
   return (

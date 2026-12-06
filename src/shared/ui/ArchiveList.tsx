@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 
 export type ArchivedItem = { id: string; name: string; detail?: string; archivedAt: string };
 
@@ -17,9 +18,9 @@ export default function ArchiveList({ items, restoreBase, note }: { items: Archi
   async function restore(id: string) {
     setBusy(id);
     setError("");
-    const res = await fetch(`${restoreBase}/${id}/restore`, { method: "POST" }).catch(() => null);
+    const r = await send(`${restoreBase}/${id}/restore`, "POST");
     setBusy(null);
-    if (!res?.ok) return setError((await res?.json().catch(() => null))?.error ?? "Geri alınamadı.");
+    if (!r.ok) return setError(r.error);
     router.refresh();
   }
 

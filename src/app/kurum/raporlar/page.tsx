@@ -13,65 +13,65 @@ import { ANALYSIS_TABS } from "../analiz/tabs";
 export const dynamic = "force-dynamic";
 
 const REPORTS = {
-  devamsizlik: "Öğrenci Bazında Devamsızlık",
-  gelmeyen: "Gelmeyen Öğrenciler",
-  ogretmen: "Öğretmen Ders Sayıları",
-  ders: "Öğrenci Bazında Ders Listesi",
+  absence: "Öğrenci Bazında Devamsızlık",
+  absentees: "Gelmeyen Öğrenciler",
+  teachers: "Öğretmen Ders Sayıları",
+  lessons: "Öğrenci Bazında Ders Listesi",
 } as const;
 type Key = keyof typeof REPORTS;
 
-type SP = Promise<{ rapor?: string; bas?: string; bit?: string; sinif?: string }>;
+type SP = Promise<{ report?: string; from?: string; to?: string; class?: string }>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
-  const rapor: Key = sp.rapor && sp.rapor in REPORTS ? (sp.rapor as Key) : "devamsizlik";
+  const report: Key = sp.report && sp.report in REPORTS ? (sp.report as Key) : "absence";
   const monthAgo = new Date();
   monthAgo.setDate(monthAgo.getDate() - 30);
-  const bas = sp.bas && DATE.test(sp.bas) ? sp.bas : ymd(monthAgo);
-  const bit = sp.bit && DATE.test(sp.bit) ? sp.bit : ymd();
+  const from = sp.from && DATE.test(sp.from) ? sp.from : ymd(monthAgo);
+  const to = sp.to && DATE.test(sp.to) ? sp.to : ymd();
   const classrooms = await classroomsOf(ownerId);
-  const sinif = classrooms.find((c) => c.id === sp.sinif)?.id ?? "";
+  const classId = classrooms.find((c) => c.id === sp.class)?.id ?? "";
 
-  const qs = (r: string) => `/kurum/raporlar?rapor=${r}&bas=${bas}&bit=${bit}${sinif ? `&sinif=${sinif}` : ""}`;
-  const range: LessonRange = { from: bas, to: bit, classroomId: sinif || undefined };
-  const rangeLabel = `${fmt(bas)} – ${fmt(bit)}${sinif ? ` · ${classrooms.find((c) => c.id === sinif)?.name}` : " · tüm sınıflar"}`;
+  const qs = (r: string) => `/kurum/raporlar?report=${r}&from=${from}&to=${to}${classId ? `&class=${classId}` : ""}`;
+  const range: LessonRange = { from, to, classroomId: classId || undefined };
+  const rangeLabel = `${fmt(from)} – ${fmt(to)}${classId ? ` · ${classrooms.find((c) => c.id === classId)?.name}` : " · tüm sınıflar"}`;
 
   return (
     <div>
       <PageHeader title="Analiz" sub={`Devam raporları · ${rangeLabel}`} actions={<PrintButton />} />
-      <Tabs tabs={ANALYSIS_TABS} active="devam" />
+      <Tabs tabs={ANALYSIS_TABS} active="attendance" />
       <div className="no-print mb-3 flex flex-wrap gap-1">
         {Object.entries(REPORTS).map(([k, label]) => (
-          <Link key={k} href={qs(k)} className={k === rapor ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>{label}</Link>
+          <Link key={k} href={qs(k)} className={k === report ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>{label}</Link>
         ))}
       </div>
-      <h1 className="hidden text-xl font-bold print:block">{REPORTS[rapor]}</h1>
+      <h1 className="hidden text-xl font-bold print:block">{REPORTS[report]}</h1>
       <form method="get" className="no-print card mb-6 flex flex-wrap items-end gap-3 p-4">
-        <input type="hidden" name="rapor" value={rapor} />
+        <input type="hidden" name="report" value={report} />
         <div>
           <label className="label">Başlangıç</label>
-          <input type="date" name="bas" defaultValue={bas} className="input" />
+          <input type="date" name="from" defaultValue={from} className="input" />
         </div>
         <div>
           <label className="label">Bitiş</label>
-          <input type="date" name="bit" defaultValue={bit} className="input" />
+          <input type="date" name="to" defaultValue={to} className="input" />
         </div>
         <div>
           <label className="label">Sınıf</label>
-          <select name="sinif" defaultValue={sinif} className="input">
+          <select name="class" defaultValue={classId} className="input">
             <option value="">Tüm sınıflar</option>
             {classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
         <button className="btn-primary">Uygula</button>
       </form>
-      <h2 className="mb-3 hidden text-xl font-bold print:block">{REPORTS[rapor]} · {rangeLabel}</h2>
-      {rapor === "devamsizlik" && <Absence ownerId={ownerId} range={range} />}
-      {rapor === "gelmeyen" && <Absentees ownerId={ownerId} range={range} />}
-      {rapor === "ogretmen" && <TeacherCounts ownerId={ownerId} range={range} />}
-      {rapor === "ders" && <LessonList ownerId={ownerId} range={range} />}
+      <h2 className="mb-3 hidden text-xl font-bold print:block">{REPORTS[report]} · {rangeLabel}</h2>
+      {report === "absence" && <Absence ownerId={ownerId} range={range} />}
+      {report === "absentees" && <Absentees ownerId={ownerId} range={range} />}
+      {report === "teachers" && <TeacherCounts ownerId={ownerId} range={range} />}
+      {report === "lessons" && <LessonList ownerId={ownerId} range={range} />}
     </div>
   );
 }

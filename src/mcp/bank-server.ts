@@ -82,7 +82,7 @@ export async function createBankServer(opts: BankServerOptions) {
   const { COGNITIVE_LEVELS, COGNITIVE_HINTS } = await import("@/shared/cognitive");
 
   const ownerId = opts.ownerId;
-  const reviewUrl = `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?durum=onay`;
+  const reviewUrl = `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?status=review`;
 
   /** Subjects and grades from the institution's catalog (plus any the bank uses; no built-in defaults): what agents may save under. */
   async function known(id: string) {

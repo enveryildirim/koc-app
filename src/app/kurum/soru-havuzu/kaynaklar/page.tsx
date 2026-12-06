@@ -44,7 +44,7 @@ export default async function Page() {
                   <td className={`${td} text-lead`}>{s.kind === "PDF" ? "PDF" : "Fotoğraf"}</td>
                   <td className={`${td} num text-right`}>{s.kind === "PDF" ? "—" : s.pages}</td>
                   <td className={`${td} num text-right`}>
-                    {s.questions ? <Link href={`/kurum/soru-havuzu?kaynak=${s.id}`} className="underline">{s.questions}</Link> : 0}
+                    {s.questions ? <Link href={`/kurum/soru-havuzu?source=${s.id}`} className="underline">{s.questions}</Link> : 0}
                   </td>
                   <td className={`${td} text-lead`}>{fmt(s.createdAt)}</td>
                   <td className={`${td} text-right whitespace-nowrap`}>

@@ -13,15 +13,15 @@ export const dynamic = "force-dynamic";
 const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a.length) : 0);
 
 /** Öğrenci birleştirilmiş karnesi: bir sınav türündeki tüm denemeler, ortalamalar, gelişim ve konu eksikleri. */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tur?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ type?: string }> }) {
   const ownerId = await requireOwner();
   const { id } = await params;
-  const { tur } = await searchParams;
+  const { type: askedType } = await searchParams;
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
   const [allResults, institution] = await Promise.all([studentResults(ownerId, st.id), institutionName(ownerId)]);
   const types = [...new Set(allResults.map((r) => r.exam.type))];
-  const type = tur && types.includes(tur) ? tur : types[0];
+  const type = askedType && types.includes(askedType) ? askedType : types[0];
   const results = allResults.filter((r) => r.exam.type === type);
 
   const header = (
@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       actions={
         <>
           {types.map((t) => (
-            <Link key={t} href={`?tur=${t}`} className={t === type ? "btn-primary" : "btn-secondary"}>{EXAM_TYPES[t]?.label ?? t}</Link>
+            <Link key={t} href={`?type=${t}`} className={t === type ? "btn-primary" : "btn-secondary"}>{EXAM_TYPES[t]?.label ?? t}</Link>
           ))}
           <PrintButton label="Yazdır" />
         </>

@@ -8,23 +8,23 @@ import HomeworkForm from "@/modules/homework/ui/HomeworkForm";
 export const dynamic = "force-dynamic";
 
 /** Ödev ver (telefon): sınıf ve ders ders ekranından gelir. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ sinif?: string; ders?: string; geri?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; subject?: string; back?: string }> }) {
   const me = await requireStaff();
-  const { sinif = "", ders = "", geri } = await searchParams;
-  const cls = (await classroomsOf(me.ownerId)).find((c) => c.id === sinif);
+  const { class: classId = "", subject = "", back } = await searchParams;
+  const cls = (await classroomsOf(me.ownerId)).find((c) => c.id === classId);
   // Parametresiz açılış: boş 404 yerine Bugün ekranı (ödev, dersin ekranından açılır)
-  if (!sinif || !ders) redirect("/ogretmen");
+  if (!classId || !subject) redirect("/ogretmen");
   if (!cls) notFound();
-  if (me.role === "TEACHER" && !(await teachesSubject(me.ownerId, me.teacherId, cls.id, ders))) notFound();
-  const back = geri?.startsWith("/ogretmen") ? geri : "/ogretmen";
+  if (me.role === "TEACHER" && !(await teachesSubject(me.ownerId, me.teacherId, cls.id, subject))) notFound();
+  const backHref = back?.startsWith("/ogretmen") ? back : "/ogretmen";
   return (
     <div className="space-y-3">
       <div>
-        <Link href={back} className="text-[13px] text-lead">‹ Derse dön</Link>
-        <h1 className="font-display text-xl font-bold leading-tight">Ödev ver · {ders} · {cls.name}</h1>
+        <Link href={backHref} className="text-[13px] text-lead">‹ Derse dön</Link>
+        <h1 className="font-display text-xl font-bold leading-tight">Ödev ver · {subject} · {cls.name}</h1>
       </div>
       <div className="card p-3.5">
-        <HomeworkForm classrooms={[{ id: cls.id, name: cls.name }]} subjects={[ders]} initial={{ classroomId: cls.id, subject: ders }} />
+        <HomeworkForm classrooms={[{ id: cls.id, name: cls.name }]} subjects={[subject]} initial={{ classroomId: cls.id, subject }} />
       </div>
     </div>
   );

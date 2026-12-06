@@ -87,7 +87,7 @@ export default async function Page() {
                 const holiday = !s.taken && holidayFor(s.classroomId);
                 return {
                   key: s.id,
-                  href: `/kurum/yoklama/al?program=${s.id}&tarih=${today}`,
+                  href: `/kurum/yoklama/al?slot=${s.id}&date=${today}`,
                   startTime: s.startTime,
                   endTime: s.endTime,
                   classroom: s.classroom.name,
@@ -181,7 +181,7 @@ export default async function Page() {
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
                   <h3 className="text-[15px] font-semibold">Risk durumuna düşenler, son {SCORE_RULES.trendDays} gün</h3>
-                  <Link href="/kurum/analiz?tab=skor&seviye=RISK" className="text-sm text-lead hover:text-graphite">
+                  <Link href="/kurum/analiz?tab=score&level=RISK" className="text-sm text-lead hover:text-graphite">
                     Risk altında {scores.levelCounts.RISK}
                   </Link>
                 </div>

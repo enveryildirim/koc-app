@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { send as request } from "@/shared/ui/request";
 
 type Member = { role: string; user: { id: string; name: string; email: string } };
 type Institution = { id: string; name: string; memberships: Member[] };
@@ -16,19 +17,15 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
   async function send(path: string, body: Record<string, unknown>, result: string, method: "POST" | "PATCH" = "POST") {
     setBusy(true);
     setMessage(undefined);
-    try {
-      const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "İşlem tamamlanamadı.");
-      setMessage({ text: result });
-      router.refresh();
-      return json;
-    } catch (e) {
-      setMessage({ text: e instanceof Error ? e.message : "İşlem tamamlanamadı.", error: true });
+    const r = await request<{ id?: string }>(path, method, body);
+    setBusy(false);
+    if (!r.ok) {
+      setMessage({ text: r.error, error: true });
       return null;
-    } finally {
-      setBusy(false);
     }
+    setMessage({ text: result });
+    router.refresh();
+    return r.data;
   }
 
   return (
@@ -38,7 +35,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
           e.preventDefault();
           const form = e.currentTarget;
           const data = new FormData(form);
-          const result = await send("/api/admin/hesaplar", {
+          const result = await send("/api/admin/accounts", {
             name: data.get("name"), email: data.get("email"), password: data.get("password"),
           }, "Hesap açıldı.");
           if (result) form.reset();
@@ -55,7 +52,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
         <form className="card space-y-2 p-4" onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
-          const result = await send("/api/admin/kurumlar", { name: new FormData(form).get("name") }, "Kurum eklendi.");
+          const result = await send("/api/admin/institutions", { name: new FormData(form).get("name") }, "Kurum eklendi.");
           if (result?.id) {
             select(result.id);
             form.reset();
@@ -86,7 +83,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
                 e.preventDefault();
                 const form = e.currentTarget;
                 const name = new FormData(form).get("name");
-                const result = await send(`/api/admin/kurumlar/${active.id}`, { name }, "Kurum adı güncellendi.", "PATCH");
+                const result = await send(`/api/admin/institutions/${active.id}`, { name }, "Kurum adı güncellendi.", "PATCH");
                 if (result) form.closest("details")?.removeAttribute("open");
               }}>
                 <label className="label basis-64">Kurum adı<input className="input mt-1 w-full" name="name" defaultValue={active.name} maxLength={120} required /></label>
@@ -97,7 +94,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
               e.preventDefault();
               const form = e.currentTarget;
               const data = new FormData(form);
-              const result = await send(`/api/admin/kurumlar/${active.id}/uyeler`, { email: data.get("email"), role: data.get("role") }, "Üyelik kaydedildi.");
+              const result = await send(`/api/admin/institutions/${active.id}/members`, { email: data.get("email"), role: data.get("role") }, "Üyelik kaydedildi.");
               if (result) form.reset();
             }}>
               <label className="label">Kullanıcı e-postası<input className="input mt-1 w-full" name="email" type="email" required /></label>
@@ -110,7 +107,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
                   <div><p className="font-medium">{user.name}</p><p className="break-all text-lead">{user.email}</p></div>
                   <span className="ml-auto text-lead">{role === "OWNER" ? "Kurum yöneticisi" : "Üye"}</span>
                   <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => {
-                    if (confirm(`${user.name} bu kurumdan çıkarılsın mı?`)) void send(`/api/admin/kurumlar/${active.id}/uyeler`, { action: "remove", userId: user.id }, "Üyelik kaldırıldı.");
+                    if (confirm(`${user.name} bu kurumdan çıkarılsın mı?`)) void send(`/api/admin/institutions/${active.id}/members`, { action: "remove", userId: user.id }, "Üyelik kaldırıldı.");
                   }}>Üyeliği kaldır</button>
                 </li>
               ))}

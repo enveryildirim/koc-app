@@ -12,11 +12,11 @@ import FormStudentNo from "@/modules/exams/ui/FormStudentNo";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ kisisel?: string; sinif?: string }>;
+type SP = Promise<{ personal?: string; class?: string }>;
 
 /**
  * Optik form basımı. Genel form: tek sayfa, fotokopiyle çoğaltılır.
- * Kişisel form (?kisisel=1&sinif=): sınıfın her öğrencisi için ad, numara, QR ve kimlik şeridi basılı bir sayfa.
+ * Kişisel form (?personal=1&class=): sınıfın her öğrencisi için ad, numara, QR ve kimlik şeridi basılı bir sayfa.
  */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const ownerId = await requireOwner();
@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo });
   const page = { width: "210mm", height: "297mm" };
 
-  if (!sp.kisisel) {
+  if (!sp.personal) {
     return (
       <div>
         <div className="no-print mb-4 flex flex-wrap items-center gap-3">
@@ -43,7 +43,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   const classes = await classroomsOf(ownerId);
-  const cls = classes.find((c) => c.id === sp.sinif) ?? classes[0];
+  const cls = classes.find((c) => c.id === sp.class) ?? classes[0];
   const students = cls ? await listStudents(ownerId, { classroomId: cls.id, external: false }, "number") : [];
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost"}`;
@@ -52,12 +52,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <div>
       <div className="no-print mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/kurum/denemeler/${id}?tab=optik`} className="text-sm text-lead hover:text-graphite">Deneme</Link>
+          <Link href={`/kurum/denemeler/${id}?tab=scan`} className="text-sm text-lead hover:text-graphite">Deneme</Link>
           <span className="text-sm font-semibold">Kişisel formlar</span>
           {classes.map((c) => (
             <Link
               key={c.id}
-              href={`/kurum/denemeler/${id}/form?kisisel=1&sinif=${c.id}`}
+              href={`/kurum/denemeler/${id}/form?personal=1&class=${c.id}`}
               className={c.id === cls?.id ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}
             >
               {c.name}

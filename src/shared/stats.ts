@@ -55,5 +55,5 @@ export function splitOutliers<T>(items: T[], value: (t: T) => number, k = OUTLIE
   return { kept, low, high, fences };
 }
 
-/** Sayfa adresindeki "uc=1": uç değerleri ayır düğmesi açık mı. */
+/** Sayfa adresindeki "outliers=1": uç değerleri ayır düğmesi açık mı. */
 export const outliersOn = (v: string | string[] | undefined) => v === "1";

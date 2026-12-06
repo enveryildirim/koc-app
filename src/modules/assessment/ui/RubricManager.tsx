@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { send as request, type Method } from "@/shared/ui/request";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
 import { RUBRIC_PRESETS, maxTotalOf, type Criterion } from "../index";
 
@@ -18,13 +19,13 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
   const [error, setError] = useState("");
   const missingPresets = RUBRIC_PRESETS.filter((p) => !rubrics.some((r) => r.name === p.name));
 
-  async function send(url: string, method: string, body?: unknown) {
+  async function send(url: string, method: Method, body?: unknown) {
     setBusy(true);
     setError("");
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const r = await request(url, method, body);
     setBusy(false);
-    if (!res.ok) {
-      setError((await res.json().catch(() => ({}))).error ?? "İşlem başarısız.");
+    if (!r.ok) {
+      setError(r.error);
       return false;
     }
     router.refresh();
@@ -34,7 +35,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
   async function saveDraft() {
     if (!edit) return;
     const body = { name: edit.d.name, kind: edit.d.kind, criteria: edit.d.criteria.map((c) => ({ name: c.name, max: Number(c.max) })) };
-    const ok = edit.id ? await send(`/api/kurum/puan-cetvelleri/${edit.id}`, "PUT", body) : await send("/api/kurum/puan-cetvelleri", "POST", body);
+    const ok = edit.id ? await send(`/api/org/rubrics/${edit.id}`, "PUT", body) : await send("/api/org/rubrics", "POST", body);
     if (ok) setEdit(null);
   }
 
@@ -83,7 +84,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
           <button
             className="link-danger ml-auto"
             disabled={busy}
-            onClick={() => confirm("Cetvel silinsin mi? Daha önce açılmış değerlendirmeler etkilenmez.") && send(`/api/kurum/puan-cetvelleri/${edit.id}`, "DELETE").then((ok) => ok && setEdit(null))}
+            onClick={() => confirm("Cetvel silinsin mi? Daha önce açılmış değerlendirmeler etkilenmez.") && send(`/api/org/rubrics/${edit.id}`, "DELETE").then((ok) => ok && setEdit(null))}
           >
             Sil
           </button>
@@ -127,7 +128,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
           <ul className="space-y-1.5">
             {missingPresets.map((p) => (
               <li key={p.name}>
-                <button className="btn-secondary w-full justify-between" disabled={busy} onClick={() => send("/api/kurum/puan-cetvelleri", "POST", p)}>
+                <button className="btn-secondary w-full justify-between" disabled={busy} onClick={() => send("/api/org/rubrics", "POST", p)}>
                   <span>{p.name}</span>
                   <span className="num text-[12.5px] font-normal text-lead">{maxTotalOf(p.criteria)} puan</span>
                 </button>

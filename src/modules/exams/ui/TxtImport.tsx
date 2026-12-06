@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
 import { LETTERS } from "../domain";
 import { contiguous, readLine, readerFormatError, writeLine, type ReaderFormat } from "../reader";
 
@@ -50,12 +51,8 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
 
   async function saveFormat(f: ReaderFormat | null) {
     setFmtMsg("");
-    const res = await fetch(`/api/kurum/denemeler/${examId}/okuyucu`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ format: f }),
-    });
-    if (!res.ok) return setFmtMsg((await res.json().catch(() => ({}))).error ?? "Kaydedilemedi.");
+    const r = await send(`/api/org/exams/${examId}/reader-format`, "PUT", { format: f });
+    if (!r.ok) return setFmtMsg(r.error);
     setDirty(false);
     setFmtMsg(f ? "Biçim bu sınava kaydedildi." : "Varsayılan biçime dönüldü.");
     router.refresh();
@@ -104,15 +101,13 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
 
   async function save() {
     setBusy(true);
-    const res = await fetch(`/api/kurum/denemeler/${examId}/sonuclar`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: "TXT", rows: parsed.map((p) => ({ studentNo: p.studentNo, booklet: p.booklet, answers: p.answers })) }),
+    const r = await send<NonNullable<typeof result>>(`/api/org/exams/${examId}/results`, "POST", {
+      source: "TXT",
+      rows: parsed.map((p) => ({ studentNo: p.studentNo, booklet: p.booklet, answers: p.answers })),
     });
-    const json = await res.json();
     setBusy(false);
-    if (!res.ok) return alert(json.error ?? "Kaydedilemedi.");
-    setResult(json);
+    if (!r.ok) return alert(r.error);
+    setResult(r.data);
     setText("");
   }
 
@@ -218,7 +213,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
           {result.saved} sonuç kaydedildi.
           {result.skipped.length > 0 && <span className="text-amber-700"> Eşleşmeyen numaralar atlandı: {result.skipped.join(", ")}.</span>}
           {(result.badBooklet?.length ?? 0) > 0 && <span className="text-red-700"> Kitapçık türü geçersiz olduğu için kaydedilmedi: {result.badBooklet!.join(", ")}.</span>}{" "}
-          <Link href={`/kurum/denemeler/${examId}?tab=sonuclar`} className="font-semibold underline">Sıralı listeyi gör</Link>
+          <Link href={`/kurum/denemeler/${examId}?tab=results`} className="font-semibold underline">Sıralı listeyi gör</Link>
         </div>
       )}
 

@@ -25,7 +25,7 @@ export const FOLLOW_RULES = {
   homeworkMissMin: 2,
 };
 
-type Reason = { kind: "devam" | "not" | "odev" | "uc"; text: string };
+type Reason = { kind: "attendance" | "grade" | "homework" | "outlier"; text: string };
 export type AttentionStudent = { id: string; name: string; classroom: string; reasons: Reason[] };
 
 const pct = (n: number) => `%${Math.round(n)}`;
@@ -112,7 +112,7 @@ export async function attention(ownerId: string, today: string, classIds: string
   for (const [id, n] of recent) {
     const total = lessons.get(id) ?? 0;
     if (n < R.absentMin || n / total < R.absentRate) continue;
-    byId.get(id)?.reasons.push({ kind: "devam", text: `Son ${R.absentDays} günde ${total} dersin ${n} tanesine gelmedi (önceki ${R.absentDays} günde ${before.get(id) ?? 0})` });
+    byId.get(id)?.reasons.push({ kind: "attendance", text: `Son ${R.absentDays} günde ${total} dersin ${n} tanesine gelmedi (önceki ${R.absentDays} günde ${before.get(id) ?? 0})` });
   }
 
   // Not: aynı derste son iki not arasında düşüş ya da son 30 gün ortalaması düşük
@@ -135,11 +135,11 @@ export async function attention(ownerId: string, today: string, classIds: string
     const course = list[0].assessment.course.name;
     let r: Reason | null = null;
     if (list.length >= 2 && list[1].percent! - list[0].percent! >= R.dropPoints) {
-      r = { kind: "not", text: `${course}: ${pct(list[1].percent!)} → ${pct(list[0].percent!)}` };
+      r = { kind: "grade", text: `${course}: ${pct(list[1].percent!)} → ${pct(list[0].percent!)}` };
     } else {
       const last30 = list.filter((x) => x.assessment.date >= quietFrom);
       const avg = last30.length ? last30.reduce((a, x) => a + x.percent!, 0) / last30.length : null;
-      if (avg !== null && avg < R.lowAvg) r = { kind: "not", text: `${course} ortalaması ${pct(avg)}` };
+      if (avg !== null && avg < R.lowAvg) r = { kind: "grade", text: `${course} ortalaması ${pct(avg)}` };
     }
     if (r) {
       st.reasons.push(r);
@@ -154,7 +154,7 @@ export async function attention(ownerId: string, today: string, classIds: string
     _count: true,
   });
   for (const h of hw) {
-    if (h._count >= R.homeworkMissMin) byId.get(h.studentId)?.reasons.push({ kind: "odev", text: `Son ${R.homeworkDays} günde ${h._count} ödevi yapmadı` });
+    if (h._count >= R.homeworkMissMin) byId.get(h.studentId)?.reasons.push({ kind: "homework", text: `Son ${R.homeworkDays} günde ${h._count} ödevi yapmadı` });
   }
 
   // Uç değer: son 30 günde bir sözlü / yazılıda ya da denemede kendi grubunun çok altında kalan sonuç.
@@ -174,7 +174,7 @@ export async function attention(ownerId: string, today: string, classIds: string
       continue;
     }
     byId.get(x.studentId)?.reasons.push({
-      kind: "uc",
+      kind: "outlier",
       text: `${x.assessment.course.name} ${ASSESSMENT_TYPES[x.assessment.type]?.short.toLocaleLowerCase("tr-TR") ?? ""} (${shortDate(x.assessment.date)}): ${pct(x.percent!)}, grubun çok altında (ort. ${pct(avg)})`,
     });
   }
@@ -194,7 +194,7 @@ export async function attention(ownerId: string, today: string, classIds: string
   for (const r of examRows) {
     if (eMarks.get(r.id) !== "low") continue;
     const avg = meanOf(byExamClass.get(`${r.examId}|${r.student.classroomId}`)!.map((y) => y.totalNet))!;
-    byId.get(r.studentId)?.reasons.push({ kind: "uc", text: `${r.exam.name}: ${fmt2(r.totalNet)} net, sınıfının çok altında (ort. ${fmt2(avg)}). Kitapçık / okuma hatası olabilir.` });
+    byId.get(r.studentId)?.reasons.push({ kind: "outlier", text: `${r.exam.name}: ${fmt2(r.totalNet)} net, sınıfının çok altında (ort. ${fmt2(avg)}). Kitapçık / okuma hatası olabilir.` });
   }
 
   // Sessiz dersler: son 30 günde hiç sözlü / yazılı yapılmamış (etüt ve deneme ile ölçülen hazırlık dersleri hariç)

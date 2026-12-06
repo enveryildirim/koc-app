@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { send as request, type Method } from "@/shared/ui/request";
 
 type Row = { id: string; name: string; studentNo: string; homeClass: string | null };
 
@@ -24,13 +25,13 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
     return candidates.filter((c) => norm(c.name).includes(n) || c.studentNo.includes(n)).slice(0, 8);
   }, [q, candidates]);
 
-  async function send(url: string, method: string, body?: unknown) {
+  async function send(url: string, method: Method, body?: unknown) {
     setBusy(true);
     setError("");
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const r = await request(url, method, body);
     setBusy(false);
-    if (!res.ok) {
-      setError((await res.json().catch(() => ({}))).error ?? "İşlem başarısız.");
+    if (!r.ok) {
+      setError(r.error);
       return false;
     }
     router.refresh();
@@ -48,7 +49,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
         <button
           className="link-danger shrink-0"
           disabled={busy}
-          onClick={() => confirm(`${s.name} bu sınıftan çıkarılsın mı? Ana sınıfı değişmez.`) && send(`/api/kurum/siniflar/${classroomId}/uyeler/${s.id}`, "DELETE")}
+          onClick={() => confirm(`${s.name} bu sınıftan çıkarılsın mı? Ana sınıfı değişmez.`) && send(`/api/org/classes/${classroomId}/members/${s.id}`, "DELETE")}
         >
           Çıkar
         </button>
@@ -80,7 +81,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
                   <button
                     className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-paper active:bg-paper"
                     disabled={busy}
-                    onClick={() => send(`/api/kurum/siniflar/${classroomId}/uyeler`, "POST", { studentId: m.id }).then((ok) => ok && setQ(""))}
+                    onClick={() => send(`/api/org/classes/${classroomId}/members`, "POST", { studentId: m.id }).then((ok) => ok && setQ(""))}
                   >
                     <span>
                       <span className="font-medium">{m.name}</span>

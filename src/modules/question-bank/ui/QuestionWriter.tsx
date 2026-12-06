@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { COGNITIVE_LEVELS } from "@/shared/cognitive";
+import { send } from "@/shared/ui/request";
 import { matchOutcome, normGrade, subjectKey, type OutcomeRow } from "@/modules/curriculum";
 import {
   answerLabel,
@@ -41,8 +42,8 @@ export type EditItem = {
 };
 
 const COMMON_KEY = "qb-writer-common";
-const API_NEW = "/api/kurum/soru-havuzu/yaz";
-const API_ITEM = (id: string) => `/api/kurum/soru-havuzu/sorular/${id}`;
+const API_NEW = "/api/org/question-bank/written";
+const API_ITEM = (id: string) => `/api/org/question-bank/questions/${id}`;
 const DEFAULT_COMMON: Common = { subject: "", topic: "", grade: "", difficulty: 2, level: "", optionCount: 4, sourceNote: "" };
 
 function loadCommon(): Common {
@@ -101,11 +102,11 @@ type Props = {
   /** Müfredat satırları: konu önerisi ve kazanım bağı için */
   outcomes?: OutcomeRow[];
   edit?: EditItem | null;
-  initialMode?: "tek" | "yapistir";
+  initialMode?: "single" | "paste";
 };
 
 /** Soru yazma: tek tek (önizlemeli) ya da metni yapıştırıp sorulara bölerek. Ortak etiketler (ders, düzey, konu…) hatırlanır. */
-export default function QuestionWriter({ subjects, topics, grades, outcomes = [], edit, initialMode = "tek" }: Props) {
+export default function QuestionWriter({ subjects, topics, grades, outcomes = [], edit, initialMode = "single" }: Props) {
   const [common, setCommonState] = useState<Common>(() =>
     edit ? { ...DEFAULT_COMMON, subject: edit.subject, topic: edit.topic, grade: edit.grade, difficulty: edit.difficulty, level: edit.level, sourceNote: edit.sourceNote } : DEFAULT_COMMON,
   );
@@ -118,7 +119,7 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
       if (!edit) saveCommon(n);
       return n;
     });
-  const [mode, setMode] = useState<"tek" | "yapistir">(edit ? "tek" : initialMode);
+  const [mode, setMode] = useState<"single" | "paste">(edit ? "single" : initialMode);
   // Ders ve düzey seçiliyse önce o setin müfredat konuları (sırasıyla), sonra havuzdaki diğer adlar
   // Ders adları yazılışça farklı olabilir ("Kur'ân-ı Kerîm" / "Kuranı Kerim"): anahtarla karşılaştırılır
   const sk = subjectKey(common.subject);
@@ -181,7 +182,7 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
 
       {!edit && (
         <div className="mb-3 flex gap-1" role="tablist">
-          {([["tek", "Tek tek yaz"], ["yapistir", "Yapıştır ve böl"]] as const).map(([k, l]) => (
+          {([["single", "Tek tek yaz"], ["paste", "Yapıştır ve böl"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`rounded-md px-3 py-1 text-[13.5px] ${mode === k ? "bg-graphite font-semibold text-surface" : "text-lead ring-1 ring-rule hover:text-graphite"}`}>
               {l}
             </button>
@@ -189,7 +190,7 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
         </div>
       )}
 
-      {mode === "tek" ? <SingleWriter common={common} setCommon={setCommon} edit={edit} /> : <PasteSplitter common={common} />}
+      {mode === "single" ? <SingleWriter common={common} setCommon={setCommon} edit={edit} /> : <PasteSplitter common={common} />}
     </div>
   );
 }
@@ -227,7 +228,7 @@ function SingleWriter({ common, setCommon, edit }: { common: Common; setCommon: 
   const [keepImage, setKeepImage] = useState(!!edit?.hasImage);
   const previewUrl = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const imageSrc = previewUrl ?? (keepImage && edit ? `${API_ITEM(edit.id)}/gorsel` : null);
+  const imageSrc = previewUrl ?? (keepImage && edit ? `${API_ITEM(edit.id)}/image` : null);
 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
@@ -317,23 +318,22 @@ function SingleWriter({ common, setCommon, edit }: { common: Common; setCommon: 
     setBusy(true);
     setMsg(null);
     const fd = new FormData();
-    let res: Response;
+    let r: Awaited<ReturnType<typeof send>>;
     if (edit) {
       fd.set("meta", JSON.stringify(meta));
       if (image) fd.set("image", image);
       else if (!keepImage && edit.hasImage) fd.set("removeImage", "1");
-      res = await fetch(API_ITEM(edit.id), { method: "PUT", body: fd });
+      r = await send(API_ITEM(edit.id), "PUT", fd);
     } else {
       fd.set("meta", JSON.stringify([meta]));
       if (image) fd.set("image_0", image);
       if (confirmed) fd.set("confirm", "1");
-      res = await fetch(API_NEW, { method: "POST", body: fd });
+      r = await send(API_NEW, "POST", fd);
     }
-    const json = await res.json().catch(() => ({}));
     setBusy(false);
     // Havuzda aynısı var: kullanıcı karar verir (yine de kaydet / vazgeç)
-    if (!res.ok && json.confirm) return setMsg({ ok: false, text: json.error, confirm: () => save(next, true) });
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok && r.confirm) return setMsg({ ok: false, text: r.error, confirm: () => save(next, true) });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     if (edit) {
       router.push("/kurum/soru-havuzu");
       router.refresh();
@@ -579,17 +579,16 @@ function PasteSplitter({ common }: { common: Common }) {
       const fd = new FormData();
       fd.set("meta", JSON.stringify(metas.slice(i, i + LIMITS.batch)));
       if (confirmed && i === from) fd.set("confirm", "1");
-      const res = await fetch(API_NEW, { method: "POST", body: fd });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const r = await send<{ created?: number }>(API_NEW, "POST", fd);
+      if (!r.ok) {
         setBusy(false);
-        const err = String(json.error ?? "Kaydedilemedi.").replace(/(\d+)\. soru/g, (_, n) => `${Number(n) + i}. soru`);
+        const err = r.error.replace(/(\d+)\. soru/g, (_, n) => `${Number(n) + i}. soru`);
         const text = done ? `${done} soru kaydedildi; sonrakiler kaydedilemedi: ${err}` : err;
         const at = i;
         const saved = done;
-        return setMsg({ ok: false, text, confirm: json.confirm ? () => saveAll(true, at, saved) : undefined });
+        return setMsg({ ok: false, text, confirm: r.confirm ? () => saveAll(true, at, saved) : undefined });
       }
-      done += json.created ?? 0;
+      done += r.data.created ?? 0;
     }
     setBusy(false);
     setText("");

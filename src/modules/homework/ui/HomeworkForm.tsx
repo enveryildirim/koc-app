@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toInputDate } from "@/shared/date";
+import { send } from "@/shared/ui/request";
 
 type Values = { classroomId: string; subject: string; title: string; description: string; dueDate: string };
 
@@ -49,20 +50,19 @@ export default function HomeworkForm({
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const res = await fetch(homeworkId ? `/api/kurum/odevler/${homeworkId}` : "/api/kurum/odevler", {
-      method: homeworkId ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(v),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ students?: number }>(
+      homeworkId ? `/api/org/homework/${homeworkId}` : "/api/org/homework",
+      homeworkId ? "PUT" : "POST",
+      v,
+    );
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     if (homeworkId) {
       setMsg({ ok: true, text: "Ödev güncellendi." });
       router.refresh();
       onDone?.();
     } else {
-      setMsg({ ok: true, text: `Ödev oluşturuldu ve ${json.students} öğrenciye atandı.` });
+      setMsg({ ok: true, text: `Ödev oluşturuldu ve ${r.data.students} öğrenciye atandı.` });
       setV({ ...v, title: "", description: "" });
       router.refresh();
     }
@@ -99,7 +99,7 @@ export default function HomeworkForm({
         ) : (
           <p className="pt-2 text-sm text-amber-700">
             Bu sınıfın dersi yok.{" "}
-            {subjectsByClass && <Link href={`/kurum/dersler?sinif=${v.classroomId}&yeni=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>}
+            {subjectsByClass && <Link href={`/kurum/dersler?class=${v.classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>}
           </p>
         )}
       </div>

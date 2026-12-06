@@ -6,8 +6,9 @@ import { addMonths, monthGrid, monthLabel } from "@/shared/date";
 import { ALL_KINDS, covers, EVENT_KINDS, schoolYearLabel, schoolYearMonths, schoolYearOf, type CalendarItem } from "../calendar";
 import EventForm, { type EventDraft } from "./EventForm";
 import { startNavProgress } from "@/shared/ui/NavProgress";
+import { send } from "@/shared/ui/request";
 
-export type CalendarViewMode = "ay" | "yil" | "liste";
+export type CalendarViewMode = "month" | "year" | "list";
 
 type Props = {
   view: CalendarViewMode;
@@ -29,14 +30,14 @@ export default function CalendarView(p: Props) {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const href = (q: { gorunum?: CalendarViewMode; ay?: string; yil?: number; sinif?: string }) => {
+  const href = (q: { view?: CalendarViewMode; month?: string; year?: number; classId?: string }) => {
     const s = new URLSearchParams();
-    const view = q.gorunum ?? p.view;
-    s.set("gorunum", view);
-    if (view === "ay") s.set("ay", q.ay ?? p.month);
-    else s.set("yil", String(q.yil ?? p.year));
-    const sinif = q.sinif ?? p.classroomId;
-    if (sinif) s.set("sinif", sinif);
+    const view = q.view ?? p.view;
+    s.set("view", view);
+    if (view === "month") s.set("month", q.month ?? p.month);
+    else s.set("year", String(q.year ?? p.year));
+    const classId = q.classId ?? p.classroomId;
+    if (classId) s.set("class", classId);
     return `/kurum/takvim?${s}`;
   };
 
@@ -54,22 +55,17 @@ export default function CalendarView(p: Props) {
   async function addHolidays() {
     if (!confirm(`${schoolYearLabel(p.year)} eğitim yılının sabit tarihli resmî tatilleri (29 Ekim, 23 Nisan, 19 Mayıs…) eklensin mi?`)) return;
     setBusy(true);
-    const res = await fetch("/api/kurum/takvim/resmi-tatiller", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ year: p.year }),
-    });
-    const json = await res.json().catch(() => ({}));
+    const r = await send<{ added: number }>("/api/org/calendar/public-holidays", "POST", { year: p.year });
     setBusy(false);
-    if (!res.ok) return alert(json.error ?? "Eklenemedi.");
-    alert(`${json.added} resmî tatil eklendi. Dinî bayramları ve ara tatilleri "+ Etkinlik" ile ekleyin.`);
+    if (!r.ok) return alert(r.error);
+    alert(`${r.data.added} resmî tatil eklendi. Dinî bayramları ve ara tatilleri "+ Etkinlik" ile ekleyin.`);
     router.refresh();
   }
 
   const prevNext =
-    p.view === "ay"
-      ? { prev: href({ ay: addMonths(p.month, -1) }), next: href({ ay: addMonths(p.month, 1) }), title: monthLabel(p.month) }
-      : { prev: href({ yil: p.year - 1 }), next: href({ yil: p.year + 1 }), title: `${schoolYearLabel(p.year)} eğitim yılı` };
+    p.view === "month"
+      ? { prev: href({ month: addMonths(p.month, -1) }), next: href({ month: addMonths(p.month, 1) }), title: monthLabel(p.month) }
+      : { prev: href({ year: p.year - 1 }), next: href({ year: p.year + 1 }), title: `${schoolYearLabel(p.year)} eğitim yılı` };
 
   return (
     <div>
@@ -77,14 +73,14 @@ export default function CalendarView(p: Props) {
         <div className="flex rounded-lg bg-mist p-1 text-sm">
           {(
             [
-              ["ay", "Ay"],
-              ["yil", "Yıl"],
-              ["liste", "Liste"],
+              ["month", "Ay"],
+              ["year", "Yıl"],
+              ["list", "Liste"],
             ] as const
           ).map(([k, label]) => (
             <Link
               key={k}
-              href={href({ gorunum: k, ay: k === "ay" && p.view !== "ay" ? (schoolYearOf(p.today) === p.year ? p.today.slice(0, 7) : `${p.year}-09`) : undefined })}
+              href={href({ view: k, month: k === "month" && p.view !== "month" ? (schoolYearOf(p.today) === p.year ? p.today.slice(0, 7) : `${p.year}-09`) : undefined })}
               className={`rounded-md px-3 py-1 font-medium ${p.view === k ? "bg-surface shadow-sm" : "text-lead"}`}
             >
               {label}
@@ -94,19 +90,19 @@ export default function CalendarView(p: Props) {
         <Link href={prevNext.prev} className="btn-secondary px-2 py-1" aria-label="Önceki">‹</Link>
         <Link href={prevNext.next} className="btn-secondary px-2 py-1" aria-label="Sonraki">›</Link>
         <h2 className="min-w-40 text-lg font-semibold capitalize">{prevNext.title}</h2>
-        <Link href={href({ ay: p.today.slice(0, 7), yil: schoolYearOf(p.today) })} className="text-sm text-brand-700 hover:underline">
+        <Link href={href({ month: p.today.slice(0, 7), year: schoolYearOf(p.today) })} className="text-sm text-brand-700 hover:underline">
           Bugün
         </Link>
         <div className="flex-1" />
         <select className="input w-auto" value={p.classroomId} onChange={(e) => {
             startNavProgress();
-            router.push(href({ sinif: e.target.value }));
+            router.push(href({ classId: e.target.value }));
           }}>
           <option value="">Tüm kurum</option>
           {p.classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <button className="btn-secondary" disabled={busy} onClick={addHolidays}>Resmî tatilleri ekle</button>
-        <button className="btn-primary" onClick={() => newEvent(p.view === "ay" && !p.today.startsWith(p.month) ? `${p.month}-01` : p.today)}>
+        <button className="btn-primary" onClick={() => newEvent(p.view === "month" && !p.today.startsWith(p.month) ? `${p.month}-01` : p.today)}>
           + Etkinlik
         </button>
       </div>
@@ -120,9 +116,9 @@ export default function CalendarView(p: Props) {
         ))}
       </div>
 
-      {p.view === "ay" && <MonthView {...p} onDay={newEvent} onItem={open} />}
-      {p.view === "yil" && <YearView {...p} monthHref={(m) => href({ gorunum: "ay", ay: m })} />}
-      {p.view === "liste" && <ListView {...p} onItem={open} />}
+      {p.view === "month" && <MonthView {...p} onDay={newEvent} onItem={open} />}
+      {p.view === "year" && <YearView {...p} monthHref={(m) => href({ view: "month", month: m })} />}
+      {p.view === "list" && <ListView {...p} onItem={open} />}
 
       {draft && <EventForm initial={draft} classrooms={p.classrooms} onClose={() => setDraft(null)} />}
     </div>

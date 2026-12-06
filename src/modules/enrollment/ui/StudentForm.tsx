@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { send } from "@/shared/ui/request";
 
 export type StudentValues = {
   studentNo: string;
@@ -90,17 +91,16 @@ export default function StudentForm({ classes, initial, studentId }: { classes: 
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const res = await fetch(`/api/kurum/ogrenciler/${studentId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
-    const json = await res.json().catch(() => ({}));
+    const r = await send(`/api/org/students/${studentId}`, "PUT", v);
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
     setMsg({ ok: true, text: "Kaydedildi." });
     router.refresh();
   }
 
   async function remove() {
     if (!confirm("Öğrenci ve tüm sınav/ödev/yoklama kayıtları silinsin mi?")) return;
-    await fetch(`/api/kurum/ogrenciler/${studentId}`, { method: "DELETE" });
+    await send(`/api/org/students/${studentId}`, "DELETE");
     router.push("/kurum/ogrenciler");
     router.refresh();
   }
