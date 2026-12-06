@@ -10,6 +10,7 @@ import {
   ANSWERS,
   countBlanks,
   isQuestionType,
+  joinMarks,
   LIMITS,
   MAX_OPTIONS,
   needsAnswer,
@@ -155,12 +156,12 @@ export function cleanWritten(m: WrittenMeta, hasImage: boolean, label = "") {
   const fail = (msg: string) => invalid(label ? `${label}: ${msg}` : msg);
   if (!isQuestionType(m?.type)) throw fail("Soru türü geçersiz.");
   const type = m.type as QuestionType;
-  const stem = String(m.stem ?? "").replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/^\n+/, "");
+  const stem = joinMarks(String(m.stem ?? "").replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/^\n+/, ""));
   if (stem.length > TEXT_LIMITS.stem) throw fail(`Soru metni en fazla ${TEXT_LIMITS.stem} karakter olabilir.`);
   if (!stem.trim() && !hasImage) throw fail("Soru metnini yazın ya da bir görsel ekleyin.");
   const content: QuestionContent = { stem };
   if (type === "MC") {
-    const options = (Array.isArray(m.options) ? m.options : []).map((o) => str(o, TEXT_LIMITS.option));
+    const options = (Array.isArray(m.options) ? m.options : []).map((o) => joinMarks(str(o, TEXT_LIMITS.option)));
     while (options.length > 2 && !options[options.length - 1]) options.pop();
     if (options.length < 2) throw fail("En az iki şık yazın.");
     if (options.length > MAX_OPTIONS) throw fail(`En fazla ${MAX_OPTIONS} şık olabilir.`);

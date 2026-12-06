@@ -184,7 +184,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "t
             Rastgele yön (ters ya da yan çekilmiş fotoğraf)
           </label>
         </div>
-        <p className="mt-2 text-xs text-lead/70">
+        <p className="mt-2 text-xs text-lead">
           “Örnek” düğmeleri test içindir: rastgele doldurulmuş, hafif döndürülmüş ve gürültülü sahte bir tarama üretip okuyucuya verir.
           {mode === "exam" && " Örnekler kayıtlı öğrencilerin numaralarıyla doldurulur."}
         </p>
@@ -272,7 +272,7 @@ function SheetCard({
     <div className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-rule/70 px-4 py-2 text-sm">
         <span className="truncate font-medium">{s.fileName}</span>
-        <button className="text-lead/70 hover:text-red-600" onClick={onRemove}>✕ Kaldır</button>
+        <button className="link-danger" onClick={onRemove}>✕ Kaldır</button>
       </div>
       {s.status === "processing" && <div className="p-6 text-sm text-lead">Form okunuyor…</div>}
       {s.status === "error" && (
@@ -287,7 +287,7 @@ function SheetCard({
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={s.overlay} alt="Okunan form" onClick={() => setZoom(true)} className="w-full cursor-zoom-in rounded ring-1 ring-rule" />
-            <p className="mt-1 text-center text-xs text-lead/70">Büyütmek için tıklayın</p>
+            <p className="mt-1 text-center text-xs text-lead">Büyütmek için tıklayın</p>
           </div>
           <div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -373,7 +373,7 @@ function SheetCard({
                             key={c}
                             onClick={() => onToggle(qi, ci)}
                             className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${
-                              on ? (isKey ? "bg-emerald-600 text-surface" : "bg-red-500 text-surface") : isKey ? "text-emerald-700 ring-1 ring-emerald-400" : "text-lead/70 ring-1 ring-rule"
+                              on ? (isKey ? "bg-emerald-600 text-surface" : "bg-red-500 text-surface") : isKey ? "text-emerald-700 ring-1 ring-emerald-400" : "text-lead ring-1 ring-rule"
                             }`}
                           >
                             {c}
@@ -386,7 +386,7 @@ function SheetCard({
                 );
               })}
             </div>
-            <p className="mt-2 text-xs text-lead/70">
+            <p className="mt-2 text-xs text-lead">
               Okunan cevabı değiştirmek için şıkka tıklayın. Yeşil halka = doğru cevap, kırmızı = yanlış işaretleme.
             </p>
           </div>

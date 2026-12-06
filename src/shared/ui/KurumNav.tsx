@@ -12,7 +12,7 @@ import ThemeToggle from "./ThemeToggle";
  */
 export const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: "Bugün", links: [["/kurum", "Özet"]] },
-  { title: "Giriş", links: [["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"], ["/kurum/denemeler", "Denemeler ve optik"]] },
+  { title: "Veri girişi", links: [["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"], ["/kurum/denemeler", "Denemeler ve optik"]] },
   { title: "Takibat", links: [["/kurum/takip", "Takip"], ["/kurum/analiz", "Analiz"], ["/kurum/veli-karnesi", "Veli karnesi"], ["/kurum/veli-bulteni", "Haftalık veli raporu"]] },
   { title: "Araçlar", links: [["/kurum/soru-havuzu", "Soru havuzu"]] },
   {
@@ -75,7 +75,7 @@ export default function KurumNav() {
 }
 
 /**
- * Telefonda kenar çubuğu yerine: kurum adı ve bulunulan sayfa tek satırda, menü düğmesiyle açılan gruplu liste.
+ * Telefonda, tablette ve küçük dizüstünde (1280 pikselden dar) kenar çubuğu yerine: kurum adı ve bulunulan sayfa tek satırda, menü düğmesiyle açılan gruplu liste.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
 export function KurumMobileBar({ org, email, add, switcher }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode }) {
@@ -95,7 +95,7 @@ export function KurumMobileBar({ org, email, add, switcher }: { org: string; ema
   const current = GROUPS.flatMap((g) => g.links).find(([href]) => isActive(href))?.[1];
 
   return (
-    <div className="no-print sticky top-0 z-30 lg:hidden">
+    <div className="no-print sticky top-0 z-30 xl:hidden">
       <div className="flex h-12 items-center gap-3 border-b border-rule bg-sidebar/95 px-4 backdrop-blur">
         <Link href="/kurum" aria-label="DersTakip ana sayfa" className="flex items-center gap-2">
           <AnswerRow size={8} />

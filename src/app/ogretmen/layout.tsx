@@ -2,13 +2,14 @@ import Link from "next/link";
 import { institutionName, requireStaff } from "@/modules/identity/server";
 import { AnswerRow } from "@/shared/ui/Logo";
 import ThemeToggle from "@/shared/ui/ThemeToggle";
+import TeacherNav from "./TeacherNav";
 
 /** Öğretmen ekranı çerçevesi: telefona göre dar sütun, üstte kim olduğu ve çıkış. */
 export default async function OgretmenLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const org = await institutionName(me.ownerId);
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-surface">
       <header className="sticky top-0 z-10 border-b border-rule bg-surface">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-2.5">
           <Link href="/ogretmen" className="flex items-center gap-2 text-graphite">
@@ -27,11 +28,7 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
           </form>
         </div>
       </header>
-      <nav className="mx-auto flex max-w-2xl gap-1 px-3 pt-3 sm:px-4">
-        <Link href="/ogretmen" className="btn-secondary flex-1 py-2">Bugün</Link>
-        <Link href="/ogretmen/degerlendirme" className="btn-secondary flex-1 py-2">Sözlü ve yazılı</Link>
-        <Link href="/sorular?gorunum=kurum" className="btn-secondary flex-1 py-2">Soru havuzu</Link>
-      </nav>
+      <TeacherNav />
       <main className="mx-auto max-w-2xl px-3 py-3 sm:px-4">{children}</main>
     </div>
   );

@@ -52,14 +52,14 @@ export default function AccessLinkPanel({ teacherId, name, link }: { teacherId: 
       <button className="btn-secondary py-1" onClick={copy}>{copied ? "Kopyalandı" : "Kopyala"}</button>
       <button className="btn-secondary py-1" onClick={whatsapp}>WhatsApp</button>
       <button
-        className="text-sm text-lead hover:text-graphite"
+        className="btn-secondary py-1"
         disabled={busy}
         onClick={() => confirm(`${name} için yeni link oluşturulsun mu? Eski link çalışmaz olur.`) && send("POST")}
       >
         Yenile
       </button>
       <button
-        className="text-sm text-lead/70 hover:text-red-600"
+        className="link-danger ml-1 px-1"
         disabled={busy}
         onClick={() => confirm(`${name} için link kaldırılsın mı? Açık oturumu da kapanır.`) && send("DELETE")}
       >

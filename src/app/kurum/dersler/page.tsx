@@ -5,7 +5,7 @@ import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/serve
 import ArchiveList from "@/shared/ui/ArchiveList";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
 import { catalogOverview } from "@/modules/catalog/server";
-import { Empty, PageHeader } from "@/shared/ui/kurum";
+import { Empty, PageHeader, Tabs } from "@/shared/ui/kurum";
 import CourseAdmin from "@/modules/schedule/ui/CourseAdmin";
 import CatalogAdmin from "@/modules/catalog/ui/CatalogAdmin";
 
@@ -20,18 +20,20 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ sinif?: string; yeni?: string; ders?: string; gorunum?: string }> }) {
   const ownerId = await requireOwner();
   const { sinif = "", yeni, ders, gorunum } = await searchParams;
-  const tab = (active: boolean) => `-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${active ? "border-graphite text-graphite" : "border-transparent text-lead hover:text-graphite"}`;
   const tabs = (catalog: boolean) => (
-    <nav className="mb-4 flex gap-5 border-b border-rule">
-      <Link href="/kurum/dersler" className={tab(!catalog)}>Sınıf dersleri</Link>
-      <Link href="/kurum/dersler?gorunum=katalog" className={tab(catalog)}>Ders kataloğu</Link>
-    </nav>
+    <Tabs
+      active={catalog ? "katalog" : "siniflar"}
+      tabs={[
+        { key: "siniflar", label: "Sınıf dersleri", href: "/kurum/dersler" },
+        { key: "katalog", label: "Ders kataloğu", href: "/kurum/dersler?gorunum=katalog" },
+      ]}
+    />
   );
   if (gorunum === "katalog") {
     const cat = await catalogOverview(ownerId);
     return (
       <>
-        <PageHeader title="Dersler" sub="Kurumun ders ve düzey listesi. Sınıf dersleri, sorular ve müfredat buradaki kayıtlara bağlıdır; ad burada değişince her yerde değişir." />
+        <PageHeader title="Dersler" sub="Ders ve düzey listesi; ad burada değişince her yerde değişir" />
         {tabs(true)}
         <CatalogAdmin subjects={cat.subjects} levels={cat.levels} kinds={COURSE_KIND_KEYS.map((k) => ({ key: k, ...COURSE_KINDS[k] }))} />
       </>
@@ -44,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     <>
       <PageHeader
         title="Dersler"
-        sub="Dersler sınıfa bağlıdır. Ders programı, yoklama, sözlü / yazılı, ödev ve yıllık plan dersi bu listeden seçer."
+        sub="Sınıfların dersleri; program, yoklama, ödev ve plan buradan seçer"
         actions={classes.length ? <Link href={`?${new URLSearchParams({ ...(sel ? { sinif: sel.id } : {}), yeni: "1" })}`} scroll={false} className="btn-primary">+ Ders ekle</Link> : undefined}
       />
       {tabs(false)}

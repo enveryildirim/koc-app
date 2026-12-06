@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <div>
-      <PageHeader title="Analiz ve uyarılar" sub={`Devam raporları · ${rangeLabel}`} actions={<PrintButton />} />
+      <PageHeader title="Analiz" sub={`Devam raporları · ${rangeLabel}`} actions={<PrintButton />} />
       <Tabs tabs={ANALYSIS_TABS} active="devam" />
       <div className="no-print mb-3 flex flex-wrap gap-1">
         {Object.entries(REPORTS).map(([k, label]) => (
@@ -100,9 +100,9 @@ async function Absence({ ownerId, range }: P) {
       <Table head={["#", "Öğrenci", "Sınıf", "Ders", "Gelmedi", "Geç", "İzinli", "Devam %"]} pin={1} hideOnMobile={0}>
         {rows.map((r, i) => (
           <tr key={r.s.id} className={r.rate !== null && r.rate < 80 ? "bg-red-50/50" : ""}>
-            <td className={td + " text-lead/70 max-sm:hidden"}>{i + 1}</td>
+            <td className={td + " text-lead max-sm:hidden"}>{i + 1}</td>
             <td className={td + " pin font-medium"}>
-              <span className="num text-xs text-lead/70">{r.s.studentNo}</span> {fullName(r.s)}
+              <span className="num text-xs text-lead">{r.s.studentNo}</span> {fullName(r.s)}
             </td>
             <td className={td}>{r.s.classroom?.name ?? "—"}</td>
             <td className={td}>{r.total}</td>
@@ -137,7 +137,7 @@ async function Absentees({ ownerId, range }: P) {
             <td className={td + " whitespace-nowrap"}>{fmt(r.session.date)}</td>
             <td className={td + " whitespace-nowrap num text-xs"}>{r.session.startTime}–{r.session.endTime}</td>
             <td className={td}>{r.session.classroom.name}</td>
-            <td className={td}>{r.session.subject} <span className="text-xs text-lead/70">({r.session.teacher.name})</span></td>
+            <td className={td}>{r.session.subject} <span className="text-xs text-lead">({r.session.teacher.name})</span></td>
             <td className={td + " font-medium"}>{fullName(r.student)}</td>
             <td className={td}>{r.student.parentName || "—"}</td>
             <td className={td + " whitespace-nowrap"}>{r.student.parentPhone ? <a className="num underline decoration-rule underline-offset-4 hover:decoration-graphite" href={`tel:${r.student.parentPhone.replace(/\s/g, "")}`}>{r.student.parentPhone}</a> : "—"}</td>

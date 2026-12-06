@@ -139,7 +139,7 @@ export default function ScoreEntry({ assessmentId, criteria, maxTotal, students 
                   </button>
                   <button className="btn-secondary py-2.5" disabled={busy} onClick={() => save(r, { absent: true, note: draft.note })}>Gelmedi</button>
                   {r.score && (
-                    <button className="ml-auto text-sm text-lead/70 hover:text-red-600" disabled={busy} onClick={() => save(r, { clear: true })}>Puanı sil</button>
+                    <button className="link-danger ml-auto" disabled={busy} onClick={() => save(r, { clear: true })}>Puanı sil</button>
                   )}
                 </div>
               </div>

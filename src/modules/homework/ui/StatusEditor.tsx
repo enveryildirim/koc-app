@@ -102,7 +102,7 @@ export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId
                   <NoteInput value={r.note} onSave={(note) => update(r.studentId, { note })} />
                 </td>
                 <td className="px-3 py-2 text-xs">
-                  {state[r.studentId] === "saving" && <span className="text-lead/70">Kaydediliyor…</span>}
+                  {state[r.studentId] === "saving" && <span className="text-lead">Kaydediliyor…</span>}
                   {state[r.studentId] === "saved" && <span className="text-emerald-600">Kaydedildi ✓</span>}
                   {state[r.studentId] === "error" && <span className="text-red-600">Hata!</span>}
                 </td>

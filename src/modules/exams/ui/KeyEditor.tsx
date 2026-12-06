@@ -207,7 +207,7 @@ export default function KeyEditor({
                   />
                   <div className="mt-2 flex flex-wrap gap-1">
                     {Array.from({ length: s.count }, (_, q) => (
-                      <span key={q} className="flex w-9 flex-col items-center rounded bg-paper py-0.5 text-[10px] text-lead/70">
+                      <span key={q} className="flex w-9 flex-col items-center rounded bg-paper py-0.5 text-[10px] text-lead">
                         {q + 1}
                         <b className={`text-sm ${val[q] ? "text-graphite" : "text-slate-300"}`}>{val[q] ?? "·"}</b>
                       </span>

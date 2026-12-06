@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <PageHeader
         title="Personel"
-        sub="Öğretmenler, etüt mesulleri ve yönetici. Öğretmen ve etüt mesulü telefondan kişisel linkle girer."
+        sub="Öğretmenler ve etüt mesulleri; telefondan kişisel linkle girerler"
         actions={tab !== "yonetici" ? <Link href={`?${new URLSearchParams({ ...(tab === "mesul" ? { rol: "mesul" } : {}), yeni: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link> : undefined}
       />
       <Tabs tabs={tabs} active={tab} />

@@ -178,7 +178,7 @@ export default function PlanEditor(p: Props) {
               <tbody className="divide-y divide-rule/70">
                 {weeks.map((w, i) => (
                   <tr key={w.week} className={w.holiday ? "bg-red-50/60 text-red-700" : ""}>
-                    <td className="w-12 px-3 py-1.5 text-right text-xs text-lead/70">{i + 1}.</td>
+                    <td className="w-12 px-3 py-1.5 text-right text-xs text-lead">{i + 1}.</td>
                     <td className="w-36 whitespace-nowrap px-3 py-1.5 text-lead">{fmt(w.week)} – {fmt(addDays(w.week, 4))}</td>
                     <td className="px-3 py-1.5">{w.holiday ? "Tatil haftası" : w.topics.join(" · ")}</td>
                   </tr>

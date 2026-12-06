@@ -25,7 +25,7 @@ export default function VeliCard({ student: initial, institution, from, to }: { 
   return (
     <section className="no-print card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Veli karnesi <span className="text-xs font-normal text-lead">(son 30 gün)</span></h2>
+        <h2 className="font-semibold">Veli karnesi <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(son 30 gün)</span></h2>
         <div className="text-xs">
           {!s.token ? (
             <span className="badge bg-mist text-lead">Paylaşılmadı</span>

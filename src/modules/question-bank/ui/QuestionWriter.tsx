@@ -160,7 +160,7 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
           </select>
         </label>
         <label className="w-56">
-          <span className="text-xs text-lead">Kaynak <span className="text-lead/70">(isteğe bağlı)</span></span>
+          <span className="text-xs text-lead">Kaynak <span className="text-lead">(isteğe bağlı)</span></span>
           <input className="input" maxLength={200} value={common.sourceNote} onChange={(e) => setCommon({ sourceNote: e.target.value })} placeholder="Ör. X Yayınları, s. 42 · kendi sorumuz" />
         </label>
         <datalist id="qw-subjects">{subjects.map((s) => <option key={s} value={s} />)}</datalist>

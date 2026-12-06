@@ -43,7 +43,8 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
   const img = (id: string, general = false) => `/api/sorular/${encodeURIComponent(id)}/gorsel${general ? "?gorunum=genel" : ""}`;
   return (
     <div className={managed ? undefined : "mx-auto max-w-6xl px-4 py-6 sm:px-6"}>
-      <PageHeader title="Soru havuzu" sub={!managed ? session.active?.name : undefined} />
+      {/* Öğretmen bağlantısıyla girenler öğretmen çerçevesinden gelir: dönüş yolu görünür olsun */}
+      <PageHeader title="Soru havuzu" sub={!managed ? session.active?.name : undefined} back={session.staff ? { href: "/ogretmen", label: "Bugün" } : undefined} />
       <QuestionBankTabs active={view} managed={managed} personal={!!session.account} pending={review?.total} switcher={
         !managed && session.institutions.length > (session.active ? 1 : 0) ? (
           <div className="mb-2 w-full sm:w-52">

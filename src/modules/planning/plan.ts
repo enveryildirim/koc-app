@@ -121,3 +121,15 @@ export function defaultPlanStart(year: number) {
   const dow = dayOfWeek(d);
   return dow === 1 ? d : addDays(d, 8 - dow);
 }
+
+/**
+ * Plan gecikmesinin rengi, bütün ekranlarda aynı: 1–2 hafta turuncu (izlenmeli), 3 hafta ve üstü kırmızı (müdahale).
+ * `text`: metin rengi; `badge`: rozet zemini + metni. Gecikme yoksa boş.
+ */
+export const BEHIND_SERIOUS_WEEKS = 3;
+export function behindTone(weeks: number) {
+  if (weeks <= 0) return { text: "", badge: "" };
+  return weeks >= BEHIND_SERIOUS_WEEKS
+    ? { text: "text-red-700", badge: "bg-red-50 text-red-700" }
+    : { text: "text-amber-700", badge: "bg-amber-50 text-amber-800" };
+}

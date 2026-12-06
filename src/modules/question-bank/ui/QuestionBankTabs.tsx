@@ -21,18 +21,18 @@ export default function QuestionBankTabs({ active, managed, personal, pending = 
 }) {
   const tabs = managed || !personal ? BANK_TABS : [BANK_TABS[1], BANK_TABS[0], BANK_TABS[2]];
   return (
-    <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule">
-      <nav aria-label="Soru havuzu görünümleri" className="flex flex-wrap gap-x-2">
+    <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <nav aria-label="Soru havuzu görünümleri" className="flex flex-wrap gap-1">
         {tabs.filter((tab) => personal || tab.key !== "kisisel").map(({ key, label }) => (
           <Link key={key} href={bankHref(key, managed)} aria-current={active === key ? "page" : undefined}
-            className={`border-b-2 px-2.5 py-2 text-sm ${active === key ? "border-ink font-semibold text-ink" : "border-transparent text-lead hover:text-graphite"}`}>
+            className="tab">
             {label}
           </Link>
         ))}
       </nav>
       {managed && (
         <Link href={bankHref("inceleme", true)} aria-current={active === "inceleme" ? "page" : undefined}
-          className={`rounded-md px-2.5 py-2 text-sm font-medium ${active === "inceleme" ? "bg-ink-soft text-ink" : "text-lead hover:bg-mist hover:text-graphite"}`}>
+          className="tab">
           Paylaşım istekleri{pending > 0 ? <span className="ml-1.5 font-semibold tabular-nums">{pending}</span> : null}
         </Link>
       )}

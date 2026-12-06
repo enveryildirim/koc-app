@@ -87,7 +87,7 @@ export default async function Page() {
                         ) : (
                           <span className="badge badge-plain bg-mist text-graphite">{EXAM_TYPES[e.type]?.label ?? e.type}</span>
                         )}
-                        <span className="ml-1 text-xs text-lead/70">{total} soru</span>
+                        <span className="ml-1 text-xs text-lead">{total} soru</span>
                       </td>
                       <td className={`${td} text-lead`}>{fmtDate(e.date)}</td>
                       <td className={`${td} text-right`}>{e.resultCount}</td>

@@ -128,7 +128,7 @@ export default function ScheduleBoard({
             <div key={day} className="card flex flex-col p-3">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-sm font-bold">{DAYS[day]}</h3>
-                <span className="text-xs text-lead/70">{list.length} ders</span>
+                <span className="text-xs text-lead">{list.length} ders</span>
               </div>
               <div className="flex-1 space-y-2">
                 {list.map((s) => (
@@ -153,7 +153,7 @@ export default function ScheduleBoard({
                     {s.lessonType !== "GRUP" && <div className="mt-0.5 font-medium">{LESSON_TYPES[s.lessonType]}</div>}
                   </button>
                 ))}
-                {list.length === 0 && <p className="py-4 text-center text-xs text-lead/70">Ders yok</p>}
+                {list.length === 0 && <p className="py-4 text-center text-xs text-lead">Ders yok</p>}
               </div>
               <button className="mt-2 rounded-md py-1 text-xs font-medium text-brand-600 hover:bg-brand-50" onClick={() => openNew(day)} aria-label={`${DAYS[day]} gününe ders saati ekle`}>
                 + Saat ekle

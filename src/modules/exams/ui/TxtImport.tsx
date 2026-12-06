@@ -234,7 +234,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
             </button>
           </div>
           <div className="overflow-x-auto border-b border-rule/70 bg-paper p-3 font-mono text-[11px] leading-5">
-            <div className="whitespace-pre text-lead/70">{ruler}</div>
+            <div className="whitespace-pre text-lead">{ruler}</div>
             {lines.slice(0, 3).map((l, i) => (
               <div key={i} className="whitespace-pre">{highlight(l)}</div>
             ))}

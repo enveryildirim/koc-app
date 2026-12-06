@@ -111,7 +111,7 @@ export default function StudentForm({ classes, initial, studentId }: { classes: 
       {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
       <div className="flex gap-2">
         <button className="btn-primary" disabled={busy}>Kaydet</button>
-        <button type="button" className="btn-danger ml-auto" onClick={remove}>Öğrenciyi sil</button>
+        <button type="button" className="link-danger ml-auto" onClick={remove}>Öğrenciyi sil</button>
       </div>
     </form>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
-import { schoolYearLabel, schoolYearOf } from "@/modules/planning";
+import { behindTone, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { planOverview } from "@/modules/planning/server";
 import { PLANNING_TABS } from "@/modules/planning/ui/tabs";
 import { ymd } from "@/shared/date";
@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                     <td className={`${td} font-medium`}>{r.classroom}</td>
                     <td className={td}>
                       {r.subject}
-                      {r.weekly > 0 && <span className="ml-1 text-xs text-lead/70">{r.weekly} ders/hf</span>}
+                      {r.weekly > 0 && <span className="ml-1 text-xs text-lead">{r.weekly} ders/hf</span>}
                     </td>
                     <td className={`${td} text-lead`}>{r.teachers.join(", ") || "—"}</td>
                     <td className={`${td} w-56`}>
@@ -94,14 +94,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                           <span className="w-16 text-right text-xs text-lead">{p.done}/{p.total}</span>
                         </div>
                       ) : (
-                        <span className="text-lead/70">—</span>
+                        <span className="text-lead">—</span>
                       )}
                     </td>
                     <td className={td}>
                       {!p ? (
                         <span className="badge bg-mist text-lead">Plan yok</span>
                       ) : p.behindWeeks > 0 ? (
-                        <span className="badge bg-red-50 text-red-700">{p.behindWeeks} hafta geride · {p.late} konu</span>
+                        <span className={`badge ${behindTone(p.behindWeeks).badge}`}>{p.behindWeeks} hafta geride · {p.late} konu</span>
                       ) : p.done === p.total ? (
                         <span className="badge bg-emerald-50 text-emerald-700">Tamamlandı</span>
                       ) : (

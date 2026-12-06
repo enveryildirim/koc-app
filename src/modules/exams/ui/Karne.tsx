@@ -143,7 +143,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
                 </div>
               </div>
             ))}
-            <p className="pt-1 text-[10px] text-lead/70">Biçim: soru no: verdiğiniz cevap → doğru cevap (– boş)</p>
+            <p className="pt-1 text-[10px] text-lead">Biçim: soru no: verdiğiniz cevap → doğru cevap (– boş)</p>
           </div>
         </div>
         {solutionUrl && errors.some((e) => e.length) && (
@@ -174,7 +174,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
               );
             })}
           </div>
-          <p className="pt-1 text-[10px] text-lead/70">Bilgi: hatırlama · Kavrama: anlama · Uygulama: problem çözme · Analiz: akıl yürütme · siyah çizgi: kurum ortalaması</p>
+          <p className="pt-1 text-[10px] text-lead">Bilgi: hatırlama · Kavrama: anlama · Uygulama: problem çözme · Analiz: akıl yürütme · siyah çizgi: kurum ortalaması</p>
         </>
       )}
 
@@ -206,7 +206,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
               </div>
             ))}
           </div>
-          <p className="pt-1 text-[10px] text-lead/70">Çubuk: konudaki doğru oranı · siyah çizgi: kurum ortalaması</p>
+          <p className="pt-1 text-[10px] text-lead">Çubuk: konudaki doğru oranı · siyah çizgi: kurum ortalaması</p>
         </>
       )}
     </article>

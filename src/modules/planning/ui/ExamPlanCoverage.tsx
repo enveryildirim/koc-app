@@ -71,7 +71,7 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
                           <td className="px-4 py-2">
                             {t.topic}
                             {t.planTopics.length > 0 && t.planTopics.some((p) => p.toLocaleLowerCase("tr-TR") !== t.topic.toLocaleLowerCase("tr-TR")) && (
-                              <div className="text-xs text-lead/70">plandaki karşılığı: {t.planTopics.join(", ")}</div>
+                              <div className="text-xs text-lead">plandaki karşılığı: {t.planTopics.join(", ")}</div>
                             )}
                           </td>
                           <td className="w-56 px-4 py-2">

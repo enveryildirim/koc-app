@@ -272,7 +272,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
               {noPlan.map((c) => (
                 <tr key={c.id}>
                   <td className={`${td} font-medium`}>{c.name}</td>
-                  <td className={`${td} text-lead/70`} colSpan={2}>Yıllık plan yok; işlenen konular takip edilemez.</td>
+                  <td className={`${td} text-lead`} colSpan={2}>Yıllık plan yok; işlenen konular takip edilemez.</td>
                   <td className={`${td} text-right`}>
                     <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ sinif: c.id, ders: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
                       Plan oluştur ›
@@ -325,7 +325,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                           {r.plan.late > 0 && <div className="text-xs text-red-700">{r.plan.late} sınıfta gecikti</div>}
                         </>
                       ) : (
-                        <span className="text-xs text-lead/70">planda yok</span>
+                        <span className="text-xs text-lead">planda yok</span>
                       )}
                     </td>
                     <td className={`${td} text-xs`}>
@@ -334,7 +334,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                           {r.assess.count} kez{r.assess.avg !== null && <span className={`ml-1 font-semibold ${r.assess.avg < 50 ? "text-red-700" : ""}`}>%{r.assess.avg}</span>}
                         </span>
                       ) : (
-                        <span className="text-lead/70">—</span>
+                        <span className="text-lead">—</span>
                       )}
                     </td>
                     <td className={`${td} num text-right`}>
@@ -349,7 +349,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                     {hasExams && (
                       <td className={td}>
                         {r.exam.rate === null ? (
-                          <span className="text-xs text-lead/70">ölçülmedi</span>
+                          <span className="text-xs text-lead">ölçülmedi</span>
                         ) : (
                           <div className="flex items-center gap-2" title={`${r.exam.questions} soru, ${r.exam.total} cevap`}>
                             {bar(r.exam.rate, r.exam.rate < 50 ? "bg-red-400" : r.exam.rate < 70 ? "bg-amber-400" : "bg-emerald-500")}

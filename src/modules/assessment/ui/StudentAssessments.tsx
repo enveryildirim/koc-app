@@ -20,7 +20,7 @@ export default function StudentAssessments({ items, hrefBase }: { items: Item[];
 
   return (
     <section className="card">
-      <h2 className="border-b border-rule/70 px-4 py-3 font-semibold">Sözlü ve yazılı <span className="text-xs font-normal text-lead">(en düşük ortalama üstte)</span></h2>
+      <h2 className="border-b border-rule/70 px-4 py-3 font-semibold">Sözlü ve yazılı <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(en düşük ortalama üstte)</span></h2>
       <ul className="divide-y divide-rule/70">
         {rows.map((r) => (
           <li key={r.course} className="px-4 py-2.5">

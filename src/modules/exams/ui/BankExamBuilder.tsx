@@ -714,7 +714,7 @@ export default function BankExamBuilder({
             <span className="num text-[13px] text-lead">{sec.items.length}{sec.target ? ` / ${sec.target} soru` : " soru"}</span>
             {sec.items.length > 0 && <button className="ml-auto text-xs text-lead hover:text-graphite" onClick={() => setSec((s) => ({ ...s, items: [] }))}>Bölümü boşalt</button>}
             {meta.type === "SERBEST" && secs.length > 1 && (
-              <button className="text-xs text-lead hover:text-red-700" onClick={() => { setSecs(secs.filter((_, i) => i !== active)); setActive(0); }}>Bölümü sil</button>
+              <button className="link-danger" onClick={() => { setSecs(secs.filter((_, i) => i !== active)); setActive(0); }}>Bölümü sil</button>
             )}
           </div>
           {secQs.length > 0 && (

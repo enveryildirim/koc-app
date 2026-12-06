@@ -244,10 +244,10 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
               <tbody className="divide-y divide-rule/70">
                 {rows.map((r, i) => (
                   <tr key={i} className={errs[i].length ? "bg-red-50" : ""}>
-                    <td className="px-3 py-1.5 text-lead/70">{i + 2}</td>
+                    <td className="px-3 py-1.5 text-lead">{i + 2}</td>
                     {FIELDS.map((f) => (
                       <td key={f.key} className="px-3 py-1.5">
-                        {f.key === "studentNo" && !r.studentNo ? <span className="text-xs text-lead/70">otomatik</span> : r[f.key]}
+                        {f.key === "studentNo" && !r.studentNo ? <span className="text-xs text-lead">otomatik</span> : r[f.key]}
                         {f.key === "className" && newClasses.has(normClass(r.className)) && <span className="badge ml-1 bg-amber-50 text-amber-800">yeni</span>}
                       </td>
                     ))}

@@ -10,7 +10,7 @@ export default function DeleteAssessment({ id, backHref }: { id: string; backHre
   const [leaving, startTransition] = useTransition();
   return (
     <button
-      className="text-sm text-lead/70 hover:text-red-600 disabled:opacity-60"
+      className="link-danger"
       disabled={busy || leaving}
       onClick={async () => {
         if (!confirm("Değerlendirme ve girilmiş bütün puanları silinsin mi?")) return;

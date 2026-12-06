@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
-import { ALL_KINDS, mondayOf } from "@/modules/planning";
+import { ALL_KINDS, behindTone, mondayOf } from "@/modules/planning";
 import { calendarFeed, plansForPairs } from "@/modules/planning/server";
 import { DAYS, LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { findTeacher, listSlots } from "@/modules/schedule/server";
@@ -101,10 +101,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                         <>
                           <td className={td}>
                             {p.plan.thisWeek.length === 0 ? (
-                              <span className="text-lead/70">—</span>
+                              <span className="text-lead">—</span>
                             ) : (
                               p.plan.thisWeek.map((t) => (
-                                <div key={t.topic} className={t.done ? "text-lead/70 line-through" : ""}>{t.topic}</div>
+                                <div key={t.topic} className={t.done ? "text-lead line-through" : ""}>{t.topic}</div>
                               ))
                             )}
                           </td>
@@ -121,7 +121,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                           <td className={td}>
                             <Link href={`/kurum/takvim/plan/${p.plan.id}`}>
                               {p.plan.progress.behindWeeks > 0 ? (
-                                <span className="badge bg-red-50 text-red-700">{p.plan.progress.behindWeeks} hafta geride</span>
+                                <span className={`badge ${behindTone(p.plan.progress.behindWeeks).badge}`}>{p.plan.progress.behindWeeks} hafta geride</span>
                               ) : (
                                 <span className="badge bg-emerald-50 text-emerald-700">Plana uygun</span>
                               )}

@@ -25,7 +25,8 @@
   --color-brand-600: #b8325a;
   --color-brand-700: #962747;
 
-  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  /* Arapça / Osmanlıca metin için sistem fontlarına düşülür (Lexend Arapça harf içermez) */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
   --font-display: var(--font-head), var(--font-body), ui-sans-serif, sans-serif;
 }
 
@@ -163,6 +164,20 @@ table,
   }
   .btn-danger {
     @apply btn bg-surface text-red-700 ring-1 ring-red-200 ring-inset hover:bg-red-50;
+  }
+  /*
+   * Sayfa düzeyi sekme (görünüm değiştirir): koyu hap. Aktif olan aria-current="page" ile işaretlenir, görünüm ondan gelir.
+   * Süzgeçler (sınıf, kapsam) bunu değil kenarlıklı yuvarlak hapı kullanır.
+   */
+  .tab {
+    @apply inline-flex shrink-0 items-center rounded-md px-3 py-1 text-[13.5px] text-lead hover:bg-mist hover:text-graphite;
+  }
+  .tab[aria-current="page"] {
+    @apply bg-graphite font-semibold text-surface hover:bg-graphite hover:text-surface;
+  }
+  /* Yıkıcı eylem bağlantısı (Sil, Kaldır): kırmızı metin, her zaman onay ister. Soluk gri yalnızca devre dışı durum içindir. */
+  .link-danger {
+    @apply inline-flex min-h-8 items-center text-[13px] font-medium text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50;
   }
   /* Bağımsız içerik bloğu. Gölge yok; form kâğıdı üstünde beyaz sayfa. */
   .card {

@@ -10,7 +10,7 @@ export default function DeleteSource({ id, name }: { id: string; name: string })
   const working = busy || refreshing;
   return (
     <button
-      className="text-[13px] text-lead hover:text-red-700 disabled:opacity-60"
+      className="link-danger"
       disabled={working}
       onClick={async () => {
         if (!confirm(`"${name}" kaynağı silinsin mi? Kesilmiş sorular havuzda kalır.`)) return;

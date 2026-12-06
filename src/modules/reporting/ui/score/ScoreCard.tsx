@@ -1,4 +1,4 @@
-/** Öğrenci profilindeki Başarı Skoru kartı: toplam, değişim, beş boyutun ayrıntısı ve açıklamalar. */
+/** Öğrenci profilindeki Başarı skoru kartı: toplam, değişim, beş boyutun ayrıntısı ve açıklamalar. */
 import Link from "next/link";
 import { DIM_KEYS, dimDetail, LEVELS, SCORE_DIMS, SCORE_RULES, type ScoreSettings } from "../../score";
 import type { SuccessScoreRow } from "../../internal/score";
@@ -9,7 +9,7 @@ export default function ScoreCard({ s }: { s: SuccessScoreRow & { settings: Scor
   return (
     <section className="card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Başarı Skoru</h2>
+        <h2 className="font-semibold">Başarı skoru</h2>
         <Link href="/kurum/analiz?tab=skor" className="no-print text-xs text-lead hover:text-graphite">Bütün öğrenciler</Link>
       </div>
       {s.score === null || s.level === null ? (

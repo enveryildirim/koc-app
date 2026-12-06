@@ -18,7 +18,7 @@ function Chip({ ok, label, muted }: { ok: boolean; label: string; muted?: boolea
   return <span className={`badge ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{label}</span>;
 }
 
-/** Öğretmen ana ekranı: eksik girişler ve günün dersleri. */
+/** Öğretmen ana ekranı: eksik girişler tek satırlık açılır uyarı (günün derslerini aşağı itmez), altında günün dersleri. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ tarih?: string }> }) {
   const me = await requireStaff();
   const today = ymd();
@@ -30,39 +30,42 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   return (
     <div className="space-y-4">
       {missing.length > 0 && (
-        <section className="card overflow-hidden ring-amber-200">
-          <div className="border-b border-amber-200 bg-amber-50 px-3.5 py-2.5">
-            <h2 className="font-semibold text-amber-900">Eksik girişler ({missing.length})</h2>
-            <p className="text-[13px] text-amber-900/80">Son iki haftada yoklaması alınmamış dersleriniz.</p>
-          </div>
-          <ul className="divide-y divide-rule/70">
-            {missing.slice(0, 8).map((l) => (
+        // Tek satırlık uyarı; liste istenince açılır (telefonda günün derslerini aşağı itmesin)
+        <details className="card overflow-hidden ring-amber-200">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 bg-amber-50 px-3.5 py-2 text-amber-900 select-none">
+            <span className="flex-1">
+              <span className="font-semibold">{missing.length} eksik giriş</span>
+              <span className="text-[13px] text-amber-900/80"> · son iki haftada yoklaması alınmamış</span>
+            </span>
+            <span className="text-[13px] font-semibold">Göster</span>
+          </summary>
+          <ul className="divide-y divide-rule/70 border-t border-amber-200">
+            {missing.slice(0, 20).map((l) => (
               <li key={`${l.slotId}-${l.date}`}>
-                <Link href={href(l)} className="flex items-center gap-3 px-3.5 py-2.5 active:bg-paper">
+                <Link href={href(l)} className="flex min-h-11 items-center gap-3 px-3.5 py-2.5 active:bg-paper">
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{l.subject} · {l.classroom}</span>
                     <span className="text-[13px] text-lead">{dayLabel(l.date, { weekday: "short", day: "numeric", month: "short" })} · <span className="num">{l.startTime}</span></span>
                   </span>
-                  <span className="text-sm font-semibold text-brand-600">Gir ›</span>
+                  <span className="text-sm font-semibold text-brand-700">Gir ›</span>
                 </Link>
               </li>
             ))}
           </ul>
-          {missing.length > 8 && <p className="border-t border-rule/70 px-3.5 py-2 text-[13px] text-lead">ve {missing.length - 8} ders daha</p>}
-        </section>
+          {missing.length > 20 && <p className="border-t border-rule/70 px-3.5 py-2 text-[13px] text-lead">ve {missing.length - 20} ders daha</p>}
+        </details>
       )}
-
       <section>
         <div className="mb-2 flex items-center gap-2">
-          <Link href={`/ogretmen?tarih=${addDays(date, -1)}`} className="btn-secondary px-2.5" aria-label="Önceki gün">‹</Link>
+          <Link href={`/ogretmen?tarih=${addDays(date, -1)}`} className="btn-secondary size-11 text-lg" aria-label="Önceki gün">‹</Link>
           <div className="min-w-0 flex-1 text-center leading-tight">
             <div className="font-semibold">{date === today ? "Bugün" : dayLabel(date, { weekday: "long" })}</div>
             <div className="text-[13px] text-lead">{dayLabel(date, { day: "numeric", month: "long", year: "numeric" })}</div>
           </div>
-          <Link href={`/ogretmen?tarih=${addDays(date, 1)}`} className="btn-secondary px-2.5" aria-label="Sonraki gün">›</Link>
+          <Link href={`/ogretmen?tarih=${addDays(date, 1)}`} className="btn-secondary size-11 text-lg" aria-label="Sonraki gün">›</Link>
         </div>
         {date !== today && (
-          <p className="mb-2 text-center text-[13px]"><Link href="/ogretmen" className="text-brand-600">Bugüne dön</Link></p>
+          <p className="mb-2 text-center text-[13px]"><Link href="/ogretmen" className="text-brand-700">Bugüne dön</Link></p>
         )}
 
         {lessons.length === 0 ? (

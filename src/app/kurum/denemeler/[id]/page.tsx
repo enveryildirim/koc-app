@@ -484,7 +484,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                             %{x.choices[l]}
                           </td>
                         ))}
-                        <td className={`${td} text-right tabular-nums text-lead/70`}>%{x.blank}</td>
+                        <td className={`${td} text-right tabular-nums text-lead`}>%{x.blank}</td>
                         <td className={`${td} w-36`}>
                           <div className="flex items-center gap-2">
                             <div className="h-2 flex-1 overflow-hidden rounded bg-mist">
@@ -505,7 +505,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                           ) : x.flag ? (
                             <span className={x.flag === "NEGATIVE_D" ? "text-red-700" : "text-amber-700"}>{ITEM_FLAGS[x.flag]}</span>
                           ) : (
-                            <span className="text-lead/60">—</span>
+                            <span className="text-lead">—</span>
                           )}
                         </td>
                       </tr>
@@ -683,7 +683,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <th className={`${th} text-right`} title="Kurum içi yüzdelik dilim">%</th>
               <th className="no-print" />
             </tr>
-            <tr className="text-[10px] text-lead/70">
+            <tr className="text-[10px] text-lead">
               <th colSpan={6} />
               {exam.secs.map((s) => (
                 <Sub key={s.name} />

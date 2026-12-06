@@ -144,7 +144,7 @@ export default function CatalogAdmin({ subjects, levels, kinds }: { subjects: Ca
             <button className="btn text-lead" onClick={close}>Vazgeç</button>
             {panel?.id && (
               <button
-                className="ml-auto text-sm text-lead/70 hover:text-red-600 disabled:hover:text-lead/70"
+                className="link-danger ml-auto"
                 disabled={busy || !!used}
                 title={used ? "Kullanılan kayıt silinemez" : undefined}
                 onClick={remove}

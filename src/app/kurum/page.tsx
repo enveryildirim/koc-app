@@ -5,7 +5,7 @@ import { SCORE_RULES } from "@/modules/reporting";
 import { DAYS } from "@/modules/schedule";
 import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
-import { ALL_KINDS, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
+import { ALL_KINDS, behindTone, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
 import { addDays, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
@@ -63,8 +63,9 @@ export default async function Page() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section aria-labelledby="bugun">
+      {/* Masaüstünde iki sütun (solda dersler ve denemeler, sağda hafta ve dikkat); telefonda "Dikkat isteyenler" en üstte */}
+      <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
+        <section aria-labelledby="bugun" className="xl:row-span-2">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="bugun" className="text-xl font-semibold">Bugünün dersleri</h2>
             {d.todaySlots.length > 0 && (
@@ -135,8 +136,7 @@ export default async function Page() {
           </div>
         </section>
 
-        <div className="space-y-10">
-          <section aria-labelledby="hafta">
+          <section aria-labelledby="hafta" className="xl:col-start-2">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 id="hafta" className="text-xl font-semibold">Önümüzdeki 7 gün</h2>
               <Link href="/kurum/takvim" className="text-sm text-lead hover:text-graphite">Takvimi aç</Link>
@@ -175,7 +175,7 @@ export default async function Page() {
             )}
           </section>
 
-          <section aria-labelledby="dikkat">
+          <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
             <h2 id="dikkat" className="mb-3 text-xl font-semibold">Dikkat isteyenler</h2>
             <div className="space-y-6">
               <div>
@@ -217,7 +217,7 @@ export default async function Page() {
                       <li key={b.plan!.id}>
                         <Link href={`/kurum/takvim/plan/${b.plan!.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
                           <span><b>{b.classroom}</b> {b.subject}</span>
-                          <span className="num text-red-700">{b.plan!.progress.behindWeeks} hafta</span>
+                          <span className={`num ${behindTone(b.plan!.progress.behindWeeks).text}`}>{b.plan!.progress.behindWeeks} hafta</span>
                         </Link>
                       </li>
                     ))}
@@ -265,7 +265,6 @@ export default async function Page() {
               )}
             </div>
           </section>
-        </div>
       </div>
     </div>
   );

@@ -64,7 +64,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
             <div key={i} className="flex gap-2">
               <input className="input" value={c.name} placeholder="Kriter" onChange={(e) => setD({ ...edit.d, criteria: edit.d.criteria.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
               <input className="input num w-20" inputMode="numeric" value={c.max} placeholder="Puan" onChange={(e) => setD({ ...edit.d, criteria: edit.d.criteria.map((x, j) => (j === i ? { ...x, max: e.target.value.replace(/\D/g, "") } : x)) })} />
-              <button className="px-1 text-lead/70 hover:text-red-600" aria-label="Kriteri sil" disabled={edit.d.criteria.length === 1} onClick={() => setD({ ...edit.d, criteria: edit.d.criteria.filter((_, j) => j !== i) })}>×</button>
+              <button className="px-1 text-lead hover:text-red-600" aria-label="Kriteri sil" disabled={edit.d.criteria.length === 1} onClick={() => setD({ ...edit.d, criteria: edit.d.criteria.filter((_, j) => j !== i) })}>×</button>
             </div>
           ))}
         </div>
@@ -81,7 +81,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
         <button className="btn text-lead" onClick={() => { setEdit(null); setError(""); }}>Vazgeç</button>
         {edit.id && (
           <button
-            className="ml-auto text-sm text-lead/70 hover:text-red-600"
+            className="link-danger ml-auto"
             disabled={busy}
             onClick={() => confirm("Cetvel silinsin mi? Daha önce açılmış değerlendirmeler etkilenmez.") && send(`/api/kurum/puan-cetvelleri/${edit.id}`, "DELETE").then((ok) => ok && setEdit(null))}
           >

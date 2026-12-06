@@ -169,7 +169,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {weakTopics.length > 0 && (
         <section className="card p-4">
-          <h2 className="font-semibold">Konu eksikleri <span className="text-xs font-normal text-lead">(tüm denemelerde doğru oranı %50’nin altında)</span></h2>
+          <h2 className="font-semibold">Konu eksikleri <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(tüm denemelerde doğru oranı %50’nin altında)</span></h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {weakTopics.map((t) => (
               <span key={t.section + t.topic} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs text-red-800 ring-1 ring-red-100">
@@ -225,8 +225,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </section>
       </div>
 
-      <section className="no-print card p-6">
-        <h2 className="mb-4 font-semibold">Öğrenci bilgileri</h2>
+      {/* Nadiren gereken form kapalı durur; sayfa kısalır */}
+      <details className="no-print card">
+        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold select-none">Öğrenci bilgilerini düzenle</summary>
+        <div className="border-t border-rule/70 px-4 py-5 sm:px-6">
         <StudentForm
           classes={classes.map((c) => ({ id: c.id, name: c.name }))}
           studentId={st.id}
@@ -241,7 +243,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             external: st.external,
           }}
         />
-      </section>
+        </div>
+      </details>
     </div>
   );
 }

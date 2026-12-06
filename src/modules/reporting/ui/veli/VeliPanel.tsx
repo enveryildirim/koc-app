@@ -167,11 +167,11 @@ export default function VeliPanel({ institution, classes, sinif, from, to, stude
                       </td>
                       <td className="px-3 py-2 max-sm:col-start-2 max-sm:px-0 max-sm:py-0">
                         <Link href={`/kurum/ogrenciler/${s.id}`} className="font-medium hover:text-brand-600">{s.name}</Link>
-                        <div className="num text-xs text-lead/70 max-sm:hidden">{s.studentNo}</div>
+                        <div className="num text-xs text-lead max-sm:hidden">{s.studentNo}</div>
                       </td>
                       <td className="px-3 py-2 max-sm:col-start-2 max-sm:px-0 max-sm:py-0 max-sm:text-[13px]">
                         <span className="text-lead sm:hidden">Veli: </span>
-                        {s.parentName || <span className="text-lead/70">—</span>}
+                        {s.parentName || <span className="text-lead">—</span>}
                         <div className="text-xs text-lead max-sm:inline max-sm:pl-1">
                           {s.parentPhone || "telefon yok"}
                           {s.parentPhone && !waPhone(s.parentPhone) && <span className="ml-1 text-amber-600">(cep no değil)</span>}

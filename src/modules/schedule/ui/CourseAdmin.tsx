@@ -268,7 +268,7 @@ export default function CourseAdmin({
                           {c.teacherRole === "MENTOR" && <span className="text-lead"> (Etüt mesulü)</span>}
                         </>
                       ) : (
-                        <span className="text-lead/70">yok</span>
+                        <span className="text-lead">yok</span>
                       )}
                     </td>
                     <td className={`num px-4 py-2.5 ${c.slotCount ? "" : "text-lead"}`}>{program(c)}</td>
@@ -305,7 +305,7 @@ export default function CourseAdmin({
           <>
             <button className="btn-primary" disabled={busy || !edit?.name.trim()} onClick={saveEdit}>Kaydet</button>
             <button className="btn text-lead" onClick={close}>Vazgeç</button>
-            <button className="ml-auto text-sm text-lead/70 hover:text-red-600" disabled={busy} onClick={remove}>Dersi sil</button>
+            <button className="link-danger ml-auto" disabled={busy} onClick={remove}>Dersi sil</button>
           </>
         }
       >

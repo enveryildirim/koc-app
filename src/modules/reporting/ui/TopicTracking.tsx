@@ -182,7 +182,7 @@ function Row({ r, first, current, pending, onToggle, showUnit }: { r: TopicRow; 
             ))}
           </ul>
         ) : (
-          <span className="text-lead/60">—</span>
+          <span className="text-lead">—</span>
         )}
       </td>
       <td className="px-3 py-1.5 text-xs">
@@ -196,7 +196,7 @@ function Row({ r, first, current, pending, onToggle, showUnit }: { r: TopicRow; 
             ))}
           </ul>
         ) : (
-          <span className="text-lead/60">—</span>
+          <span className="text-lead">—</span>
         )}
       </td>
     </tr>

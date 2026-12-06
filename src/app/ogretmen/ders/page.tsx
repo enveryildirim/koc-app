@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { fullName } from "@/modules/enrollment";
 import { requireStaff } from "@/modules/identity/server";
 import { attendanceSheet, listCourses, teachesSubject } from "@/modules/schedule/server";
@@ -18,6 +18,8 @@ type SP = Promise<{ program?: string; tarih?: string; ders?: string }>;
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const me = await requireStaff();
   const sp = await searchParams;
+  // Parametresiz açılış (yer imi, eski bağlantı): boş 404 yerine Bugün ekranı
+  if (!sp.ders && !(sp.program && sp.tarih)) redirect("/ogretmen");
   const sheet = sp.ders
     ? await attendanceSheet(me.ownerId, { sessionId: sp.ders })
     : sp.program && sp.tarih

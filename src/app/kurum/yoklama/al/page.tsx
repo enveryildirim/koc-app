@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { fullName } from "@/modules/enrollment";
 import { LESSON_TYPES } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
@@ -15,6 +15,8 @@ type SP = Promise<{ program?: string; tarih?: string; ders?: string }>;
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
+  // Parametresiz açılış (yer imi, eski bağlantı): boş 404 yerine yoklama listesi
+  if (!sp.ders && !(sp.program && sp.tarih)) redirect("/kurum/yoklama");
 
   const sheet = sp.ders
     ? await attendanceSheet(ownerId, { sessionId: sp.ders })

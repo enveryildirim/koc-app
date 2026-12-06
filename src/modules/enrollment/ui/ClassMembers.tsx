@@ -46,7 +46,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
       </Link>
       {member && (
         <button
-          className="shrink-0 text-sm text-lead/70 hover:text-red-600"
+          className="link-danger shrink-0"
           disabled={busy}
           onClick={() => confirm(`${s.name} bu sınıftan çıkarılsın mı? Ana sınıfı değişmez.`) && send(`/api/kurum/siniflar/${classroomId}/uyeler/${s.id}`, "DELETE")}
         >

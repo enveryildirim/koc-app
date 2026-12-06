@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
 import { ASSESSMENT_TYPES, assessmentSheet, fmtPercent, percentTone } from "@/modules/assessment/server";
-import { PageHeader, th, td } from "@/shared/ui/kurum";
+import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import ScoreEntry from "@/modules/assessment/ui/ScoreEntry";
 import DeleteAssessment from "@/modules/assessment/ui/DeleteAssessment";
 import { OutlierToggle, withOutliers } from "@/shared/ui/Outliers";
@@ -44,15 +44,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="card p-3"><div className="text-[12.5px] text-lead">Girilen</div><div className="num text-xl font-semibold">{students.filter((s) => s.score).length}/{students.length}</div></div>
-        <div className="card p-3">
-          <div className="text-[12.5px] text-lead">Ortalama</div>
-          <div className={`num text-xl font-semibold ${percentTone(avg)}`}>{fmtPercent(avg)}</div>
-          {mark.size > 0 && <div className="text-[11.5px] text-lead">{mark.size} ayrıldı · hepsiyle {fmtPercent(fullAvg)}</div>}
-        </div>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Kpi label="Girilen" value={`${students.filter((s) => s.score).length}/${students.length}`} hint="öğrenci" />
+        <Kpi
+          label="Ortalama"
+          value={avg === null ? "—" : <span className={percentTone(avg)}>{fmtPercent(avg)}</span>}
+          hint={mark.size > 0 ? `${mark.size} ayrıldı · hepsiyle ${fmtPercent(fullAvg)}` : undefined}
+        />
         {a.criteria.slice(0, 2).map((c, i) => (
-          <div key={c.name} className="card p-3"><div className="text-[12.5px] text-lead">{c.name} ort.</div><div className={`num text-xl font-semibold ${percentTone(critAvg[i])}`}>{fmtPercent(critAvg[i])}</div></div>
+          <Kpi key={c.name} label={`${c.name} ort.`} value={critAvg[i] === null ? "—" : <span className={percentTone(critAvg[i])}>{fmtPercent(critAvg[i])}</span>} />
         ))}
       </div>
 

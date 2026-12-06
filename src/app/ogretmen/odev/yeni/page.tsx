@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/modules/identity/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
@@ -12,7 +12,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const me = await requireStaff();
   const { sinif = "", ders = "", geri } = await searchParams;
   const cls = (await classroomsOf(me.ownerId)).find((c) => c.id === sinif);
-  if (!cls || !ders) notFound();
+  // Parametresiz açılış: boş 404 yerine Bugün ekranı (ödev, dersin ekranından açılır)
+  if (!sinif || !ders) redirect("/ogretmen");
+  if (!cls) notFound();
   if (me.role === "TEACHER" && !(await teachesSubject(me.ownerId, me.teacherId, cls.id, ders))) notFound();
   const back = geri?.startsWith("/ogretmen") ? geri : "/ogretmen";
   return (

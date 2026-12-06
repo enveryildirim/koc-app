@@ -331,7 +331,7 @@ export default function QuestionGrid({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <input type="checkbox" checked={on} onChange={() => toggle(q.id)} aria-label="Soruyu seç" />
                   {q.origin === "AI" && (
-                    <span className="badge shrink-0 bg-mist text-graphite" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}`}>
+                    <span className="shrink-0 text-xs text-lead" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}`}>
                       YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}
                     </span>
                   )}
@@ -342,15 +342,18 @@ export default function QuestionGrid({
                   {q.generalPublished && !q.archived && !q.needsReview && (
                     <button type="button" onClick={() => setDetail(q.id)} className="badge shrink-0 bg-ink-soft text-ink">Genel yayında</button>
                   )}
-                  <span className="badge shrink-0 bg-mist text-graphite" title={`Soru türü: ${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type}`}>{QUESTION_TYPES[q.type as QuestionType]?.short ?? q.type}</span>
-                  {q.level && <span className="badge badge-plain ml-auto bg-mist text-lead" title="Bilişsel düzey">{q.level}</span>}
-                  <span className={`badge bg-mist text-graphite ${q.level ? "" : "ml-auto"}`} title="Zorluk">{DIFFICULTY[q.difficulty]}</span>
+                  {/* Tür, düzey ve zorluk her kartta var: rozet değil, sağda sakin metin (süzgeçte seçilir); rozetler istisnalar için */}
+                  <span className="ml-auto shrink-0 text-xs text-lead">
+                    <span title={`Soru türü: ${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type}`}>{QUESTION_TYPES[q.type as QuestionType]?.short ?? q.type}</span>
+                    {q.level && <span title="Bilişsel düzey"> · {q.level}</span>}
+                    <span title="Zorluk"> · {DIFFICULTY[q.difficulty]}</span>
+                  </span>
                 </div>
                 {/* Ders · sınıf · konu kendi satırında: rozetler arasında kesilip kaybolmasın (uzun konu adı iki satıra kadar) */}
                 <p className="mt-1 line-clamp-2 leading-snug" title={[q.subject, q.grade && gradeLabel(q.grade), q.topic || "konu yok"].filter(Boolean).join(" · ")}>
                   <b className="font-semibold">{q.subject}</b>
                   {q.grade && <span className="text-lead"> · {gradeLabel(q.grade)}</span>}
-                  {q.topic ? <span className="text-lead"> · {q.topic}</span> : <span className="text-lead/70"> · konu yok</span>}
+                  {q.topic ? <span className="text-lead"> · {q.topic}</span> : <span className="text-lead"> · konu yok</span>}
                 </p>
               </div>
               {q.outcome && (q.outcome.code || q.outcome.text) && (
@@ -369,10 +372,7 @@ export default function QuestionGrid({
                   <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? `${API}/${q.id}/gorsel` : null} answer={q.answer} card />
                 </div>
               ) : (
-                <a href={`${API}/${q.id}/gorsel`} target="_blank" rel="noreferrer" className="block flex-1 bg-white p-2" title="Büyük aç">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı route, next/image optimizasyonu kullanılmaz */}
-                  <img src={`${API}/${q.id}/gorsel`} alt={`${q.subject} sorusu`} loading="lazy" className="mx-auto max-h-72 w-auto object-contain" />
-                </a>
+                <CutImage src={`${API}/${q.id}/gorsel`} alt={`${q.subject} sorusu`} />
               )}
               <UsageLine q={q} u={usage[q.id]} onOpen={() => setDetail(q.id)} />
               <div className="flex items-center gap-2 border-t border-rule px-2.5 py-1.5">
@@ -397,6 +397,7 @@ export default function QuestionGrid({
                     {q.sourceNote || (q.content ? "" : q.source ? `${q.source.name}${q.page ? `, s. ${q.page}` : ""}` : "Kaynak silinmiş")}
                   </span>
                   {q.content && <Link href={`/kurum/soru-havuzu/yaz?id=${q.id}`} className="shrink-0 font-semibold text-graphite hover:underline">Düzenle</Link>}
+                  {!usage[q.id] && <button type="button" onClick={() => setDetail(q.id)} className="shrink-0 font-semibold text-graphite hover:underline">Ayrıntı</button>}
                 </span>
               </div>
               {q.needsReview && (
@@ -406,7 +407,7 @@ export default function QuestionGrid({
                   ) : (
                     <span>Onay bekliyor: onaylanana kadar havuzda ve sınav kurarken görünmez.</span>
                   )}
-                  <button type="button" disabled={busy} onClick={() => removeOne(q.id)} className="ml-auto shrink-0 px-2 py-1 text-xs text-lead hover:text-red-700">Sil</button>
+                  <button type="button" disabled={busy} onClick={() => removeOne(q.id)} className="link-danger ml-auto shrink-0 px-2">Sil</button>
                   <button type="button" disabled={busy} onClick={() => approve([q.id])} className="btn-primary shrink-0 px-3 py-1 text-xs">Onayla</button>
                 </div>
               )}
@@ -438,14 +439,25 @@ export default function QuestionGrid({
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
 const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
 
+/** Kesilmiş (görsel) soru; görsel okunamazsa boş kart yerine yer tutucu gösterilir. */
+function CutImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="block flex-1 bg-white p-2" title="Büyük aç">
+      {failed ? (
+        <span className="flex h-full min-h-24 items-center justify-center rounded border border-dashed border-lead/40 text-xs text-lead">Metin yok · görsel açılamadı</span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı route, next/image optimizasyonu kullanılmaz
+        <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className="mx-auto max-h-72 w-auto object-contain" />
+      )}
+    </a>
+  );
+}
+
 /** Kart üzerindeki tek satırlık kullanım özeti; tıklanınca ayrıntı açılır. */
 function UsageLine({ q, u, onOpen }: { q: GridItem; u?: BankUsage; onOpen: () => void }) {
-  if (!u) return (
-    <button type="button" onClick={onOpen} className="flex w-full justify-between gap-2 border-t border-rule px-2.5 py-1 text-left text-xs text-lead hover:bg-mist/60">
-      <span>Hiç kullanılmadı</span>
-      <span className="font-semibold text-graphite">Ayrıntı</span>
-    </button>
-  );
+  // Kullanılmamış soru varsayılan durum: ayrı satır açılmaz ("Ayrıntı" alt satırda); "Hiç kullanılmadı" süzgeçte seçilir
+  if (!u) return null;
   const parts = [
     u.exams ? `${u.exams} sınav` : "",
     u.worksheets ? `${u.worksheets} çalışma kağıdı` : "",

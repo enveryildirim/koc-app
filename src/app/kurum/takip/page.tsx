@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { behindTone } from "@/modules/planning";
 import { ymd } from "@/shared/date";
 import { requireUser } from "@/modules/identity/server";
 import { classroomsOf } from "@/modules/enrollment/server";
@@ -149,7 +150,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                     <span className="text-[13px] text-lead">{r.count ? `${r.count} değerlendirme` : <span className="text-amber-700">değerlendirme yok</span>}</span>
                     {r.weakest && <span className="text-[13px] text-lead">en zayıf: {r.weakest.name} <span className={`num ${percentTone(r.weakest.avg)}`}>{fmtPercent(r.weakest.avg)}</span></span>}
                     {r.plan && (
-                      <Link href={`/kurum/takvim/plan/${r.plan.id}`} className={`text-[13px] hover:underline ${r.plan.behindWeeks ? "font-semibold text-amber-700" : "text-lead"}`}>
+                      <Link href={`/kurum/takvim/plan/${r.plan.id}`} className={`text-[13px] hover:underline ${r.plan.behindWeeks ? `font-semibold ${behindTone(r.plan.behindWeeks).text}` : "text-lead"}`}>
                         plan %{r.plan.rate}{r.plan.behindWeeks ? ` · ${r.plan.behindWeeks} hafta geride` : ""}
                       </Link>
                     )}
@@ -271,7 +272,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               {a.plans.map((p) => (
                 <li key={p.planId} className="px-3.5 py-2">
                   <Link href={`/kurum/takvim/plan/${p.planId}`} className="font-medium hover:underline">{p.classroom} · {p.subject}</Link>
-                  <span className="text-[13px] text-amber-700"> · {p.behindWeeks} hafta geride, {p.late} konu bekliyor</span>
+                  <span className={`text-[13px] ${behindTone(p.behindWeeks).text}`}> · {p.behindWeeks} hafta geride, {p.late} konu bekliyor</span>
                   {p.teachers.length > 0 && <div className="text-[12.5px] text-lead">{p.teachers.join(", ")}</div>}
                 </li>
               ))}

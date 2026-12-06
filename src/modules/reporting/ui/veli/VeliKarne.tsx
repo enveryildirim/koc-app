@@ -116,7 +116,7 @@ export default function VeliKarne({ r }: { r: ParentReport }) {
                           <td className="px-3 py-1.5">{s.name}</td>
                           <td className="px-2 py-1.5 text-right text-emerald-700">{s.d}</td>
                           <td className="px-2 py-1.5 text-right text-red-600">{s.y}</td>
-                          <td className="px-2 py-1.5 text-right text-lead/70">{s.b}</td>
+                          <td className="px-2 py-1.5 text-right text-lead">{s.b}</td>
                           <td className="px-2 py-1.5 text-right font-bold">{fmtNet(s.net)}</td>
                           <td className="px-2 py-1.5 text-right text-lead">{fmtNet(s.classAvg)}</td>
                           <td className="px-3 py-1.5">
@@ -132,7 +132,7 @@ export default function VeliKarne({ r }: { r: ParentReport }) {
                 </div>
               </div>
             ))}
-            <p className="text-[10px] text-lead/70">Çubuk: dersteki net / soru sayısı · siyah çizgi: sınıf ortalaması · yeşil: ortalamanın üstü</p>
+            <p className="text-[10px] text-lead">Çubuk: dersteki net / soru sayısı · siyah çizgi: sınıf ortalaması · yeşil: ortalamanın üstü</p>
           </div>
         )}
       </Section>
@@ -181,7 +181,7 @@ export default function VeliKarne({ r }: { r: ParentReport }) {
               </div>
             ))}
           </div>
-          <p className="mt-1 text-[10px] text-lead/70">Sınıfın yıllık plandaki ilerlemesidir; öğrencinin bireysel durumunu göstermez.</p>
+          <p className="mt-1 text-[10px] text-lead">Sınıfın yıllık plandaki ilerlemesidir; öğrencinin bireysel durumunu göstermez.</p>
         </Section>
       )}
 
@@ -224,7 +224,7 @@ export default function VeliKarne({ r }: { r: ParentReport }) {
         </Section>
       </div>
 
-      <footer className="mt-6 border-t border-rule pt-3 text-[10px] text-lead/70">
+      <footer className="mt-6 border-t border-rule pt-3 text-[10px] text-lead">
         Bu karne {r.institution} tarafından paylaşılmıştır. Sorularınız için kurumla iletişime geçebilirsiniz.
       </footer>
     </article>

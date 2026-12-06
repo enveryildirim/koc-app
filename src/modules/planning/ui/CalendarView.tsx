@@ -228,7 +228,7 @@ function YearView({ year, today, items, monthHref }: Props & { monthHref: (m: st
               {inMonth.length > 0 && <span className="text-xs text-lead">{inMonth.length} kayıt</span>}
             </div>
             <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
-              {WEEKDAYS.map((d) => <div key={d} className="text-lead/70">{d[0]}</div>)}
+              {WEEKDAYS.map((d) => <div key={d} className="text-lead">{d[0]}</div>)}
               {monthGrid(m).flat().map((d) => {
                 if (!d.startsWith(m)) return <div key={d} />;
                 const list = inMonth.filter((x) => covers(x, d));

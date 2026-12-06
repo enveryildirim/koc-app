@@ -19,12 +19,20 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const tab = sp.gorunum === "ogretmen" ? "ogretmen" : "sinif";
 
   await syncCourses(ownerId); // derse bağlanmamış eski program satırları
-  const [classrooms, teachers, clashes, courses] = await Promise.all([
+  const [classrooms, teachers, clashes, courses, allSlots] = await Promise.all([
     classroomsOf(ownerId),
     listTeachers(ownerId),
     scheduleClashes(ownerId),
     listCourses(ownerId),
+    listSlots(ownerId),
   ]);
+  // Haplarda ders sayısı ve varsayılan seçim için: sınıf / öğretmen başına haftalık ders
+  const perClass = new Map<string, number>();
+  const perTeacher = new Map<string, number>();
+  for (const s of allSlots) {
+    perClass.set(s.classroomId, (perClass.get(s.classroomId) ?? 0) + 1);
+    perTeacher.set(s.teacherId, (perTeacher.get(s.teacherId) ?? 0) + 1);
+  }
 
   const tabs = [
     { key: "sinif", label: "Sınıfa göre", href: "/kurum/ders-programi" },
@@ -35,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <PageHeader
       title="Ders programı"
       sub="Haftalık zaman planı · derse tıklayarak düzenleyin"
-      actions={<Link href="/kurum/yoklama" className="btn-primary">Yoklama al</Link>}
+      actions={<Link href="/kurum/yoklama" className="btn-secondary">Yoklama al</Link>}
     />
   );
 
@@ -48,15 +56,16 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
 
-  const selClass = tab === "sinif" ? classrooms.find((c) => c.id === sp.sinif) ?? classrooms[0] : null;
-  const selTeacher = tab === "ogretmen" ? teachers.find((t) => t.id === sp.ogretmen) ?? teachers[0] : null;
+  // Seçim yoksa programında ders olan ilk sınıf / öğretmen açılır (boş bir sınıfla "program yok" izlenimi vermesin)
+  const selClass = tab === "sinif" ? classrooms.find((c) => c.id === sp.sinif) ?? classrooms.find((c) => perClass.has(c.id)) ?? classrooms[0] : null;
+  const selTeacher = tab === "ogretmen" ? teachers.find((t) => t.id === sp.ogretmen) ?? teachers.find((t) => perTeacher.has(t.id)) ?? teachers[0] : null;
 
-  const slots = await listSlots(ownerId, selClass ? { classroomId: selClass.id } : { teacherId: selTeacher?.id ?? "-" });
+  const slots = allSlots.filter((s) => (selClass ? s.classroomId === selClass.id : s.teacherId === selTeacher?.id));
   const weeklyMinutes = slots.reduce((s, x) => s + minutes(x.startTime, x.endTime), 0);
 
   const chips = tab === "sinif"
-    ? classrooms.map((c) => ({ id: c.id, label: c.name, href: `/kurum/ders-programi?sinif=${c.id}`, active: c.id === selClass?.id }))
-    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, href: `/kurum/ders-programi?gorunum=ogretmen&ogretmen=${t.id}`, active: t.id === selTeacher?.id }));
+    ? classrooms.map((c) => ({ id: c.id, label: c.name, count: perClass.get(c.id) ?? 0, href: `/kurum/ders-programi?sinif=${c.id}`, active: c.id === selClass?.id }))
+    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, count: perTeacher.get(t.id) ?? 0, href: `/kurum/ders-programi?gorunum=ogretmen&ogretmen=${t.id}`, active: t.id === selTeacher?.id }));
 
   return (
     <div>
@@ -68,9 +77,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <Link
             key={c.id}
             href={c.href}
+            aria-current={c.active ? "page" : undefined}
             className={`rounded-full px-3 py-1 text-sm font-medium ${c.active ? "bg-graphite text-surface" : "bg-surface text-lead ring-1 ring-rule hover:bg-paper"}`}
           >
-            {c.label}
+            {c.label} <span className={`num ${c.active ? "opacity-75" : "text-lead"}`}>· {c.count}</span>
           </Link>
         ))}
         <span className="ml-auto text-sm text-lead">

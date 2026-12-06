@@ -269,7 +269,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
             <button className="btn-primary" disabled={busy || !edit || !valid(edit)} onClick={saveEdit}>Kaydet</button>
             <button className="btn text-lead" onClick={() => setEdit(null)}>Vazgeç</button>
             {editing && (
-              <button className="ml-auto text-sm text-lead/70 hover:text-red-600" disabled={busy} onClick={() => remove(editing)}>Sil</button>
+              <button className="link-danger ml-auto" disabled={busy} onClick={() => remove(editing)}>Sil</button>
             )}
           </>
         }

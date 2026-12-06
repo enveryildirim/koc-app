@@ -7,7 +7,7 @@ import { DIM_KEYS, dimDetail, LEVELS, SCORE_DIMS, SCORE_RULES } from "@/modules/
 import { DimBars, ScoreBadge, ScoreDelta } from "@/modules/reporting/ui/score/ScoreParts";
 import ScoreSettingsForm from "@/modules/reporting/ui/score/ScoreSettingsForm";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
-import { schoolYearLabel } from "@/modules/planning";
+import { behindTone, schoolYearLabel } from "@/modules/planning";
 import { planAlerts } from "@/modules/planning/server";
 import { ymd } from "@/shared/date";
 import ExportButton from "@/shared/ui/ExportButton";
@@ -26,15 +26,15 @@ type SP = Promise<{ tab?: string; tur?: string; ders?: string; sinif?: string; s
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
-  // Eski "risk" bağlantıları Başarı Skoru sekmesine gider.
+  // Eski "risk" bağlantıları Başarı skoru sekmesine gider.
   const asked = sp.tab === "risk" ? "skor" : sp.tab;
   const tab = ANALYSIS_TABS.some((t) => t.key === asked && t.key !== "devam") ? asked! : "gelisim";
 
   return (
     <div>
       <PageHeader
-        title="Analiz ve uyarılar"
-        sub="Denemeler arası gelişim, birleştirilmiş karne, öğrencilerin Başarı Skoru, öğretmen/ders performansı ve devam raporları"
+        title="Analiz"
+        sub="Gelişim, karne, başarı skoru, performans ve devam"
         actions={<PrintButton />}
       />
       <Tabs tabs={ANALYSIS_TABS} active={tab} />
@@ -51,7 +51,15 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
 async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: string; ders: string; uc: boolean }) {
   const types = await examTypesOf(ownerId);
-  if (!types.length) return <Empty>Henüz sonucu olan deneme yok.</Empty>;
+  if (!types.length) {
+    return (
+      <Empty>
+        Henüz sonucu olan deneme yok. Bu arada{" "}
+        <Link href="/kurum/analiz?tab=plan" className="font-semibold text-brand-700">Yıllık plan</Link> ve{" "}
+        <Link href="/kurum/raporlar" className="font-semibold text-brand-700">Devam raporları</Link> sekmelerine bakabilirsiniz.
+      </Empty>
+    );
+  }
   const type = tur && types.includes(tur) ? tur : types[0];
   const p = await classProgress(ownerId, type, ders, uc);
   const href = (q: Record<string, string>) => {
@@ -107,7 +115,7 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
               {p.exams.map((e) => (
                 <th key={e.id} className={`${th} text-right`}>
                   <Link href={`/kurum/denemeler/${e.id}?tab=siniflar`} className="hover:text-brand-600">{e.name}</Link>
-                  <div className="font-normal normal-case text-lead/70">{fmtDate(e.date)}</div>
+                  <div className="font-normal normal-case text-lead">{fmtDate(e.date)}</div>
                 </th>
               ))}
               <th className={`${th} text-right`}>İlk → son</th>
@@ -131,7 +139,7 @@ async function Progress({ ownerId, tur, ders, uc }: { ownerId: string; tur?: str
                         <>
                           <b>{fmtNet(c.net)}</b>
                           <Delta now={c.net} prev={prevValue(vals, i)} />
-                          <div className="text-[10px] text-lead/70">
+                          <div className="text-[10px] text-lead">
                             {c.n} öğr.
                             {c.removed > 0 && (
                               <Link href={`/kurum/denemeler/${p.exams[i].id}?tab=siniflar&uc=1`} className="ml-1 text-amber-700 hover:underline" title="Uç değerler ortalamaya katılmadı; kim olduklarını görmek için tıklayın">
@@ -196,7 +204,7 @@ function prevValue(vals: (number | null)[], i: number) {
 function Delta({ now, prev }: { now: number; prev: number | null }) {
   if (prev === null) return null;
   const d = now - prev;
-  if (Math.abs(d) < 0.005) return <span className="ml-1 text-xs text-lead/70">=</span>;
+  if (Math.abs(d) < 0.005) return <span className="ml-1 text-xs text-lead">=</span>;
   return <span className={`ml-1 text-xs ${d > 0 ? "text-emerald-600" : "text-red-600"}`}>{d > 0 ? "▲" : "▼"}{fmtNet(Math.abs(d))}</span>;
 }
 
@@ -268,7 +276,7 @@ async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: strin
         </div>
       </div>
 
-      <h2 className="hidden text-lg font-bold print:block">Başarı Skoru{className ? ` · ${className}` : ""}</h2>
+      <h2 className="hidden text-lg font-bold print:block">Başarı skoru{className ? ` · ${className}` : ""}</h2>
 
       {rows.length === 0 ? (
         <Empty>Bu filtreye uyan öğrenci yok.</Empty>
@@ -293,14 +301,14 @@ async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: strin
                   <td className={`${td} text-right`}><ScoreDelta delta={x.delta} /></td>
                   <td className={`${td} pin`}>
                     <Link href={`/kurum/ogrenciler/${x.id}`} className="font-medium hover:text-ink">{x.name}</Link>
-                    <div className="num text-xs text-lead/70">{x.studentNo}</div>
+                    <div className="num text-xs text-lead">{x.studentNo}</div>
                   </td>
                   <td className={`${td} whitespace-nowrap`}>{x.className}</td>
                   <td className={td}>
                     <DimBars dims={x.dims} details={Object.fromEntries(DIM_KEYS.map((k) => [k, dimDetail(k, x.signals)]))} />
                   </td>
                   <td className={`${td} min-w-[16rem] text-[13px]`}>
-                    {x.reasons.length ? x.reasons.map((t) => <div key={t}>{t}</div>) : <span className="text-lead/70">—</span>}
+                    {x.reasons.length ? x.reasons.map((t) => <div key={t}>{t}</div>) : <span className="text-lead">—</span>}
                   </td>
                   <td className={td}>
                     {x.parentName || "—"}
@@ -400,18 +408,18 @@ async function Teachers({ ownerId }: { ownerId: string }) {
                     <td className={`${td} pin font-medium`}>{r.className}</td>
                     <td className={td}>
                       {r.subject}
-                      {r.section !== r.subject && <span className="text-xs text-lead/70"> → {r.section}</span>}
+                      {r.section !== r.subject && <span className="text-xs text-lead"> → {r.section}</span>}
                     </td>
                     <td className={td}>{EXAM_TYPES[r.type]?.label ?? r.type}</td>
                     <td className={`${td} text-right tabular-nums`}>
                       {r.first === null ? "—" : fmtNet(r.first)}
-                      <div className="text-[10px] text-lead/70">{r.firstExam}</div>
+                      <div className="text-[10px] text-lead">{r.firstExam}</div>
                     </td>
                     <td className={`${td} text-right tabular-nums`}>
                       <b>{r.last === null ? "—" : fmtNet(r.last)}</b>
-                      <div className="text-[10px] text-lead/70">{r.lastExam} · {r.count} soru</div>
+                      <div className="text-[10px] text-lead">{r.lastExam} · {r.count} soru</div>
                     </td>
-                    <td className={`${td} text-right tabular-nums`}>{r.change === null ? <span className="text-xs text-lead/70">tek deneme</span> : <Signed v={r.change} />}</td>
+                    <td className={`${td} text-right tabular-nums`}>{r.change === null ? <span className="text-xs text-lead">tek deneme</span> : <Signed v={r.change} />}</td>
                     <td className={`${td} text-right tabular-nums`}>{r.diff === null ? "—" : <Signed v={r.diff} />}</td>
                     <td className={`${td} w-44`}>
                       {r.success === null ? "—" : (
@@ -497,7 +505,7 @@ async function PlanTab({ ownerId }: { ownerId: string }) {
                         <td className={`${td} pin font-medium`}>{r.classroom}</td>
                         <td className={td}>{r.subject}</td>
                         <td className={`${td} text-lead`}>{r.teachers.join(", ") || "—"}</td>
-                        <td className={`${td} text-right font-semibold text-red-600`}>{r.plan!.progress.behindWeeks} hafta</td>
+                        <td className={`${td} text-right font-semibold ${behindTone(r.plan!.progress.behindWeeks).text}`}>{r.plan!.progress.behindWeeks} hafta</td>
                         <td className={`${td} text-right`}>{r.plan!.progress.late}</td>
                         <td className={`${td} text-right text-lead`}>{r.plan!.progress.done} / {r.plan!.progress.total}</td>
                         <td className={`${td} text-right`}>

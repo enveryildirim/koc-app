@@ -83,7 +83,7 @@ export default async function Combined({ ownerId, gorunum, tur: askedType, sinav
           {exams.map((e) => (
             <label key={e.id} className="flex items-center gap-1.5 rounded-lg bg-paper px-3 py-1.5 text-sm ring-1 ring-rule">
               <input type="checkbox" name="sinav" value={e.id} defaultChecked={picked.includes(e.id)} className="accent-brand-600" />
-              {e.name} <span className="text-xs text-lead/70">{fmtDate(e.date)}</span>
+              {e.name} <span className="text-xs text-lead">{fmtDate(e.date)}</span>
             </label>
           ))}
         </div>

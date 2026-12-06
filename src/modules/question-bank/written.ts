@@ -25,12 +25,18 @@ export const TEXT_LIMITS = { stem: 4000, option: 500, answer: 2000, explanation:
 export type QuestionContent = { stem: string; options?: string[] };
 
 /** Saklanan JSON'dan içerik; kesilmiş soruda (boş) ya da bozuk veride null. */
+/**
+ * Arapça / Osmanlıca harekeden (fetha, kesra, sükûn…) önceki boşluğu siler. Hareke bir harfe bağlı değilse tarayıcı onu
+ * kutu (□) ya da noktalı daire olarak çizer; aktarılan metinlerde "ن َ" gibi boşluklu yazım sık görülür.
+ */
+export const joinMarks = (s: string) => s.replace(/[ \t\u00A0]+(?=[\u064B-\u065F\u0670\u06D6-\u06ED])/g, "");
+
 export function parseContent(raw: string | null | undefined): QuestionContent | null {
   if (!raw) return null;
   try {
     const o = JSON.parse(raw);
     if (!o || typeof o.stem !== "string") return null;
-    return { stem: o.stem, ...(Array.isArray(o.options) ? { options: o.options.map(String) } : {}) };
+    return { stem: joinMarks(o.stem), ...(Array.isArray(o.options) ? { options: o.options.map((x: unknown) => joinMarks(String(x))) } : {}) };
   } catch {
     return null;
   }

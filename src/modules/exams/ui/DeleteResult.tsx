@@ -10,7 +10,7 @@ export default function DeleteResult({ url }: { url: string }) {
   const working = busy || refreshing;
   return (
     <button
-      className="text-slate-300 hover:text-red-600 disabled:cursor-wait"
+      className="link-danger disabled:cursor-wait"
       title={working ? "Siliniyor…" : "Sonucu sil"}
       aria-label={working ? "Siliniyor" : "Sonucu sil"}
       disabled={working}

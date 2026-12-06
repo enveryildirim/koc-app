@@ -102,10 +102,10 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
                     <td className="num px-4 py-2.5 text-right">{c.students}</td>
                     <td className="num px-4 py-2.5 text-right text-lead">{c.members || "—"}</td>
                     <td className="num px-4 py-2.5 text-right">{c.courses}</td>
-                    <td className="px-4 py-2.5">{c.mentor ?? <span className="text-lead/70">atanmadı</span>}</td>
+                    <td className="px-4 py-2.5">{c.mentor ?? <span className="text-lead">atanmadı</span>}</td>
                     <td className="px-4 py-2.5 text-right">
                       {canDelete(c) && (
-                        <button className="text-sm text-lead/70 hover:text-red-600" onClick={() => del(c)}>Sil</button>
+                        <button className="link-danger" onClick={() => del(c)}>Sil</button>
                       )}
                     </td>
                   </tr>

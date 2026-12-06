@@ -106,7 +106,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
                   <td className={`${td} text-right text-lead`}>{r.PENDING}</td>
                   <td className={`${td} min-w-40`}>
                     {r.rate === null ? (
-                      <span className="text-lead/70">—</span>
+                      <span className="text-lead">—</span>
                     ) : (
                       <div className="flex items-center gap-2">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-mist">

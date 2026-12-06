@@ -167,7 +167,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           </>
         )}
-        <p className="mt-6 border-t border-rule pt-2 text-[10px] text-lead/70">Puanlar tahminidir; resmi sınav puanı değildir.</p>
+        <p className="mt-6 border-t border-rule pt-2 text-[10px] text-lead">Puanlar tahminidir; resmi sınav puanı değildir.</p>
       </article>
     </>
   );

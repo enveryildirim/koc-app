@@ -108,7 +108,7 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
                 {k.revokedAt ? (
                   <span className="ml-auto text-xs">iptal edildi · {fmt(k.revokedAt)}</span>
                 ) : (
-                  <button type="button" className="ml-auto text-xs text-lead hover:text-red-700" onClick={() => revoke(k)}>İptal et</button>
+                  <button type="button" className="link-danger ml-auto" onClick={() => revoke(k)}>İptal et</button>
                 )}
               </li>
             ))}

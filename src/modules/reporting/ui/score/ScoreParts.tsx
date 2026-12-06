@@ -1,4 +1,4 @@
-/** Başarı Skoru gösterim parçaları (sunucu ve istemci bileşenlerinde kullanılabilir). */
+/** Başarı skoru gösterim parçaları (sunucu ve istemci bileşenlerinde kullanılabilir). */
 import { DIM_KEYS, LEVELS, SCORE_DIMS, type ScoreDim, type ScoreLevel } from "../../score";
 
 export const barColor = (v: number) => (v < 50 ? "bg-red-400" : v < 70 ? "bg-amber-400" : "bg-emerald-500");
@@ -16,7 +16,7 @@ export function ScoreBadge({ score, level, compact }: { score: number | null; le
 
 /** 4 hafta öncesine göre değişim. */
 export function ScoreDelta({ delta }: { delta: number | null }) {
-  if (delta === null) return <span className="text-xs text-lead/70">—</span>;
+  if (delta === null) return <span className="text-xs text-lead">—</span>;
   if (delta === 0) return <span className="num text-xs text-lead">=</span>;
   return (
     <span className={`num text-xs font-semibold ${delta > 0 ? "text-emerald-700" : "text-red-600"}`}>

@@ -1,5 +1,5 @@
 "use client";
-/** Başarı Skoru ağırlık ve eşikleri: kaydırıcılar, canlı dağılım önizlemesi, kaydet / varsayılana dön. */
+/** Başarı skoru ağırlık ve eşikleri: kaydırıcılar, canlı dağılım önizlemesi, kaydet / varsayılana dön. */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
