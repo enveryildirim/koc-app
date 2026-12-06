@@ -67,6 +67,7 @@ Agent'a doğal dille yazmanız yeterli. Örnekler:
 - "Şu PDF'teki soruları havuza aktar: ~/Belgeler/deneme-3.pdf" (cevap anahtarıyla, şekiller kesilerek)
 - "Bu soruların benzerini, sayıları değiştirerek 3'er tane üret."
 - "Havuzdaki metinsiz (kesilmiş) soruları yazıya geçir."
+- "Seviye-3 İlmihal'de cevabı girilmemiş soruları çöz." / "Konusu boş soruları müfredat konularına bağla."
 
 Agent eksik bilgiyi tek mesajda sorar: ders, sınıf düzeyi; yeni yazmada konu, sayı ve tür. Seçenekleri havuzdan alır.
 
@@ -77,6 +78,7 @@ Agent eksik bilgiyi tek mesajda sorar: ders, sınıf düzeyi; yeni yazmada konu,
 | `write_questions` | Yeni soru yazar: konu, sayı, tür, zorluk ve isteğe bağlı esinlenilecek kaynak |
 | `import_questions` | Bir dosyadaki soruları olduğu gibi aktarır: cevap anahtarı, şekiller |
 | `transcribe_questions` | Kesilmiş (yalnızca görsel) soruların metnini yazar |
+| `maintain_questions` | Havuzdaki soruların eksiğini doldurur: cevap, çözüm, konu, bilişsel düzey (bkz. 4a) |
 
 ## 3. Onay
 
@@ -86,7 +88,7 @@ Agent'ın eklediği sorular **Soru havuzu → Durum: Onay bekleyen** listesine d
 |---|---|---|
 | Havuzda aynısı var | Metni havuzdaki bir soruyla neredeyse aynı | "Karşılaştırın" ile iki soruyu yan yana açın; tekrarsa silin |
 | Agent notu var | Agent bir noktadan emin değil (okunamayan yer, şüpheli anahtar, varsayım) | Notu okuyun, soruyu düzeltin |
-| Anahtarsız, agent çözdü | Kaynakta cevap anahtarı yoktu; cevabı agent buldu | Cevabı kontrol edin |
+| Anahtarsız, agent çözdü | Kaynakta cevap anahtarı yoktu ya da cevap sonradan agent'a çözdürüldü | Cevabı kontrol edin |
 | Cevabı eksik | Cevap girilmemiş | Karttan cevabı işaretleyin |
 | Sorunsuz görünen | Yukarıdakilerin hiçbiri | "Listedeki n sorunun tümünü onayla" |
 
@@ -102,7 +104,7 @@ PDF ya da fotoğraftan kesilen soru görsel olarak saklanır ve kitapçıkta gö
 
 - Agent görseli okur, kökü ve şıkları olduğu gibi yazar.
 - Formülleri düz metinle yazar (√2, x², π).
-- Okuyamadığı soruyu atlar ve size söyler.
+- Okuyamadığı soruya metin yazmaz; "Bakım notu" bırakır ve size söyler.
 - Metin soruyu yeniden onaya düşürmez. Kartta **Metin · YZ** yazar, ayrıntı panelinde "yapay zekâ ile çıkarıldı · kontrol edin" uyarısı görünür.
 - Öğretmenin elle yazdığı metnin üzerine yazmaz.
 
@@ -110,9 +112,18 @@ PDF ya da fotoğraftan kesilen soru görsel olarak saklanır ve kitapçıkta gö
 
 Metin yazılmasa da aynı görselin ikinci kez kesilmesi yakalanır: kesme ekranında "havuzda zaten var" uyarısı çıkar.
 
+## 4a. Havuzdaki soruların bakımı
+
+Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfredata bağlanır), bilişsel düzey, kesilmiş sorunun metni. Örnek: "Kâfiye Seviye-5'te cevabı olmayan soruları çöz", ya da `maintain_questions` tarifi.
+
+- Agent yalnızca **boş** alanı doldurur. Dolu bir alanı (öğretmenin ya da kaynağın yazdığını) değiştirmez; yanlış bulursa notuna yazar.
+- Cevap, çözüm, konu ya da bilişsel düzey dolduran soru **yeniden onaya düşer**; agent'ın verdiği cevap "Anahtarsız, agent çözdü" grubunda görünür. Onaylanana kadar soru havuzda ve sınavda görünmez.
+- Emin olmadığı soruyu boş bırakır ve **Bakım notu: …** diye not düşer. Not alan soru bir sonraki turda agent'ın önüne gelmez.
+- Kesilmiş sorunun yalnızca metni yazıldıysa soru onaya düşmez (bkz. 4).
+
 ## 5. Güvenlik
 
-- **Anahtar:** Anahtar kurumun bütün soru havuzuna erişir (okuma, soru ekleme, metin yazma). Kişiye özel anahtar oluşturun; kullanılmayanı **İptal et** ile kapatın. İptal edilen anahtarla bağlanılamaz. Listede son kullanım zamanı görünür.
+- **Anahtar:** Anahtar kurumun bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma). **Önemli eksik:** anahtarın yetkisi daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3). Kişiye özel anahtar oluşturun; kullanılmayanı **İptal et** ile kapatın. İptal edilen anahtarla bağlanılamaz. Listede son kullanım zamanı görünür.
 - **Saklama:** Uygulama anahtarın kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
 - **Sizin sorumluluğunuzda olanlar:**
@@ -138,8 +149,8 @@ Metin yazılmasa da aynı görselin ikinci kez kesilmesi yakalanır: kesme ekran
 | `get_bank_context` | Dersler, düzeyler, soru türü kuralları, müfredat konu / kazanımları, kurum kuralları |
 | `search_questions` | Kelime araması ya da `similarTo` ile taslağın havuzdaki aynı / benzer soruları |
 | `add_questions` | Soruları kaydeder: hepsi ya da hiçbiri. Onay bekler. Yanıtta `similar` (tekrar adayları) |
-| `list_untranscribed` | Metinsiz kesilmiş soruları görselleriyle verir (en fazla 20) |
-| `set_question_text` | Kesilmiş sorulara metin yazar (`transcriptBy = AI`; elle yazılanı ezmez) |
+| `list_questions` | Bakım listesi: eksiğe göre (`no_answer`, `no_explanation`, `no_topic`, `no_outcome`, `no_level`, `untranscribed`, `agent_note`) ders / düzey / konu süzgeçli, en fazla 20; kesilmiş sorular görselleriyle. Bakım notu olanlar atlanır (`includeNoted`) |
+| `update_questions` | Yalnızca boş alanları doldurur (cevap, çözüm, konu, bilişsel düzey, kesilmiş sorunun metni); dolu alan `kept` döner. Metin dışı doldurma soruyu onaya düşürür, cevap `answerBy = agent`. Not `Bakım notu:` önekiyle eklenir. Hepsi ya da hiçbiri |
 
 **Kayıttaki alanlar** (QuestionItem):
 

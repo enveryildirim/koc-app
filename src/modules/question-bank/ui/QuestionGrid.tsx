@@ -335,8 +335,8 @@ export default function QuestionGrid({
                       YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}
                     </span>
                   )}
-                  {q.needsReview && q.basis === "transcribed" && q.answerBy === "agent" && (
-                    <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Kaynakta cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
+                  {q.needsReview && (q.basis === "transcribed" || !q.basis) && q.answerBy === "agent" && (
+                    <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
                   )}
                   <SimilarBadge s={similar[q.id]} onOpen={() => setDetail(q.id)} />
                   {q.generalPublished && !q.archived && !q.needsReview && (

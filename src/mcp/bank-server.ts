@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from "fs";
 import { readFile, stat } from "fs/promises";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { importQuestionsPrompt, INSTRUCTIONS, transcribeQuestionsPrompt, writeQuestionsPrompt } from "./guide";
+import { importQuestionsPrompt, INSTRUCTIONS, maintainQuestionsPrompt, transcribeQuestionsPrompt, writeQuestionsPrompt } from "./guide";
 
 /** Institution rules (layer 2–3), read on every call so edits apply without restarting. Relative to the repo root (cwd). */
 const institutionRules = () => {
@@ -74,7 +74,7 @@ export type BankServerOptions = {
 export async function createBankServer(opts: BankServerOptions) {
   const { institutionName } = await import("@/modules/identity/server");
   const qb = await import("@/modules/question-bank");
-  const { bankSummary, createWrittenItems, listItems, setTranscripts, similarForDrafts, untranscribedItems } = await import("@/modules/question-bank/server");
+  const { agentUpdate, bankSummary, createWrittenItems, listItems, similarForDrafts, WORK_STATUSES, workQueue } = await import("@/modules/question-bank/server");
   const { curriculumOutcomes } = await import("@/modules/curriculum/server");
   const { mergeGrades, mergeSubjectNames, normGrade, subjectKey } = await import("@/modules/curriculum");
   const { levelKey } = await import("@/modules/catalog");
@@ -92,7 +92,7 @@ export async function createBankServer(opts: BankServerOptions) {
     return { summary, outcomes, subjects, grades };
   }
 
-  const server = new McpServer({ name: "rea-question-bank", version: "0.5.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "rea-question-bank", version: "0.6.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "get_bank_context",
@@ -303,34 +303,46 @@ export async function createBankServer(opts: BankServerOptions) {
       }),
   );
 
+  const STATUS = Object.keys(WORK_STATUSES) as [keyof typeof WORK_STATUSES, ...(keyof typeof WORK_STATUSES)[]];
+
   server.registerTool(
-    "list_untranscribed",
+    "list_questions",
     {
-      title: "List cut questions without text",
+      title: "List bank questions that need work",
       description:
-        "Questions teachers cropped from PDFs or photos are stored as images; without text they can't be searched or checked for duplicates. " +
-        "Returns up to `limit` of them with their images (newest first) and how many remain. Read each image and save its text with set_question_text.",
+        "Work list for maintaining questions already in the bank (approved and pending review; archived excluded), newest first. " +
+        "status picks what is missing: " +
+        Object.entries(WORK_STATUSES).map(([k, v]) => `${k} (${v})`).join(", ") +
+        ". Cut questions (cut: true) come with their image when they have no text, or when images is true. " +
+        "Questions you left a note on with update_questions are skipped unless includeNoted. Returns total (all matching) and up to limit questions; " +
+        "fill the gaps with update_questions, then call again (use offset to step past questions you skipped).",
       inputSchema: {
-        subject: z.string().optional(),
-        limit: z.number().int().min(1).max(20).default(5),
+        status: z.enum(STATUS).optional(),
+        subject: z.string().optional().describe("Exact subject name from get_bank_context"),
+        grade: z.string().optional(),
+        topic: z.string().optional(),
+        includeNoted: z.boolean().optional(),
+        images: z.boolean().optional().describe("Also send the image of cut questions that already have text"),
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(20).default(10),
       },
     },
-    async ({ subject, limit }) => {
+    async (f) => {
       try {
-        const { total, items } = await untranscribedItems(await ownerId(), { subject, limit });
+        const { total, items } = await workQueue(await ownerId(), { ...f, grade: f.grade ? normGrade(f.grade) : undefined });
         const meta = {
-          remaining: total,
+          total,
           returned: items.length,
-          next: items.length ? "Read each image and call set_question_text with {id, stem, options?}. Then call list_untranscribed again for the next ones." : "Nothing left to transcribe.",
-          questions: items.map(({ image: _i, ...q }) => (void _i, q)),
+          offset: f.offset,
+          next: items.length
+            ? "Fill only what is missing with update_questions (a batch at a time). Leave a note on any question you can't do with confidence; it then drops out of this list."
+            : "Nothing matches.",
+          questions: items.map(({ image, ...q }) => ({ ...q, image: image ? "attached below" : undefined })),
         };
         return {
           content: [
             { type: "text" as const, text: JSON.stringify(meta, null, 2) },
-            ...items.flatMap((q) => [
-              { type: "text" as const, text: `id: ${q.id}${q.type ? ` · type: ${q.type}` : ""}${q.source ? ` · ${q.source}${q.page ? `, p. ${q.page}` : ""}` : ""}` },
-              { type: "image" as const, data: q.image.data, mimeType: q.image.mimeType },
-            ]),
+            ...items.flatMap((q) => (q.image ? [{ type: "text" as const, text: `image of ${q.id}` }, { type: "image" as const, data: q.image.data, mimeType: q.image.mimeType }] : [])),
           ],
         };
       } catch (e) {
@@ -340,23 +352,45 @@ export async function createBankServer(opts: BankServerOptions) {
   );
 
   server.registerTool(
-    "set_question_text",
+    "update_questions",
     {
-      title: "Save the text of cut questions",
+      title: "Fill missing fields of bank questions",
       description:
-        "Saves what you read from cut questions' images (from list_untranscribed): the stem and, for multiple choice, the options without letters. " +
-        "The question still prints as its image; the text is for search and duplicate detection. Text a teacher typed is not overwritten (returned in skipped).",
+        "Fills EMPTY fields of existing questions (from list_questions): answer, explanation, topic, cognitive level, and for cut questions the text read from the image. " +
+        "A field that already has a value is never changed (returned in kept); if you think it is wrong, say so in note instead. " +
+        "Filling answer, explanation, topic or level sends the question back to a teacher's review (an answer you give is marked as solved by the agent). " +
+        "Text of cut questions and notes alone don't. All-or-nothing per call: an invalid entry stops the batch and the error names it (e.g. '3. soru: ...').",
       inputSchema: {
         questions: z
-          .array(z.object({ id: z.string(), stem: z.string().min(1), options: z.array(z.string()).optional() }))
+          .array(
+            z.object({
+              id: z.string(),
+              answer: z.union([z.string(), z.array(z.string())]).optional().describe("MC: letter; TF: D or Y; FILL: one answer per blank; OPEN: model answer"),
+              explanation: z.string().optional().describe("Worked solution"),
+              topic: z.string().optional().describe("Curriculum topic name from get_bank_context (subject and grade of the question)"),
+              level: z.enum(COGNITIVE_LEVELS).optional().describe("Cognitive level"),
+              text: z
+                .object({ stem: z.string().min(1), options: z.array(z.string()).optional() })
+                .optional()
+                .describe("Cut questions only: exactly what the image says; MC options without letters"),
+              note: z.string().optional().describe("Doubts, what you couldn't do and why, or a suggested change to a filled field"),
+            }),
+          )
           .min(1)
           .max(qb.LIMITS.batch),
       },
     },
     ({ questions }) =>
       run(async () => {
-        const r = await setTranscripts(await ownerId(), questions, "AI");
-        return { ...r, next: r.skipped.length ? "Some were skipped because a teacher already typed their text." : "Saved. Call list_untranscribed for more." };
+        const r = await agentUpdate(await ownerId(), questions);
+        return {
+          ...r,
+          reviewUrl,
+          next:
+            (r.sentToReview ? `${r.sentToReview} question(s) now wait for a teacher's review. ` : "") +
+            (r.results.some((x) => x.kept) ? "Fields in kept already had a value and were not changed. " : "") +
+            "Report to the user what you filled, what you left with a note, and reviewUrl.",
+        };
       }),
   );
 
@@ -372,6 +406,22 @@ export async function createBankServer(opts: BankServerOptions) {
       },
     },
     (args) => ({ messages: [{ role: "user", content: { type: "text", text: transcribeQuestionsPrompt(args) } }] }),
+  );
+
+  server.registerPrompt(
+    "maintain_questions",
+    {
+      title: "Fill in missing answers, solutions, topics",
+      description: "Go through bank questions that miss something (answer, solution, topic, learning outcome, cognitive level) and fill it in; the teacher reviews what was filled.",
+      argsSchema: {
+        status: z.string().describe(`What is missing: ${Object.keys(WORK_STATUSES).join(", ")}`),
+        subject: z.string().optional().describe("Only this subject"),
+        grade: z.string().optional().describe("Only this grade"),
+        count: z.string().optional().describe("At most this many"),
+        notes: z.string().optional(),
+      },
+    },
+    (args) => ({ messages: [{ role: "user", content: { type: "text", text: maintainQuestionsPrompt(args) } }] }),
   );
 
   server.registerPrompt(

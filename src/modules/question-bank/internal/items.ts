@@ -71,7 +71,7 @@ type Tags = { subject: string; grade: string; topic: string };
  * - Konu: müfredat satırına bağlanırsa oradaki yazılış (kazanım bağı da kurulur); bağlanmazsa aynı derste havuzda
  *   en sık kullanılan yazılış ("kesirler" → "Kesirler"). Karşılaştırma büyük/küçük harf, şapka ve noktalama gözetmez.
  */
-async function canonizer(ownerId: string) {
+export async function canonizer(ownerId: string) {
   const [rows, used, catalog] = await Promise.all([
     curriculumOutcomes(ownerId),
     prisma.questionItem.groupBy({ by: ["subject", "topic"], where: { ownerId }, _count: { _all: true } }),
@@ -97,10 +97,10 @@ async function canonizer(ownerId: string) {
 }
 
 /** Ders + konu + metin + kaynak notundan arama anahtarı (searchText). */
-const searchOf = (c: { subject: string; topic: string }, text: string, sourceNote = "") => searchKey(`${c.subject}\n${c.topic}\n${text}\n${sourceNote}`);
+export const searchOf = (c: { subject: string; topic: string }, text: string, sourceNote = "") => searchKey(`${c.subject}\n${c.topic}\n${text}\n${sourceNote}`);
 
 /** Çözüm: satır sonları korunur, baştaki / sondaki boşluk atılır. */
-const cleanExplanation = (v: unknown) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.explanation);
+export const cleanExplanation = (v: unknown) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.explanation);
 const cleanSourceNote = (v: unknown) => str(v, TEXT_LIMITS.sourceNote).replace(/\s+/g, " ");
 
 /**
@@ -408,7 +408,7 @@ export type ItemFilter = {
 
 const PAGE_SIZE = 120;
 /** Cevabı eksik sayılan sorular: açık uçluda örnek cevap isteğe bağlıdır. */
-const NO_ANSWER: Prisma.QuestionItemWhereInput = { answer: "", type: { not: "OPEN" } };
+export const NO_ANSWER: Prisma.QuestionItemWhereInput = { answer: "", type: { not: "OPEN" } };
 
 /** Süzgeçten veritabanı koşulu (liste ve onay kuyruğu ortak). */
 function whereOf(ownerId: string, f: ItemFilter) {
@@ -620,8 +620,8 @@ export async function reviewQueue(ownerId: string, f: ItemFilter = {}) {
     const same = sim.get(r.id)?.some((h) => h.kind === "same") ?? false;
     const noted = !!r.agentNote.trim();
     const noAnswer = !r.answer && r.type !== "OPEN";
-    // Kaynakta anahtar yoktu, cevabı agent çözdü: öğretmen cevabı kontrol etmeli
-    const solved = r.basis === "transcribed" && r.answerBy === "agent" && !noAnswer;
+    // Kaynakta anahtar yoktu (ya da soru elle kesilmişti), cevabı agent çözdü: öğretmen cevabı kontrol etmeli
+    const solved = (r.basis === "transcribed" || !r.basis) && r.answerBy === "agent" && !noAnswer;
     if (same) groups.tekrar.push(r.id);
     if (noted) groups.not.push(r.id);
     if (solved) groups.cozdu.push(r.id);
@@ -691,30 +691,3 @@ export async function setTranscripts(ownerId: string, list: TranscriptInput[], b
   }
   return { updated, skipped };
 }
-
-/**
- * Metni olmayan kesilmiş sorular (yeniden eskiye), görselleriyle: agent yazıya geçirsin diye (MCP).
- * Arşivdekiler hariç. `total`: süzgece uyan metinsiz soru sayısı.
- */
-export async function untranscribedItems(ownerId: string, f: { subject?: string; sourceId?: string; limit?: number } = {}) {
-  const where: Prisma.QuestionItemWhereInput = { ownerId, content: "", transcript: "", imageKey: { not: "" }, archivedAt: null };
-  if (f.subject) where.subject = f.subject;
-  if (f.sourceId) where.sourceId = f.sourceId;
-  const take = Math.min(Math.max(1, f.limit ?? 10), 20);
-  const [total, rows] = await Promise.all([
-    prisma.questionItem.count({ where }),
-    prisma.questionItem.findMany({
-      where,
-      orderBy: [{ createdAt: "desc" }, { page: "asc" }],
-      take,
-      select: { id: true, subject: true, topic: true, grade: true, type: true, answer: true, page: true, imageKey: true, source: { select: { name: true } } },
-    }),
-  ]);
-  const items = [];
-  for (const { imageKey, source, ...r } of rows) {
-    const file = await getFile(ownerId, imageKey).catch(() => null);
-    if (file) items.push({ ...r, source: source?.name ?? "", image: { data: Buffer.from(file.data).toString("base64"), mimeType: file.type } });
-  }
-  return { total, items };
-}
-
