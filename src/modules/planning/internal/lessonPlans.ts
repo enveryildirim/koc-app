@@ -1,11 +1,12 @@
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { classroomsOf, getClassroom } from "@/modules/enrollment/server";
 import { listCourses, listSlots, teachesSubject } from "@/modules/schedule/server";
 import { topicKey } from "@/modules/curriculum";
 import { curriculumForClass } from "@/modules/curriculum/server";
 import { resolveSubject } from "@/modules/catalog/server";
-import { schoolYearOf, schoolYearRange, YMD } from "../calendar";
+import { schoolYearOf, schoolYearRange } from "../calendar";
 import { byWeek, itemState, layoutPlan, mondayOf, parsePlan, planProgress, type PlanSlot, type Range } from "../plan";
 
 /** Planın dağıtımında atlanacak tatiller: kurum geneli + o sınıfa ait tatil etkinlikleri. */
@@ -26,10 +27,42 @@ function parseSource(source: string) {
   return lines;
 }
 
-function checkStart(startDate: string, year: number) {
+const START_MSG = "Başlangıç tarihi seçilen eğitim yılı içinde olmalı.";
+const startDateField = field.ymd(START_MSG);
+
+/** Başlangıç tarihi (`YYYY-MM-DD`) o eğitim yılının içinde mi? */
+function startInYear(startDate: string, year: number) {
   const { from, to } = schoolYearRange(year);
-  if (!YMD.test(startDate) || startDate < from || startDate > to) throw invalid("Başlangıç tarihi seçilen eğitim yılı içinde olmalı.");
+  return startDate >= from && startDate <= to;
 }
+
+const PlanCreateInput = z
+  .object({
+    subject: field.text(200, "Ders adı gerekli."),
+    year: field.int(2000, 2100, "Geçersiz eğitim yılı."),
+    classroomId: field.id("Sınıf bulunamadı."),
+    startDate: startDateField,
+    source: z.string().default(""),
+  })
+  .refine((p) => startInYear(p.startDate, p.year), START_MSG);
+
+/** Düzenleme: gönderilmeyen alan planın kayıtlı değerinde kalır. */
+const PlanUpdateInput = z.object({
+  startDate: startDateField.nullish(),
+  source: z.string().nullish(),
+});
+
+const PlanCopyInput = z.object({ classroomIds: field.ids("En az bir sınıf seçin.") });
+
+const TopicDoneInput = z
+  .object({
+    done: z.boolean().default(false),
+    date: z.string().default(""),
+    sessionId: field.optId(),
+  })
+  .superRefine((t, ctx) => {
+    if (t.done && !field.ymd().safeParse(t.date).success) ctx.addIssue({ code: "custom", message: "Geçerli bir tarih girin." });
+  });
 
 type Slot = PlanSlot & { curriculumTopicId: string | null };
 
@@ -108,20 +141,13 @@ async function ownedPlan(ownerId: string, id: string) {
   return p;
 }
 
-export async function createPlan(ownerId: string, body: Record<string, unknown>) {
-  const classroomId = String(body.classroomId ?? "");
-  const typed = String(body.subject ?? "").trim();
-  const year = Number(body.year);
-  const startDate = String(body.startDate ?? "");
-  const source = String(body.source ?? "");
-  if (!typed) throw invalid("Ders adı gerekli.");
-  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw invalid("Geçersiz eğitim yılı.");
+export async function createPlan(ownerId: string, input: unknown) {
+  const { classroomId, subject: typed, year, startDate, source } = parse(PlanCreateInput, input);
   try {
     await getClassroom(ownerId, classroomId);
   } catch {
     throw invalid("Sınıf bulunamadı.");
   }
-  checkStart(startDate, year);
   // Ders kataloğa bağlanır; ad katalogdaki yazılış olur
   const { name: subject, id: subjectId } = await resolveSubject(ownerId, typed);
   const slots = await buildSlots(ownerId, classroomId, subject, year, source, startDate);
@@ -141,11 +167,12 @@ export async function createPlan(ownerId: string, body: Record<string, unknown>)
  * güncellenir (aynı müfredat konusu, yoksa aynı ünite + konu adı, yoksa aynı konu adı), böylece "işlendi" bilgisi,
  * yoklama bağı ve konuya bağlı değerlendirmeler korunur. Karşılığı kalmayan satırlar silinir.
  */
-export async function updatePlan(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updatePlan(ownerId: string, id: string, input: unknown) {
+  const b = parse(PlanUpdateInput, input);
   const plan = await ownedPlan(ownerId, id);
-  const startDate = String(body.startDate ?? plan.startDate);
-  const source = String(body.source ?? plan.source);
-  checkStart(startDate, plan.year);
+  const startDate = b.startDate ?? plan.startDate;
+  const source = b.source ?? plan.source;
+  if (!startInYear(startDate, plan.year)) throw invalid(START_MSG);
   const slots = await buildSlots(ownerId, plan.classroomId, plan.subject, plan.year, source, startDate);
 
   const left = [...plan.items].sort((a, b) => a.order - b.order);
@@ -189,13 +216,13 @@ export async function deletePlan(ownerId: string, id: string) {
 }
 
 /** Planı başka sınıflara kopyalar (aynı ders ve yıl). O sınıfta zaten plan varsa atlanır. */
-export async function copyPlan(ownerId: string, id: string, classroomIds: unknown) {
+export async function copyPlan(ownerId: string, id: string, input: unknown) {
+  const { classroomIds } = parse(PlanCopyInput, input);
   const plan = await ownedPlan(ownerId, id);
-  if (!Array.isArray(classroomIds) || !classroomIds.length) throw invalid("En az bir sınıf seçin.");
   const classes = new Map((await classroomsOf(ownerId)).map((c) => [c.id, c.name]));
   const created: string[] = [];
   const skipped: string[] = [];
-  for (const cid of new Set(classroomIds.map(String))) {
+  for (const cid of classroomIds) {
     const name = classes.get(cid);
     if (!name || cid === plan.classroomId) continue;
     const exists = await prisma.lessonPlan.findUnique({
@@ -217,16 +244,14 @@ export async function copyPlan(ownerId: string, id: string, classroomIds: unknow
 
 /** Konuyu işlendi / işlenmedi olarak işaretler. */
 /** `opts.teacherId`: öğretmen oturumu; yalnızca girdiği sınıf + dersin planına işaret koyabilir. */
-export async function setTopicDone(ownerId: string, itemId: string, body: Record<string, unknown>, opts: { teacherId?: string } = {}) {
+export async function setTopicDone(ownerId: string, itemId: string, input: unknown, opts: { teacherId?: string } = {}) {
+  const { done, date, sessionId } = parse(TopicDoneInput, input);
   const item = await prisma.planItem.findFirst({ where: { id: itemId, plan: { ownerId } }, include: { plan: { select: { classroomId: true, subject: true } } } });
   if (!item) throw notFound("Konu bulunamadı.");
   if (opts.teacherId && !(await teachesSubject(ownerId, opts.teacherId, item.plan.classroomId, item.plan.subject))) throw notFound("Konu bulunamadı.");
-  const done = !!body.done;
-  const date = String(body.date ?? "");
-  if (done && !YMD.test(date)) throw invalid("Geçerli bir tarih girin.");
   await prisma.planItem.update({
     where: { id: item.id },
-    data: done ? { doneDate: date, sessionId: body.sessionId ? String(body.sessionId) : null } : { doneDate: null, sessionId: null },
+    data: done ? { doneDate: date, sessionId } : { doneDate: null, sessionId: null },
   });
 }
 

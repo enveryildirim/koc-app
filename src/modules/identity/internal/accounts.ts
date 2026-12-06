@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, unauthorized } from "@/shared/errors";
+import { parse, z } from "@/shared/validation";
 import { adminOrThrow } from "./institutions";
 import { createSession } from "./session";
 
@@ -9,13 +10,26 @@ import { createSession } from "./session";
 let dummyHash: Promise<string> | null = null;
 const dummy = () => (dummyHash ??= bcrypt.hash("kullanici-yok", 10));
 
+/**
+ * Giriş girdisi hiçbir zaman 400 ile reddedilmez: eksik ya da bozuk alan boş sayılır ve aynı yoldan
+ * "E-posta veya şifre hatalı." döner (yanıt, hesabın var olup olmadığını ele vermesin).
+ */
+const loginText = z.union([z.string(), z.number()]).transform(String).catch("");
+const LoginInput = z
+  .object({
+    email: loginText.transform((e) => e.toLowerCase().trim()),
+    password: loginText,
+  })
+  .catch({ email: "", password: "" });
+
 /** E-posta + şifre ile giriş yapar ve oturum çerezini yazar. */
-export async function login(body: Record<string, unknown>) {
+export async function login(input: unknown) {
+  const { email, password } = parse(LoginInput, input);
   const user = await prisma.user.findUnique({
-    where: { email: String(body.email ?? "").toLowerCase().trim() },
+    where: { email },
     include: { platformAdmin: { select: { id: true } }, memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], take: 1 } },
   });
-  const ok = await bcrypt.compare(String(body.password ?? ""), user?.passwordHash ?? (await dummy()));
+  const ok = await bcrypt.compare(password, user?.passwordHash ?? (await dummy()));
   if (!user || !ok) {
     throw unauthorized("E-posta veya şifre hatalı.");
   }
@@ -25,15 +39,28 @@ export async function login(body: Record<string, unknown>) {
   return { redirectTo: first?.role === "OWNER" ? "/kurum" : "/sorular" };
 }
 
-export async function createAccount(body: Record<string, unknown> | null) {
+const NAME_MSG = "1–120 karakterlik bir ad soyad girin.";
+const EMAIL_MSG = "Geçerli bir e-posta girin.";
+const PASSWORD_MSG = "Şifre en az 8 karakter olmalı.";
+
+const AccountInput = z.object({
+  name: z.string(NAME_MSG).trim().min(1, NAME_MSG).max(120, NAME_MSG),
+  email: z
+    .string(EMAIL_MSG)
+    .trim()
+    .toLowerCase()
+    .max(254, EMAIL_MSG)
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, EMAIL_MSG),
+  password: z
+    .string(PASSWORD_MSG)
+    .min(8, PASSWORD_MSG)
+    .refine((p) => !bcrypt.truncates(p), "Şifre 72 baytı geçmemeli."),
+});
+
+/** Gövde yoksa (bozuk JSON) ilk eksik alanın iletisi döner. */
+export async function createAccount(input: unknown) {
   await adminOrThrow();
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  const password = typeof body?.password === "string" ? body.password : "";
-  if (!name || name.length > 120) throw invalid("1–120 karakterlik bir ad soyad girin.");
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid("Geçerli bir e-posta girin.");
-  if (password.length < 8) throw invalid("Şifre en az 8 karakter olmalı.");
-  if (bcrypt.truncates(password)) throw invalid("Şifre 72 baytı geçmemeli.");
+  const { name, email, password } = parse(AccountInput, input ?? {});
   const passwordHash = await bcrypt.hash(password, 10);
   try {
     return await prisma.user.create({ data: { name, email, passwordHash }, select: { id: true, name: true, email: true } });

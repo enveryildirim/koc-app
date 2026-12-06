@@ -1,14 +1,42 @@
 import { prisma } from "@/shared/db";
 import { conflict, forbidden, invalid, notFound, unauthorized } from "@/shared/errors";
 import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
+import { parse, z } from "@/shared/validation";
 import type { Session } from "@/modules/identity/server";
 import { answerLabel, needsAnswer, normalizeAnswer, parseContent, searchKey, TEXT_LIMITS } from "../written";
 import { cleanWritten, tidyBank } from "./items";
-import type { WrittenMeta } from "../types";
 
 const publicOrder = [{ publishedAt: "desc" }, { questionId: "desc" }] as const;
 const pageSize = 24;
 export const SHARE_SCOPES = ["KURUM", "GENEL"] as const;
+
+const SUBJECT_MSG = "1–60 karakterlik bir ders adı girin.";
+const CONFIRM_MSG = "Genel yayın için soru ve paylaşım izni kontrolünü onaylayın.";
+
+/** Kişisel soru: içerik (tür, kök, şıklar, cevap) cleanWritten'da doğrulanır. */
+const PersonalQuestionInput = z.object({
+  subject: z.string(SUBJECT_MSG).trim().min(1, SUBJECT_MSG).max(60, SUBJECT_MSG),
+  grade: z.string("Düzey en fazla 20 karakter olabilir.").trim().max(20, "Düzey en fazla 20 karakter olabilir.").nullish().transform((v) => v ?? ""),
+  explanation: z.string("Çözüm geçersiz.").nullish().transform((v) => (v ?? "").trim().slice(0, TEXT_LIMITS.explanation)),
+  answer: z.union([z.string(), z.array(z.string())], "Cevap geçersiz.").nullish(),
+});
+
+/** İstemcinin gördüğü aktif kurum; verilirse oturumdakiyle aynı olmalı (activeInstitution). */
+const expectedInstitution = z.string().nullish();
+const ShareRequestInput = z.object({
+  institutionId: expectedInstitution,
+  scope: z.enum(SHARE_SCOPES, "Kurum veya Genel görünürlüğünü seçin."),
+});
+const ShareReviewInput = z.object({
+  institutionId: expectedInstitution,
+  action: z.enum(["approve", "reject"], "Geçerli bir inceleme işlemi seçin."),
+  confirmed: z.boolean(CONFIRM_MSG).optional(),
+});
+const PublicationInput = z.object({
+  institutionId: expectedInstitution,
+  action: z.enum(["publish", "withdraw"], "Geçerli bir yayın işlemi seçin."),
+  confirmed: z.boolean(CONFIRM_MSG).optional(),
+});
 
 function accountId(session: Session) {
   if (!session.account) throw forbidden("Kişisel sorular için kullanıcı hesabınızla giriş yapın.");
@@ -30,13 +58,8 @@ function requireReviewer(session: Session, expected: unknown) {
   return activeInstitution(session, expected);
 }
 
-function scopeOf(value: unknown) {
-  if (value !== "KURUM" && value !== "GENEL") throw invalid("Kurum veya Genel görünürlüğünü seçin.");
-  return value;
-}
-
-function confirmPublication(confirmed: unknown) {
-  if (confirmed !== true) throw invalid("Genel yayın için soru ve paylaşım izni kontrolünü onaylayın.");
+function confirmPublication(confirmed: boolean | undefined) {
+  if (confirmed !== true) throw invalid(CONFIRM_MSG);
 }
 
 export async function listPersonalQuestions(session: Session, page: number) {
@@ -54,17 +77,14 @@ export async function listPersonalQuestions(session: Session, page: number) {
   return { rows, total, pageSize };
 }
 
-export async function editPersonalQuestion(session: Session, id: string | null, body: Record<string, unknown>) {
+export async function editPersonalQuestion(session: Session, id: string | null, input: unknown) {
+  const b = parse(PersonalQuestionInput, input);
   const userId = accountId(session);
-  const subject = String(body.subject ?? "").trim();
-  const grade = String(body.grade ?? "").trim();
-  if (!subject || subject.length > 60) throw invalid("1–60 karakterlik bir ders adı girin.");
-  if (grade.length > 20) throw invalid("Düzey en fazla 20 karakter olabilir.");
-  const written = cleanWritten(body as WrittenMeta, false);
-  if (body.answer && !written.answer) throw invalid("Cevap, soru türü veya şıklarla uyuşmuyor.");
+  const written = cleanWritten(input, false);
+  if (b.answer && !written.answer) throw invalid("Cevap, soru türü veya şıklarla uyuşmuyor.");
   const data = {
-    subject, grade, type: written.type, content: JSON.stringify(written.content), answer: written.answer,
-    explanation: String(body.explanation ?? "").trim().slice(0, TEXT_LIMITS.explanation),
+    subject: b.subject, grade: b.grade, type: written.type, content: JSON.stringify(written.content), answer: written.answer,
+    explanation: b.explanation,
   };
   if (!id) return prisma.personalQuestion.create({ data: { userId, ...data }, select: { id: true } });
   const result = await prisma.personalQuestion.updateMany({
@@ -74,10 +94,10 @@ export async function editPersonalQuestion(session: Session, id: string | null, 
   return { id };
 }
 
-export async function requestQuestionShare(session: Session, id: string, body: Record<string, unknown>) {
+export async function requestQuestionShare(session: Session, id: string, input: unknown) {
+  const { institutionId: expected, scope } = parse(ShareRequestInput, input);
   const userId = accountId(session);
-  const institutionId = activeInstitution(session, body.institutionId);
-  const scope = scopeOf(body.scope);
+  const institutionId = activeInstitution(session, expected);
   await prisma.$transaction(async (tx) => {
     const membership = await tx.institutionMembership.findUnique({ where: { userId_institutionId: { userId, institutionId } } });
     if (!membership) throw forbidden("Bu kuruma üyeliğiniz yok.");
@@ -123,9 +143,9 @@ export async function cancelQuestionShare(session: Session, id: string) {
   if (!result.count) throw notFound("Paylaşım isteği bulunamadı.");
 }
 
-export async function reviewQuestionShare(session: Session, id: string, body: Record<string, unknown>) {
+export async function reviewQuestionShare(session: Session, id: string, input: unknown) {
+  const body = parse(ShareReviewInput, input);
   const ownerId = requireReviewer(session, body.institutionId);
-  if (body.action !== "approve" && body.action !== "reject") throw invalid("Geçerli bir inceleme işlemi seçin.");
   await prisma.$transaction(async (tx) => {
     const q = await tx.personalQuestion.findFirst({
       where: { id, institutionId: ownerId, requestedScope: { in: [...SHARE_SCOPES] } },
@@ -219,7 +239,8 @@ export async function listGeneralQuestions(session: Session | null, page: number
   };
 }
 
-export async function changeGeneralPublication(session: Session, id: string, body: Record<string, unknown>) {
+export async function changeGeneralPublication(session: Session, id: string, input: unknown) {
+  const body = parse(PublicationInput, input);
   const ownerId = requireReviewer(session, body.institutionId);
   const q = await prisma.questionItem.findFirst({
     where: { id, ownerId },
@@ -235,7 +256,6 @@ export async function changeGeneralPublication(session: Session, id: string, bod
     if (previous) await removeFiles(ownerId, [previous.imageKey]);
     return;
   }
-  if (body.action !== "publish") throw invalid("Geçerli bir yayın işlemi seçin.");
   if (q.personalQuestionId) throw forbidden("Bu sorunun Genel yayını için sahibinin paylaşım isteği gerekir.");
   confirmPublication(body.confirmed);
   const content = parseContent(q.content);

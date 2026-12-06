@@ -6,9 +6,8 @@ import { importCurriculum } from "@/modules/curriculum/server";
 
 /** Excel'den okunmuş satırlar: { rows: CurriculumRow[], mode: "replace" | "append" } */
 export const POST = api(async (req) => {
-  const b = await req.json();
   const ownerId = await ownerOrThrow();
-  const r = await importCurriculum(ownerId, b.rows, b.mode);
+  const r = await importCurriculum(ownerId, await req.json());
   // Yıllık plan satırlarının müfredat bağları yeni / adı değişen konulara göre tazelenir
   for (const s of r.subjects) await relinkPlans(ownerId, s);
   // Soruların kazanım bağları da yeni konulara göre tazelenir

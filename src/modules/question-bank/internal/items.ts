@@ -3,6 +3,7 @@ import { prisma } from "@/shared/db";
 import { invalid, needsConfirm, notFound } from "@/shared/errors";
 import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
 import { normalizeLevel } from "@/shared/cognitive";
+import { field, parse, z } from "@/shared/validation";
 import { matchOutcome, subjectKey, topicKey, type OutcomeRow } from "@/modules/curriculum";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { catalogResolver } from "@/modules/catalog/server";
@@ -24,44 +25,77 @@ import {
   TEXT_LIMITS,
   type Crop,
   type QuestionContent,
-  type QuestionMeta,
   type QuestionPatch,
   type QuestionType,
-  type WrittenMeta,
-  isBasis,
+  BASIS,
+  type Basis,
   SIMILAR_KINDS,
   stripEmphasis,
 } from "../index";
 import { similarForDrafts, similarForItems } from "./similar";
 import { hashDistance, IMAGE_SAME, imageHash } from "./image-hash";
 
-const ORIGINS = new Set(["MANUAL", "AUTO", "AI"]);
 const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
-
-function cleanCrop(c: unknown): Crop | null {
-  if (!c || typeof c !== "object") return null;
-  const o = c as Record<string, unknown>;
-  const n = ["x", "y", "w", "h"].map((k) => Number(o[k]));
-  if (n.some((v) => !isFinite(v) || v < 0 || v > 1)) return null;
-  return { x: n[0], y: n[1], w: n[2], h: n[3] };
-}
 
 function cleanAnswer(v: unknown) {
   const a = str(v, 1).toUpperCase();
   return (ANSWERS as readonly string[]).includes(a) ? a : "";
 }
 
+/** Süzgeçteki zorluk (adres parametresi): geçersizse orta. */
 function cleanDifficulty(v: unknown) {
   const d = Math.round(Number(v));
   return d >= 1 && d <= 3 ? d : 2;
 }
 
-/** Ders / konu / düzey / zorluk / bilişsel düzey: kesme ve yazma ekranında ortak. */
-function cleanTags(m: { subject?: unknown; topic?: unknown; grade?: unknown; difficulty?: unknown; level?: unknown }) {
-  const subject = str(m?.subject, 60);
-  if (!subject) throw invalid("Her soru için ders seçin.");
-  return { subject, topic: str(m.topic, 120), grade: str(m.grade, 20), difficulty: cleanDifficulty(m.difficulty), level: normalizeLevel(m.level) };
-}
+const DIFFICULTY_MSG = "Zorluk 1, 2 ya da 3 olmalı.";
+/** Metin alanı: kırpılır, `max` karakterden uzunsa kısaltılır (toplu kayıtta soru reddedilmez). */
+const clipped = (max: number, message?: string) => z.string(message).nullish().transform((v) => (v ?? "").trim().slice(0, max));
+
+/** Ders / konu / düzey / zorluk / bilişsel düzey: kesme ve yazma ekranında ortak. Zorluk verilmezse orta. */
+const TagsInput = z.object({
+  subject: clipped(60, "Her soru için ders seçin.").refine(Boolean, "Her soru için ders seçin."),
+  topic: clipped(120),
+  grade: clipped(20),
+  difficulty: z.preprocess((v) => (v === "" || v == null ? 2 : v), field.int(1, 3, DIFFICULTY_MSG)),
+  level: z.string().nullish().transform(normalizeLevel),
+});
+
+const unit = z.number("Kesim kutusu geçersiz.").min(0, "Kesim kutusu geçersiz.").max(1, "Kesim kutusu geçersiz.");
+const CropInput = z.object({ x: unit, y: unit, w: unit, h: unit }, "Kesim kutusu geçersiz.");
+
+/** Kesme ekranından gelen bir soru (QuestionMeta). */
+const CutInput = TagsInput.extend({
+  page: z.number("Sayfa numarası geçersiz.").int("Sayfa numarası geçersiz.").positive("Sayfa numarası geçersiz.").nullish(),
+  crop: CropInput.nullish(),
+  answer: z.string("Cevap geçersiz.").nullish().transform(cleanAnswer),
+  origin: z.enum(["MANUAL", "AUTO", "AI"], "Geçersiz kayıt türü.").nullish().transform((v) => v ?? "MANUAL"),
+  sourceNote: z.string().nullish().transform((v) => cleanSourceNote(v)),
+});
+
+/** Yazılan sorunun içeriği (WrittenMeta'nın tür, kök, şık ve cevabı); kurallar cleanWritten'da. */
+const WrittenContentInput = z.object({
+  type: z.enum(Object.keys(QUESTION_TYPES) as [QuestionType, ...QuestionType[]], "Soru türü geçersiz."),
+  stem: z.string("Soru metni geçersiz.").nullish().transform((v) => v ?? ""),
+  options: z.array(z.string("Şıklar geçersiz."), "Şıklar geçersiz.").nullish(),
+  answer: z.union([z.string(), z.array(z.string())], "Cevap geçersiz.").nullish(),
+});
+
+/** Yazılan sorunun içerik dışı alanları (WrittenMeta). basis / answerBy / agentNote yalnızca yapay zekâ sorusunda kullanılır. */
+const WrittenExtraInput = TagsInput.extend({
+  explanation: z.string("Çözüm geçersiz.").nullish().transform((v) => cleanExplanation(v)),
+  sourceNote: z.string("Kaynak notu geçersiz.").nullish().transform((v) => cleanSourceNote(v)),
+  agentNote: z.string().nullish().transform((v) => (v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.agentNote)),
+  basis: z.enum(Object.keys(BASIS) as [Basis, ...Basis[]], "Geçersiz soru kaynağı (basis).").optional(),
+  answerBy: z.enum(["key", "agent"], "Geçersiz cevap kaynağı (answerBy).").optional(),
+});
+
+/** Toplu kayıttaki soru listesi. */
+const batchOf = (notArray: string) =>
+  z
+    .array(z.unknown(), notArray)
+    .min(1, "Kaydedilecek soru yok.")
+    .max(LIMITS.batch, `Tek seferde en fazla ${LIMITS.batch} soru kaydedilebilir.`);
 
 type Tags = { subject: string; grade: string; topic: string };
 
@@ -129,22 +163,41 @@ export async function tidyBank(ownerId: string) {
 
 type Patch = Omit<QuestionPatch, "answer" | "archived" | "approved"> & { archivedAt?: Date | null; needsReview?: false };
 
+/** Toplu düzenleme: { ids, set }. set'te yalnızca gönderilen alanlar değişir; null alanı boşaltır. */
+const optString = z.string().nullish();
+const PatchInput = z.object({
+  archived: z.boolean().optional(),
+  approved: z.boolean().optional(),
+  subject: optString,
+  topic: optString,
+  grade: optString,
+  difficulty: field.int(1, 3, DIFFICULTY_MSG).optional(),
+  level: optString,
+  explanation: optString,
+  sourceNote: optString,
+  answer: optString,
+});
+const UpdateItemsInput = z.object({
+  ids: field.ids("Soru seçin."),
+  set: PatchInput.nullish().transform((p) => p ?? {}),
+});
+const DeleteItemsInput = z.object({ ids: field.ids("Soru seçin.") });
 
 /** Düzenlenebilir alanları doğrular; yalnızca gönderilen alanları döndürür (cevap türe göre ayrıca denetlenir). */
-function cleanPatch(p: Record<string, unknown>): Patch {
+function cleanPatch(p: z.output<typeof PatchInput>): Patch {
   const out: Patch = {};
-  if ("archived" in p) out.archivedAt = p.archived ? new Date() : null;
+  if (p.archived !== undefined) out.archivedAt = p.archived ? new Date() : null;
   if (p.approved === true) out.needsReview = false;
-  if ("subject" in p) {
+  if (p.subject !== undefined) {
     out.subject = str(p.subject, 60);
     if (!out.subject) throw invalid("Ders boş olamaz.");
   }
-  if ("topic" in p) out.topic = str(p.topic, 120);
-  if ("grade" in p) out.grade = str(p.grade, 20);
-  if ("difficulty" in p) out.difficulty = cleanDifficulty(p.difficulty);
-  if ("level" in p) out.level = normalizeLevel(p.level);
-  if ("explanation" in p) out.explanation = cleanExplanation(p.explanation);
-  if ("sourceNote" in p) out.sourceNote = cleanSourceNote(p.sourceNote);
+  if (p.topic !== undefined) out.topic = str(p.topic, 120);
+  if (p.grade !== undefined) out.grade = str(p.grade, 20);
+  if (p.difficulty !== undefined) out.difficulty = p.difficulty;
+  if (p.level !== undefined) out.level = normalizeLevel(p.level);
+  if (p.explanation !== undefined) out.explanation = cleanExplanation(p.explanation);
+  if (p.sourceNote !== undefined) out.sourceNote = cleanSourceNote(p.sourceNote);
   return out;
 }
 
@@ -152,16 +205,21 @@ function cleanPatch(p: Record<string, unknown>): Patch {
  * Yazılan sorunun içeriğini ve cevabını doğrular. `label` hata iletisinin başına eklenir ("3. soru: …").
  * Görsel varsa kök boş olabilir (ör. ekran görüntüsü + yazılmış şıklar).
  */
-export function cleanWritten(m: WrittenMeta, hasImage: boolean, label = "") {
+export function cleanWritten(input: unknown, hasImage: boolean, label = "") {
   const fail = (msg: string) => invalid(label ? `${label}: ${msg}` : msg);
-  if (!isQuestionType(m?.type)) throw fail("Soru türü geçersiz.");
-  const type = m.type as QuestionType;
-  const stem = joinMarks(String(m.stem ?? "").replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/^\n+/, ""));
+  let m: z.output<typeof WrittenContentInput>;
+  try {
+    m = parse(WrittenContentInput, input);
+  } catch (e) {
+    throw e instanceof Error ? fail(e.message) : e;
+  }
+  const type = m.type;
+  const stem = joinMarks(m.stem.replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/^\n+/, ""));
   if (stem.length > TEXT_LIMITS.stem) throw fail(`Soru metni en fazla ${TEXT_LIMITS.stem} karakter olabilir.`);
   if (!stem.trim() && !hasImage) throw fail("Soru metnini yazın ya da bir görsel ekleyin.");
   const content: QuestionContent = { stem };
   if (type === "MC") {
-    const options = (Array.isArray(m.options) ? m.options : []).map((o) => joinMarks(str(o, TEXT_LIMITS.option)));
+    const options = (m.options ?? []).map((o) => joinMarks(str(o, TEXT_LIMITS.option)));
     while (options.length > 2 && !options[options.length - 1]) options.pop();
     if (options.length < 2) throw fail("En az iki şık yazın.");
     if (options.length > MAX_OPTIONS) throw fail(`En fazla ${MAX_OPTIONS} şık olabilir.`);
@@ -179,29 +237,32 @@ export function cleanWritten(m: WrittenMeta, hasImage: boolean, label = "") {
  * sourceId verilirse kurumun kaynağı olmalıdır.
  */
 export async function createItems(ownerId: string, sourceId: string | null, metas: unknown, images: Uint8Array[], opts: { allowSimilar?: boolean } = {}) {
-  if (!Array.isArray(metas) || metas.length !== images.length) throw invalid("Soru bilgileri ile görseller eşleşmiyor.");
-  if (!metas.length) throw invalid("Kaydedilecek soru yok.");
-  if (metas.length > LIMITS.batch) throw invalid(`Tek seferde en fazla ${LIMITS.batch} soru kaydedilebilir.`);
+  const list = parse(batchOf("Soru bilgileri ile görseller eşleşmiyor."), metas);
+  if (list.length !== images.length) throw invalid("Soru bilgileri ile görseller eşleşmiyor.");
+  const many = list.length > 1;
+  const parsed = list.map((m, i) => {
+    try {
+      return parse(CutInput, m);
+    } catch (e) {
+      throw many && e instanceof Error ? invalid(`${i + 1}. soru: ${e.message}`) : e;
+    }
+  });
   if (sourceId && !(await prisma.questionSource.findFirst({ where: { id: sourceId, ownerId }, select: { id: true } })))
     throw notFound("Kaynak bulunamadı.");
 
   checkImages(images);
   const canon = await canonizer(ownerId);
-  const rows = (metas as QuestionMeta[]).map((m) => {
-    const crop = cleanCrop(m.crop);
-    const page = Number.isInteger(m.page) && m.page! > 0 ? m.page! : null;
-    const tags = cleanTags(m);
+  const rows = parsed.map(({ crop, page, sourceNote, answer, origin, ...tags }) => {
     const c = canon(tags);
-    const sourceNote = cleanSourceNote(m.sourceNote);
     return {
       ...tags,
       ...c,
       sourceNote,
       searchText: searchOf(c, "", sourceNote),
-      answer: cleanAnswer(m.answer),
-      origin: ORIGINS.has(String(m.origin)) ? String(m.origin) : "MANUAL",
-      page: sourceId ? page : null,
-      crop: sourceId && crop ? JSON.stringify(crop) : "",
+      answer,
+      origin,
+      page: sourceId ? (page ?? null) : null,
+      crop: sourceId && crop ? JSON.stringify(crop satisfies Crop) : "",
     };
   });
 
@@ -212,7 +273,6 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
       where: { ownerId, content: "", imageHash: { not: "" } },
       select: { imageHash: true, page: true, source: { select: { name: true } } },
     });
-    const many = rows.length > 1;
     const dup = hashes.flatMap((h, i) => {
       const k = known.find((x) => hashDistance(h, x.imageHash) <= IMAGE_SAME);
       const j = hashes.findIndex((x, n) => n < i && hashDistance(h, x) <= IMAGE_SAME);
@@ -273,15 +333,15 @@ const short = (s: string, n = 70) => {
  */
 export async function createWrittenItems(ownerId: string, metas: unknown, images: (Uint8Array | null)[], by: WrittenBy = {}) {
   const ai = by.origin === "AI";
-  if (!Array.isArray(metas) || !metas.length) throw invalid("Kaydedilecek soru yok.");
-  if (metas.length > LIMITS.batch) throw invalid(`Tek seferde en fazla ${LIMITS.batch} soru kaydedilebilir.`);
+  const list = parse(batchOf("Kaydedilecek soru yok."), metas);
   checkImages(images);
   const canon = await canonizer(ownerId);
-  const many = metas.length > 1;
-  const rows = (metas as WrittenMeta[]).map((m, i) => {
+  const many = list.length > 1;
+  const rows = list.map((input, i) => {
     const label = many ? `${i + 1}. soru` : "";
     try {
-      const w = cleanWritten(m, !!images[i], label);
+      const w = cleanWritten(input, !!images[i], label);
+      const { explanation, sourceNote, agentNote: note, basis: givenBasis, answerBy: givenBy, ...tags } = parse(WrittenExtraInput, input);
       // Elle yazarken cevap sonradan girilebilir; yapay zekâdan gelen soruda eksik ya da geçersiz cevap hata sayılır (agent düzeltsin)
       if (ai && needsAnswer(w.type) && !w.answer)
         throw invalid(
@@ -289,16 +349,15 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
           : w.type === "TF" ? 'Cevap eksik ya da geçersiz; "D" (doğru) ya da "Y" (yanlış) olmalı.'
           : "Cevap eksik; her boşluk için bir cevap girin.",
         );
-      const basis = ai ? (isBasis(m.basis) ? m.basis : "original") : "";
+      const basis = ai ? (givenBasis ?? "original") : "";
       // Çözümü yazmak agent'ı soruyu gerçekten çözmeye zorlar; öğretmen de anahtarı çözümle karşılaştırır.
       // Kaynaktan olduğu gibi aktarılan soruda kaynakta çözüm olmayabilir: isteğe bağlı
-      if (ai && basis !== "transcribed" && !cleanExplanation(m.explanation)) throw invalid("Çözüm (explanation) eksik; her sorunun çözümünü yazın.");
-      const tags = cleanTags(m);
+      if (ai && basis !== "transcribed" && !explanation) throw invalid("Çözüm (explanation) eksik; her sorunun çözümünü yazın.");
       const c = canon(tags);
-      const extra = { explanation: cleanExplanation(m.explanation), sourceNote: cleanSourceNote(m.sourceNote) };
-      const agentNote = ai ? String(m.agentNote ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.agentNote) : "";
+      const extra = { explanation, sourceNote };
+      const agentNote = ai ? note : "";
       // Uyarlanan / yeni yazılan sorunun cevabını agent bulmuştur; aktarılanda kaynağın anahtarı mı, agent mı (bilinmiyorsa boş)
-      const answerBy = !ai ? "" : basis !== "transcribed" ? "agent" : m.answerBy === "key" || m.answerBy === "agent" ? m.answerBy : "";
+      const answerBy = !ai ? "" : basis !== "transcribed" ? "agent" : (givenBy ?? "");
       return { ...tags, ...c, ...extra, agentNote, basis, answerBy, searchText: searchOf(c, w.text, extra.sourceNote), type: w.type, content: JSON.stringify(w.content), text: w.text, answer: w.answer, origin: ai ? "AI" : "MANUAL", needsReview: ai };
     } catch (e) {
       if (label && e instanceof Error && !e.message.startsWith(label)) throw invalid(`${label}: ${e.message}`);
@@ -342,19 +401,18 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
  * Kesilmiş soruların içeriği görseldedir; onlar yalnızca etiket ve cevapla (updateItems) düzenlenir.
  */
 export async function updateWrittenItem(ownerId: string, id: string, meta: unknown, image?: Uint8Array | "remove") {
+  const { explanation, sourceNote, ...tags } = parse(WrittenExtraInput.omit({ agentNote: true, basis: true, answerBy: true }), meta);
   const it = await prisma.questionItem.findFirst({ where: { id, ownerId, withdrawnByAuthorAt: null }, select: { id: true, content: true, imageKey: true } });
   if (!it) throw notFound("Soru bulunamadı.");
   if (!it.content) throw invalid("Kesilmiş sorunun içeriği görseldedir; yalnızca etiketleri düzenlenebilir.");
   const img = image instanceof Uint8Array ? image : null;
   if (img) checkImages([img]);
   const hasImage = img ? true : image === "remove" ? false : !!it.imageKey;
-  const m = meta as WrittenMeta;
-  const w = cleanWritten(m, hasImage);
-  const tags = cleanTags(m);
+  const w = cleanWritten(meta, hasImage);
   const canon = await canonizer(ownerId);
   const linked = canon(tags);
   await canon.flush();
-  const extra = { explanation: cleanExplanation(m.explanation), sourceNote: cleanSourceNote(m.sourceNote) };
+  const extra = { explanation, sourceNote };
   const [key] = img ? await storeImages(ownerId, [img]) : [image === "remove" ? "" : it.imageKey];
   try {
     await prisma.questionItem.update({
@@ -533,13 +591,12 @@ export async function unlinkedTopics(ownerId: string) {
  * Cevap her sorunun türüne göre denetlenir: ör. toplu "C" yalnızca çoktan seçmelilere (şık sayısı yetiyorsa) yazılır.
  * Boşluk doldurma ve açık uçlunun cevabı buradan değişmez (serbest metindir; yazma ekranında düzenlenir).
  */
-export async function updateItems(ownerId: string, ids: unknown, patch: unknown) {
-  if (!Array.isArray(ids) || !ids.length) throw invalid("Soru seçin.");
-  const p = (patch ?? {}) as Record<string, unknown>;
+export async function updateItems(ownerId: string, input: unknown) {
+  const { ids, set: p } = parse(UpdateItemsInput, input);
   const data = cleanPatch(p);
-  const hasAnswer = "answer" in p;
+  const hasAnswer = p.answer !== undefined;
   if (!Object.keys(data).length && !hasAnswer) throw invalid("Değiştirilecek alan yok.");
-  const where = { ownerId, id: { in: ids.map(String) }, withdrawnByAuthorAt: null };
+  const where = { ownerId, id: { in: ids }, withdrawnByAuthorAt: null };
   let updated = 0;
   if (Object.keys(data).length) updated = (await prisma.questionItem.updateMany({ where, data })).count;
   if ("subject" in data || "topic" in data || "grade" in data || "sourceNote" in data) {
@@ -574,9 +631,9 @@ export async function updateItems(ownerId: string, ids: unknown, patch: unknown)
 }
 
 /** Seçili soruları ve görsellerini siler. */
-export async function deleteItems(ownerId: string, ids: unknown) {
-  if (!Array.isArray(ids) || !ids.length) throw invalid("Soru seçin.");
-  const where = { ownerId, id: { in: ids.map(String) }, withdrawnByAuthorAt: null };
+export async function deleteItems(ownerId: string, input: unknown) {
+  const { ids } = parse(DeleteItemsInput, input);
+  const where = { ownerId, id: { in: ids }, withdrawnByAuthorAt: null };
   const [rows] = await prisma.$transaction([
     prisma.questionItem.findMany({ where, select: { imageKey: true, publication: { select: { imageKey: true } } } }),
     prisma.questionItem.deleteMany({ where }),
@@ -650,29 +707,36 @@ export async function hashMissingImages(ownerId: string, limit = 100) {
 }
 
 /** Yazıya geçirilen metin: kök + şıklar (çoktan seçmelide). Formüller düz metin (√, ², π). */
-export type TranscriptInput = { id: string; stem: string; options?: string[] };
+const TranscriptInput = z.object({
+  id: field.id("Soru seçin."),
+  stem: z.string("Soru metni geçersiz.").nullish(),
+  options: z.array(z.string("Şıklar geçersiz."), "Şıklar geçersiz.").nullish(),
+});
+const TranscriptsInput = z
+  .array(TranscriptInput, "Metin yok.")
+  .min(1, "Metin yok.")
+  .max(LIMITS.batch, `Tek seferde en fazla ${LIMITS.batch} soru.`);
 
 /**
  * Kesilmiş (yalnızca görsel) sorulara metin yazar. Kitapçıkta soru yine görsel basılır; metin arama ve benzerlik içindir,
  * bu yüzden soru yeniden onaya düşmez (karttaki işaretten kimin çıkardığı görünür).
  * by = "AI": öğretmenin elle yazdığı metnin üzerine yazmaz (`skipped`); "MANUAL": her zaman yazar. Boş kök metni siler.
  */
-export async function setTranscripts(ownerId: string, list: TranscriptInput[], by: "AI" | "MANUAL") {
-  if (!Array.isArray(list) || !list.length) throw invalid("Metin yok.");
-  if (list.length > LIMITS.batch) throw invalid(`Tek seferde en fazla ${LIMITS.batch} soru.`);
+export async function setTranscripts(ownerId: string, input: unknown, by: "AI" | "MANUAL") {
+  const list = parse(TranscriptsInput, input);
   const rows = await prisma.questionItem.findMany({
-    where: { ownerId, id: { in: list.map((x) => String(x.id)) } },
+    where: { ownerId, id: { in: list.map((x) => x.id) } },
     select: { id: true, content: true, subject: true, topic: true, sourceNote: true, transcriptBy: true },
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
   const many = list.length > 1;
   const updates = list.map((x, i) => {
     const at = many ? `${i + 1}. soru: ` : "";
-    const r = byId.get(String(x.id));
+    const r = byId.get(x.id);
     if (!r) throw notFound(`${at}soru bulunamadı (${x.id}).`);
     if (r.content) throw invalid(`${at}bu soru zaten yazılı; metin yalnızca kesilmiş (görsel) sorulara yazılır.`);
-    const stem = String(x.stem ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.stem);
-    const options = (Array.isArray(x.options) ? x.options : []).map((o) => str(o, TEXT_LIMITS.option)).filter(Boolean).slice(0, MAX_OPTIONS);
+    const stem = (x.stem ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.stem);
+    const options = (x.options ?? []).map((o) => str(o, TEXT_LIMITS.option)).filter(Boolean).slice(0, MAX_OPTIONS);
     const content: QuestionContent = options.length ? { stem, options } : { stem };
     return { r, content, empty: !stem };
   });

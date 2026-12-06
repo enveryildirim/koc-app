@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { parseSlot } from "./validate";
 import { assertNoClash } from "./clashes";
 
@@ -14,6 +15,14 @@ export async function listSlots(ownerId: string, f: SlotFilter = {}) {
   });
 }
 
+/** Gün listesi ve onay; ders alanlarını `parseSlot` her gün için ayrıca doğrular (bu yüzden diğer alanlar geçirilir). */
+const SlotsInput = z.looseObject({
+  dayOfWeeks: z.array(field.int(1, 7, "Geçersiz gün."), "Geçersiz gün.").nullish(),
+  confirm: z.boolean().nullish(),
+});
+
+const uniqueDays = (days: number[]) => [...new Set(days)].sort((a, b) => a - b);
+
 async function ownedSlot(ownerId: string, id: string) {
   const slot = await prisma.scheduleSlot.findFirst({ where: { id, ownerId } });
   if (!slot) throw notFound();
@@ -23,13 +32,14 @@ async function ownedSlot(ownerId: string, id: string) {
 /**
  * Programa ders saati ekler. `dayOfWeeks: number[]` verilirse aynı saat seçilen her güne eklenir (yoksa `dayOfWeek`).
  * Ders sınıfta var olmalı (`parseSlot`); programdan ders açılmaz. Herhangi bir günde çakışma varsa hiçbiri kaydedilmez
- * (bkz. `assertNoClash`); yalnızca uyarı varsa `body.confirm === true` ile kaydedilir. Oluşan satırların kimlikleri döner.
+ * (bkz. `assertNoClash`); yalnızca uyarı varsa `confirm: true` ile kaydedilir. Oluşan satırların kimlikleri döner.
  */
-export async function createSlots(ownerId: string, body: Record<string, unknown>) {
-  const days = Array.isArray(body.dayOfWeeks) ? [...new Set(body.dayOfWeeks.map(Number))].sort((a, b) => a - b) : [Number(body.dayOfWeek)];
+export async function createSlots(ownerId: string, input: unknown) {
+  const b = parse(SlotsInput, input);
+  const days: unknown[] = b.dayOfWeeks ? uniqueDays(b.dayOfWeeks) : [b.dayOfWeek];
   if (!days.length) throw invalid("En az bir gün seçin.");
-  const list = await Promise.all(days.map((dayOfWeek) => parseSlot(ownerId, { ...body, dayOfWeek })));
-  await assertNoClash(ownerId, list, { confirmed: body.confirm === true });
+  const list = await Promise.all(days.map((dayOfWeek) => parseSlot(ownerId, { ...b, dayOfWeek })));
+  await assertNoClash(ownerId, list, { confirmed: b.confirm === true });
   const created = await prisma.$transaction(list.map((data) => prisma.scheduleSlot.create({ data: { ownerId, ...data } })));
   return created.map((c) => c.id);
 }
@@ -61,19 +71,20 @@ export async function slotSeries(ownerId: string, slot: SlotKey) {
  * böylece geçmiş yoklamaların bağı korunur); kalan satırlar silinir. Bir günde kesin çakışma varsa hiçbir şey yazılmaz.
  * `dayOfWeeks` yoksa yalnızca bu satır güncellenir.
  */
-export async function updateSlot(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateSlot(ownerId: string, id: string, input: unknown) {
   const slot = await ownedSlot(ownerId, id);
-  if (!Array.isArray(body.dayOfWeeks)) {
-    const data = await parseSlot(ownerId, body);
-    await assertNoClash(ownerId, data, { excludeIds: [slot.id], confirmed: body.confirm === true });
+  const b = parse(SlotsInput, input);
+  if (!b.dayOfWeeks) {
+    const data = await parseSlot(ownerId, b);
+    await assertNoClash(ownerId, data, { excludeIds: [slot.id], confirmed: b.confirm === true });
     await prisma.scheduleSlot.update({ where: { id: slot.id }, data });
     return;
   }
-  const days = [...new Set(body.dayOfWeeks.map(Number))].sort((a, b) => a - b);
+  const days = uniqueDays(b.dayOfWeeks);
   if (!days.length) throw invalid("En az bir gün seçin. Ders saatini kaldırmak için Sil'i kullanın.");
-  const list = await Promise.all(days.map((dayOfWeek) => parseSlot(ownerId, { ...body, dayOfWeek })));
+  const list = await Promise.all(days.map((dayOfWeek) => parseSlot(ownerId, { ...b, dayOfWeek })));
   const series = await slotSeries(ownerId, slot);
-  await assertNoClash(ownerId, list, { excludeIds: series.map((x) => x.id), confirmed: body.confirm === true });
+  await assertNoClash(ownerId, list, { excludeIds: series.map((x) => x.id), confirmed: b.confirm === true });
 
   // Gün başına mevcut satır (açılan satır kendi gününde önce gelir); kalanlar boşta
   const byDay = new Map<number, string>();

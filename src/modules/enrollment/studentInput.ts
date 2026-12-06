@@ -1,32 +1,41 @@
-/** Öğrenci formu / içe aktarma girdisini doğrular ve temizler. */
-export type StudentInput = {
-  studentNo: string;
-  firstName: string;
-  lastName: string;
-  classroomId: string | null;
-  phone: string;
-  parentName: string;
-  parentPhone: string;
-  external: boolean;
-};
+import { AppError } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 
-export function cleanStudent(b: Record<string, unknown>): { data?: StudentInput; error?: string } {
-  const s = (k: string) => String(b[k] ?? "").trim();
-  const studentNo = s("studentNo").replace(/\s+/g, "");
-  if (!/^\d{1,6}$/.test(studentNo)) return { error: "Öğrenci numarası 1–6 haneli bir sayı olmalı (optik formda 6 hane var)." };
-  if (!s("firstName") || !s("lastName")) return { error: "Ad ve soyad gerekli." };
-  return {
-    data: {
-      studentNo,
-      firstName: s("firstName"),
-      lastName: s("lastName"),
-      classroomId: s("classroomId") || null,
-      phone: s("phone"),
-      parentName: s("parentName"),
-      parentPhone: s("parentPhone"),
-      external: !!b.external,
-    },
-  };
+/** Metin alanı: Excel'den sayı olarak gelen hücreler de kabul edilir; yoksa "". Kırpılır. */
+const cell = z
+  .union([z.string(), z.number()], "Geçersiz değer.")
+  .nullish()
+  .transform((v) => (v == null ? "" : String(v).trim()));
+
+const NO_MSG = "Öğrenci numarası 1–6 haneli bir sayı olmalı (optik formda 6 hane var).";
+
+/** Öğrenci formu / içe aktarma girdisi. */
+export const StudentInput = z
+  .object({
+    studentNo: cell.transform((s) => s.replace(/\s+/g, "")).refine((s) => /^\d{1,6}$/.test(s), NO_MSG),
+    firstName: cell,
+    lastName: cell,
+    classroomId: field.optId(),
+    phone: cell,
+    parentName: cell,
+    parentPhone: cell,
+    external: z
+      .boolean()
+      .nullish()
+      .transform((v) => v ?? false),
+  })
+  .refine((s) => !!s.firstName && !!s.lastName, "Ad ve soyad gerekli.");
+
+export type StudentInput = z.output<typeof StudentInput>;
+
+/** Öğrenci girdisini doğrular ve temizler; geçersizse ilk hatanın iletisi döner (içe aktarma satır satır hata toplar). */
+export function cleanStudent(input: unknown): { data?: StudentInput; error?: string } {
+  try {
+    return { data: parse(StudentInput, input) };
+  } catch (e) {
+    if (e instanceof AppError) return { error: e.message };
+    throw e;
+  }
 }
 
 /** Öğrenci numarasını karşılaştırma için normalize eder: rakam dışını ve baştaki sıfırları atar ("00123" → "123"). */

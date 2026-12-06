@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { Prisma } from "@prisma/client";
 import { addDays, dayOfWeek } from "@/shared/date";
 import { listStudents } from "@/modules/enrollment/server";
@@ -7,20 +8,24 @@ import { parseSlot } from "./validate";
 import { teachesSubject } from "./teachers";
 
 const STATUSES = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
+const isStatus = (v: unknown): v is string => typeof v === "string" && STATUSES.includes(v);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Yoklamanın hangi derse alındığı: var olan oturum, programdaki dersin o günkü oturumu ya da ek ders. */
 export type AttendanceTarget = { sessionId: string } | { slotId: string; date: string };
 
-export type TakeAttendanceInput = {
-  date?: unknown;
-  sessionId?: unknown;
-  slotId?: unknown;
-  /** Programda olmayan ek ders: { classroomId, teacherId, subject, lessonType, startTime, endTime } */
-  extra?: Record<string, unknown>;
-  /** { [studentId]: PRESENT | ABSENT | LATE | EXCUSED } */
-  statuses?: Record<string, unknown>;
-};
+const TakeAttendanceInput = z.object({
+  date: field.ymd("Geçersiz tarih."),
+  sessionId: field.optId(),
+  slotId: field.optId(),
+  /** Programda olmayan ek ders: { classroomId, teacherId, courseId, lessonType, startTime, endTime } (`parseSlot` doğrular) */
+  extra: z.record(z.string(), z.unknown()).nullish(),
+  /** { [studentId]: PRESENT | ABSENT | LATE | EXCUSED }; geçersiz durumlar sessizce atlanır */
+  statuses: z
+    .record(z.string(), z.unknown())
+    .nullish()
+    .transform((v) => v ?? {}),
+});
 
 /**
  * Yoklama kaydeder ve oturum kimliğini döndürür.
@@ -36,17 +41,17 @@ async function assertTeaches(ownerId: string, teacherId: string | undefined, l: 
 }
 
 /** `opts.teacherId`: öğretmen oturumu; yalnızca kendi derslerine yazabilir. */
-export async function takeAttendance(ownerId: string, input: TakeAttendanceInput, opts: { teacherId?: string } = {}) {
-  const date = String(input.date ?? "");
-  if (!DATE.test(date)) throw invalid("Geçersiz tarih.");
+export async function takeAttendance(ownerId: string, input: unknown, opts: { teacherId?: string } = {}) {
+  const b = parse(TakeAttendanceInput, input);
+  const { date } = b;
 
   let session;
-  if (input.sessionId) {
-    session = await prisma.lessonSession.findFirst({ where: { id: String(input.sessionId), ownerId } });
+  if (b.sessionId) {
+    session = await prisma.lessonSession.findFirst({ where: { id: b.sessionId, ownerId } });
     if (!session) throw notFound("Ders bulunamadı.");
     await assertTeaches(ownerId, opts.teacherId, session);
-  } else if (input.slotId) {
-    const slot = await prisma.scheduleSlot.findFirst({ where: { id: String(input.slotId), ownerId } });
+  } else if (b.slotId) {
+    const slot = await prisma.scheduleSlot.findFirst({ where: { id: b.slotId, ownerId } });
     if (!slot) throw notFound("Ders bulunamadı.");
     await assertTeaches(ownerId, opts.teacherId, slot);
     session = await prisma.lessonSession.upsert({
@@ -64,9 +69,9 @@ export async function takeAttendance(ownerId: string, input: TakeAttendanceInput
         endTime: slot.endTime,
       },
     });
-  } else if (input.extra) {
+  } else if (b.extra) {
     // Ek ders de sınıfın var olan bir dersine bağlanır; oturum ders adını taşır (LessonSession'da ders kimliği yok)
-    const { dayOfWeek: _d, courseId: _c, ...d } = await parseSlot(ownerId, { ...input.extra, dayOfWeek: 1 });
+    const { dayOfWeek: _d, courseId: _c, ...d } = await parseSlot(ownerId, { ...b.extra, dayOfWeek: 1 });
     void _d;
     void _c;
     if (opts.teacherId) {
@@ -79,23 +84,22 @@ export async function takeAttendance(ownerId: string, input: TakeAttendanceInput
     throw invalid("Ders seçilmedi.");
   }
 
-  const statuses = input.statuses ?? {};
+  const { statuses } = b;
   const ids = Object.keys(statuses);
   if (ids.length) {
     const valid = await listStudents(ownerId, { ids, inClass: session.classroomId });
     const ok = new Set(valid.map((s) => s.id));
     const sessionId = session.id;
     await prisma.$transaction(
-      ids
-        .filter((id) => ok.has(id) && STATUSES.includes(statuses[id] as string))
-        .map((studentId) => {
-          const status = statuses[studentId] as string;
-          return prisma.attendance.upsert({
+      Object.entries(statuses)
+        .filter((e): e is [string, string] => ok.has(e[0]) && isStatus(e[1]))
+        .map(([studentId, status]) =>
+          prisma.attendance.upsert({
             where: { sessionId_studentId: { sessionId, studentId } },
             update: { status },
             create: { sessionId, studentId, status },
-          });
-        }),
+          }),
+        ),
     );
   }
   return { sessionId: session.id };

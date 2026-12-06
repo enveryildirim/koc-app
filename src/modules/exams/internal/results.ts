@@ -5,6 +5,8 @@ import { listStudents, studentNoMatcher } from "@/modules/enrollment/server";
 import { gradeExam, LETTERS, maxScore, parseSections, resolveScoring, round2 } from "../domain";
 import { getExam } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
+import { parse } from "@/shared/validation";
+import { ResultsInput } from "./schemas";
 
 export type IncomingRow = { studentNo: string; booklet: string; answers: string };
 
@@ -23,22 +25,17 @@ const MAX_IMPORT_ROWS = 5000;
  * Öğrenci numarasıyla eşleşmeyen satırlar `skipped`, kitapçık türü bu denemede olmayan satırlar `badBooklet` listesine düşer.
  * Tek kitapçıklı denemede kitapçık alanı yok sayılır (A).
  */
-export async function importResults(ownerId: string, examId: string, body: Record<string, unknown>) {
+export async function importResults(ownerId: string, examId: string, input: unknown) {
+  const body = parse(ResultsInput, input);
   const exam = await getExam(ownerId, examId);
   let rows: IncomingRow[];
   let source: string;
-  if (Array.isArray(body.sheets)) {
-    rows = (body.sheets as { studentNo: string; booklet: string; answers: number[][] }[]).map((s) => ({
-      studentNo: String(s.studentNo ?? ""),
-      booklet: s.booklet,
-      answers: marksToAnswers(s.answers ?? []),
-    }));
+  if (body.sheets) {
+    rows = body.sheets.map((s) => ({ studentNo: s.studentNo, booklet: s.booklet, answers: marksToAnswers(s.answers ?? []) }));
     source = "OMR";
-  } else if (Array.isArray(body.rows)) {
-    rows = (body.rows as IncomingRow[]).map((r) => ({ studentNo: String(r.studentNo ?? ""), booklet: r.booklet, answers: String(r.answers ?? "") }));
-    source = body.source === "MANUAL" ? "MANUAL" : "TXT";
   } else {
-    throw invalid("Geçersiz istek.");
+    rows = (body.rows ?? []).map((r) => ({ studentNo: r.studentNo, booklet: r.booklet, answers: r.answers ?? "" }));
+    source = body.source === "MANUAL" ? "MANUAL" : "TXT";
   }
 
   if (rows.length > MAX_IMPORT_ROWS) throw invalid(`Tek seferde en fazla ${MAX_IMPORT_ROWS} satır yüklenebilir.`);
@@ -54,7 +51,7 @@ export async function importResults(ownerId: string, examId: string, body: Recor
       skipped.push(r.studentNo || "(boş)");
       continue;
     }
-    const given = String(r.booklet ?? "").trim().toUpperCase();
+    const given = r.booklet.trim().toUpperCase();
     const booklet = exam.letters.length === 1 ? "A" : (exam.letters as string[]).includes(given) ? given : null;
     if (!booklet) {
       badBooklet.push(`${r.studentNo || "(boş)"} (${given || "boş"})`);

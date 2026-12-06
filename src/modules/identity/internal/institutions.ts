@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
-import { forbidden, invalid, notFound, unauthorized } from "@/shared/errors";
+import { forbidden, notFound, unauthorized } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { createSession, getSession } from "./session";
 
 export async function switchInstitution(institutionId: string) {
@@ -34,42 +35,57 @@ export async function listInstitutionsForAdmin() {
   });
 }
 
-function institutionNameInput(value: unknown) {
-  const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
-  if (!name || name.length > 120) throw invalid("1–120 karakterlik bir kurum adı girin.");
-  return name;
-}
+const INSTITUTION_NAME_MSG = "1–120 karakterlik bir kurum adı girin.";
+const InstitutionInput = z.object({
+  name: z
+    .string(INSTITUTION_NAME_MSG)
+    .transform((n) => n.trim().replace(/\s+/g, " "))
+    .pipe(z.string().min(1, INSTITUTION_NAME_MSG).max(120, INSTITUTION_NAME_MSG)),
+});
 
-export async function createInstitution(nameInput: unknown) {
+/** Gövde: { name } */
+export async function createInstitution(input: unknown) {
   await adminOrThrow();
-  const name = institutionNameInput(nameInput);
+  const { name } = parse(InstitutionInput, input ?? {});
   return prisma.institution.create({ data: { name } });
 }
 
-export async function renameInstitution(id: string, nameInput: unknown) {
+/** Gövde: { name } */
+export async function renameInstitution(id: string, input: unknown) {
   await adminOrThrow();
-  const name = institutionNameInput(nameInput);
+  const { name } = parse(InstitutionInput, input ?? {});
   const result = await prisma.institution.updateMany({ where: { id }, data: { name } });
   if (!result.count) throw notFound("Kurum bulunamadı.");
   return { id, name };
 }
 
-export async function changeMembership(institutionId: string, body: Record<string, unknown>) {
+const RemoveMemberInput = z.object({ action: z.literal("remove"), userId: field.id("Üye seçin.") });
+const SetMemberInput = z.object({
+  role: z.enum(["OWNER", "MEMBER"], "Geçerli bir üyelik rolü seçin."),
+  email: z
+    .string("Bu e-postayla kayıtlı bir hesap bulunamadı.")
+    .trim()
+    .toLowerCase()
+    .default(""),
+});
+
+/** Gövde: { action: "remove", userId } ya da { email, role: OWNER | MEMBER } (üyelik eklenir ya da rolü değişir). */
+export async function changeMembership(institutionId: string, input: unknown) {
   await adminOrThrow();
   const existingInstitution = await prisma.institution.findUnique({ where: { id: institutionId }, select: { id: true } });
   if (!existingInstitution) throw notFound("Kurum bulunamadı.");
-  if (body.action === "remove") {
-    await prisma.institutionMembership.deleteMany({ where: { institutionId, userId: String(body.userId ?? "") } });
+  if (z.object({ action: z.literal("remove") }).safeParse(input).success) {
+    const { userId } = parse(RemoveMemberInput, input);
+    await prisma.institutionMembership.deleteMany({ where: { institutionId, userId } });
     return;
   }
-  if (body.role !== "OWNER" && body.role !== "MEMBER") throw invalid("Geçerli bir üyelik rolü seçin.");
-  const email = String(body.email ?? "").trim().toLowerCase();
+  const { role, email } = parse(SetMemberInput, input);
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!user) throw notFound("Bu e-postayla kayıtlı bir hesap bulunamadı.");
   const membership = { userId: user.id, institutionId };
   await prisma.institutionMembership.upsert({
     where: { userId_institutionId: membership },
-    create: { ...membership, role: body.role },
-    update: { role: body.role },
+    create: { ...membership, role },
+    update: { role },
   });
 }

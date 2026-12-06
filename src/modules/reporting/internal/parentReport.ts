@@ -6,7 +6,8 @@
 import { randomBytes } from "crypto";
 import type { Student, Classroom } from "@prisma/client";
 import { prisma } from "@/shared/db";
-import { invalid, notFound } from "@/shared/errors";
+import { notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { parseSections, round2 } from "@/modules/exams";
 import { listStudents, type StudentFilter } from "@/modules/enrollment/server";
 import { classTopicsForPeriod, upcomingForStudent } from "@/modules/planning/server";
@@ -14,6 +15,13 @@ import { ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
 
 export const newParentToken = () => randomBytes(18).toString("base64url");
+
+const ParentLinksInput = z.object({
+  action: z.enum(["share", "renew", "revoke"], "Geçersiz istek."),
+  studentIds: z.array(z.string(), "Geçersiz istek.").max(2000, "Geçersiz istek."),
+});
+
+const ParentNoteInput = z.object({ studentId: field.id("Öğrenci seçin."), note: field.optText(2000) });
 
 type StudentWithClass = Student & { classroom: Classroom | null };
 
@@ -242,11 +250,8 @@ export async function parentShares(ownerId: string, filter: StudentFilter) {
  *  - revoke: linki iptal eder
  * Başka kurumun öğrencileri sessizce atlanır.
  */
-export async function manageParentLinks(ownerId: string, body: Record<string, unknown>) {
-  const { action, studentIds } = body as { action: string; studentIds: string[] };
-  if (!["share", "renew", "revoke"].includes(action) || !Array.isArray(studentIds) || studentIds.length > 2000) {
-    throw invalid("Geçersiz istek.");
-  }
+export async function manageParentLinks(ownerId: string, input: unknown) {
+  const { action, studentIds } = parse(ParentLinksInput, input);
   const students = await prisma.student.findMany({ where: { ownerId, id: { in: studentIds } } });
   const out: Record<string, { token: string | null; sharedAt: string | null }> = {};
   for (const s of students) {
@@ -260,9 +265,10 @@ export async function manageParentLinks(ownerId: string, body: Record<string, un
   return out;
 }
 
-/** Veli karnesindeki öğretmen görüşünü kaydeder (en fazla 2000 karakter). */
-export async function saveParentNote(ownerId: string, studentId: string, note: string) {
+/** Veli karnesindeki öğretmen görüşünü kaydeder (en fazla 2000 karakter). Gövde: { studentId, note } */
+export async function saveParentNote(ownerId: string, input: unknown) {
+  const { studentId, note } = parse(ParentNoteInput, input);
   const st = await prisma.student.findFirst({ where: { id: studentId, ownerId }, select: { id: true } });
   if (!st) throw notFound("Bulunamadı.");
-  await prisma.student.update({ where: { id: st.id }, data: { parentNote: note.trim().slice(0, 2000) } });
+  await prisma.student.update({ where: { id: st.id }, data: { parentNote: note } });
 }

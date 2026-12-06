@@ -1,12 +1,44 @@
 import { prisma } from "@/shared/db";
 import { invalid } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { schoolYearOf, YMD } from "../calendar";
+import { schoolYearOf } from "../calendar";
 import { isHolidayWeek } from "../plan";
 import { createPlan, holidayRanges, updatePlan } from "./lessonPlans";
 
-type PlanIn = { subject: string; startDate: string; source: string };
-type Izin = { start: string; end: string; label?: string };
+const isYmd = (v: string) => field.ymd().safeParse(v).success;
+
+const PlanRow = z
+  .object({
+    // Ders adı 60 karakterde kırpılır (tablodan gelen uzun başlıklar reddedilmez)
+    subject: z.string("Ders adı boş olamaz.").trim().min(1, "Ders adı boş olamaz.").transform((s) => s.slice(0, 60)),
+    startDate: z.string().catch(""),
+    source: z.string().default(""),
+  })
+  .superRefine((p, ctx) => {
+    if (!isYmd(p.startDate)) ctx.addIssue({ code: "custom", message: `${p.subject}: başlangıç tarihi geçersiz.` });
+  });
+
+const IZIN_MSG = "İzin haftası tarihi geçersiz.";
+const IzinRow = z
+  .object({ start: field.ymd(IZIN_MSG), end: field.ymd(IZIN_MSG), label: z.string().nullish() })
+  .refine((w) => w.end >= w.start, IZIN_MSG);
+
+const WeeklyImportInput = z.object({
+  classroomIds: field.ids("En az bir sınıf seçin."),
+  plans: z
+    .array(PlanRow, "İçe aktarılacak ders yok.")
+    .min(1, "İçe aktarılacak ders yok.")
+    .max(30, "Tek seferde en fazla 30 ders içe aktarılabilir."),
+  izin: z.array(IzinRow, IZIN_MSG).default([]),
+  // Tablodaki ders haftaları yalnızca uyarı içindir: geçersiz olanlar atlanır
+  teachWeeks: z
+    .array(z.unknown())
+    .default([])
+    .transform((a) => a.map(String).filter(isYmd)),
+  addHolidays: z.boolean().default(false),
+  replace: z.boolean().default(false),
+});
 
 /**
  * Haftalık planı (tablodan dönüştürülmüş ders planları) seçilen sınıflara kaydeder.
@@ -17,24 +49,13 @@ type Izin = { start: string; end: string; label?: string };
  *  - teachWeeks: tablodaki ders haftaları (Pazartesi). Takvimde tatil olan bir ders haftası varsa uyarı döner,
  *    çünkü dağıtım o haftayı atlar ve tarihler tablodan kayar.
  */
-export async function importWeeklyPlans(ownerId: string, body: Record<string, unknown>) {
-  const ids = Array.isArray(body.classroomIds) ? [...new Set(body.classroomIds.map(String))] : [];
-  const plans = Array.isArray(body.plans) ? (body.plans as PlanIn[]) : [];
-  const izin = Array.isArray(body.izin) ? (body.izin as Izin[]) : [];
-  const teachWeeks = Array.isArray(body.teachWeeks) ? (body.teachWeeks as unknown[]).map(String).filter((d) => YMD.test(d)) : [];
-  if (!ids.length) throw invalid("En az bir sınıf seçin.");
-  if (!plans.length) throw invalid("İçe aktarılacak ders yok.");
-  if (plans.length > 30) throw invalid("Tek seferde en fazla 30 ders içe aktarılabilir.");
-  for (const p of plans) {
-    if (!String(p.subject ?? "").trim()) throw invalid("Ders adı boş olamaz.");
-    if (!YMD.test(String(p.startDate ?? ""))) throw invalid(`${p.subject}: başlangıç tarihi geçersiz.`);
-  }
-  for (const z of izin) if (!YMD.test(String(z.start)) || !YMD.test(String(z.end)) || z.end < z.start) throw invalid("İzin haftası tarihi geçersiz.");
+export async function importWeeklyPlans(ownerId: string, input: unknown) {
+  const { classroomIds: ids, plans, izin, teachWeeks, addHolidays, replace } = parse(WeeklyImportInput, input);
   const classes = new Map((await classroomsOf(ownerId)).map((c) => [c.id, c.name]));
   for (const id of ids) if (!classes.has(id)) throw invalid("Sınıf bulunamadı.");
 
   let holidaysAdded = 0;
-  if (body.addHolidays) {
+  if (addHolidays) {
     for (const id of ids) {
       for (const z of izin) {
         const exists = await prisma.calendarEvent.findFirst({
@@ -56,10 +77,10 @@ export async function importWeeklyPlans(ownerId: string, body: Record<string, un
   for (const id of ids) {
     const cname = classes.get(id)!;
     for (const p of plans) {
-      const subject = p.subject.trim().slice(0, 60);
+      const subject = p.subject;
       const year = schoolYearOf(p.startDate);
       const existing = await prisma.lessonPlan.findUnique({ where: { ownerId_classroomId_subject_year: { ownerId, classroomId: id, subject, year } } });
-      if (existing && !body.replace) {
+      if (existing && !replace) {
         skipped.push(`${cname} · ${subject}`);
         continue;
       }

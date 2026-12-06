@@ -5,6 +5,8 @@ import { bankItemsByIds, itemImage } from "@/modules/question-bank/server";
 import { answerLabel } from "@/modules/question-bank";
 import { bookletCount, bookletLetters, keyFor, parseSections } from "../domain";
 import { bookletOf } from "./from-bank";
+import { parse } from "@/shared/validation";
+import { SolutionsInput } from "./schemas";
 
 /**
  * Çözüm sayfası (girişsiz, `/cozum/<token>`): kitapçığa ve karneye basılan QR'ın açtığı sayfa.
@@ -41,8 +43,9 @@ export async function resultSolutionTokens(ownerId: string, examId: string) {
   return out;
 }
 
-/** Çözümleri yayınlar / kapatır. */
-export async function setSolutionsOpen(ownerId: string, examId: string, open: boolean) {
+/** Çözümleri yayınlar / kapatır. Gövde: { open: boolean } */
+export async function setSolutionsOpen(ownerId: string, examId: string, input: unknown) {
+  const { open } = parse(SolutionsInput, input);
   const { count } = await prisma.exam.updateMany({ where: { id: examId, ownerId }, data: { solutionsOpen: open } });
   if (!count) throw notFound("Deneme bulunamadı.");
   if (open) await examSolutionToken(ownerId, examId);

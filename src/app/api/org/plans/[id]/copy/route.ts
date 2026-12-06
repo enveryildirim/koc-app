@@ -4,6 +4,5 @@ import { copyPlan } from "@/modules/planning/server";
 
 export const POST = api<Params<{ id: string }>>(async (req, ctx) => {
   const ownerId = await ownerOrThrow();
-  const { classroomIds } = await req.json();
-  return copyPlan(ownerId, (await ctx.params).id, classroomIds);
+  return copyPlan(ownerId, (await ctx.params).id, await req.json());
 });

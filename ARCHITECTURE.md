@@ -74,6 +74,15 @@ modules/<m>/
    - **Hata ve onay:** Hata yanıtı her zaman `{ error }` gövdesi taşır. Kullanıcının onayı gerekiyorsa 409 ile `{ confirm: true, error }` döner. İstemci onayı kendi ekranında sorar, sonra gövdeye `confirm: true` ekleyip isteği yeniden gönderir.
    - **İstemci:** Bileşenler `fetch` yazmaz; `shared/ui/request > send(url, method, body)` kullanır. `send` nesne gövdeyi JSON olarak, `FormData`'yı olduğu gibi gönderir. Ağ hatasında fırlatmaz, `{ ok: false, error }` döner. İkili veri ya da akış okuyan çağrılar istisnadır.
 
+8. **Modül kendi girdisini doğrular.** Route gövdeyi olduğu gibi verir (`await req.json()`); modül fonksiyonu `input: unknown` alır ve ilk iş `shared/validation > parse(Şema, input)` ile tipli veriye çevirir. Şema modülün `internal/` dosyasında `XxxInput` adıyla durur; ortak alan kuralları `field` yardımcılarındadır (`text`, `optText`, `id`, `optId`, `ymd`, `int`, `ids`). Geçersiz girdi şemadaki Türkçe iletiyle 400 olur. Kayıt sahipliği gibi veritabanı kontrolleri şemada değil, parse'tan sonra koddadır. Veritabanından okunan JSON'u normalleştiren fonksiyonlar fırlatmaz, gevşek kalır.
+   ```ts
+   const EventInput = z.object({ title: field.text(200, "Başlık gerekli."), startDate: field.ymd(), classroomId: field.optId() });
+   export async function createEvent(ownerId: string, input: unknown) {
+     const e = parse(EventInput, input);
+     …
+   }
+   ```
+
 ## Sözlük
 
 Kodda İngilizce ad, ekranda Türkçe ad:

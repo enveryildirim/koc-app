@@ -1,7 +1,8 @@
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { getClassroom } from "@/modules/enrollment/server";
-import { EVENT_KINDS, nationalHolidays, YMD } from "../calendar";
+import { EVENT_KINDS, nationalHolidays } from "../calendar";
 
 export type DateRange = { from: string; to: string };
 
@@ -37,25 +38,29 @@ export async function holidaysBetween(ownerId: string, from: string, to: string)
   return { list, onDay: (date: string) => list.filter((h) => h.startDate <= date && h.endDate >= date) };
 }
 
-async function parseEvent(ownerId: string, body: Record<string, unknown>) {
-  const title = String(body.title ?? "").trim();
-  const kind = String(body.kind ?? "EVENT");
-  const startDate = String(body.startDate ?? "");
-  const endDate = String(body.endDate || startDate);
-  const classroomId = body.classroomId ? String(body.classroomId) : null;
-  if (!title) throw invalid("Başlık gerekli.");
-  if (!EVENT_KINDS[kind]) throw invalid("Geçersiz etkinlik türü.");
-  if (!YMD.test(startDate) || !YMD.test(endDate)) throw invalid("Geçerli bir tarih girin.");
-  if (endDate < startDate) throw invalid("Bitiş tarihi başlangıçtan önce olamaz.");
-  if (classroomId) {
+const EventInput = z
+  .object({
+    title: field.text(200, "Başlık gerekli."),
+    kind: z.string().refine((k) => !!EVENT_KINDS[k], "Geçersiz etkinlik türü.").default("EVENT"),
+    startDate: field.ymd(),
+    endDate: z.union([field.ymd(), z.literal("")]).nullish(),
+    classroomId: field.optId(),
+    note: field.optText(1000),
+    parentVisible: z.boolean().optional(),
+  })
+  .transform((e) => ({ ...e, endDate: e.endDate || e.startDate, parentVisible: e.parentVisible ?? EVENT_KINDS[e.kind].parentDefault }))
+  .refine((e) => e.endDate >= e.startDate, "Bitiş tarihi başlangıçtan önce olamaz.");
+
+async function parseEvent(ownerId: string, input: unknown) {
+  const e = parse(EventInput, input);
+  if (e.classroomId) {
     try {
-      await getClassroom(ownerId, classroomId);
+      await getClassroom(ownerId, e.classroomId);
     } catch {
       throw invalid("Sınıf bulunamadı.");
     }
   }
-  const parentVisible = typeof body.parentVisible === "boolean" ? body.parentVisible : EVENT_KINDS[kind].parentDefault;
-  return { title, kind, startDate, endDate, classroomId, note: String(body.note ?? "").trim(), parentVisible };
+  return e;
 }
 
 async function ownedEvent(ownerId: string, id: string) {
@@ -64,13 +69,13 @@ async function ownedEvent(ownerId: string, id: string) {
   return e;
 }
 
-export async function createEvent(ownerId: string, body: Record<string, unknown>) {
-  return prisma.calendarEvent.create({ data: { ownerId, ...(await parseEvent(ownerId, body)) } });
+export async function createEvent(ownerId: string, input: unknown) {
+  return prisma.calendarEvent.create({ data: { ownerId, ...(await parseEvent(ownerId, input)) } });
 }
 
-export async function updateEvent(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateEvent(ownerId: string, id: string, input: unknown) {
   const e = await ownedEvent(ownerId, id);
-  await prisma.calendarEvent.update({ where: { id: e.id }, data: await parseEvent(ownerId, body) });
+  await prisma.calendarEvent.update({ where: { id: e.id }, data: await parseEvent(ownerId, input) });
 }
 
 export async function deleteEvent(ownerId: string, id: string) {

@@ -7,17 +7,34 @@
 import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
 import { EXAM_TYPES } from "@/modules/exams";
+import { field, parse, z } from "@/shared/validation";
 import {
   DIM_KEYS,
   normalizeScoreSettings,
   SCORE_RULES,
   scoreStudent,
   type ScoreLevel,
+  type ScoreDim,
   type ScoreSettings,
   type ScoreSignals,
 } from "../score";
 
 const SETTING_KEY = "score";
+
+const weight = field.int(0, 100, "Ağırlıklar 0–100 arasında olmalı.");
+
+/** Kaydedilecek ayarlar (okuma yolu gevşektir: normalizeScoreSettings). `null` / yok = varsayılana dön. */
+const ScoreSettingsInput = z.object({
+  settings: z
+    .object({
+      weights: z.object(Object.fromEntries(DIM_KEYS.map((k) => [k, weight]))).transform((w) => w as Record<ScoreDim, number>),
+      good: field.int(1, 100, "“İyi” eşiği 1–100 arasında olmalı."),
+      watch: field.int(0, 99, "“İzlenmeli” eşiği 0–99 arasında olmalı."),
+    })
+    .refine((s) => s.watch < s.good, "“İzlenmeli” eşiği “İyi” eşiğinden küçük olmalı.")
+    .refine((s) => DIM_KEYS.some((k) => s.weights[k] > 0), "En az bir boyutun ağırlığı 0'dan büyük olmalı.")
+    .nullish(),
+});
 
 export async function scoreSettings(ownerId: string): Promise<ScoreSettings> {
   const row = await prisma.setting.findUnique({ where: { ownerId_key: { ownerId, key: SETTING_KEY } } });
@@ -30,13 +47,13 @@ export async function scoreSettings(ownerId: string): Promise<ScoreSettings> {
   return normalizeScoreSettings(raw);
 }
 
-/** Ayarları doğrulayıp kaydeder; `null` varsayılana döndürür. */
-export async function saveScoreSettings(ownerId: string, raw: unknown): Promise<ScoreSettings> {
-  if (raw === null) {
+/** Ayarları doğrulayıp kaydeder. Gövde: { settings } ya da { settings: null } (varsayılana dön). */
+export async function saveScoreSettings(ownerId: string, input: unknown): Promise<ScoreSettings> {
+  const { settings: value } = parse(ScoreSettingsInput, input);
+  if (!value) {
     await prisma.setting.deleteMany({ where: { ownerId, key: SETTING_KEY } });
     return normalizeScoreSettings(null);
   }
-  const value = normalizeScoreSettings(raw);
   await prisma.setting.upsert({
     where: { ownerId_key: { ownerId, key: SETTING_KEY } },
     create: { ownerId, key: SETTING_KEY, value: JSON.stringify(value) },

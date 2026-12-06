@@ -18,19 +18,6 @@ export const RUBRIC_PRESETS: { name: string; kind: string; criteria: Criterion[]
   { name: "Yazılı (100 puan)", kind: "", criteria: [{ name: "Puan", max: 100 }] },
 ];
 
-/** Kriter listesini doğrular: 1–8 kriter, ad dolu, en yüksek puan 1–100 tam sayı. Hatalıysa mesaj, değilse null. */
-export function criteriaError(list: unknown): string | null {
-  if (!Array.isArray(list) || list.length === 0) return "En az bir kriter girin.";
-  if (list.length > 8) return "En fazla 8 kriter olabilir.";
-  for (const c of list) {
-    const name = String((c as Criterion)?.name ?? "").trim();
-    const max = Number((c as Criterion)?.max);
-    if (!name) return "Kriter adı boş olamaz.";
-    if (!Number.isInteger(max) || max < 1 || max > 100) return `“${name}” için en yüksek puan 1–100 arası tam sayı olmalı.`;
-  }
-  return null;
-}
-
 export function parseCriteria(json: string): Criterion[] {
   try {
     const v = JSON.parse(json);

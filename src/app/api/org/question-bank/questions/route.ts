@@ -24,6 +24,5 @@ export const POST = api(async (req) => {
 /** Toplu düzenleme: { ids, set: { subject?, topic?, grade?, difficulty?, answer? } } */
 export const PATCH = api(async (req) => {
   const ownerId = await ownerOrThrow();
-  const body = await req.json();
-  return updateItems(ownerId, body.ids, body.set);
+  return updateItems(ownerId, await req.json());
 });

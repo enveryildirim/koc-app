@@ -2,27 +2,10 @@ import { prisma } from "@/shared/db";
 import { normalizeLevel } from "@/shared/cognitive";
 import { invalid, notFound } from "@/shared/errors";
 import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, parseSections, resolveScoring, setBooklet, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
-import { parseReaderFormat, readerFormatError, type ReaderFormat } from "../reader";
+import { readerFormatError } from "../reader";
 import { findCourse } from "@/modules/schedule/server";
-
-/** Formdan gelen deneme tarihi (YYYY-MM-DD); boşsa varsayılan, okunamıyorsa 400. */
-function examDate(value: unknown, fallback: Date) {
-  if (!value) return fallback;
-  const d = new Date(String(value));
-  if (isNaN(d.getTime())) throw invalid("Tarih geçersiz.");
-  return d;
-}
-
-/** İstekteki kitapçık sayısı (1–4); booklets yoksa eski bookletB alanı, o da yoksa fallback. */
-function bookletInput(body: Record<string, unknown>, fallback: number) {
-  if (body.booklets !== undefined) {
-    const n = Math.round(Number(body.booklets));
-    if (!(n >= 1 && n <= 4)) throw invalid("Kitapçık sayısı 1 ile 4 arasında olmalı.");
-    return n;
-  }
-  if (typeof body.bookletB === "boolean") return body.bookletB ? Math.max(2, fallback) : 1;
-  return fallback;
-}
+import { parse } from "@/shared/validation";
+import { bookletCountOf, ExamCourseInput, ExamInput, ExamUpdateInput, FormSettingsInput, ReaderFormatInput } from "./schemas";
 
 /** Kitapçık sayısının veritabanı alanları. */
 export const bookletFields = (n: number) => ({ bookletB: n > 1, booklets: Math.max(2, n) });
@@ -58,17 +41,16 @@ export async function listExams(ownerId: string, order: "asc" | "desc" = "desc")
 }
 
 /** Yeni deneme: türün şablon bölümleriyle (anahtarlar boş). */
-export async function createExam(ownerId: string, body: Record<string, unknown>) {
-  const type = typeof body.type === "string" && EXAM_TYPES[body.type] ? body.type : "SERBEST";
+export async function createExam(ownerId: string, input: unknown) {
+  const b = parse(ExamInput, input);
+  const { name, type } = b;
   const t = EXAM_TYPES[type];
-  const name = String(body.name ?? "").trim();
-  if (!name) throw invalid("Sınav adı gerekli.");
   const sections = t.sections.map((s) => ({ name: s.name, count: s.count, keyA: "", keyB: "" }));
-  const courseId = await examCourse(ownerId, body.courseId);
+  const courseId = await examCourse(ownerId, b.courseId);
   // Okuyucu (FMT) biçimi başka bir sınavdan kopyalanabilir; bölüm başlangıçları yeni sınavın bölümlerine uyarlanır
   let readerFormat = "";
-  if (body.readerFrom) {
-    const src = await prisma.exam.findFirst({ where: { id: String(body.readerFrom), ownerId }, select: { readerFormat: true, sections: true } });
+  if (b.readerFrom) {
+    const src = await prisma.exam.findFirst({ where: { id: b.readerFrom, ownerId }, select: { readerFormat: true, sections: true } });
     if (!src) throw invalid("Biçimi kopyalanacak sınav bulunamadı.");
     readerFormat = src.readerFormat;
   }
@@ -77,9 +59,9 @@ export async function createExam(ownerId: string, body: Record<string, unknown>)
       ownerId,
       name,
       type,
-      date: examDate(body.date, new Date()),
+      date: b.date ?? new Date(),
       sections: JSON.stringify(sections),
-      ...bookletFields(bookletInput(body, 2)),
+      ...bookletFields(bookletCountOf(b, 2)),
       wrongPer: t.wrongPer,
       readerFormat,
       courseId,
@@ -88,64 +70,62 @@ export async function createExam(ownerId: string, body: Record<string, unknown>)
 }
 
 /** Hocanın sınavı için ders: boş = kurum denemesi. Ders bu kurumun değilse hata. */
-async function examCourse(ownerId: string, v: unknown) {
-  if (!v) return null;
-  const c = await findCourse(ownerId, String(v));
+async function examCourse(ownerId: string, courseId: string | null) {
+  if (!courseId) return null;
+  const c = await findCourse(ownerId, courseId);
   if (!c) throw invalid("Ders bulunamadı.");
   return c.id;
 }
 
-/** Denemenin bağlı olduğu dersi değiştirir (`null` = kurum denemesi). */
-export async function setExamCourse(ownerId: string, id: string, courseId: unknown) {
+/** Denemenin bağlı olduğu dersi değiştirir. Gövde: { courseId } (`null` = kurum denemesi). */
+export async function setExamCourse(ownerId: string, id: string, input: unknown) {
+  const { courseId } = parse(ExamCourseInput, input);
   const exam = await prisma.exam.findFirst({ where: { id, ownerId } });
   if (!exam) throw notFound();
   await prisma.exam.update({ where: { id: exam.id }, data: { courseId: await examCourse(ownerId, courseId) } });
 }
 
-/** Optik formda öğrenci numarası alanı olsun mu (kitapçık, form ve okuyucu aynı ayarı kullanır). */
-export async function setOmrStudentNo(ownerId: string, id: string, on: unknown) {
+/** Optik formda öğrenci numarası alanı olsun mu (kitapçık, form ve okuyucu aynı ayarı kullanır). Gövde: { studentNo: boolean } */
+export async function setOmrStudentNo(ownerId: string, id: string, input: unknown) {
+  const { studentNo } = parse(FormSettingsInput, input);
   const exam = await prisma.exam.findFirst({ where: { id, ownerId }, select: { id: true } });
   if (!exam) throw notFound();
-  await prisma.exam.update({ where: { id: exam.id }, data: { omrStudentNo: on !== false } });
+  await prisma.exam.update({ where: { id: exam.id }, data: { omrStudentNo: studentNo } });
 }
 
 /**
  * Optik okuyucu (FMT) TXT biçimini kaydeder. `format: null` varsayılana döndürür.
  * Bölüm başlangıçları sınavın bölümleriyle doğrulanır (çakışma, sınır).
  */
-export async function setReaderFormat(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function setReaderFormat(ownerId: string, id: string, input: unknown) {
+  const { format: f } = parse(ReaderFormatInput, input);
   const exam = await prisma.exam.findFirst({ where: { id, ownerId } });
   if (!exam) throw notFound();
-  if (body.format === null) {
+  if (f === null) {
     await prisma.exam.update({ where: { id: exam.id }, data: { readerFormat: "" } });
     return;
   }
   const secs = parseSections(exam.sections);
-  const f = parseReaderFormat(JSON.stringify(body.format ?? {}), secs);
-  const raw = body.format as Partial<ReaderFormat>;
-  if (Array.isArray(raw?.sectionStarts) && raw.sectionStarts.length !== secs.length) throw invalid("Her bölüm için başlangıç sütunu girin.");
   const err = readerFormatError(f, secs);
   if (err) throw invalid(err);
   await prisma.exam.update({ where: { id: exam.id }, data: { readerFormat: JSON.stringify(f) } });
 }
 
-type SecIn = { name: string; count: number; keyA: string; keyB?: string; keyC?: string; keyD?: string; topics?: string[]; levels?: string[]; bOrder?: unknown; cOrder?: unknown; dOrder?: unknown; items?: unknown };
-
 /**
  * Deneme ayarlarını ve cevap anahtarını kaydeder, ardından tüm sonuçları yeni anahtar/puanlamayla yeniden hesaplar.
  * Şıklar sınav türüne göre doğrulanır; B kitapçığı eşlemesi her soruyu bir kez içermeli; toplam ≤ 180 soru.
  */
-export async function updateExam(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateExam(ownerId: string, id: string, input: unknown) {
+  const body = parse(ExamUpdateInput, input);
   const exam = await getExam(ownerId, id);
-  if (!Array.isArray(body.sections)) throw invalid("Geçersiz istek.");
   const allowed = LETTERS.slice(0, choicesFor(exam.type));
-  const clean = (k: string, n: number) =>
-    String(k ?? "")
+  const clean = (k: string | null | undefined, n: number) =>
+    (k ?? "")
       .toUpperCase()
       .replace(/[^A-E]/g, "")
       .slice(0, n);
 
-  const n = bookletInput(body, bookletCount(exam));
+  const n = bookletCountOf(body, bookletCount(exam));
   const letters = bookletLetters(n);
   const alts = letters.filter((b): b is AltBooklet => b !== "A");
 
@@ -156,22 +136,20 @@ export async function updateExam(ownerId: string, id: string, body: Record<strin
     throw invalid(`Bu denemede ${list} var. Kitapçık sayısını azaltmadan önce bu sonuçları silin.`);
   }
 
-  const orderOf = (raw: unknown, count: number, name: string, b: string) => {
-    if (!Array.isArray(raw) || !raw.length) return undefined;
-    const o = raw.map(Number);
+  const orderOf = (o: number[] | null | undefined, count: number, name: string, b: string) => {
+    if (!o?.length) return undefined;
     const ok = o.length === count && new Set(o).size === count && o.every((i) => Number.isInteger(i) && i >= 0 && i < count);
     if (!ok) throw invalid(`${name}: ${b} kitapçığı eşlemesi 1–${count} arası her soruyu bir kez içermeli.`);
     return o;
   };
 
-  const sections = (body.sections as SecIn[]).map((s, si) => {
-    const count = Math.max(1, Math.min(120, Number(s.count) || 1));
-    const name = String(s.name ?? "").trim() || "Bölüm";
+  const sections = body.sections.map((s, si) => {
+    const { count, name } = s;
     // Havuz soruları yalnızca soru sayısı değişmediyse korunur (gönderilmediyse kayıttakiler).
-    const rawItems = Array.isArray(s.items) ? s.items : exam.secs[si]?.items;
-    const items = Array.isArray(rawItems) && rawItems.length === count ? rawItems.map((x) => String(x).slice(0, 40)) : undefined;
-    const topics = Array.isArray(s.topics) ? Array.from({ length: count }, (_, i) => String(s.topics![i] ?? "").trim().slice(0, 80)) : undefined;
-    const levels = Array.isArray(s.levels) ? Array.from({ length: count }, (_, i) => normalizeLevel(s.levels![i])) : undefined;
+    const rawItems = s.items ?? exam.secs[si]?.items;
+    const items = rawItems && rawItems.length === count ? rawItems.map((x) => x.slice(0, 40)) : undefined;
+    const topics = s.topics ? Array.from({ length: count }, (_, i) => (s.topics![i] ?? "").trim().slice(0, 80)) : undefined;
+    const levels = s.levels ? Array.from({ length: count }, (_, i) => normalizeLevel(s.levels![i])) : undefined;
     let sec: ExamSection = {
       name,
       count,
@@ -184,7 +162,7 @@ export async function updateExam(ownerId: string, id: string, body: Record<strin
     const raw = { B: [s.keyB, s.bOrder], C: [s.keyC, s.cOrder], D: [s.keyD, s.dOrder] } as const;
     for (const b of alts) {
       const [k, o] = raw[b];
-      sec = setBooklet(sec, b, clean(String(k ?? ""), count), orderOf(o, count, name, b));
+      sec = setBooklet(sec, b, clean(k, count), orderOf(o, count, name, b));
     }
     return trimBooklets(sec, n);
   });
@@ -200,10 +178,10 @@ export async function updateExam(ownerId: string, id: string, body: Record<strin
   await prisma.exam.update({
     where: { id },
     data: {
-      name: String(body.name ?? exam.name).trim() || exam.name,
-      date: examDate(body.date, exam.date),
+      name: body.name || exam.name,
+      date: body.date ?? exam.date,
       ...bookletFields(n),
-      wrongPer: Math.max(0, Math.min(10, Number(body.wrongPer ?? exam.wrongPer))),
+      wrongPer: Math.max(0, Math.min(10, body.wrongPer ?? exam.wrongPer)),
       sections: JSON.stringify(sections),
       scoring: scoringJson(body.scoring, sections.length),
     },

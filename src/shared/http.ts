@@ -1,17 +1,20 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { ZodError } from "zod";
 import { AppError, type AppErrorKind } from "./errors";
 
 const STATUS: Record<AppErrorKind, number> = { unauthorized: 401, forbidden: 403, invalid: 400, not_found: 404, conflict: 409, too_many: 429 };
 
 /**
- * İstemci kaynaklı ama AppError olarak fırlatılmamış hatalar: bozuk JSON gövdesi, benzersizlik çakışması (iki istek aynı anda),
+ * İstemci kaynaklı ama AppError olarak fırlatılmamış hatalar: bozuk JSON gövdesi, doğrudan `schema.parse` ile yakalanan
+ * şema hatası (modüller normalde `shared/validation > parse` kullanır ve `invalid` fırlatır), benzersizlik çakışması (iki istek aynı anda),
  * silinmiş kayda yazma, Prisma'nın reddettiği değer (ör. geçersiz tarih). Bunlar 500 değil 4xx döner; geri kalan her şey
  * gerçek bir hatadır ve fırlatılır (Next.js genel 500 döner, ayrıntı istemciye gitmez).
  */
 function clientError(e: unknown): { status: number; error: string } | null {
   if (e instanceof SyntaxError) return { status: 400, error: "İstek gövdesi okunamadı." };
+  if (e instanceof ZodError) return { status: 400, error: e.issues[0]?.message ?? "Gönderilen veri geçersiz." };
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
     if (e.code === "P2002") return { status: 409, error: "Bu kayıt zaten var." };
     if (e.code === "P2025") return { status: 404, error: "Bulunamadı." };

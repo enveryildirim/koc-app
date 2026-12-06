@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { getClassroom, listStudents } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
 import { resolveSubject } from "@/modules/catalog/server";
@@ -13,14 +14,41 @@ async function assertTeaches(ownerId: string, opts: Opts, classroomId: string, s
   throw creating ? invalid("Yalnızca girdiğiniz derslere ödev verebilirsiniz.") : notFound("Ödev bulunamadı.");
 }
 
-/** Ödev formu (oluşturma/güncelleme) girdisini doğrular. Teslim tarihi günün sonu (23:59) kabul edilir. */
-function parseHomework(body: Record<string, unknown>) {
-  const subject = String(body.subject ?? "").trim();
-  const title = String(body.title ?? "").trim();
-  const dueDate = new Date(String(body.dueDate ?? "") + "T23:59:00");
-  if (!subject || !title || isNaN(dueDate.getTime())) throw invalid("Ders, başlık ve teslim tarihi zorunludur.");
-  return { subject, title, description: String(body.description ?? ""), dueDate };
-}
+const REQUIRED = "Ders, başlık ve teslim tarihi zorunludur.";
+const requiredText = z.string(REQUIRED).trim().min(1, REQUIRED);
+
+/** Ödev formu (oluşturma/güncelleme). Teslim tarihi günün sonu (23:59) kabul edilir. */
+const HomeworkInput = z.object({
+  subject: requiredText,
+  title: requiredText,
+  description: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  dueDate: field.ymd(REQUIRED).transform((d) => new Date(`${d}T23:59:00`)),
+});
+
+const HomeworkCreateInput = HomeworkInput.extend({
+  classroomId: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+});
+
+const StatusesInput = z.object({
+  updates: z.array(
+    z.object({
+      studentId: z.string(),
+      status: z.string().optional(),
+      // Not 500 karakterle sınırlanır (kırpılır)
+      note: z
+        .string()
+        .optional()
+        .transform((v) => v?.slice(0, 500)),
+    }),
+    "Geçersiz istek.",
+  ),
+});
 
 /** Ödevin dersi ders kataloğuna bağlanır; ad katalogdaki yazılış olur. */
 async function withSubject<T extends { subject: string }>(ownerId: string, data: T) {
@@ -65,9 +93,9 @@ export async function findHomework(ownerId: string, id: string) {
 }
 
 /** Yeni ödev: sınıfın tüm öğrencileri (ek üyeler dahil) için PENDING durum kaydı oluşturur. */
-export async function createHomework(ownerId: string, body: Record<string, unknown>, opts: Opts = {}) {
-  const data = parseHomework(body);
-  const classroom = await getClassroom(ownerId, String(body.classroomId ?? ""));
+export async function createHomework(ownerId: string, input: unknown, opts: Opts = {}) {
+  const { classroomId, ...data } = parse(HomeworkCreateInput, input);
+  const classroom = await getClassroom(ownerId, classroomId);
   await assertTeaches(ownerId, opts, classroom.id, data.subject, true);
   const students = await listStudents(ownerId, { inClass: classroom.id });
   const hw = await prisma.homework.create({
@@ -82,9 +110,10 @@ export async function createHomework(ownerId: string, body: Record<string, unkno
 }
 
 /** Ödevin ders/başlık/açıklama/teslim tarihini günceller. */
-export async function updateHomework(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateHomework(ownerId: string, id: string, input: unknown) {
+  const b = parse(HomeworkInput, input);
   const hw = await ownHomework(ownerId, id);
-  const data = await withSubject(ownerId, parseHomework(body));
+  const data = await withSubject(ownerId, b);
   await prisma.homework.update({ where: { id: hw.id }, data });
 }
 
@@ -93,17 +122,14 @@ export async function deleteHomework(ownerId: string, id: string) {
   await prisma.homework.delete({ where: { id: hw.id } });
 }
 
-export type StatusUpdate = { studentId: string; status?: string; note?: string };
-
 /**
  * Öğrenci durumlarını günceller (tek ya da toplu). Ödevin sınıfında olmayan öğrenciler ve
  * bilinmeyen durumlar sessizce atlanır; not 500 karakterle sınırlanır.
  */
-export async function setHomeworkStatuses(ownerId: string, id: string, updates: unknown, opts: Opts = {}) {
+export async function setHomeworkStatuses(ownerId: string, id: string, input: unknown, opts: Opts = {}) {
+  const { updates: list } = parse(StatusesInput, input);
   const hw = await ownHomework(ownerId, id);
   await assertTeaches(ownerId, opts, hw.classroomId, hw.subject);
-  if (!Array.isArray(updates)) throw invalid("Geçersiz istek.");
-  const list = updates as StatusUpdate[];
   // Yalnızca ödevin sınıfındaki öğrenciler (ek üyeler dahil); başka sınıfın öğrencisine durum yazılmaz
   const valid = new Set((await listStudents(ownerId, { ids: list.map((u) => u.studentId), inClass: hw.classroomId })).map((s) => s.id));
 
@@ -113,7 +139,7 @@ export async function setHomeworkStatuses(ownerId: string, id: string, updates: 
       .map((u) => {
         const data: { status?: string; note?: string } = {};
         if (u.status !== undefined) data.status = u.status;
-        if (u.note !== undefined) data.note = String(u.note).slice(0, 500);
+        if (u.note !== undefined) data.note = u.note;
         return prisma.homeworkStatus.upsert({
           where: { homeworkId_studentId: { homeworkId: hw.id, studentId: u.studentId } },
           update: data,

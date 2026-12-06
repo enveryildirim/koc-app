@@ -5,25 +5,21 @@ import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/m
 import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, LETTERS, makeBooklet, orderFor, parseSections, setBooklet, type AltBooklet, type ExamSection } from "../domain";
 import { bookletFields, regrade } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
+import { parse, type z } from "@/shared/validation";
+import { BankExamInput, bookletCountOf } from "./schemas";
 
+type BankExam = z.output<typeof BankExamInput>;
 type Meta = { name: string; type: string; purpose: "EXAM" | "WORKSHEET"; courseId: string | null; booklets: number; date: Date };
 
 /** İstekteki deneme bilgileri (ad, tür, amaç, ders, kitapçık sayısı, tarih). */
-async function metaOf(ownerId: string, body: Record<string, unknown>): Promise<Meta> {
-  const type = typeof body.type === "string" && EXAM_TYPES[body.type] ? body.type : "SERBEST";
-  const name = String(body.name ?? "").trim().slice(0, 120);
-  const purpose = body.purpose === "WORKSHEET" ? "WORKSHEET" : "EXAM";
+async function metaOf(ownerId: string, b: BankExam): Promise<Meta> {
   let courseId: string | null = null;
-  if (body.courseId) {
-    const c = await findCourse(ownerId, String(body.courseId));
+  if (b.courseId) {
+    const c = await findCourse(ownerId, b.courseId);
     if (!c) throw invalid("Ders bulunamadı.");
     courseId = c.id;
   }
-  if (!name) throw invalid("Deneme adı gerekli.");
-  const n = body.booklets !== undefined ? Math.round(Number(body.booklets)) : body.bookletB === false ? 1 : 2;
-  if (!(n >= 1 && n <= 4)) throw invalid("Kitapçık sayısı 1 ile 4 arasında olmalı.");
-  const d = body.date ? new Date(String(body.date)) : new Date();
-  return { name, type, purpose, courseId, booklets: n, date: isNaN(d.getTime()) ? new Date() : d };
+  return { name: b.name, type: b.type, purpose: b.purpose, courseId, booklets: bookletCountOf(b, 2), date: b.date ?? new Date() };
 }
 
 /**
@@ -31,13 +27,9 @@ async function metaOf(ownerId: string, body: Record<string, unknown>): Promise<M
  * bölüm içinde karıştırılır. `prev` (düzenleme): soruları ve sırası aynı kalan bölümün kitapçık eşlemeleri korunur, önceden
  * denemede olan arşivlenmiş / onay bekleyen sorular kalabilir.
  */
-async function bankSections(ownerId: string, body: Record<string, unknown>, m: Meta, prev: ExamSection[] = []) {
-  if (!Array.isArray(body.sections) || !body.sections.length) throw invalid("En az bir bölüm gerekli.");
+async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[] = []) {
   const alts = bookletLetters(m.booklets).filter((b): b is AltBooklet => b !== "A");
-  const input = (body.sections as { name?: unknown; items?: unknown }[]).map((s) => ({
-    name: String(s?.name ?? "").trim().slice(0, 60) || "Bölüm",
-    ids: Array.isArray(s?.items) ? s.items.map(String) : [],
-  }));
+  const input = body.sections.map((s) => ({ name: s.name, ids: s.items }));
   const filled = input.filter((s) => s.ids.length);
   if (!filled.length) throw invalid("Bölümlere soru ekleyin.");
   const all = filled.flatMap((s) => s.ids);
@@ -96,7 +88,8 @@ async function bankSections(ownerId: string, body: Record<string, unknown>, m: M
  *
  * body: { name, type, date, booklets (1–4), purpose, courseId, sections: [{ name, items: string[] }] }
  */
-export async function createExamFromBank(ownerId: string, body: Record<string, unknown>) {
+export async function createExamFromBank(ownerId: string, input: unknown) {
+  const body = parse(BankExamInput, input);
   const m = await metaOf(ownerId, body);
   const sections = await bankSections(ownerId, body, m);
   const exam = await prisma.exam.create({
@@ -121,7 +114,8 @@ export async function createExamFromBank(ownerId: string, body: Record<string, u
  * Tür değişirse yanlış / doğru oranı türün varsayılanına döner. Bölüm yapısı (bölüm sayısı ya da soru sayıları) değişirse
  * puanlama katsayıları ve okuyucu (TXT) biçimi varsayılana döner.
  */
-export async function updateExamFromBank(ownerId: string, examId: string, body: Record<string, unknown>) {
+export async function updateExamFromBank(ownerId: string, examId: string, input: unknown) {
+  const body = parse(BankExamInput, input);
   const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId }, include: { _count: { select: { results: true } } } });
   if (!exam) throw notFound("Deneme bulunamadı.");
   const prev = parseSections(exam.sections);

@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { AppError, invalid } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { getClassroom } from "@/modules/enrollment/server";
 import { LESSON_TYPE_KEYS } from "../labels";
 
@@ -18,24 +19,34 @@ export type SlotInput = {
   endTime: string;
 };
 
+const TIME_MSG = "Başlangıç saati bitişten önce olmalı (SS:DD).";
+const time = z.string(TIME_MSG).regex(TIME, TIME_MSG);
+
+const SlotBody = z
+  .object({
+    classroomId: field.id("Sınıf bulunamadı."),
+    teacherId: field.id("Öğretmen bulunamadı."),
+    courseId: field.optId(),
+    subject: field.optText(200),
+    lessonType: z
+      .string("Geçersiz ders türü.")
+      .nullish()
+      .transform((t) => t ?? "GRUP")
+      .refine((t) => LESSON_TYPE_KEYS.includes(t), "Geçersiz ders türü."),
+    dayOfWeek: field.int(1, 7, "Geçersiz gün."),
+    startTime: time,
+    endTime: time,
+  })
+  .refine((b) => !!(b.courseId || b.subject), "Ders seçin.")
+  .refine((b) => b.startTime < b.endTime, TIME_MSG);
+
 /**
  * Ders (program kaydı) gövdesini doğrular; sınıf, öğretmen ve dersin aynı kuruma ait olmasını kontrol eder.
  * Ders `courseId` ile (ya da eski istemciler için `subject` adıyla) seçilir ve sınıfta var olmalıdır:
  * programdan ders açılmaz. Geçersizse `invalid` (400) fırlatır.
  */
-export async function parseSlot(ownerId: string, body: Record<string, unknown>): Promise<SlotInput> {
-  const classroomId = String(body.classroomId ?? "");
-  const teacherId = String(body.teacherId ?? "");
-  const courseId = String(body.courseId ?? "");
-  const subjectName = String(body.subject ?? "").trim();
-  const lessonType = String(body.lessonType ?? "GRUP");
-  const dayOfWeek = Number(body.dayOfWeek);
-  const startTime = String(body.startTime ?? "");
-  const endTime = String(body.endTime ?? "");
-  if (!courseId && !subjectName) throw invalid("Ders seçin.");
-  if (!LESSON_TYPE_KEYS.includes(lessonType)) throw invalid("Geçersiz ders türü.");
-  if (!(dayOfWeek >= 1 && dayOfWeek <= 7)) throw invalid("Geçersiz gün.");
-  if (!TIME.test(startTime) || !TIME.test(endTime) || startTime >= endTime) throw invalid("Başlangıç saati bitişten önce olmalı (SS:DD).");
+export async function parseSlot(ownerId: string, input: unknown): Promise<SlotInput> {
+  const { classroomId, teacherId, courseId, subject: subjectName, lessonType, dayOfWeek, startTime, endTime } = parse(SlotBody, input);
   const [cls, teacher] = await Promise.all([
     getClassroom(ownerId, classroomId).catch((e) => {
       if (e instanceof AppError && e.kind === "not_found") return null;

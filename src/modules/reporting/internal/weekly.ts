@@ -8,17 +8,51 @@
 import { prisma } from "@/shared/db";
 import { invalid } from "@/shared/errors";
 import { addDays, ymd } from "@/shared/date";
+import { field, parse, z } from "@/shared/validation";
 import type { StudentFilter } from "@/modules/enrollment/server";
 import { parentReports, parentShares } from "./parentReport";
 import {
+  DEFAULT_WEEKLY_TEMPLATE,
   DISPATCH_CHANNELS,
   isWeekStart,
   normalizeWeeklyTemplate,
+  type DispatchChannel,
   type WeeklyDigest,
   type WeeklyTemplate,
 } from "../weekly";
 
 const TEMPLATE_KEY = "weekly";
+
+const WEEK_START = "Hafta başlangıcı Pazartesi olan bir tarih olmalı.";
+const weekStart = z.string(WEEK_START).refine(isWeekStart, WEEK_START);
+const templateText = (def: string) => z.string().max(500, "En fazla 500 karakter girin.").default(def);
+const studentIds = z
+  .array(z.string())
+  .nullish()
+  .transform((a) => (a ?? []).slice(0, 2000));
+
+const WeeklyInput = z.discriminatedUnion(
+  "action",
+  [
+    z.object({
+      action: z.literal("template"),
+      template: z.object({ intro: templateText(DEFAULT_WEEKLY_TEMPLATE.intro), outro: templateText(DEFAULT_WEEKLY_TEMPLATE.outro) }, "Geçersiz şablon."),
+    }),
+    z.object({ action: z.literal("note"), weekStart, studentId: field.id("Öğrenci bulunamadı."), note: field.optText(1000) }),
+    z.object({
+      action: z.literal("sent"),
+      weekStart,
+      channel: z.string("Geçersiz kanal.").refine((c): c is DispatchChannel => c in DISPATCH_CHANNELS, "Geçersiz kanal."),
+      // Toplu işaret: mesaj sessizce kırpılır, başka kurumun öğrencisi atlanır
+      items: z
+        .array(z.object({ studentId: z.string(), message: z.string().nullish() }))
+        .nullish()
+        .transform((a) => (a ?? []).slice(0, 2000).map((i) => ({ studentId: i.studentId, message: (i.message ?? "").slice(0, 5000) }))),
+    }),
+    z.object({ action: z.literal("unsent"), weekStart, studentIds }),
+  ],
+  "Geçersiz işlem.",
+);
 
 export async function weeklyTemplate(ownerId: string): Promise<WeeklyTemplate> {
   const row = await prisma.setting.findUnique({ where: { ownerId_key: { ownerId, key: TEMPLATE_KEY } } });
@@ -81,10 +115,10 @@ export type WeeklyRow = Awaited<ReturnType<typeof weeklyReports>>[number];
  *  - template: { template: { intro, outro } }                kurum şablonu
  * Başka kurumun öğrencileri sessizce atlanır.
  */
-export async function updateWeekly(ownerId: string, body: Record<string, unknown>) {
-  const action = body.action;
-  if (action === "template") {
-    const value = normalizeWeeklyTemplate(body.template);
+export async function updateWeekly(ownerId: string, input: unknown) {
+  const body = parse(WeeklyInput, input);
+  if (body.action === "template") {
+    const value = body.template;
     await prisma.setting.upsert({
       where: { ownerId_key: { ownerId, key: TEMPLATE_KEY } },
       create: { ownerId, key: TEMPLATE_KEY, value: JSON.stringify(value) },
@@ -93,11 +127,9 @@ export async function updateWeekly(ownerId: string, body: Record<string, unknown
     return { template: value };
   }
 
-  const weekStart = body.weekStart;
-  if (!isWeekStart(weekStart)) throw invalid("Hafta başlangıcı Pazartesi olan bir tarih olmalı.");
-  const own = async (ids: unknown[]) => {
-    const list = ids.filter((x): x is string => typeof x === "string").slice(0, 2000);
-    const rows = await prisma.student.findMany({ where: { ownerId, id: { in: list } }, select: { id: true } });
+  const { weekStart } = body;
+  const own = async (ids: string[]) => {
+    const rows = await prisma.student.findMany({ where: { ownerId, id: { in: ids } }, select: { id: true } });
     return new Set(rows.map((r) => r.id));
   };
   const upsert = (studentId: string, data: { note?: string; channel?: string; message?: string; sentAt?: Date | null }) =>
@@ -107,29 +139,24 @@ export async function updateWeekly(ownerId: string, body: Record<string, unknown
       update: data,
     });
 
-  if (action === "note") {
+  if (body.action === "note") {
     const ids = await own([body.studentId]);
     if (!ids.size) throw invalid("Öğrenci bulunamadı.");
-    const note = String(body.note ?? "").trim().slice(0, 1000);
+    const { note } = body;
     await upsert([...ids][0], { note });
     return { note };
   }
-  if (action === "sent") {
-    const channel = body.channel;
-    if (typeof channel !== "string" || !(channel in DISPATCH_CHANNELS)) throw invalid("Geçersiz kanal.");
-    const items = Array.isArray(body.items) ? (body.items as { studentId?: unknown; message?: unknown }[]) : [];
-    const ids = await own(items.map((i) => i?.studentId));
+  if (body.action === "sent") {
+    const { channel, items } = body;
+    const ids = await own(items.map((i) => i.studentId));
     const sentAt = new Date();
     for (const i of items) {
-      if (typeof i?.studentId !== "string" || !ids.has(i.studentId)) continue;
-      await upsert(i.studentId, { channel, message: String(i.message ?? "").slice(0, 5000), sentAt });
+      if (!ids.has(i.studentId)) continue;
+      await upsert(i.studentId, { channel, message: i.message, sentAt });
     }
     return { sentAt: sentAt.toISOString(), count: ids.size };
   }
-  if (action === "unsent") {
-    const ids = await own(Array.isArray(body.studentIds) ? body.studentIds : []);
-    await prisma.parentDispatch.updateMany({ where: { ownerId, weekStart, studentId: { in: [...ids] } }, data: { sentAt: null, channel: "" } });
-    return { count: ids.size };
-  }
-  throw invalid("Geçersiz işlem.");
+  const ids = await own(body.studentIds);
+  await prisma.parentDispatch.updateMany({ where: { ownerId, weekStart, studentId: { in: [...ids] } }, data: { sentAt: null, channel: "" } });
+  return { count: ids.size };
 }

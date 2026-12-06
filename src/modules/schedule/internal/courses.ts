@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { AppError, conflict, invalid, notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { getClassroom } from "@/modules/enrollment/server";
 import { catalogResolver } from "@/modules/catalog/server";
 import { COURSE_KIND_KEYS, guessCourseKind } from "../labels";
@@ -99,47 +100,54 @@ async function checkTeacher(ownerId: string, teacherId: string | null) {
   if (!t) throw invalid("Öğretmen bulunamadı.");
 }
 
-function parseFields(body: Record<string, unknown>) {
-  const out: { name?: string; kind?: string; teacherId?: string | null; external?: boolean } = {};
-  if (body.name !== undefined) {
-    const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
-    if (!name) throw invalid("Ders adı gerekli.");
-    if (name.length > 60) throw invalid("Ders adı en fazla 60 karakter olabilir.");
-    out.name = name;
-  }
-  if (body.kind !== undefined) {
-    const kind = String(body.kind);
-    if (!COURSE_KIND_KEYS.includes(kind)) throw invalid("Geçersiz ders türü.");
-    out.kind = kind;
-  }
-  if (body.teacherId !== undefined) out.teacherId = body.teacherId ? String(body.teacherId) : null;
-  if (body.external !== undefined) out.external = Boolean(body.external);
-  return out;
-}
+const courseName = z
+  .string("Ders adı gerekli.")
+  .transform((n) => n.trim().replace(/\s+/g, " "))
+  .pipe(z.string().min(1, "Ders adı gerekli.").max(60, "Ders adı en fazla 60 karakter olabilir."));
+const courseKind = z.string("Geçersiz ders türü.").refine((k) => COURSE_KIND_KEYS.includes(k), "Geçersiz ders türü.");
+
+const CourseCreateInput = z.object({
+  classroomId: field.id("Sınıf bulunamadı."),
+  name: courseName,
+  kind: courseKind.default("SCHOOL"),
+  teacherId: field.optId(),
+  external: z.boolean().default(false),
+});
+
+/** Yalnızca gönderilen alanlar değişir; `teacherId: null` ya da "" sorumluyu kaldırır. */
+const CourseUpdateInput = z.object({
+  name: courseName.optional(),
+  kind: courseKind.optional(),
+  teacherId: z
+    .string()
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v || null)),
+  external: z.boolean().optional(),
+});
 
 /** Yeni ders. Gövde: { classroomId, name, kind, teacherId?, external? } */
-export async function createCourse(ownerId: string, body: Record<string, unknown>) {
-  const classroomId = String(body.classroomId ?? "");
+export async function createCourse(ownerId: string, input: unknown) {
+  const f = parse(CourseCreateInput, input);
+  const { classroomId } = f;
   await getClassroom(ownerId, classroomId).catch((e) => {
     if (e instanceof AppError && e.kind === "not_found") throw invalid("Sınıf bulunamadı.");
     throw e;
   });
-  const f = parseFields({ kind: "SCHOOL", ...body, name: body.name ?? "" });
-  await checkTeacher(ownerId, f.teacherId ?? null);
+  await checkTeacher(ownerId, f.teacherId);
   const catalog = await catalogResolver(ownerId);
-  const subject = catalog.subject(f.name!, f.kind)!;
+  const subject = catalog.subject(f.name, f.kind)!;
   const same = await sameCourse(classroomId, subject);
   if (same && !same.archivedAt) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
   if (same) {
     // Arşivdeki aynı ders geri alınır: eski değerlendirmeler ve notlar yeniden derse bağlı görünür
     return prisma.course.update({
       where: { id: same.id },
-      data: { archivedAt: null, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
+      data: { archivedAt: null, kind: f.kind, teacherId: f.teacherId, external: f.external },
     });
   }
   await catalog.flush();
   return prisma.course.create({
-    data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
+    data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: f.kind, teacherId: f.teacherId, external: f.external },
   });
 }
 
@@ -149,9 +157,9 @@ export async function createCourse(ownerId: string, body: Record<string, unknown
  * Geçiş olduysa `switched` döner: çağıran, sınıfın o dersteki ödev ve planlarını da taşıtır (homework, planning).
  * Dersin adının yazılışını her yerde düzeltmek katalogdan yapılır.
  */
-export async function updateCourse(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateCourse(ownerId: string, id: string, input: unknown) {
   const c = await ownedCourse(ownerId, id);
-  const f = parseFields(body);
+  const f = parse(CourseUpdateInput, input);
   if (f.teacherId !== undefined) await checkTeacher(ownerId, f.teacherId);
   const { name, ...rest } = f;
   const data: typeof rest & { name?: string; subjectId?: string } = rest;

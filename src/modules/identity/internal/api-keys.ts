@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
+import { parse, z } from "@/shared/validation";
 
 /**
  * Kurum API anahtarları: uzaktan MCP bağlantısı (/api/mcp) için. Anahtar "rqb_" + 32 rastgele bayt (base64url);
@@ -9,9 +10,18 @@ import { invalid, notFound } from "@/shared/errors";
 const PREFIX = "rqb_";
 const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export async function createApiKey(ownerId: string, name: unknown) {
-  const n = String(name ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
-  if (!n) throw invalid("Anahtara bir ad verin (ör. kimin, hangi araçta kullanacağı).");
+const NAME_MSG = "Anahtara bir ad verin (ör. kimin, hangi araçta kullanacağı).";
+const ApiKeyInput = z.object({
+  name: z
+    .string(NAME_MSG)
+    .nullish()
+    .transform((n) => (n ?? "").trim().replace(/\s+/g, " "))
+    .pipe(z.string().min(1, NAME_MSG).max(80, "Anahtar adı en fazla 80 karakter olabilir.")),
+});
+
+/** Gövde: { name } */
+export async function createApiKey(ownerId: string, input: unknown) {
+  const { name: n } = parse(ApiKeyInput, input ?? {});
   const active = await prisma.apiKey.count({ where: { ownerId, revokedAt: null } });
   if (active >= 20) throw invalid("En fazla 20 etkin anahtar olabilir; kullanılmayanları iptal edin.");
   const key = PREFIX + randomBytes(32).toString("base64url");

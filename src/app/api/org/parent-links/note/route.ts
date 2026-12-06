@@ -5,7 +5,6 @@ import { api } from "@/shared/http";
 /** Veli karnesindeki öğretmen görüşünü kaydeder. body: { studentId, note } */
 export const PUT = api(async (req) => {
   const ownerId = await ownerOrThrow();
-  const { studentId, note } = await req.json();
-  await saveParentNote(ownerId, String(studentId ?? ""), String(note ?? ""));
+  await saveParentNote(ownerId, await req.json());
   return { ok: true };
 });

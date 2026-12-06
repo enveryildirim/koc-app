@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
-import { invalid, notFound } from "@/shared/errors";
+import { notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { TEACHER_ROLE_KEYS } from "../labels";
 import { revokeAccessLink, syncAccessLink } from "@/modules/identity/server";
 import { setMentorClasses } from "@/modules/enrollment/server";
@@ -24,23 +25,27 @@ async function ownedTeacher(ownerId: string, id: string) {
  * Rol gönderilmezse `fallbackRole` kalır (düzenlemede mevcut rol korunur).
  * Etüt mesulünün branşı yoktur: boş kaydedilir. Öğretmende branş zorunludur.
  */
-function parseTeacher(body: Record<string, unknown>, fallbackRole = "TEACHER") {
-  const name = String(body.name ?? "").trim();
-  const role = String(body.role ?? fallbackRole);
-  if (!name) throw invalid("Ad soyad gerekli.");
-  if (!TEACHER_ROLE_KEYS.includes(role)) throw invalid("Geçersiz rol.");
-  const branch = role === "MENTOR" ? "" : String(body.branch ?? "").trim();
-  if (role !== "MENTOR" && !branch) throw invalid("Öğretmenin branşı gerekli.");
-  return { name, branch, role };
+const TeacherInput = (fallbackRole: string) =>
+  z
+    .object({
+      name: field.text(200, "Ad soyad gerekli."),
+      role: z
+        .string("Geçersiz rol.")
+        .nullish()
+        .transform((r) => r ?? fallbackRole)
+        .refine((r) => TEACHER_ROLE_KEYS.includes(r), "Geçersiz rol."),
+      branch: field.optText(200),
+    })
+    .transform((t) => ({ ...t, branch: t.role === "MENTOR" ? "" : t.branch }))
+    .refine((t) => t.role === "MENTOR" || !!t.branch, "Öğretmenin branşı gerekli.");
+
+export async function createTeacher(ownerId: string, input: unknown) {
+  return prisma.teacher.create({ data: { ownerId, ...parse(TeacherInput("TEACHER"), input) } });
 }
 
-export async function createTeacher(ownerId: string, body: Record<string, unknown>) {
-  return prisma.teacher.create({ data: { ownerId, ...parseTeacher(body) } });
-}
-
-export async function updateTeacher(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateTeacher(ownerId: string, id: string, input: unknown) {
   const t = await ownedTeacher(ownerId, id);
-  const data = parseTeacher(body, t.role);
+  const data = parse(TeacherInput(t.role), input);
   await prisma.teacher.update({ where: { id: t.id }, data });
   await syncAccessLink(ownerId, { id: t.id, name: data.name, role: data.role });
 }

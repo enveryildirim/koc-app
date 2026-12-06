@@ -4,6 +4,7 @@ import { setTranscripts } from "@/modules/question-bank/server";
 
 /** Kesilmiş sorunun metni (öğretmen yazar): { stem, options? }. Boş kök metni siler. Arama ve benzerlik içindir. */
 export const PUT = api<Params<{ id: string }>>(async (req, ctx) => {
-  const body = await req.json().catch(() => ({}));
-  return setTranscripts(await ownerOrThrow(), [{ id: (await ctx.params).id, stem: body.stem, options: body.options }], "MANUAL");
+  const ownerId = await ownerOrThrow();
+  const body: unknown = await req.json();
+  return setTranscripts(ownerId, [{ ...(body && typeof body === "object" ? body : {}), id: (await ctx.params).id }], "MANUAL");
 });

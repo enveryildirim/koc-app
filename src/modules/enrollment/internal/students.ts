@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
-import { cleanStudent, normStudentNo, type StudentInput } from "../studentInput";
+import { parse, z } from "@/shared/validation";
+import { cleanStudent, normStudentNo, StudentInput } from "../studentInput";
 import { levelOf, normClassName } from "./classrooms";
 
 export type StudentFilter = {
@@ -87,14 +88,8 @@ async function assertClassroom(ownerId: string, classroomId: string | null) {
   if (!c) throw invalid("Sınıf bulunamadı.");
 }
 
-function parse(body: Record<string, unknown>): StudentInput {
-  const { data, error } = cleanStudent(body);
-  if (!data) throw invalid(error!);
-  return data;
-}
-
-export async function createStudent(ownerId: string, body: Record<string, unknown>) {
-  const data = parse(body);
+export async function createStudent(ownerId: string, input: unknown) {
+  const data = parse(StudentInput, input);
   await assertClassroom(ownerId, data.classroomId);
   if (await prisma.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } })) {
     throw conflict(`${data.studentNo} numaralı öğrenci zaten kayıtlı.`);
@@ -103,9 +98,9 @@ export async function createStudent(ownerId: string, body: Record<string, unknow
 }
 
 /** Öğrencinin kayıt bilgilerini günceller (veli paylaşım alanlarına dokunmaz). */
-export async function updateStudent(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateStudent(ownerId: string, id: string, input: unknown) {
   const st = await getStudent(ownerId, id);
-  const data = parse(body);
+  const data = parse(StudentInput, input);
   await assertClassroom(ownerId, data.classroomId);
   const clash = await prisma.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } });
   if (clash && clash.id !== st.id) throw conflict(`${data.studentNo} numarası başka öğrencide kayıtlı.`);
@@ -117,21 +112,25 @@ export async function deleteStudent(ownerId: string, id: string) {
   await prisma.student.delete({ where: { id: st.id } });
 }
 
+/** Satırların kendisi `cleanStudent` ile tek tek doğrulanır; hatalı satır atlanıp raporlanır. */
+const ImportRows = z
+  .array(z.record(z.string(), z.unknown(), "Satırlar geçersiz."), "Satır yok.")
+  .min(1, "Satır yok.")
+  .max(2000, "Tek seferde en fazla 2000 öğrenci yüklenebilir.");
+
 /**
  * Toplu öğrenci yükleme. rows: [{ studentNo, firstName, lastName, className, phone, parentName, parentPhone }]
  * Aynı numara varsa öğrenci güncellenir; sınıf adı yoksa sınıf oluşturulur. Hatalı satırlar atlanıp raporlanır.
  * Numarası boş satırlara sıradaki numaralar verilir (kurumdaki ve dosyadaki en büyük numaradan sonra); `numbered` bunların sayısıdır.
  */
 export async function importStudents(ownerId: string, rows: unknown) {
-  if (!Array.isArray(rows) || rows.length === 0) throw invalid("Satır yok.");
-  if (rows.length > 2000) throw invalid("Tek seferde en fazla 2000 öğrenci yüklenebilir.");
+  const list = parse(ImportRows, rows);
 
   const classes = new Map((await prisma.classroom.findMany({ where: { ownerId, archivedAt: null } })).map((c) => [c.name, c.id]));
   let created = 0;
   let updated = 0;
   let numbered = 0;
   const errors: string[] = [];
-  const list = rows as Record<string, unknown>[];
   const noOf = (r: Record<string, unknown>) => String(r.studentNo ?? "").trim();
   let next = Math.max(await maxStudentNo(ownerId), ...list.map((r) => Number(noOf(r)) || 0)) + 1;
 

@@ -1,17 +1,37 @@
 import { prisma } from "@/shared/db";
-import { invalid, notFound } from "@/shared/errors";
+import { notFound } from "@/shared/errors";
+import { field, parse, z } from "@/shared/validation";
 import { COURSE_KIND_KEYS } from "@/modules/schedule";
-import { criteriaError, parseCriteria, type Criterion } from "../index";
+import { parseCriteria } from "../index";
 
-function parseRubric(body: Record<string, unknown>) {
-  const name = String(body.name ?? "").trim();
-  if (!name) throw invalid("Cetvel adı gerekli.");
-  const kind = String(body.kind ?? "");
-  if (kind && !COURSE_KIND_KEYS.includes(kind)) throw invalid("Geçersiz ders türü.");
-  const err = criteriaError(body.criteria);
-  if (err) throw invalid(err);
-  const criteria = (body.criteria as Criterion[]).map((c) => ({ name: String(c.name).trim(), max: Number(c.max) }));
-  return { name, kind, criteria: JSON.stringify(criteria) };
+const CriterionInput = z
+  .object(
+    {
+      name: z.string("Kriter adı boş olamaz.").trim().min(1, "Kriter adı boş olamaz."),
+      max: z.unknown().optional().transform(Number),
+    },
+    "Kriter adı boş olamaz.",
+  )
+  .superRefine((c, ctx) => {
+    if (!Number.isInteger(c.max) || c.max < 1 || c.max > 100) ctx.addIssue({ code: "custom", message: `“${c.name}” için en yüksek puan 1–100 arası tam sayı olmalı.` });
+  });
+
+/** Kriter listesi: 1–8 kriter, ad dolu, en yüksek puan 1–100 tam sayı. Önce sayı, sonra kriterler denetlenir. */
+export const CriteriaInput = z
+  .array(z.unknown(), "En az bir kriter girin.")
+  .min(1, "En az bir kriter girin.")
+  .max(8, "En fazla 8 kriter olabilir.")
+  .pipe(z.array(CriterionInput));
+
+const RubricInput = z.object({
+  name: field.text(200, "Cetvel adı gerekli."),
+  kind: field.optText(50).refine((k) => !k || COURSE_KIND_KEYS.includes(k), "Geçersiz ders türü."),
+  criteria: CriteriaInput,
+});
+
+function parseRubric(input: unknown) {
+  const r = parse(RubricInput, input);
+  return { name: r.name, kind: r.kind, criteria: JSON.stringify(r.criteria) };
 }
 
 /** Kurumun puan cetvelleri (ada göre), kriterleri çözülmüş. */
@@ -22,14 +42,14 @@ export async function listRubrics(ownerId: string) {
     .sort((a, b) => a.name.localeCompare(b.name, "tr"));
 }
 
-export async function createRubric(ownerId: string, body: Record<string, unknown>) {
-  return prisma.rubric.create({ data: { ownerId, ...parseRubric(body) } });
+export async function createRubric(ownerId: string, input: unknown) {
+  return prisma.rubric.create({ data: { ownerId, ...parseRubric(input) } });
 }
 
-export async function updateRubric(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateRubric(ownerId: string, id: string, input: unknown) {
   const r = await prisma.rubric.findFirst({ where: { id, ownerId } });
   if (!r) throw notFound();
-  await prisma.rubric.update({ where: { id: r.id }, data: parseRubric(body) });
+  await prisma.rubric.update({ where: { id: r.id }, data: parseRubric(input) });
 }
 
 /** Cetveli siler. Açılmış değerlendirmeler kendi kopyalarını taşıdığı için etkilenmez. */

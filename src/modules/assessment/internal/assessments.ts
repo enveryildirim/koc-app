@@ -2,6 +2,7 @@ import { splitOutliers } from "@/shared/stats";
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { ymd } from "@/shared/date";
+import { field, parse, z } from "@/shared/validation";
 import { listStudents } from "@/modules/enrollment/server";
 import { findCourse, teachesSubject } from "@/modules/schedule/server";
 import { findPlanItem } from "@/modules/planning/server";
@@ -13,7 +14,6 @@ import { ASSESSMENT_TYPE_KEYS, maxTotalOf, parseCriteria } from "../index";
  * `teacherId` verilen fonksiyonlar öğretmen oturumu içindir: yalnızca girdiği dersler.
  */
 
-const YMD = /^\d{4}-\d{2}-\d{2}$/;
 type Opts = { teacherId?: string };
 
 /** Dersi döndürür; öğretmen oturumunda o dersin öğretmeni değilse notFound. */
@@ -32,28 +32,50 @@ async function ownedAssessment(ownerId: string, id: string, opts: Opts) {
   return a;
 }
 
+const AssessmentInput = z.object({
+  courseId: field.id("Ders seçin."),
+  rubricId: field.id("Puan cetveli seçin."),
+  type: z
+    .string()
+    .nullish()
+    .transform((t) => t ?? "ORAL")
+    .refine((t) => ASSESSMENT_TYPE_KEYS.includes(t), "Geçersiz değerlendirme türü."),
+  date: z
+    .union([field.ymd(), z.literal("")])
+    .nullish()
+    .transform((d) => d || ymd()),
+  title: field.optText(80),
+  planItemId: field.optId(),
+});
+
+const ScoreInput = z.object({
+  studentId: field.id("Öğrenci seçin."),
+  clear: z.boolean().nullish(),
+  scores: z.array(z.coerce.number("Her kriter için puan girin."), "Her kriter için puan girin.").nullish(),
+  note: field.optText(300),
+  absent: z.boolean().nullish(),
+});
+
 /**
  * Yeni değerlendirme. Gövde: { courseId, rubricId, type, date?, title?, planItemId? }.
  * `by`: açan öğretmen / etüt mesulü (kayıt için).
  */
-export async function createAssessment(ownerId: string, body: Record<string, unknown>, opts: Opts & { by?: string | null } = {}) {
-  const course = await courseFor(ownerId, String(body.courseId ?? ""), opts);
-  const type = String(body.type ?? "ORAL");
-  if (!ASSESSMENT_TYPE_KEYS.includes(type)) throw invalid("Geçersiz değerlendirme türü.");
-  const date = String(body.date || ymd());
-  if (!YMD.test(date)) throw invalid("Geçerli bir tarih girin.");
-  const rubric = await prisma.rubric.findFirst({ where: { id: String(body.rubricId ?? ""), ownerId } });
+export async function createAssessment(ownerId: string, input: unknown, opts: Opts & { by?: string | null } = {}) {
+  const b = parse(AssessmentInput, input);
+  const course = await courseFor(ownerId, b.courseId, opts);
+  const rubric = await prisma.rubric.findFirst({ where: { id: b.rubricId, ownerId } });
   if (!rubric) throw invalid("Puan cetveli seçin.");
   const criteria = parseCriteria(rubric.criteria);
   let planItemId: string | null = null;
   let planTopic = "";
-  if (body.planItemId) {
-    const item = await findPlanItem(ownerId, String(body.planItemId));
+  if (b.planItemId) {
+    const item = await findPlanItem(ownerId, b.planItemId);
     if (!item || item.classroomId !== course.classroomId || item.subject !== course.name) throw invalid("Plan konusu bu derse ait değil.");
     planItemId = item.id;
     planTopic = item.topic;
   }
-  const title = String(body.title ?? "").trim() || planTopic || rubric.name;
+  const title = b.title || planTopic || rubric.name;
+  const { type, date } = b;
   return prisma.assessment.create({
     data: {
       ownerId, courseId: course.id, teacherId: opts.by ?? null, date, title: title.slice(0, 80), type,
@@ -131,27 +153,27 @@ export async function assessmentSheet(ownerId: string, id: string, opts: Opts = 
  * Bir öğrencinin puanını kaydeder. Gövde: { studentId, scores: number[], note?, absent? } ya da { studentId, clear: true }.
  * Puanlar kriter sırasıyla, 0 ile kriterin en yüksek puanı arasında olmalı.
  */
-export async function saveScore(ownerId: string, id: string, body: Record<string, unknown>, opts: Opts = {}) {
+export async function saveScore(ownerId: string, id: string, input: unknown, opts: Opts = {}) {
+  const b = parse(ScoreInput, input);
   const a = await ownedAssessment(ownerId, id, opts);
-  const studentId = String(body.studentId ?? "");
+  const { studentId, note } = b;
   const course = await findCourse(ownerId, a.courseId);
   const ok = await listStudents(ownerId, { ids: [studentId], inClass: course!.classroomId });
   if (!ok.length) throw invalid("Öğrenci bu sınıfta değil.");
-  if (body.clear) {
+  if (b.clear) {
     await prisma.assessmentScore.deleteMany({ where: { assessmentId: a.id, studentId } });
     return { ok: true };
   }
-  const note = String(body.note ?? "").trim().slice(0, 300);
-  const absent = !!body.absent;
+  const absent = !!b.absent;
   const criteria = parseCriteria(a.criteria);
   let scores: number[] = [];
   let total: number | null = null;
   let percent: number | null = null;
   if (!absent) {
-    if (!Array.isArray(body.scores) || body.scores.length !== criteria.length) throw invalid("Her kriter için puan girin.");
-    scores = body.scores.map(Number);
+    if (!b.scores || b.scores.length !== criteria.length) throw invalid("Her kriter için puan girin.");
+    scores = b.scores;
     scores.forEach((v, i) => {
-      if (!Number.isFinite(v) || v < 0 || v > criteria[i].max) throw invalid(`“${criteria[i].name}” 0–${criteria[i].max} arasında olmalı.`);
+      if (v < 0 || v > criteria[i].max) throw invalid(`“${criteria[i].name}” 0–${criteria[i].max} arasında olmalı.`);
     });
     total = scores.reduce((s, x) => s + x, 0);
     percent = Math.round((total * 1000) / a.maxTotal) / 10;

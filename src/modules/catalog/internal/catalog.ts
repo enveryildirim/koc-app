@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { parse, z } from "@/shared/validation";
 import { cleanCode, gradeSortKey, levelKey, normGrade, SUBJECT_KINDS, subjectKey, suggestLevelCode, suggestSubjectCode } from "../index";
 
 /** Kurumun ders kataloğu (Türkçe ad sırasıyla). */
@@ -137,18 +138,35 @@ export async function catalogOverview(ownerId: string) {
 
 const NAME_MAX = 60;
 
-function cleanName(v: unknown, what: string) {
-  const name = capFirst(squash(String(v ?? "")));
-  if (!name) throw invalid(`${what} adı gerekli.`);
-  if (name.length > NAME_MAX) throw invalid(`${what} adı en fazla ${NAME_MAX} karakter olabilir.`);
-  return name;
-}
+/** Ad: boşluklar sadeleşir, ilk harf büyür. */
+const nameField = (what: string) =>
+  z
+    .string(`${what} adı gerekli.`)
+    .transform((v) => capFirst(squash(v)))
+    .refine((n) => !!n, `${what} adı gerekli.`)
+    .refine((n) => n.length <= NAME_MAX, `${what} adı en fazla ${NAME_MAX} karakter olabilir.`);
+const levelName = nameField("Düzey").transform((n) => capFirst(normGrade(n)));
 
-function codeOf(v: unknown) {
-  const code = cleanCode(String(v ?? ""));
-  if (!code) throw invalid("Kod gerekli: harf ve rakam (ör. ILM, S2).");
-  return code;
-}
+const CODE_MSG = "Kod gerekli: harf ve rakam (ör. ILM, S2).";
+const codeField = z
+  .string(CODE_MSG)
+  .transform(cleanCode)
+  .refine((c) => !!c, CODE_MSG);
+/** Eklerken kod boş bırakılabilir (addan önerilir). */
+const optCode = z.preprocess((v) => v || undefined, codeField.optional());
+
+const KIND_MSG = "Geçersiz ders türü.";
+const kindField = z.string(KIND_MSG).refine((k) => SUBJECT_KINDS.includes(k), KIND_MSG);
+
+const SubjectCreateInput = z.object({
+  name: nameField("Ders"),
+  code: optCode,
+  kind: z.preprocess((v) => v || undefined, kindField.default("SCHOOL")),
+});
+/** Güncelleme: gönderilmeyen alan değişmez. */
+const SubjectUpdateInput = z.object({ name: nameField("Ders").optional(), code: codeField.optional(), kind: kindField.optional() });
+const LevelCreateInput = z.object({ name: levelName, code: optCode });
+const LevelUpdateInput = z.object({ name: levelName.optional(), code: codeField.optional() });
 
 /** Benzersizlik ihlalini anlaşılır çakışma hatasına çevirir. */
 function uniqueError(e: unknown, what: string): never {
@@ -170,14 +188,13 @@ async function checkLevelKey(ownerId: string, key: string, exceptId?: string) {
 }
 
 /** Kataloğa ders ekler. Gövde: { name, code?, kind? } (kod boşsa addan önerilir). */
-export async function createSubject(ownerId: string, body: Record<string, unknown>) {
-  const name = cleanName(body.name, "Ders");
+export async function createSubject(ownerId: string, input: unknown) {
+  const b = parse(SubjectCreateInput, input);
+  const { name, kind } = b;
   const key = subjectKey(name);
   await checkSubjectKey(ownerId, key);
-  const kind = body.kind ? String(body.kind) : "SCHOOL";
-  if (!SUBJECT_KINDS.includes(kind)) throw invalid("Geçersiz ders türü.");
   const taken = new Set((await prisma.subject.findMany({ where: { ownerId }, select: { code: true } })).map((s) => s.code));
-  const code = body.code ? codeOf(body.code) : suggestSubjectCode(name, taken);
+  const code = b.code ?? suggestSubjectCode(name, taken);
   return prisma.subject.create({ data: { ownerId, name, key, kind, code } }).catch((e) => uniqueError(e, "ders"));
 }
 
@@ -185,24 +202,21 @@ export async function createSubject(ownerId: string, body: Record<string, unknow
  * Katalog dersini günceller. Gövde: { name?, code?, kind? }. Ad değişirse dönen `renamed` doludur: çağıran, bu derse bağlı kayıtların
  * ad sütunlarını yeni adla eşitletir (her modül kendi tablosunu; bkz. api/kurum/katalog). Tür yalnızca yeni sınıf derslerinin varsayılanıdır.
  */
-export async function updateSubject(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateSubject(ownerId: string, id: string, input: unknown) {
+  const b = parse(SubjectUpdateInput, input);
   const s = await prisma.subject.findFirst({ where: { id, ownerId } });
   if (!s) throw notFound("Ders bulunamadı.");
   const data: Prisma.SubjectUpdateInput = {};
-  if (body.name !== undefined) {
-    const name = cleanName(body.name, "Ders");
+  if (b.name !== undefined) {
+    const name = b.name;
     if (name !== s.name) {
       const key = subjectKey(name);
       if (key !== s.key) await checkSubjectKey(ownerId, key, s.id);
       Object.assign(data, { name, key });
     }
   }
-  if (body.code !== undefined) data.code = codeOf(body.code);
-  if (body.kind !== undefined) {
-    const kind = String(body.kind);
-    if (!SUBJECT_KINDS.includes(kind)) throw invalid("Geçersiz ders türü.");
-    data.kind = kind;
-  }
+  if (b.code !== undefined) data.code = b.code;
+  if (b.kind !== undefined) data.kind = b.kind;
   const row = await prisma.subject.update({ where: { id: s.id }, data }).catch((e) => uniqueError(e, "ders"));
   return { ...row, renamed: row.name !== s.name ? { id: row.id, name: row.name } : null };
 }
@@ -216,29 +230,31 @@ export async function deleteSubject(ownerId: string, id: string) {
 }
 
 /** Listeye düzey ekler. Gövde: { name, code? }. */
-export async function createLevel(ownerId: string, body: Record<string, unknown>) {
-  const name = capFirst(normGrade(cleanName(body.name, "Düzey")));
+export async function createLevel(ownerId: string, input: unknown) {
+  const b = parse(LevelCreateInput, input);
+  const name = b.name;
   const key = levelKey(name);
   await checkLevelKey(ownerId, key);
   const taken = new Set((await prisma.level.findMany({ where: { ownerId }, select: { code: true } })).map((l) => l.code));
-  const code = body.code ? codeOf(body.code) : suggestLevelCode(name, taken);
+  const code = b.code ?? suggestLevelCode(name, taken);
   return prisma.level.create({ data: { ownerId, name, key, code, order: defaultOrder(name) } }).catch((e) => uniqueError(e, "düzey"));
 }
 
 /** Düzeyi günceller. Gövde: { name?, code? }. Ad değişirse `renamed` doludur (bkz. updateSubject). */
-export async function updateLevel(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateLevel(ownerId: string, id: string, input: unknown) {
+  const b = parse(LevelUpdateInput, input);
   const l = await prisma.level.findFirst({ where: { id, ownerId } });
   if (!l) throw notFound("Düzey bulunamadı.");
   const data: Prisma.LevelUpdateInput = {};
-  if (body.name !== undefined) {
-    const name = capFirst(normGrade(cleanName(body.name, "Düzey")));
+  if (b.name !== undefined) {
+    const name = b.name;
     if (name !== l.name) {
       const key = levelKey(name);
       if (key !== l.key) await checkLevelKey(ownerId, key, l.id);
       Object.assign(data, { name, key }); // sıra korunur: düzey listede yerinden oynamaz
     }
   }
-  if (body.code !== undefined) data.code = codeOf(body.code);
+  if (b.code !== undefined) data.code = b.code;
   const row = await prisma.level.update({ where: { id: l.id }, data }).catch((e) => uniqueError(e, "düzey"));
   return { ...row, renamed: row.name !== l.name ? { id: row.id, name: row.name } : null };
 }

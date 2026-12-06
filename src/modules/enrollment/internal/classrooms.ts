@@ -1,9 +1,29 @@
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { parse, z } from "@/shared/validation";
 import { resolveLevel } from "@/modules/catalog/server";
 
 /** Sınıf adları kurum içinde büyük harfe normalize edilerek tutulur. */
 export const normClassName = (name: unknown) => String(name ?? "").trim().toLocaleUpperCase("tr-TR");
+
+const className = z
+  .string("Sınıf adı gerekli.")
+  .transform(normClassName)
+  .pipe(z.string().min(1, "Sınıf adı gerekli."));
+/** Düzey metni ("9", "9. sınıf", "Seviye-2"); `null` ya da "" = düzey yok. */
+const levelText = z.union([z.string(), z.number()], "Geçersiz düzey.").nullable();
+const levelOrEmpty = (v: string | number | null | undefined) => (v == null ? "" : String(v));
+
+const ClassroomCreateInput = z.object({
+  name: className,
+  level: levelText.optional().transform(levelOrEmpty),
+});
+
+/** Yalnızca gönderilen alanlar değişir. */
+const ClassroomUpdateInput = z.object({
+  name: className.optional(),
+  level: levelText.optional().transform((v) => (v === undefined ? undefined : levelOrEmpty(v))),
+});
 
 /**
  * Kurumun sınıfları (ada göre). `studentCount`: ana sınıfı burası olanlar; `memberCount`: ek üyeler;
@@ -26,18 +46,17 @@ export async function getClassroom(ownerId: string, id: string) {
 }
 
 /** Yeni sınıf; ad zorunlu ve kurum içinde benzersiz. */
-export async function createClassroom(ownerId: string, body: Record<string, unknown>) {
-  const name = normClassName(body.name);
-  if (!name) throw invalid("Sınıf adı gerekli.");
+export async function createClassroom(ownerId: string, input: unknown) {
+  const { name, level } = parse(ClassroomCreateInput, input);
   if (await prisma.classroom.findUnique({ where: { ownerId_name: { ownerId, name } } })) {
     throw conflict("Bu isimde bir sınıf zaten var.");
   }
-  return prisma.classroom.create({ data: { ownerId, name, ...(await levelOf(ownerId, body.level)) } });
+  return prisma.classroom.create({ data: { ownerId, name, ...(await levelOf(ownerId, level)) } });
 }
 
 /** Sınıf düzeyi: katalogdaki düzeye bağlanır (yoksa açılır; "9. sınıf" → "9"); boş = düzey yok. */
-export async function levelOf(ownerId: string, level: unknown) {
-  const l = await resolveLevel(ownerId, String(level ?? ""));
+export async function levelOf(ownerId: string, level: string) {
+  const l = await resolveLevel(ownerId, level);
   return { level: l?.name ?? "", levelId: l?.id ?? null };
 }
 
@@ -83,17 +102,16 @@ export async function findClassroom(ownerId: string, id: string) {
 }
 
 /** Sınıf adı ve düzeyini günceller. */
-export async function updateClassroom(ownerId: string, id: string, body: Record<string, unknown>) {
+export async function updateClassroom(ownerId: string, id: string, input: unknown) {
   const c = await getClassroom(ownerId, id);
+  const { name, level } = parse(ClassroomUpdateInput, input);
   const data: { name?: string; level?: string; levelId?: string | null } = {};
-  if (body.name !== undefined) {
-    const name = normClassName(body.name);
-    if (!name) throw invalid("Sınıf adı gerekli.");
+  if (name !== undefined) {
     const same = await prisma.classroom.findUnique({ where: { ownerId_name: { ownerId, name } } });
     if (same && same.id !== c.id) throw conflict("Bu isimde bir sınıf zaten var.");
     data.name = name;
   }
-  if (body.level !== undefined) Object.assign(data, await levelOf(ownerId, body.level));
+  if (level !== undefined) Object.assign(data, await levelOf(ownerId, level));
   await prisma.classroom.update({ where: { id: c.id }, data });
 }
 
