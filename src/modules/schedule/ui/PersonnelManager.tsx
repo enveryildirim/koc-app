@@ -38,7 +38,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error ?? "İşlem başarısız.");
-    return json as { id?: string };
+    return json as { id?: string; archived?: boolean };
   }
   /** Kişiyi kaydeder; etüt mesulüyse sınıflarını da yazar. Hata mesajını gösterir, başarıda kimliği döndürür. */
   async function persist(f: Form) {
@@ -77,13 +77,15 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     if (await persist(edit)) setEdit(null);
   }
   async function remove(t: TeacherRow) {
-    const msg = t.slotCount
-      ? `${t.name} silinirse programdaki ${t.slotCount} dersi ve geçmiş ders kayıtları da silinir. Emin misiniz?`
-      : `${t.name} silinsin mi?`;
+    const msg =
+      `${t.name} kaldırılsın mı?` +
+      (t.slotCount ? ` Programdaki ${t.slotCount} saati kaldırılır.` : "") +
+      " Yoklama aldığı dersler varsa silinmez, arşivlenir; geçmiş kayıtlar korunur.";
     if (!confirm(msg)) return;
     setBusy(true);
     try {
-      await call(`/api/kurum/ogretmenler/${t.id}`, "DELETE");
+      const r = await call(`/api/kurum/ogretmenler/${t.id}`, "DELETE");
+      if (r.archived) alert(`${t.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
       setEdit(null);
       router.refresh();
     } catch (e) {

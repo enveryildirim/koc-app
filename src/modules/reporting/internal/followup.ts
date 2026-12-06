@@ -196,7 +196,7 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Sessiz dersler: son 30 günde hiç sözlü / yazılı yapılmamış (etüt ve deneme ile ölçülen hazırlık dersleri hariç)
   const courses = await prisma.course.findMany({
-    where: { ownerId, kind: { notIn: ["STUDY", "PREP"] }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
+    where: { ownerId, archivedAt: null, classroom: { archivedAt: null }, kind: { notIn: ["STUDY", "PREP"] }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
     include: { classroom: { select: { name: true } }, teacher: { select: { name: true } }, assessments: { select: { date: true }, orderBy: { date: "desc" }, take: 1 } },
   });
   const quiet = courses
@@ -233,7 +233,7 @@ export async function attention(ownerId: string, today: string, classIds: string
 export async function classComparison(ownerId: string, today: string, classIds: string[] | null, trim = false) {
   const from = addDays(today, -30);
   const classes = await prisma.classroom.findMany({
-    where: { ownerId, ...(classIds ? { id: { in: classIds } } : {}) },
+    where: { ownerId, archivedAt: null, ...(classIds ? { id: { in: classIds } } : {}) },
     include: { mentor: { select: { name: true } }, _count: { select: { students: true, members: true } } },
   });
   const plans = await planOverview(ownerId, schoolYearOf(today), today);
@@ -273,7 +273,7 @@ export async function courseAnalysis(ownerId: string, today: string, classIds: s
   const from = addDays(today, -60);
   const [courses, plans] = await Promise.all([
     prisma.course.findMany({
-      where: { ownerId, kind: { not: "STUDY" }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
+      where: { ownerId, archivedAt: null, classroom: { archivedAt: null }, kind: { not: "STUDY" }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
       include: {
         classroom: { select: { name: true } },
         teacher: { select: { name: true } },
@@ -338,7 +338,7 @@ export async function courseAnalysis(ownerId: string, today: string, classIds: s
 export async function teacherActivity(ownerId: string, today: string) {
   const days = 14;
   const from = addDays(today, -days);
-  const teachers = await prisma.teacher.findMany({ where: { ownerId }, select: { id: true, name: true, role: true } });
+  const teachers = await prisma.teacher.findMany({ where: { ownerId, archivedAt: null }, select: { id: true, name: true, role: true } });
   const lessons = new Map<string, { total: number; taken: number }>();
   for (let i = 1; i <= days; i++) {
     const d = addDays(today, -i);

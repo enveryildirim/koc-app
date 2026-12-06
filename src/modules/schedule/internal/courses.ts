@@ -29,11 +29,11 @@ export async function courseIdFor(ownerId: string, s: { classroomId: string; sub
   return c.id;
 }
 
-/** Sınıfta aynı derse (katalog dersi ya da ad) karşılık gelen başka ders; yoksa null. */
+/** Sınıfta aynı derse (katalog dersi ya da ad) karşılık gelen başka ders (arşivdekiler dahil); yoksa null. */
 function sameCourse(classroomId: string, subject: { id: string; name: string }, exceptId?: string) {
   return prisma.course.findFirst({
     where: { classroomId, OR: [{ subjectId: subject.id }, { name: subject.name }], ...(exceptId ? { id: { not: exceptId } } : {}) },
-    select: { id: true },
+    select: { id: true, archivedAt: true },
   });
 }
 
@@ -57,12 +57,15 @@ function minutes(a: string, b: string) {
   return Math.max(0, bh * 60 + bm - (ah * 60 + am));
 }
 
-export type CourseFilter = { classroomId?: string; teacherId?: string };
+/** `archived`: yalnızca arşivdeki dersler (varsayılan: arşivdekiler hariç). */
+export type CourseFilter = { classroomId?: string; teacherId?: string; archived?: boolean };
 
 /** Dersler (sınıf ve ders adına göre, Türkçe sıralı), sorumlusu ve programdaki haftalık yüküyle. */
 export async function listCourses(ownerId: string, f: CourseFilter = {}): Promise<(CourseRow & { classroomName: string })[]> {
+  const { archived, ...where } = f;
   const list = await prisma.course.findMany({
-    where: { ownerId, ...f },
+    // Arşivdeki sınıfın dersleri tek tek arşivlenmez; sınıfla birlikte gizlenir
+    where: { ownerId, ...where, archivedAt: archived ? { not: null } : null, classroom: { archivedAt: null } },
     include: { teacher: { select: { name: true, role: true } }, classroom: { select: { name: true } }, slots: { select: { startTime: true, endTime: true } } },
   });
   // Türkçe sıralama (SQLite "İ", "Ş" gibi harfleri sona atar)
@@ -78,6 +81,7 @@ export async function listCourses(ownerId: string, f: CourseFilter = {}): Promis
     teacherRole: c.teacher?.role ?? null,
     external: c.external,
     createdAt: c.createdAt.toISOString(),
+    archivedAt: c.archivedAt?.toISOString() ?? null,
     slotCount: c.slots.length,
     weeklyMinutes: c.slots.reduce((s, x) => s + minutes(x.startTime, x.endTime), 0),
   }));
@@ -91,7 +95,7 @@ async function ownedCourse(ownerId: string, id: string) {
 
 async function checkTeacher(ownerId: string, teacherId: string | null) {
   if (!teacherId) return;
-  const t = await prisma.teacher.findFirst({ where: { id: teacherId, ownerId }, select: { id: true } });
+  const t = await prisma.teacher.findFirst({ where: { id: teacherId, ownerId, archivedAt: null }, select: { id: true } });
   if (!t) throw invalid("Öğretmen bulunamadı.");
 }
 
@@ -124,7 +128,15 @@ export async function createCourse(ownerId: string, body: Record<string, unknown
   await checkTeacher(ownerId, f.teacherId ?? null);
   const catalog = await catalogResolver(ownerId);
   const subject = catalog.subject(f.name!, f.kind)!;
-  if (await sameCourse(classroomId, subject)) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
+  const same = await sameCourse(classroomId, subject);
+  if (same && !same.archivedAt) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
+  if (same) {
+    // Arşivdeki aynı ders geri alınır: eski değerlendirmeler ve notlar yeniden derse bağlı görünür
+    return prisma.course.update({
+      where: { id: same.id },
+      data: { archivedAt: null, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
+    });
+  }
   await catalog.flush();
   return prisma.course.create({
     data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
@@ -147,7 +159,8 @@ export async function updateCourse(ownerId: string, id: string, body: Record<str
     const catalog = await catalogResolver(ownerId);
     const subject = catalog.subject(name, f.kind ?? c.kind)!;
     if (subject.id !== c.subjectId || subject.name !== c.name) {
-      if (await sameCourse(c.classroomId, subject, c.id)) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
+      const same = await sameCourse(c.classroomId, subject, c.id);
+      if (same) throw conflict(same.archivedAt ? `Bu sınıfta arşivde bir ${subject.name} dersi var. Dersi yeniden ekleyerek onu geri alın.` : `Bu sınıfta ${subject.name} dersi zaten var.`);
       await catalog.flush();
       data.name = subject.name;
       data.subjectId = subject.id;
@@ -162,12 +175,28 @@ export async function updateCourse(ownerId: string, id: string, body: Record<str
   return { switched };
 }
 
-/** Dersi siler. Programda satırı olan ders silinemez (önce programdan kaldırılmalı). */
-export async function deleteCourse(ownerId: string, id: string) {
+/**
+ * Dersi kaldırır. Programda satırı olan ders kaldırılamaz (önce programdan çıkarılmalı).
+ * `keepHistory`: dersin değerlendirmeleri var (assessment modülü sayar, çağıran route bildirir); ders silinmez, arşivlenir.
+ */
+export async function deleteCourse(ownerId: string, id: string, opts: { keepHistory?: boolean } = {}) {
   const c = await ownedCourse(ownerId, id);
   const n = await prisma.scheduleSlot.count({ where: { courseId: c.id } });
   if (n > 0) throw conflict(`Bu dersin programda ${n} saati var. Önce programdan kaldırın.`);
-  await prisma.course.delete({ where: { id: c.id } });
+  if (opts.keepHistory) await prisma.course.update({ where: { id: c.id }, data: { archivedAt: new Date() } });
+  else await prisma.course.delete({ where: { id: c.id } });
+  return { archived: !!opts.keepHistory };
+}
+
+/** Arşivdeki dersi geri alır. */
+export async function restoreCourse(ownerId: string, id: string) {
+  const c = await ownedCourse(ownerId, id);
+  await prisma.course.update({ where: { id: c.id }, data: { archivedAt: null } });
+}
+
+/** Arşivlenen sınıfın programdaki saatleri silinir (geçmiş oturumlar kalır; oturumun program bağı boşalır). */
+export async function removeClassroomSlots(ownerId: string, classroomId: string) {
+  await prisma.scheduleSlot.deleteMany({ where: { ownerId, classroomId } });
 }
 
 /** Ders (sınıf adı ve sorumlusuyla); yoksa / başka kurumunsa null. */

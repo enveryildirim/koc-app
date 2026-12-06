@@ -5,6 +5,7 @@ import { listCourses } from "@/modules/schedule/server";
 import { listLevels } from "@/modules/catalog/server";
 import { PageHeader } from "@/shared/ui/kurum";
 import ClassManager from "@/modules/enrollment/ui/ClassManager";
+import ArchiveList from "@/shared/ui/ArchiveList";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ yeni?: string }> }) {
   const ownerId = await requireOwner();
   const { yeni } = await searchParams;
-  const [classes, courses, levels] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listLevels(ownerId)]);
+  const [classes, courses, levels, archived] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listLevels(ownerId), classroomsOf(ownerId, { archived: true })]);
   const courseCount = (id: string) => courses.filter((c) => c.classroomId === id).length;
   return (
     <>
@@ -33,6 +34,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
           courses: courseCount(c.id),
           mentor: c.mentor?.name ?? null,
         }))}
+      />
+      <ArchiveList
+        restoreBase="/api/kurum/siniflar"
+        note="Geçmişi (yoklama, ödev, plan, not) olduğu için silinmeyen sınıflar. Raporlarda görünmeye devam ederler."
+        items={archived.map((c) => ({ id: c.id, name: c.name, archivedAt: (c.archivedAt ?? new Date()).toISOString() }))}
       />
     </>
   );

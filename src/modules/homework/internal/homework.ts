@@ -193,3 +193,8 @@ export async function homeworkByClassSubject(ownerId: string, days = 60) {
   }
   return [...rows.values()].sort((a, b) => a.classroom.localeCompare(b.classroom, "tr", { numeric: true }) || a.subject.localeCompare(b.subject, "tr"));
 }
+
+/** Sınıfın ödev sayısı (arşivleme kararı için: ödevi olan sınıf silinmez). */
+export async function homeworkCountForClassroom(ownerId: string, classroomId: string) {
+  return prisma.homework.count({ where: { ownerId, classroomId } });
+}

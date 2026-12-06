@@ -100,11 +100,12 @@ export default function CourseAdmin({
   }
 
   async function remove() {
-    if (!editing || !confirm(`${editing.classroomName} · “${editing.name}” dersi silinsin mi?`)) return;
+    if (!editing || !confirm(`${editing.classroomName} · “${editing.name}” dersi kaldırılsın mı? Sözlü / yazılı notu varsa silinmez, arşivlenir.`)) return;
     setBusy(true);
     const r = await call(`/api/kurum/dersler/${editing.id}`, "DELETE");
     setBusy(false);
     if (!r.ok) return setError(r.json.error ?? "Silinemedi.");
+    if (r.json.archived) alert(`${editing.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
     router.refresh();
     close();
   }

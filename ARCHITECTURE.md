@@ -47,14 +47,15 @@ modules/<m>/
 1. **Kiracı izolasyonu modülün içindedir.** Kurumla ilgili her sunucu fonksiyonu ilk parametre olarak `ownerId` alır ve filtreyi kendisi uygular. Başka kurumun kaydı "yok" sayılır (`notFound`). Sayfa ve route'lar `ownerId` filtresi yazmaz.
 2. **Yazma yalnızca tablonun sahibi olan modülde yapılır.** Başka modülün verisi gerekiyorsa o modülün `server.ts` fonksiyonu kullanılır. Bir modül yalnızca başka bir modül için gereken fonksiyonu kendi `internal/for-<istemci>.ts` dosyasına koyar (örnek: `exams/internal/for-enrollment.ts`).
 3. **reporting bir okuma modelidir.** Raporlar birçok modülün tablosunu birlikte okuduğu için `reporting` bütün kurum tablolarını prisma ile doğrudan **okuyabilir**. Yazma istisnaları veli paylaşım alanları (`parentToken`, `parentSharedAt`, `parentViewedAt`, `parentNote`) ve kendi tablolarıdır: `Setting` (Başarı Skoru ayarları, haftalık rapor şablonu) ve `ParentDispatch` (haftalık veli raporu notu ve gönderim kaydı).
-4. **Hatalar Next.js'ten bağımsızdır.** Modüller `shared/errors` hatalarını fırlatır (`invalid`, `notFound`, `conflict`, `unauthorized`). Route'lar `shared/http > api()` ile sarılır; bu sarmalayıcı hatayı `{ error }` gövdeli 400/404/409/401 yanıtına çevirir:
+4. **Hatalar Next.js'ten bağımsızdır.** Modüller `shared/errors` hatalarını fırlatır (`invalid`, `notFound`, `conflict`, `unauthorized`, `forbidden`). Route'lar `shared/http > api()` ile sarılır; bu sarmalayıcı hatayı `{ error }` gövdeli 400/404/409/401/403 yanıtına çevirir. İstemciden kaynaklanan diğer hatalar da 500 değil 4xx olur: bozuk JSON 400, benzersizlik çakışması (Prisma P2002) 409, bulunamayan kayıt (P2025) 404, Prisma'nın reddettiği değer 400:
    ```ts
    export const DELETE = api<Params<{ id: string }>>(async (_req, ctx) => {
-     await deleteClassroom(await ownerOrThrow(), (await ctx.params).id);
+     await deleteCourse(await ownerOrThrow(), (await ctx.params).id);
    });
    ```
    Sayfalar için ayrı fonksiyonlar vardır (`findExam`, `findStudent` vb.). Bunlar `null` döner; sayfa da Next'in `notFound()` fonksiyonunu çağırır.
 5. **Herkese açık akışlar açıkça adlandırılır.** Giriş gerektirmeyen fonksiyonlar `ownerId` almaz ve adlarından anlaşılır: `parentReportByToken`. Cevap anahtarı gibi gizli verinin gösterilip gösterilmeyeceğine bu fonksiyonlar karar verir.
+6. **Geçmişi olan kayıt silinmez, arşivlenir.** Öğretmen (ders oturumu varsa), sınıf (yoklama, ödev, plan ya da değerlendirmesi varsa) ve ders (değerlendirmesi varsa) `archivedAt` ile arşivlenir; cascade ile yoklama ve not geçmişi gitmez. Geçmişi yoksa gerçekten silinir. Silme route'u `{ archived }` döner; geri alma `POST …/[id]/restore`. Geçmişin başka modüllerdeki sayımını route toplar ve modüle `keepHistory` olarak verir (ör. sınıf: `sessionCountForClassroom`, `homeworkCountForClassroom`, `planCountForClassroom`, `assessmentCount`). Listeler ve seçimler arşivdekileri göstermez (`listTeachers`, `classroomsOf`, `listCourses`; arşivdeki sınıfın dersleri de gizlenir); geçmişi gösteren raporlar gösterir. Arşivlenen sınıfın adı "(ARŞİV)" ekiyle boşalır, aynı ders sınıfa yeniden eklenince arşivdeki ders geri alınır.
 
 ## Denetim
 
@@ -89,7 +90,7 @@ modules/<m>/
 ## Roller ve kişisel giriş linki
 
 - **Oturum türleri** (`identity > getSession`): kurum hesabı (e-posta + şifre) ya da kişisel linkle giren personel (`AccessLink`). JWT'de `sub` = kurum, personelde ayrıca `lid` = link. Link silinir/yenilenirse oturum geçersiz olur (her istekte link aranır).
-- **Yetki:** `requireOwner` / `ownerOrThrow` kurum hesabını ve **etüt mesulünü** (yönetici yetkisi) kabul eder; öğretmen panele girerse `/ogretmen`'e yönlenir, kurum API'leri 401 döner. `requireStaff` öğretmen ekranı içindir. `actorOrThrow` öğretmenin de kullandığı rotalar içindir (yoklama, işlenen konu); TEACHER için kaydın o öğretmene ait olduğunu ilgili modül denetler (`schedule > teachesSubject`: programda satırı ya da dersin sorumlusu).
+- **Yetki:** `requireOwner` / `ownerOrThrow` kurum hesabını ve **etüt mesulünü** (yönetici yetkisi) kabul eder. Kalıcı erişim veren işlemler (API anahtarı, giriş linki oluşturma/yenileme/görme, etüt mesulü rolü atama) yalnızca kurum hesabındadır: `accountOwnerOrThrow` / `isAccountOwner`; mesulün yetkisi kendi linkine bağlıdır, linki iptal edilince geride erişim bırakmamalı. öğretmen panele girerse `/ogretmen`'e yönlenir, kurum API'leri 401 döner. `requireStaff` öğretmen ekranı içindir. `actorOrThrow` öğretmenin de kullandığı rotalar içindir (yoklama, işlenen konu); TEACHER için kaydın o öğretmene ait olduğunu ilgili modül denetler (`schedule > teachesSubject`: programda satırı ya da dersin sorumlusu).
 - **Eşitleme:** öğretmenin adı/rolü schedule'dadır; değişince `identity > syncAccessLink`, silinince `revokeAccessLink` çağrılır.
 - **Öğretmen ekranı:** `/ogretmen` ("Bugün": eksik girişler + günün dersleri, veri `reporting > teacherAgenda`) ve `/ogretmen/ders` (işlenen konu + telefona uygun yoklama `QuickAttendance`).
 

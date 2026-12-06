@@ -222,3 +222,10 @@ export async function relinkPlanItems(ownerId: string, remap: Record<string, str
   const r = await prisma.$transaction(entries.map(([from, to]) => prisma.assessment.updateMany({ where: { ownerId, planItemId: from }, data: { planItemId: to } })));
   return r.reduce((a, x) => a + x.count, 0);
 }
+
+/** Dersin ya da sınıfın (dersleri üzerinden) değerlendirme sayısı (arşivleme kararı için: notu olan ders/sınıf silinmez). */
+export async function assessmentCount(ownerId: string, scope: { courseId: string } | { classroomId: string }) {
+  return prisma.assessment.count({
+    where: { ownerId, ...("courseId" in scope ? { courseId: scope.courseId } : { course: { classroomId: scope.classroomId } }) },
+  });
+}

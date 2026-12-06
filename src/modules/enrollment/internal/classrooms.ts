@@ -7,11 +7,11 @@ export const normClassName = (name: unknown) => String(name ?? "").trim().toLoca
 
 /**
  * Kurumun sınıfları (ada göre). `studentCount`: ana sınıfı burası olanlar; `memberCount`: ek üyeler;
- * `mentor`: etüt mesulü (yoksa null).
+ * `mentor`: etüt mesulü (yoksa null). `archived`: yalnızca arşivdekiler (varsayılan: arşivdekiler hariç).
  */
-export async function classroomsOf(ownerId: string) {
+export async function classroomsOf(ownerId: string, opts: { archived?: boolean } = {}) {
   const list = await prisma.classroom.findMany({
-    where: { ownerId },
+    where: { ownerId, archivedAt: opts.archived ? { not: null } : null },
     orderBy: { name: "asc" },
     include: { _count: { select: { students: true, members: true } }, mentor: { select: { id: true, name: true } } },
   });
@@ -41,13 +41,40 @@ export async function levelOf(ownerId: string, level: unknown) {
   return { level: l?.name ?? "", levelId: l?.id ?? null };
 }
 
-/** Sınıfı siler; öğrencisi (ana ya da ek üye) olan sınıf silinemez. Dersleri de silinir. */
-export async function deleteClassroom(ownerId: string, id: string) {
+/**
+ * Sınıfı kaldırır; öğrencisi (ana ya da ek üye) olan sınıf kaldırılamaz.
+ * `keepHistory`: sınıfın yoklama, ödev, plan ya da değerlendirme geçmişi var (çağıran route modüllerden sayar). Sınıf silinmez,
+ * arşivlenir ve adı "(arşiv)" ekiyle boşaltılır: aynı adla yeni sınıf açılabilir. Geçmişi yoksa dersleriyle birlikte silinir.
+ */
+export async function deleteClassroom(ownerId: string, id: string, opts: { keepHistory?: boolean } = {}) {
   const c = await prisma.classroom.findFirst({ where: { id, ownerId }, include: { _count: { select: { students: true, members: true } } } });
   if (!c) throw notFound();
   if (c._count.students > 0) throw conflict("Sınıfta öğrenci var. Önce öğrencileri başka sınıfa taşıyın.");
   if (c._count.members > 0) throw conflict("Sınıfta başka sınıftan katılan öğrenci var. Önce onları sınıf sayfasından çıkarın.");
-  await prisma.classroom.delete({ where: { id } });
+  if (!opts.keepHistory) {
+    await prisma.classroom.delete({ where: { id } });
+    return { archived: false };
+  }
+  await prisma.classroom.update({ where: { id }, data: { archivedAt: new Date(), name: await archivedName(ownerId, c.name), mentorId: null } });
+  return { archived: true };
+}
+
+/** Arşivdeki sınıfın adı: "9-A (ARŞİV)", doluysa "9-A (ARŞİV 2)"… */
+async function archivedName(ownerId: string, name: string) {
+  const base = `${name} (ARŞİV`;
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? `${base})` : `${base} ${n})`;
+    if (!(await prisma.classroom.findUnique({ where: { ownerId_name: { ownerId, name: candidate } }, select: { id: true } }))) return candidate;
+  }
+}
+
+/** Arşivdeki sınıfı geri alır. Eski adı boşsa geri verilir, doluysa arşiv adıyla kalır (sonra yeniden adlandırılabilir). */
+export async function restoreClassroom(ownerId: string, id: string) {
+  const c = await getClassroom(ownerId, id);
+  if (!c.archivedAt) return;
+  const original = c.name.replace(/ \(ARŞİV(?: \d+)?\)$/, "");
+  const taken = original !== c.name && (await prisma.classroom.findUnique({ where: { ownerId_name: { ownerId, name: original } }, select: { id: true } }));
+  await prisma.classroom.update({ where: { id: c.id }, data: { archivedAt: null, ...(original !== c.name && !taken ? { name: original } : {}) } });
 }
 
 /** Sınıf (sayfa için) etüt mesulüyle; yoksa / başka kurumunsa null. */
@@ -123,7 +150,7 @@ export async function classRosters(ownerId: string) {
  */
 export async function setMentorClasses(ownerId: string, mentorId: string, classroomIds: string[]) {
   const ids = [...new Set(classroomIds.map(String))];
-  const owned = await prisma.classroom.count({ where: { ownerId, id: { in: ids } } });
+  const owned = await prisma.classroom.count({ where: { ownerId, id: { in: ids }, archivedAt: null } });
   if (owned !== ids.length) throw invalid("Sınıf bulunamadı.");
   await prisma.$transaction([
     prisma.classroom.updateMany({ where: { ownerId, mentorId, id: { notIn: ids } }, data: { mentorId: null } }),

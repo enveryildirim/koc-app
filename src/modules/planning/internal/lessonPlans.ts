@@ -337,3 +337,8 @@ export async function findPlanItem(ownerId: string, itemId: string) {
   const i = await prisma.planItem.findFirst({ where: { id: itemId, plan: { ownerId } }, include: { plan: { select: { classroomId: true, subject: true } } } });
   return i ? { id: i.id, topic: i.topic, classroomId: i.plan.classroomId, subject: i.plan.subject } : null;
 }
+
+/** Sınıfın yıllık plan sayısı (arşivleme kararı için: planı olan sınıf silinmez). */
+export async function planCountForClassroom(ownerId: string, classroomId: string) {
+  return prisma.lessonPlan.count({ where: { ownerId, classroomId } });
+}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { accessLinksOf, getUser, isAccountOwner, requireOwner } from "@/modules/identity/server";
+import ArchiveList from "@/shared/ui/ArchiveList";
 import { listCourses, listTeachers } from "@/modules/schedule/server";
 import { PageHeader, Tabs } from "@/shared/ui/kurum";
 import PersonnelManager from "@/modules/schedule/ui/PersonnelManager";
@@ -20,7 +21,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const tab = rol === "mesul" || rol === "yonetici" ? rol : "ogretmen";
   const accountOwner = await isAccountOwner();
   // Giriş linkleri (token) yalnızca kurum hesabına gönderilir; etüt mesulü başkasının linkiyle giremesin
-  const [teachers, links, classrooms, courses, user] = await Promise.all([listTeachers(ownerId), accountOwner ? accessLinksOf(ownerId) : new Map<string, never>(), classroomsOf(ownerId), listCourses(ownerId), getUser()]);
+  const [teachers, links, classrooms, courses, user, archived] = await Promise.all([
+    listTeachers(ownerId),
+    accountOwner ? accessLinksOf(ownerId) : new Map<string, never>(),
+    classroomsOf(ownerId),
+    listCourses(ownerId),
+    getUser(),
+    listTeachers(ownerId, { archived: true }),
+  ]);
 
   const people = teachers.map((t) => {
     const l = links.get(t.id);
@@ -78,6 +86,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             classes={classrooms.map((c) => ({ id: c.id, name: c.name, mentorId: c.mentorId, mentorName: c.mentor?.name ?? null }))}
             open={yeni === "1"}
             canManageLinks={accountOwner}
+          />
+          <ArchiveList
+            restoreBase="/api/kurum/ogretmenler"
+            note="Yoklama aldığı dersler olduğu için silinmeyen kişiler. Geri alınca giriş linki yeniden oluşturulmalı; program ve dersler yeniden atanır."
+            items={archived.filter((t) => (tab === "mesul") === (t.role === "MENTOR")).map((t) => ({ id: t.id, name: t.name, detail: t.branch, archivedAt: (t.archivedAt ?? new Date()).toISOString() }))}
           />
         </>
       )}

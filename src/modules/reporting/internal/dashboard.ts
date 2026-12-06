@@ -13,7 +13,7 @@ export async function institutionDashboard(ownerId: string) {
 
   const [studentCount, classCount, exams, todaySlots, todaySessions, att, hw, upcoming, absentTop] = await Promise.all([
     prisma.student.count({ where: { ownerId, external: false } }),
-    prisma.classroom.count({ where: { ownerId } }),
+    prisma.classroom.count({ where: { ownerId, archivedAt: null } }),
     prisma.exam.findMany({ where: { ownerId }, orderBy: { date: "desc" }, take: 5, include: { results: { select: { totalNet: true } } } }),
     prisma.scheduleSlot.findMany({ where: { ownerId, dayOfWeek: dow }, include: { classroom: true, teacher: true }, orderBy: { startTime: "asc" } }),
     prisma.lessonSession.findMany({ where: { ownerId, date: today }, select: { slotId: true } }),
@@ -74,10 +74,10 @@ export type SetupStep = { key: string; label: string; count: number; unit: strin
  */
 export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
   const [classes, teachers, students, courses, slots, events] = await Promise.all([
-    prisma.classroom.count({ where: { ownerId } }),
-    prisma.teacher.count({ where: { ownerId } }),
+    prisma.classroom.count({ where: { ownerId, archivedAt: null } }),
+    prisma.teacher.count({ where: { ownerId, archivedAt: null } }),
     prisma.student.count({ where: { ownerId, external: false } }),
-    prisma.course.count({ where: { ownerId } }),
+    prisma.course.count({ where: { ownerId, archivedAt: null, classroom: { archivedAt: null } } }),
     prisma.scheduleSlot.count({ where: { ownerId } }),
     prisma.calendarEvent.count({ where: { ownerId } }),
   ]);

@@ -41,12 +41,12 @@ export async function parseSlot(ownerId: string, body: Record<string, unknown>):
       if (e instanceof AppError && e.kind === "not_found") return null;
       throw e;
     }),
-    prisma.teacher.findFirst({ where: { id: teacherId, ownerId }, select: { id: true } }),
+    prisma.teacher.findFirst({ where: { id: teacherId, ownerId, archivedAt: null }, select: { id: true } }),
   ]);
-  if (!cls) throw invalid("Sınıf bulunamadı.");
+  if (!cls || cls.archivedAt) throw invalid("Sınıf bulunamadı.");
   if (!teacher) throw invalid("Öğretmen bulunamadı.");
   const course = await prisma.course.findFirst({
-    where: { ownerId, classroomId, ...(courseId ? { id: courseId } : { name: subjectName }) },
+    where: { ownerId, classroomId, archivedAt: null, ...(courseId ? { id: courseId } : { name: subjectName }) },
     select: { id: true, name: true },
   });
   if (!course) {

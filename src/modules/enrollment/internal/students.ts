@@ -83,7 +83,7 @@ export async function nextStudentNo(ownerId: string) {
 
 async function assertClassroom(ownerId: string, classroomId: string | null) {
   if (!classroomId) return;
-  const c = await prisma.classroom.findFirst({ where: { id: classroomId, ownerId }, select: { id: true } });
+  const c = await prisma.classroom.findFirst({ where: { id: classroomId, ownerId, archivedAt: null }, select: { id: true } });
   if (!c) throw invalid("Sınıf bulunamadı.");
 }
 
@@ -126,7 +126,7 @@ export async function importStudents(ownerId: string, rows: unknown) {
   if (!Array.isArray(rows) || rows.length === 0) throw invalid("Satır yok.");
   if (rows.length > 2000) throw invalid("Tek seferde en fazla 2000 öğrenci yüklenebilir.");
 
-  const classes = new Map((await prisma.classroom.findMany({ where: { ownerId } })).map((c) => [c.name, c.id]));
+  const classes = new Map((await prisma.classroom.findMany({ where: { ownerId, archivedAt: null } })).map((c) => [c.name, c.id]));
   let created = 0;
   let updated = 0;
   let numbered = 0;

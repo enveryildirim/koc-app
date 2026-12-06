@@ -3,7 +3,7 @@ import { ownerOrThrow } from "@/modules/identity/server";
 import { deleteCourse, updateCourse } from "@/modules/schedule/server";
 import { moveClassHomework } from "@/modules/homework/server";
 import { moveClassPlans } from "@/modules/planning/server";
-import { relinkPlanItems } from "@/modules/assessment/server";
+import { assessmentCount, relinkPlanItems } from "@/modules/assessment/server";
 
 /**
  * Gövde: { name?, kind?, teacherId?, external? }. Ders başka bir katalog dersine geçerse sınıfın o dersteki ödevleri ve yıllık
@@ -19,6 +19,9 @@ export const PATCH = api<Params<{ id: string }>>(async (req, ctx) => {
   return { homework, plans };
 });
 
+/** Değerlendirmesi olan ders silinmez, arşivlenir. Dönen: { archived } */
 export const DELETE = api<Params<{ id: string }>>(async (_req, ctx) => {
-  await deleteCourse(await ownerOrThrow(), (await ctx.params).id);
+  const ownerId = await ownerOrThrow();
+  const { id } = await ctx.params;
+  return deleteCourse(ownerId, id, { keepHistory: (await assessmentCount(ownerId, { courseId: id })) > 0 });
 });

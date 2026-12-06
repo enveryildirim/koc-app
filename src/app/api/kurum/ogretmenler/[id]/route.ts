@@ -17,6 +17,5 @@ export const PUT = api<Params<{ id: string }>>(async (req, ctx) => {
   if ((await findTeacher(ownerId, id))?.role !== "MENTOR") await setMentorClasses(ownerId, id, []);
 });
 
-export const DELETE = api<Params<{ id: string }>>(async (_req, ctx) => {
-  await deleteTeacher(await ownerOrThrow(), (await ctx.params).id);
-});
+/** Ders oturumu olan öğretmen silinmez, arşivlenir. Dönen: { archived, sessions } */
+export const DELETE = api<Params<{ id: string }>>(async (_req, ctx) => deleteTeacher(await ownerOrThrow(), (await ctx.params).id));

@@ -41,9 +41,11 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
   }
 
   async function del(c: ClassRow) {
-    if (!confirm(`${c.name} silinsin mi? Dersleri ve programı da silinir.`)) return;
+    if (!confirm(`${c.name} kaldırılsın mı? Programı kaldırılır. Yoklama, ödev, plan ya da notu varsa silinmez, arşivlenir; yoksa dersleriyle birlikte silinir.`)) return;
     const res = await fetch(`/api/kurum/siniflar/${c.id}`, { method: "DELETE" });
-    if (!res.ok) return alert((await res.json()).error);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return alert(json.error ?? "Kaldırılamadı.");
+    if (json.archived) alert(`${c.name} arşivlendi: geçmiş kayıtları korundu. Listenin altındaki Arşiv bölümünden geri alabilirsiniz.`);
     router.refresh();
   }
 

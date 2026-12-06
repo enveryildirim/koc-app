@@ -228,3 +228,8 @@ export async function studentAttendance(ownerId: string, studentId: string, rang
     include: { session: { include: { teacher: true } } },
   });
 }
+
+/** Sınıfın geçmiş ders oturumu sayısı (arşivleme kararı için: oturumu olan sınıf silinmez). */
+export async function sessionCountForClassroom(ownerId: string, classroomId: string) {
+  return prisma.lessonSession.count({ where: { ownerId, classroomId } });
+}

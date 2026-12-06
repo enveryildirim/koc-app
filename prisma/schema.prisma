@@ -179,6 +179,8 @@ model Classroom {
   /// Sınıfın etüt mesulü (Teacher, role = MENTOR). Yazan: enrollment; öğretmen doğrulaması route'ta (schedule)
   mentorId  String?
   mentor    Teacher?        @relation("ClassMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  /// Arşivlendiyse dolu: geçmiş yoklama, ödev, plan ve değerlendirmeler korunur; ad "(arşiv)" ekiyle boşalır
+  archivedAt  DateTime?
 
   @@unique([ownerId, name])
 }
@@ -331,6 +333,8 @@ model Teacher {
   sessions LessonSession[]
   courses  Course[]
   mentorOf Classroom[]     @relation("ClassMentor")
+  /// Arşivlendiyse dolu: geçmiş ders oturumları korunur, listelerde ve seçimlerde görünmez
+  archivedAt  DateTime?
   @@index([ownerId])
 }
 
@@ -355,6 +359,8 @@ model Course {
   slots       ScheduleSlot[]
   assessments Assessment[]
   exams       Exam[]
+  /// Arşivlendiyse dolu: değerlendirmeler ve notlar korunur; aynı ders sınıfa yeniden eklenince geri alınır
+  archivedAt  DateTime?
 
   @@unique([classroomId, name])
   @@unique([classroomId, subjectId])

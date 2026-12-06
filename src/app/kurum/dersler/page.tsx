@@ -2,6 +2,7 @@ import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
 import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/server";
+import ArchiveList from "@/shared/ui/ArchiveList";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
 import { catalogOverview } from "@/modules/catalog/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
@@ -37,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     );
   }
   await syncCourses(ownerId);
-  const [classes, all, teachers, cat] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listTeachers(ownerId), catalogOverview(ownerId)]);
+  const [classes, all, teachers, cat, archived] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listTeachers(ownerId), catalogOverview(ownerId), listCourses(ownerId, { archived: true })]);
   const sel = classes.find((c) => c.id === sinif);
   const header = (
     <>
@@ -87,6 +88,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         classroomId={sel?.id ?? ""}
         open={yeni === "1"}
         editId={ders}
+      />
+      <ArchiveList
+        restoreBase="/api/kurum/dersler"
+        note="Sözlü / yazılı notu olduğu için silinmeyen dersler. Aynı dersi sınıfa yeniden eklemek de arşivden geri alır."
+        items={(sel ? archived.filter((c) => c.classroomId === sel.id) : archived).map((c) => ({ id: c.id, name: c.name, detail: c.classroomName, archivedAt: c.archivedAt ?? new Date().toISOString() }))}
       />
     </>
   );

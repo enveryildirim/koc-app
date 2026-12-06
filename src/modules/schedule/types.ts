@@ -38,6 +38,8 @@ export type CourseRow = {
   external: boolean;
   /** ISO; yeni dersler için "henüz değerlendirme yok" uyarısı yumuşatılır */
   createdAt: string;
+  /** Arşivlendiyse ISO tarih */
+  archivedAt: string | null;
   /** Programdaki haftalık ders sayısı ve dakikası */
   slotCount: number;
   weeklyMinutes: number;
