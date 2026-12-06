@@ -15,7 +15,9 @@
     "db:test:reset": "rm -f prisma/test.db prisma/test.db-journal && DATABASE_URL=file:./test.db prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
     "admin:set": "node --env-file-if-exists=.env scripts/set-platform-admin.mjs",
-    "db:backup": "node scripts/db-backup.mjs"
+    "db:backup": "node scripts/db-backup.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -46,7 +48,8 @@
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,

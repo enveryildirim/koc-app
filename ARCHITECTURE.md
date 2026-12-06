@@ -65,6 +65,7 @@ modules/<m>/
   - `app/` ve `shared/` veritabanına (`@/shared/db`) doğrudan erişemez.
 - `server-only` paketi, sunucu kodunun istemci paketine girmesini derleme sırasında engeller.
 - Lint, bir modülün **başka modülün tablosuna** prisma ile yazmasını yakalayamaz. Kod incelemesinde 2. ve 3. kurala dikkat edin.
+- `npm test` birim testlerini çalıştırır (Vitest, `src/**/*.test.ts`, test dosyası test ettiği dosyanın yanında). Veritabanı ve Next.js gerekmez; saf fonksiyonlar test edilir: net ve puan hesabı, kitapçık eşlemesi, madde analizi (`exams`), optik okuyucu TXT satırı, optik form tarama ve kimlik şeridi (`shared/omr`; tarama testi formu canvas olmadan piksele çizer), başarı skoru, cevap normalleştirme, tarih ve uç değer yardımcıları. Bu hesaplara dokunan değişiklikte önce testi güncelleyin.
 
 ## Yeni özellik eklerken
 
