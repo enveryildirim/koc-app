@@ -193,7 +193,7 @@ Rapor ihtiyacı, referans sistemin rapor listesi ve kurumların günlük kullan�
 
 **Yeni ekranlar ve sekmeler**
 - **Deneme sekmeleri:** Konu analizi; Girmeyenler (sınava giren sınıfların kurum içi öğrencilerinden sonucu olmayanlar). Sıralı listeye Puan ve % sütunları, sınıf ortalamalarına ortalama puan eklendi.
-- **`/kurum/denemeler/birlesik`:**
+- **Analiz → Birleştirilmiş karne (`/kurum/analiz?tab=birlesik`; eski `/kurum/denemeler/birlesik` buraya yönlenir):**
   - Seçili sınavlar ortalaması: tür, deneme seçimi ve sınıf filtresiyle; ortalama öğrencinin girdiği denemeler üzerinden alınır.
   - Sınıf birleştirilmiş karne: deneme bazında sınıf ve kurum ortalamaları; öğrenci × deneme net matrisi.
 - **`/kurum/ogrenciler/[id]/birlesik?tur=`:** yazdırılabilir öğrenci birleştirilmiş karnesi (denemeler, ortalama, sınıf sırası, net gelişim grafiği, eksik/güçlü konular).

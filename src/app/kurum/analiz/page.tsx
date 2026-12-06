@@ -16,10 +16,11 @@ import { OutlierToggle } from "@/shared/ui/Outliers";
 import { outliersOn } from "@/shared/stats";
 import LineChart, { SERIES_COLORS } from "@/modules/reporting/ui/LineChart";
 import { ANALYSIS_TABS } from "./tabs";
+import Combined from "./Combined";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; tur?: string; ders?: string; sinif?: string; seviye?: string; uc?: string }>;
+type SP = Promise<{ tab?: string; tur?: string; ders?: string; sinif?: string; seviye?: string; uc?: string; gorunum?: string; sinav?: string | string[] }>;
 
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
@@ -33,11 +34,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <div>
       <PageHeader
         title="Analiz ve uyarılar"
-        sub="Denemeler arası gelişim, öğrencilerin Başarı Skoru, öğretmen/ders performansı ve devam raporları"
+        sub="Denemeler arası gelişim, birleştirilmiş karne, öğrencilerin Başarı Skoru, öğretmen/ders performansı ve devam raporları"
         actions={<PrintButton />}
       />
       <Tabs tabs={ANALYSIS_TABS} active={tab} />
       {tab === "gelisim" && <Progress ownerId={ownerId} tur={sp.tur} ders={sp.ders ?? ""} uc={outliersOn(sp.uc)} />}
+      {tab === "birlesik" && <Combined ownerId={ownerId} gorunum={sp.gorunum} tur={sp.tur} sinav={sp.sinav} sinif={sp.sinif ?? ""} />}
       {tab === "skor" && <Score ownerId={ownerId} sinif={sp.sinif ?? ""} seviye={sp.seviye ?? ""} />}
       {tab === "ogretmen" && <Teachers ownerId={ownerId} />}
       {tab === "plan" && <PlanTab ownerId={ownerId} />}

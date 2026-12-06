@@ -11,6 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const ownerId = await requireOwner();
   const [exams, courses] = await Promise.all([listExams(ownerId), listCourses(ownerId)]);
+  // Birleştirilmiş karne (Analiz) aynı türde sonucu girilmiş en az iki deneme varsa anlamlı; bağlantı o zaman görünür
+  const withResults = exams.filter((e) => e.resultCount > 0).map((e) => e.type);
+  const combinedType = withResults.find((t) => withResults.filter((x) => x === t).length >= 2);
   const courseLabel = new Map(courses.map((c) => [c.id, `${c.classroomName} · ${c.name}`]));
   return (
     <>
@@ -19,7 +22,6 @@ export default async function Page() {
         sub="Deneme sınavı oluşturun, cevap anahtarını girin, optik formları tarayın veya optik okuyucu dosyasını yükleyin."
         actions={
           <>
-            <Link href="/kurum/denemeler/birlesik" className="btn-secondary">Birleştirilmiş raporlar</Link>
             <Link href="/kurum/denemeler/havuzdan" className="btn-primary">Havuzdan deneme oluştur</Link>
           </>
         }
@@ -28,7 +30,12 @@ export default async function Page() {
         {exams.length === 0 ? (
           <Empty>Henüz deneme yok.</Empty>
         ) : (
-          <>
+          <div className="min-w-0 space-y-2">
+          {combinedType && (
+            <p className="text-right text-sm">
+              <Link href={`/kurum/analiz?tab=birlesik&tur=${combinedType}`} className="text-lead hover:text-graphite">Denemeleri birlikte değerlendir →</Link>
+            </p>
+          )}
           {/* Telefonda kart: sınav adı ve ortalama net önde; tür, tarih, katılım ve anahtar durumu altında. */}
           <ul className="card divide-y divide-rule/70 sm:hidden">
             {exams.map((e) => {
@@ -94,7 +101,7 @@ export default async function Page() {
               </tbody>
             </table>
           </div>
-          </>
+          </div>
         )}
         <NewExam
           courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))}
