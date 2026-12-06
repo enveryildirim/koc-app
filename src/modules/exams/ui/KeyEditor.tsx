@@ -2,7 +2,7 @@
 import { COGNITIVE_LEVELS } from "@/shared/cognitive";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { subjectMatches } from "@/shared/subjects";
+import { sameSubject } from "@/modules/catalog";
 import {
   bookletLetters,
   formatTopicSpec,
@@ -235,7 +235,7 @@ export default function KeyEditor({
               />
               {parsedTopics.errors.length > 0 && <p className="mt-1 text-xs text-red-600">{parsedTopics.errors[0]}</p>}
               <TopicPicker
-                topics={[...new Set(Object.entries(topicSuggestions).filter(([subj]) => subjectMatches(s.name, subj)).flatMap(([, l]) => l))]}
+                topics={[...new Set(Object.entries(topicSuggestions).filter(([subj]) => sameSubject(s.name, subj)).flatMap(([, l]) => l))]}
                 count={s.count}
                 onAdd={(line) => setTopicText(setAt(topicText, i, `${(topicText[i] ?? "").trimEnd()}${(topicText[i] ?? "").trim() ? "\n" : ""}${line}`))}
               />

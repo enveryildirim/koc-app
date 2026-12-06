@@ -2,6 +2,7 @@ import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { getClassroom, listStudents } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
+import { resolveSubject } from "@/modules/catalog/server";
 import { HOMEWORK, emptyCounts, tally, type StatusCounts } from "../labels";
 
 /** `teacherId`: öğretmen oturumu; yalnızca girdiği sınıf + dersin ödevleri. */
@@ -19,6 +20,12 @@ function parseHomework(body: Record<string, unknown>) {
   const dueDate = new Date(String(body.dueDate ?? "") + "T23:59:00");
   if (!subject || !title || isNaN(dueDate.getTime())) throw invalid("Ders, başlık ve teslim tarihi zorunludur.");
   return { subject, title, description: String(body.description ?? ""), dueDate };
+}
+
+/** Ödevin dersi ders kataloğuna bağlanır; ad katalogdaki yazılış olur. */
+async function withSubject<T extends { subject: string }>(ownerId: string, data: T) {
+  const s = await resolveSubject(ownerId, data.subject);
+  return { ...data, subject: s.name, subjectId: s.id };
 }
 
 /** Kurumun ödevi; yoksa / başka kurumunsa notFound("Ödev bulunamadı."). */
@@ -67,7 +74,7 @@ export async function createHomework(ownerId: string, body: Record<string, unkno
     data: {
       ownerId,
       classroomId: classroom.id,
-      ...data,
+      ...(await withSubject(ownerId, data)),
       statuses: { create: students.map((s) => ({ studentId: s.id, status: "PENDING" })) },
     },
   });
@@ -77,7 +84,7 @@ export async function createHomework(ownerId: string, body: Record<string, unkno
 /** Ödevin ders/başlık/açıklama/teslim tarihini günceller. */
 export async function updateHomework(ownerId: string, id: string, body: Record<string, unknown>) {
   const hw = await ownHomework(ownerId, id);
-  const data = parseHomework(body);
+  const data = await withSubject(ownerId, parseHomework(body));
   await prisma.homework.update({ where: { id: hw.id }, data });
 }
 

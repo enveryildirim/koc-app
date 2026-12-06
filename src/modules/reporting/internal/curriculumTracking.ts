@@ -3,11 +3,11 @@
  * soru sayısı ve denemelerdeki başarı. Planlama, soru havuzu ve deneme tablolarını yalnızca okur.
  */
 import { prisma } from "@/shared/db";
-import { subjectMatches } from "@/shared/subjects";
 import { ymd } from "@/shared/date";
 import { parseSections, topicStats } from "@/modules/exams";
 import { mondayOf, schoolYearOf, topicMatches } from "@/modules/planning";
 import { gradeScope } from "@/modules/curriculum";
+import { sameSubject } from "@/modules/catalog";
 
 export type TopicTracking = {
   id: string;
@@ -35,13 +35,13 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       where: { ownerId, year, classroom: { level: { in: scope.levels } } },
       select: {
         id: true,
-        subject: true,
+        subjectId: true,
         classroomId: true,
         classroom: { select: { name: true } },
         items: { select: { id: true, topic: true, doneDate: true, endWeek: true, curriculumTopicId: true } },
       },
     }),
-    prisma.questionItem.findMany({ where: { ownerId }, select: { subject: true, topic: true, grade: true } }),
+    prisma.questionItem.findMany({ where: { ownerId }, select: { subjectId: true, topic: true, grade: true } }),
     scope.examTypes.length
       ? prisma.exam.findMany({
           where: { ownerId, type: { in: scope.examTypes }, results: { some: {} } },
@@ -50,7 +50,9 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       : Promise.resolve([]),
   ]);
 
-  const subjectPlans = plans.filter((p) => subjectMatches(p.subject, subject));
+  // Plan ve soru setin katalog dersine kimlikle bağlanır; denemenin bölüm adı kimliksizdir, adla (yazılış farkı önemsiz)
+  const subjectId = topics[0]?.subjectId ?? null;
+  const subjectPlans = subjectId ? plans.filter((p) => p.subjectId === subjectId) : [];
   const thisWeek = mondayOf(ymd());
   const ids = new Set(topics.map((t) => t.id));
   // Konuya bağlı değerlendirmeler: plan satırı üzerinden
@@ -58,8 +60,8 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
   const assessments = itemTopic.size
     ? await prisma.assessment.findMany({ where: { ownerId, planItemId: { in: [...itemTopic.keys()] } }, select: { planItemId: true, scores: { select: { percent: true } } } })
     : [];
-  const bankItems = items.filter((q) => q.topic && subjectMatches(q.subject, subject) && (!q.grade || scope.grades.includes(q.grade)));
-  const examStats = exams.flatMap((e) => topicStats(parseSections(e.sections), e.results)).filter((t) => subjectMatches(t.section, subject));
+  const bankItems = items.filter((q) => q.topic && subjectId && q.subjectId === subjectId && (!q.grade || scope.grades.includes(q.grade)));
+  const examStats = exams.flatMap((e) => topicStats(parseSections(e.sections), e.results)).filter((t) => sameSubject(t.section, subject));
 
   const rows: TopicTracking[] = topics.map((t) => {
     let planned = 0;

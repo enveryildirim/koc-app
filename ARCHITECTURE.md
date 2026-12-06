@@ -17,17 +17,18 @@ src/
 | Modül | Sahip olduğu tablolar | Bağımlı olduğu modüller | Ekranlar |
 |---|---|---|---|
 | `identity` | User, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
-| `enrollment` | Classroom, Student (veli alanları hariç), ClassMember | identity | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/kurum/{siniflar,ogrenciler}` |
-| `exams` | Exam, ExamResult | identity, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/kurum/denemeler/*` |
-| `homework` | Homework, HomeworkStatus | identity, enrollment, schedule | `/kurum/odevler/*`, `/api/kurum/odevler/*` |
-| `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/kurum/{ogretmenler,dersler,program,yoklama}` |
-| `question-bank` | QuestionSource, QuestionItem | identity, curriculum, schedule | `/kurum/soru-havuzu/*`, `/api/kurum/soru-havuzu/*` |
-| `curriculum` | CurriculumTopic | identity | `/kurum/mufredat`, `/api/kurum/mufredat/*` |
-| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, enrollment, exams, homework, schedule | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/kurum/{takvim,plan}/*` |
+| `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?gorunum=katalog`, `/api/kurum/katalog/*` |
+| `enrollment` | Classroom, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/kurum/{siniflar,ogrenciler}` |
+| `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/kurum/denemeler/*` |
+| `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/kurum/odevler/*` |
+| `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/kurum/{ogretmenler,dersler,program,yoklama}` |
+| `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/kurum/soru-havuzu/*` |
+| `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/kurum/mufredat/*` |
+| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/kurum/{takvim,plan}/*` |
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/kurum/{degerlendirme,puan-cetvelleri}/*` |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
 
-Bağımlılık yönü tektir ve döngü yoktur: `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `curriculum` (kazanım bağı) ve `schedule`'a (ders adlarının yazılışı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`). Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
+Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`). Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
 
 ## Bir modülün içi
 
@@ -73,7 +74,12 @@ modules/<m>/
 
 ## Ders, sınıf üyeliği ve etüt mesulü
 
-- **Ders (`Course`, schedule):** sınıfın dersi; (classroomId, name) tektir. Türü (`kind`): okul, mesleki, dini, hazırlık, etüt. Tür yalnızca varsayılanları belirler. `external` = başka kurumda alınan ders (bilgisini sorumlusu, genelde etüt mesulü girer).
+- **Ders kataloğu ve düzey listesi (`Subject`, `Level`, catalog):** kurumun dersleri ve düzeyleri (9, LGS, Seviye-2…), sınıftan bağımsız. Kimlik id'dir; `code` kurumda tekil, düzenlenebilir kısa koddur (içe aktarma / eşleştirme için, bağ değildir); `key` adın karşılaştırma anahtarıdır (`catalog > subjectKey` / `levelKey`: büyük/küçük harf, şapka, kesme, ı/i farkı ve `shared/subjects > ALIASES` eş adları önemsiz). Sınıf dersi, sınıf düzeyi, soru, müfredat satırı, ödev ve yıllık plan kataloğa `subjectId` / `levelId` ile bağlıdır; yanlarındaki ad sütunu (`name`, `subject`, `grade`, `level`) katalogdaki yazılıştır. Yazan modül adı `catalogResolver` / `resolveSubject` / `resolveLevel` ile çevirir (katalogda yoksa açılır). Soru ve müfredat sınıfa bağlı değildir: sınıfı açılmamış düzeyin de sorusu olur. Ders ve düzey seçenekleri (soru havuzu, müfredat, MCP, sınıf dersi formu) katalogdan gelir (`catalogNames`).
+  - **Ad değişikliği:** ad ve kod Dersler → Ders kataloğu'nda değişir. Ad değişince `api/kurum/katalog/propagate.ts` ad sütunu taşıyan her modülün `sync…Names` fonksiyonunu çağırır (her modül kendi tablosunu yazar; geçmiş yoklama oturumları değişmez). Sınıf dersinin adını Dersler'de değiştirmek ise sınıfın dersini başka bir katalog dersine geçirir; `api/kurum/dersler/[id]` sınıfın o dersteki ödevlerini ve yıllık planlarını da taşıtır (`moveClassHomework`, `moveClassPlans`).
+  - **Bağlama ve onarım:** `prisma/catalog-backfill.ts`. Sunucu açılışında (`instrumentation-node.ts`) önce katalog anahtarları güncel kurala göre yeniden hesaplanır, yeni kurala göre aynı sayılan kayıtlar birleşir (`rekeyCatalog`; aynı sınıfta iki sınıf dersi düşecekse birleşmez, günlüğe yazılır); sonra bağlı kayıtların adı katalogdakine eşitlenir (kimlik kazanır), bağsız kayıt varsa doldurma çalışır; üretimde elle betik gerekmez. Elle rapor: `scripts/catalog-backfill.ts` (`--apply` yazar, seed de çağırır).
+  - **Aynı ders mi:** iki tarafta da katalog kimliği varsa kimlik karşılaştırılır (ör. müfredat takibinde plan ve soru). Kimliği olmayan ad (deneme bölümü "Matematik", "T.C. İnkılap Tarihi"; istemcideki ders listeleri) `catalog > sameSubject` ile eşlenir: anahtar eşitliği, eş adlar dahil, parça eşleşmesi yok ("Tarih" "İslam Tarihi" değildir). Eski `subjectMatches` tahmini kaldırıldı.
+  - Öğretmenin kişisel soruları (PersonalQuestion) ve genel havuz ders adını metin olarak taşır. Katalog ilişki sayımlarını (kullanım) kendi tablosunun ilişkilerinden okur; başka tabloya yazmaz.
+- **Ders (`Course`, schedule):** sınıfın dersi = sınıf + katalog dersi; (classroomId, name) ve (classroomId, subjectId) tektir. Türü (`kind`): okul, mesleki, dini, hazırlık, etüt. Tür yalnızca varsayılanları belirler. `external` = başka kurumda alınan ders (bilgisini sorumlusu, genelde etüt mesulü girer).
 - **Ders tek yerde açılır:** yalnızca `createCourse` (Yönetim → Dersler). Program satırı ve ek ders var olan derse bağlanır: `parseSlot` dersi `courseId` (ya da var olan ad) ile çözer, yoksa 400. Ödev ve yıllık plan dersi ad ile taşır; formlar adı sınıfın derslerinden seçtirir. Ürün tarafındaki harita: `KROKI.md`.
 - **Programla bağ:** derse bağlanmamış eski program satırları `syncCourses` → `courseIdFor` ile bağlanır (gerekirse ders açılır; tür addan: `guessCourseKind`). Ders yeniden adlandırılırsa program satırlarının adı da değişir; geçmiş yoklama oturumları değişmez.
 - **Program çakışması** (`schedule/internal/clashes.ts`): kesin çakışma 409; uyarı 409 + `{ confirm: true }` (`shared/errors > needsConfirm`), istemci onaylayıp `confirm: true` ile yeniden gönderir.

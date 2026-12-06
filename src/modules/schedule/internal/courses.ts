@@ -1,24 +1,40 @@
 import { prisma } from "@/shared/db";
 import { AppError, conflict, invalid, notFound } from "@/shared/errors";
 import { getClassroom } from "@/modules/enrollment/server";
+import { catalogResolver } from "@/modules/catalog/server";
 import { COURSE_KIND_KEYS, guessCourseKind } from "../labels";
 import type { CourseRow } from "../types";
 
 /*
- * Ders (Course): sınıfın dersi. (classroomId, name) tektir.
+ * Ders (Course): sınıfın dersi = sınıf + ders kataloğundaki ders (subjectId; ad katalogdaki yazılıştır). (classroomId, name) ve
+ * (classroomId, subjectId) tektir: "ilmihal" ile "İlmihal" aynı sınıfta iki ders olamaz.
  * Ders yalnızca Yönetim → Dersler'de açılır (`createCourse`). Program satırı ve ek ders var olan derse bağlanır (`parseSlot`).
  * `courseIdFor` yalnızca derse bağlanmamış eski program satırları içindir (`syncCourses`).
- * Ödev ve yıllık plan bugün (sınıf, ders adı) taşır; formlarda ad sınıfın derslerinden seçilir.
+ * Ödev ve yıllık plan (sınıf, katalog dersi) taşır; formlarda ad sınıfın derslerinden seçilir.
  */
 
 /** Eski veriler için: sınıf + ders adına karşılık gelen dersin kimliği; yoksa ders oluşturulur (türü addan tahmin edilir). */
 export async function courseIdFor(ownerId: string, s: { classroomId: string; subject: string; lessonType: string; teacherId: string }) {
-  const found = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: s.classroomId, name: s.subject } } });
+  const kind = guessCourseKind(s.subject, s.lessonType);
+  const catalog = await catalogResolver(ownerId);
+  const subject = catalog.subject(s.subject, kind);
+  const found = await prisma.course.findFirst({
+    where: { classroomId: s.classroomId, OR: [{ name: s.subject }, ...(subject ? [{ subjectId: subject.id }] : [])] },
+  });
   if (found) return found.id;
+  await catalog.flush();
   const c = await prisma.course.create({
-    data: { ownerId, classroomId: s.classroomId, name: s.subject, kind: guessCourseKind(s.subject, s.lessonType), teacherId: s.teacherId },
+    data: { ownerId, classroomId: s.classroomId, name: subject?.name ?? s.subject, subjectId: subject?.id ?? null, kind, teacherId: s.teacherId },
   });
   return c.id;
+}
+
+/** Sınıfta aynı derse (katalog dersi ya da ad) karşılık gelen başka ders; yoksa null. */
+function sameCourse(classroomId: string, subject: { id: string; name: string }, exceptId?: string) {
+  return prisma.course.findFirst({
+    where: { classroomId, OR: [{ subjectId: subject.id }, { name: subject.name }], ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
 }
 
 /**
@@ -106,30 +122,44 @@ export async function createCourse(ownerId: string, body: Record<string, unknown
   });
   const f = parseFields({ kind: "SCHOOL", ...body, name: body.name ?? "" });
   await checkTeacher(ownerId, f.teacherId ?? null);
-  if (await prisma.course.findUnique({ where: { classroomId_name: { classroomId, name: f.name! } } })) {
-    throw conflict("Bu sınıfta bu adla bir ders zaten var.");
-  }
+  const catalog = await catalogResolver(ownerId);
+  const subject = catalog.subject(f.name!, f.kind)!;
+  if (await sameCourse(classroomId, subject)) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
+  await catalog.flush();
   return prisma.course.create({
-    data: { ownerId, classroomId, name: f.name!, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
+    data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: f.kind!, teacherId: f.teacherId ?? null, external: f.external ?? false },
   });
 }
 
 /**
- * Dersi günceller (ad, tür, sorumlu, dışarıda). Ad değişirse programdaki satırların ders adı da değişir;
- * geçmiş yoklama oturumlarındaki ad olduğu gibi kalır.
+ * Dersi günceller (ad, tür, sorumlu, dışarıda). Ad değişirse sınıfın dersi katalogdaki başka bir derse geçer (katalogda yoksa
+ * açılır) ve programdaki satırların ders adı da değişir; geçmiş yoklama oturumlarındaki ad olduğu gibi kalır.
+ * Geçiş olduysa `switched` döner: çağıran, sınıfın o dersteki ödev ve planlarını da taşıtır (homework, planning).
+ * Dersin adının yazılışını her yerde düzeltmek katalogdan yapılır.
  */
 export async function updateCourse(ownerId: string, id: string, body: Record<string, unknown>) {
   const c = await ownedCourse(ownerId, id);
   const f = parseFields(body);
   if (f.teacherId !== undefined) await checkTeacher(ownerId, f.teacherId);
-  if (f.name && f.name !== c.name) {
-    const same = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: c.classroomId, name: f.name } } });
-    if (same) throw conflict("Bu sınıfta bu adla bir ders zaten var.");
+  const { name, ...rest } = f;
+  const data: typeof rest & { name?: string; subjectId?: string } = rest;
+  if (name && name !== c.name) {
+    const catalog = await catalogResolver(ownerId);
+    const subject = catalog.subject(name, f.kind ?? c.kind)!;
+    if (subject.id !== c.subjectId || subject.name !== c.name) {
+      if (await sameCourse(c.classroomId, subject, c.id)) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
+      await catalog.flush();
+      data.name = subject.name;
+      data.subjectId = subject.id;
+    }
   }
   await prisma.$transaction([
-    prisma.course.update({ where: { id: c.id }, data: f }),
-    ...(f.name && f.name !== c.name ? [prisma.scheduleSlot.updateMany({ where: { courseId: c.id }, data: { subject: f.name } })] : []),
+    prisma.course.update({ where: { id: c.id }, data }),
+    ...(data.name ? [prisma.scheduleSlot.updateMany({ where: { courseId: c.id }, data: { subject: data.name } })] : []),
   ]);
+  const switched =
+    data.subjectId && data.name ? { classroomId: c.classroomId, from: { id: c.subjectId, name: c.name }, to: { id: data.subjectId, name: data.name } } : null;
+  return { switched };
 }
 
 /** Dersi siler. Programda satırı olan ders silinemez (önce programdan kaldırılmalı). */

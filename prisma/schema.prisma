@@ -113,11 +113,60 @@ model AccessLink {
  * ============================ Kurum modülleri ============================
  */
 
+/**
+ * Ders kataloğu (catalog modülü): kurumun dersleri, sınıftan bağımsız. Ders adı tek yerde tutulur; sınıfın dersi, soru, müfredat
+ * kataloğa kimlikle bağlanır. code: kurumda tekil kısa kod (içe aktarma ve eşleştirme için; düzenlenebilir, bağ değildir).
+ * key: adın karşılaştırma anahtarı (catalog > subjectKey): "Kuranı Kerim" ile "Kur'ân-ı Kerîm" aynı ders sayılır.
+ */
+model Subject {
+  id        String            @id @default(cuid())
+  ownerId   String
+  code      String
+  name      String
+  key       String
+  /// SCHOOL | VOCATIONAL | RELIGIOUS | PREP | STUDY (bkz. schedule > COURSE_KINDS)
+  kind      String            @default("SCHOOL")
+  createdAt DateTime          @default(now())
+  courses   Course[]
+  questions QuestionItem[]
+  topics    CurriculumTopic[]
+  homeworks Homework[]
+  plans     LessonPlan[]
+
+  @@unique([ownerId, code])
+  @@unique([ownerId, key])
+}
+
+/**
+ * Düzey listesi (catalog modülü): sınıf düzeyleri (9, 10…), sınav düzeyleri (LGS, TYT, AYT) ve kuruma özgü düzeyler (Seviye-2…).
+ * Sınıf bir düzeye, soru ve müfredat satırı bir düzeye bağlanır. code: kurumda tekil kısa kod; key: adın karşılaştırma anahtarı.
+ */
+model Level {
+  id         String            @id @default(cuid())
+  ownerId    String
+  code       String
+  name       String
+  key        String
+  /// Listede sıra (küçük önce)
+  order      Int               @default(0)
+  createdAt  DateTime          @default(now())
+  classrooms Classroom[]
+  questions  QuestionItem[]
+  topics     CurriculumTopic[]
+
+  @@unique([ownerId, code])
+  @@unique([ownerId, key])
+}
+
+
 model Classroom {
   id        String          @id @default(cuid())
   ownerId   String
   name      String
   level     String          @default("")
+  /// Katalogdaki düzey (level adı bunun adıdır; ad değişince level de güncellenir). Boş = düzey girilmemiş
+  levelId   String?
+  levelRef  Level?          @relation(fields: [levelId], references: [id], onDelete: Restrict)
   createdAt DateTime        @default(now())
   students  Student[]
   homeworks Homework[]
@@ -242,6 +291,9 @@ model Homework {
   classroomId String
   classroom   Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   subject     String
+  /// Katalogdaki ders (subject bunun adıdır)
+  subjectId   String?
+  subjectRef  Subject?         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   title       String
   description String           @default("")
   assignedAt  DateTime         @default(now())
@@ -282,6 +334,9 @@ model Course {
   classroomId String
   classroom   Classroom      @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   name        String
+  /// Katalogdaki ders (name bunun adıdır; ad katalogda değişince name de güncellenir)
+  subjectId   String?
+  subjectRef  Subject?       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   /// SCHOOL | VOCATIONAL | RELIGIOUS | PREP | STUDY (bkz. schedule > COURSE_KINDS)
   kind        String         @default("SCHOOL")
   /// Dersin sorumlusu: öğretmen ya da (dışarıda alınan derste) etüt mesulü
@@ -295,6 +350,7 @@ model Course {
   exams       Exam[]
 
   @@unique([classroomId, name])
+  @@unique([classroomId, subjectId])
   @@index([ownerId])
 }
 
@@ -379,6 +435,9 @@ model LessonPlan {
   classroomId String
   classroom   Classroom  @relation(fields: [classroomId], references: [id], onDelete: Cascade)
   subject     String
+  /// Katalogdaki ders (subject bunun adıdır)
+  subjectId   String?
+  subjectRef  Subject?   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   /// Eğitim yılı (2026 = 2026–2027)
   year        Int
   /// İlk haftanın herhangi bir günü (YYYY-MM-DD); dağıtım o haftanın Pazartesi'sinden başlar
@@ -432,71 +491,78 @@ model QuestionSource {
 
 /// Havuzdaki tek soru: kaynaktan kesilmiş (görsel) ya da elle yazılmış / yapıştırılmış (content dolu, görsel isteğe bağlı).
 model QuestionItem {
-  id         String          @id @default(cuid())
-  ownerId    String
-  personalQuestionId String? @unique
-  personalQuestion PersonalQuestion? @relation(fields: [personalQuestionId], references: [id], onDelete: SetNull)
-  publication QuestionPublication?
+  id                  String               @id @default(cuid())
+  ownerId             String
+  personalQuestionId  String?              @unique
+  personalQuestion    PersonalQuestion?    @relation(fields: [personalQuestionId], references: [id], onDelete: SetNull)
+  publication         QuestionPublication?
   withdrawnByAuthorAt DateTime?
-  sourceId   String?
-  source     QuestionSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceId            String?
+  source              QuestionSource?      @relation(fields: [sourceId], references: [id], onDelete: SetNull)
   /// Kaynaktaki sayfa (1 tabanlı) ve kesim kutusu (sayfaya göre 0–1 oranlı JSON {x,y,w,h})
-  page       Int?
-  crop       String          @default("")
+  page                Int?
+  crop                String               @default("")
   /// Bağlı müfredat satırı (CurriculumTopic.id): konu + kazanım. İlişki kurulmaz (curriculum modülünün tablosu);
   /// ders + düzey + konu adından kendiliğinden bağlanır (question-bank > linkOutcomes), satır silinirse boşalır
-  curriculumTopicId String?
+  curriculumTopicId   String?
   /// Arşive kaldırılma zamanı: arşivdeki soru havuzda ve sınav kurarken görünmez, eski kitapçıklarda yerinde kalır
-  archivedAt DateTime?
+  archivedAt          DateTime?
   /// Kesilmiş soruda sorunun görseli; yazılan soruda isteğe bağlı şekil/resim; boş = görsel yok
-  imageKey   String          @default("")
+  imageKey            String               @default("")
   /// MC (çoktan seçmeli) | TF (doğru/yanlış) | OPEN (açık uçlu) | FILL (boşluk doldurma). Tanımlar: question-bank > QUESTION_TYPES
-  type       String          @default("MC")
+  type                String               @default("MC")
   /// Yazılan sorunun içeriği JSON: { stem, options? }. Boş = kesilmiş soru (içerik görseldedir)
-  content    String          @default("")
-  subject    String
-  topic      String          @default("")
+  content             String               @default("")
+  subject             String
+  /// Katalogdaki ders (subject bunun adıdır; question-bank > canonizer doldurur)
+  subjectId           String?
+  subjectRef          Subject?             @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic               String               @default("")
   /// Sınıf / sınav düzeyi: 5–12, LGS, TYT, AYT…
-  grade      String          @default("")
+  grade               String               @default("")
+  /// Katalogdaki düzey (grade bunun adıdır); boş = düzey girilmemiş
+  levelId             String?
+  levelRef            Level?               @relation(fields: [levelId], references: [id], onDelete: Restrict)
   /// 1 kolay, 2 orta, 3 zor
-  difficulty Int             @default(2)
+  difficulty          Int                  @default(2)
   /// Bilişsel düzey: Bilgi | Kavrama | Uygulama | Analiz; boş = girilmemiş (shared/cognitive.ts)
-  level      String          @default("")
+  level               String               @default("")
   /// Doğru cevap; biçimi türe göre: MC "A"–"E", TF "D" | "Y", FILL boşlukların cevapları " | " ile, OPEN örnek cevap / puanlama notu. Boş = girilmemiş
-  answer     String          @default("")
+  answer              String               @default("")
   /// Sorunun metni (ileride OCR / yapay zekâ ile doldurulur; aramada kullanılır)
-  text       String          @default("")
+  text                String               @default("")
   /// Çözüm / açıklama (isteğe bağlı, düz metin): kitapçıkta "Çözümler" sayfasına basılır; öğrenciye soruyla birlikte gösterilmez
-  explanation String         @default("")
+  explanation         String               @default("")
   /// Kaynak notu (isteğe bağlı): kitap / yayın / sayfa / yıl ya da "kendi sorumuz". Telif takibi ve arama için; kesilmiş soruda
   /// kaynak dosyanın adı ayrıca bilinir
-  sourceNote String          @default("")
+  sourceNote          String               @default("")
   /// Arama anahtarı: ders + konu + metin + kaynak notu, Türkçe küçük harf, şapkasız, ı = i (question-bank > searchKey). SQLite LIKE Türkçe harflerde
   /// büyük/küçük harf ayırdığı için arama bu alanda yapılır
-  searchText String          @default("")
+  searchText          String               @default("")
   /// Kutunun nasıl bulunduğu: MANUAL | AUTO (sezgisel) | AI
-  origin     String          @default("MANUAL")
+  origin              String               @default("MANUAL")
   /// Onay bekliyor: yapay zekâ (MCP) ile eklenen soru, öğretmen onaylayana kadar havuz listesinde ve sınav kurarken görünmez
   /// ("Onay bekleyen" süzgecinde listelenir)
-  needsReview Boolean        @default(false)
+  needsReview         Boolean              @default(false)
   /// Yapay zekâ agent'ının notu: emin olmadığı noktalar (öğretmen onaylarken okur; onaydan sonra soru ayrıntısında kalır)
-  agentNote  String          @default("")
+  agentNote           String               @default("")
   /// Yapay zekâ sorusunun nasıl yapıldığı: transcribed (kaynaktan olduğu gibi aktarıldı) | adapted (kaynaktan uyarlandı) |
   /// original (agent yazdı). Elle girilen soruda boş. Tanımlar: question-bank > BASIS
-  basis      String          @default("")
+  basis               String               @default("")
   /// Cevabın kaynağı (yalnızca yapay zekâ sorusunda): key (kaynağın cevap anahtarından) | agent (agent çözdü). Elle girilende boş.
   /// Aktarılan soruda "agent" ise kaynakta anahtar yoktu; öğretmen cevabı onaylarken kontrol eder
-  answerBy   String          @default("")
+  answerBy            String               @default("")
   /// Kesilmiş (yalnızca görsel) sorunun yazıya geçirilmiş hâli: JSON { stem, options? }. Kitapçıkta soru yine görsel basılır;
   /// metin arama ve benzerlik içindir. Yazılan soruda boş (içerik content'tedir)
-  transcript   String        @default("")
+  transcript          String               @default("")
   /// Metni kim çıkardı: AI (agent, MCP) | MANUAL (öğretmen). Boş = metin yok
-  transcriptBy String        @default("")
+  transcriptBy        String               @default("")
   /// Kesilmiş sorunun görsel parmak izi (dHash 16×16, 64 hex): aynı görselin yeniden kesilmesini yakalar. Yazılan soruda boş
-  imageHash    String        @default("")
-  createdAt  DateTime        @default(now())
+  imageHash           String               @default("")
+  createdAt           DateTime             @default(now())
 
   @@index([ownerId, subject])
+  @@index([subjectId])
 }
 
 /// Genel havuzda yalnızca onaylanan sürüm görünür.
@@ -517,21 +583,27 @@ model QuestionPublication {
 /// Müfredat: ders + düzey için ünite / konu / kazanım listesi (kurum bir kez tanımlar).
 /// Yıllık plan bu listeden kurulur; soru havuzu ve deneme konuları bu adlardan seçilir.
 model CurriculumTopic {
-  id      String @id @default(cuid())
-  ownerId String
-  subject String
+  id         String     @id @default(cuid())
+  ownerId    String
+  subject    String
+  /// Katalogdaki ders (subject bunun adıdır)
+  subjectId  String?
+  subjectRef Subject?   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   /// Sınıf / sınav düzeyi: 5–12, LGS, TYT, AYT
-  grade   String
-  unit    String @default("")
-  topic   String
+  grade      String
+  /// Katalogdaki düzey (grade bunun adıdır)
+  levelId    String?
+  levelRef   Level?     @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  unit       String     @default("")
+  topic      String
   /// Kazanım kodu (ör. M.8.1.1) ve açıklaması; isteğe bağlı
-  code    String @default("")
-  outcome String @default("")
+  code       String     @default("")
+  outcome    String     @default("")
   /// Önerilen ders haftası
-  weeks   Int    @default(1)
-  order   Int
+  weeks      Int        @default(1)
+  order      Int
   /// Bu konuya bağlı yıllık plan satırları (planning bağı kimlikle kurar; set kaydedilirken kimlikler korunur)
-  planItems PlanItem[]
+  planItems  PlanItem[]
 
   @@index([ownerId, subject, grade])
 }

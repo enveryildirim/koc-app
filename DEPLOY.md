@@ -183,7 +183,7 @@ Dokploy → uygulama → **Environment**.
 
 1. Değişiklikleri depoya gönderin (`git push`).
 2. Dokploy → **Deploy**. İsterseniz otomatik dağıtım (webhook) açın.
-3. Açılışta yeni migration'lar uygulanır.
+3. Açılışta yeni migration'lar uygulanır. Ardından sunucu, ders kataloğuna bağlanmamış kayıtları bağlar (`src/instrumentation-node.ts`; günlükte `[başlangıç] Ders kataloğu …` satırları). Elle betik çalıştırmak gerekmez.
 
 **Şema değişikliğinden önce** elle bir yedek alın: `docker exec <container> npm run db:backup`.
 

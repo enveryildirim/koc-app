@@ -6,7 +6,7 @@ import { calendarFeed, plansForPairs } from "@/modules/planning/server";
 import { DAYS, LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { findTeacher, listSlots } from "@/modules/schedule/server";
 import { addDays, ymd } from "@/shared/date";
-import { subjectMatches } from "@/shared/subjects";
+import { sameSubject } from "@/modules/catalog";
 import { Empty, Kpi, PageHeader, td, th } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     classIds.length ? calendarFeed(ownerId, { from: today, to: addDays(today, 14) }, classIds) : Promise.resolve([]),
   ]);
   // Öğretmeni ilgilendirmeyen ödevler (başka derslerin) çıkarılır
-  const upcoming = feed.filter((i) => i.kind !== "ODEV" || subjects.some((s) => subjectMatches(i.subject ?? "", s)));
+  const upcoming = feed.filter((i) => i.kind !== "ODEV" || subjects.some((s) => sameSubject(i.subject ?? "", s)));
   const planned = plans.filter((p) => p.plan);
   const behind = planned.filter((p) => p.plan!.progress.behindWeeks > 0);
 

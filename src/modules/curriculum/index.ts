@@ -13,9 +13,9 @@ export type CurriculumRow = {
 
 export const gradeLabel = (g: string) => (/^\d+$/.test(g) ? `${g}. sınıf` : g);
 
-const EXAM_GRADES = ["LGS", "TYT", "AYT"];
-/** Sıralama: sayısal sınıflar, sonra sınav düzeyleri, sonra kuruma özgü düzeyler (Seviye-2…). */
-export const gradeSortKey = (g: string) => (/^\d+$/.test(g) ? g.padStart(2, "0") : EXAM_GRADES.includes(g) ? `y${EXAM_GRADES.indexOf(g)}` : `z${g}`);
+// Ad karşılaştırma ve düzey yazılışı katalogda tanımlı; buradan da kullanılabilsin diye yeniden dışa açılır
+import { foldName as topicKey, gradeSortKey, normGrade, subjectKey } from "@/modules/catalog";
+export { topicKey, gradeSortKey, normGrade, subjectKey };
 
 /**
  * Soru havuzundaki sınıf / seviye seçenekleri: yalnız kurumun girdikleri (sınıfların düzeyi, müfredat, havuzdaki sorular).
@@ -69,20 +69,6 @@ export function planSourceOf(rows: Pick<CurriculumRow, "topic" | "weeks" | "unit
   return out.join("\n");
 }
 
-/** Konu eşleştirme anahtarı: büyük-küçük harf, şapka ve boşluk farkı gözetilmez. */
-export const topicKey = (s: string) =>
-  s
-    .toLocaleLowerCase("tr-TR")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-
-/**
- * Ders adı karşılaştırma anahtarı: büyük/küçük harf, şapka, kesme işareti ve boşluk önemsiz.
- * Dersler'deki "Kur'ân-ı Kerîm" ile müfredattaki "Kuranı Kerim" aynı ders sayılır.
- */
-export const subjectKey = (s: string) => topicKey(s).replace(/\s+/g, "");
 
 /** Ders adı listelerini birleştirir: aynı ders bir kez, ilk geçen yazılışla (öncelikli liste önce verilir); Türkçe sıralı. */
 export function mergeSubjectNames(...lists: string[][]) {
@@ -137,15 +123,6 @@ const normH = (s: string) =>
     .replace(/[^a-z ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-
-/** "8", "8. sınıf", "8.Sınıf", "lgs" → "8" / "LGS"; tanınmazsa olduğu gibi (kırpılmış). */
-export function normGrade(v: string) {
-  const s = String(v ?? "").trim();
-  const num = s.match(/^(\d{1,2})\s*\.?\s*(sınıf|sinif)?$/i);
-  if (num) return String(Number(num[1]));
-  const up = s.toLocaleUpperCase("tr-TR");
-  return ["LGS", "TYT", "AYT"].includes(up) ? up : s;
-}
 
 /**
  * Excel / CSV tablosunu (ilk satır başlık) müfredat satırlarına çevirir.

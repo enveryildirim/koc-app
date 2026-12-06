@@ -5,7 +5,7 @@ import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
 import { normalizeLevel } from "@/shared/cognitive";
 import { matchOutcome, subjectKey, topicKey, type OutcomeRow } from "@/modules/curriculum";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
-import { listCourses } from "@/modules/schedule/server";
+import { catalogResolver } from "@/modules/catalog/server";
 import {
   ANSWERS,
   countBlanks,
@@ -65,39 +65,35 @@ function cleanTags(m: { subject?: unknown; topic?: unknown; grade?: unknown; dif
 type Tags = { subject: string; grade: string; topic: string };
 
 /**
- * Yazılış birleştirici: (ders, düzey, konu) → { subject, topic, curriculumTopicId }. Bir istek boyunca tek sorgu takımı.
- * - Ders adı: Dersler'deki yazılış, yoksa müfredattaki, yoksa havuzda en sık kullanılan ("ilmihal" → "İlmihal").
+ * Yazılış birleştirici: (ders, düzey, konu) → { subject, subjectId, grade, levelId, topic, curriculumTopicId }. Bir istek boyunca tek sorgu takımı.
+ * - Ders ve düzey ders kataloğuna bağlanır (catalog); ad katalogdaki yazılıştır ("ilmihal" → "İlmihal"). Katalogda yoksa
+ *   yazıldığı gibi açılır. Yeni açılanlar `flush()` ile yazılır: dönen değerler kaydedilmeden önce çağrılmalı.
  * - Konu: müfredat satırına bağlanırsa oradaki yazılış (kazanım bağı da kurulur); bağlanmazsa aynı derste havuzda
  *   en sık kullanılan yazılış ("kesirler" → "Kesirler"). Karşılaştırma büyük/küçük harf, şapka ve noktalama gözetmez.
  */
 async function canonizer(ownerId: string) {
-  const [rows, courses, used] = await Promise.all([
+  const [rows, used, catalog] = await Promise.all([
     curriculumOutcomes(ownerId),
-    listCourses(ownerId),
     prisma.questionItem.groupBy({ by: ["subject", "topic"], where: { ownerId }, _count: { _all: true } }),
+    catalogResolver(ownerId),
   ]);
   // Eşit sayıda kullanılan iki yazılıştan büyük harfle başlayan seçilir
   const byUse = [...used].sort((x, y) => y._count._all - x._count._all || (/^\p{Lu}/u.test(y.topic) ? 1 : 0) - (/^\p{Lu}/u.test(x.topic) ? 1 : 0));
-  const subjects = new Map<string, string>();
-  const addSubject = (n: string) => {
-    if (n.trim() && !subjects.has(subjectKey(n))) subjects.set(subjectKey(n), n.trim());
-  };
-  courses.filter((c) => c.kind !== "STUDY").forEach((c) => addSubject(c.name));
-  rows.forEach((r) => addSubject(r.subject));
-  const subjectUse = new Map<string, number>();
-  for (const u of used) subjectUse.set(u.subject, (subjectUse.get(u.subject) ?? 0) + u._count._all);
-  [...subjectUse].sort((x, y) => y[1] - x[1]).forEach(([n]) => addSubject(n));
   const topics = new Map<string, string>();
   for (const u of byUse) {
     const k = `${subjectKey(u.subject)}|${topicKey(u.topic)}`;
     if (u.topic && !topics.has(k)) topics.set(k, u.topic);
   }
-  return (t: Tags) => {
-    const subject = subjects.get(subjectKey(t.subject)) ?? t.subject;
-    const r = matchOutcome(rows, { subject, grade: t.grade, topic: t.topic });
+  const canon = (t: Tags) => {
+    const s = catalog.subject(t.subject);
+    const l = catalog.level(t.grade);
+    const subject = s?.name ?? t.subject;
+    const grade = l?.name ?? "";
+    const r = matchOutcome(rows, { subject, grade, topic: t.topic });
     const topic = r?.topic ?? (t.topic ? (topics.get(`${subjectKey(subject)}|${topicKey(t.topic)}`) ?? t.topic) : "");
-    return { subject, topic, curriculumTopicId: r?.id ?? null };
+    return { subject, subjectId: s?.id ?? null, grade, levelId: l?.id ?? null, topic, curriculumTopicId: r?.id ?? null };
   };
+  return Object.assign(canon, { flush: catalog.flush, subjectName: catalog.subjectName, levelName: catalog.levelName });
 }
 
 /** Ders + konu + metin + kaynak notundan arama anahtarı (searchText). */
@@ -114,17 +110,20 @@ const cleanSourceNote = (v: unknown) => str(v, TEXT_LIMITS.sourceNote).replace(/
 export async function tidyBank(ownerId: string) {
   const [canon, items] = await Promise.all([
     canonizer(ownerId),
-    prisma.questionItem.findMany({ where: { ownerId }, select: { id: true, subject: true, grade: true, topic: true, text: true, sourceNote: true, curriculumTopicId: true, searchText: true } }),
+    prisma.questionItem.findMany({ where: { ownerId }, select: { id: true, subject: true, subjectId: true, grade: true, levelId: true, topic: true, text: true, sourceNote: true, curriculumTopicId: true, searchText: true } }),
   ]);
-  let changed = 0;
-  for (const it of items) {
-    const c = canon(it);
+  const updates = items.flatMap((it) => {
+    // Kataloğa bağlı soruda ad katalogdan gelir (ders ya da düzey katalogda yeniden adlandırılmış olabilir)
+    const c = canon({ ...it, subject: canon.subjectName(it.subjectId) ?? it.subject, grade: canon.levelName(it.levelId) ?? it.grade });
     const searchText = searchOf(c, it.text, it.sourceNote);
-    if (c.subject === it.subject && c.topic === it.topic && c.curriculumTopicId === it.curriculumTopicId && searchText === it.searchText) continue;
-    await prisma.questionItem.update({ where: { id: it.id }, data: { ...c, searchText } });
-    changed++;
-  }
-  return changed;
+    const same =
+      c.subject === it.subject && c.subjectId === it.subjectId && c.grade === it.grade && c.levelId === it.levelId &&
+      c.topic === it.topic && c.curriculumTopicId === it.curriculumTopicId && searchText === it.searchText;
+    return same ? [] : [{ id: it.id, data: { ...c, searchText } }];
+  });
+  await canon.flush();
+  for (const u of updates) await prisma.questionItem.update({ where: { id: u.id }, data: u.data });
+  return updates.length;
 }
 
 type Patch = Omit<QuestionPatch, "answer" | "archived" | "approved"> & { archivedAt?: Date | null; needsReview?: false };
@@ -222,6 +221,7 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
     });
     if (dup.length) throw needsConfirm([...dup.slice(0, 3), dup.length > 3 ? `ve ${dup.length - 3} soru daha.` : ""].filter(Boolean).join(" "));
   }
+  await canon.flush();
   const keys = await storeImages(ownerId, images);
   try {
     await prisma.questionItem.createMany({ data: rows.map((r, i) => ({ ...r, ownerId, sourceId, imageKey: keys[i], imageHash: hashes[i] })) });
@@ -316,6 +316,7 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
     });
     if (same.length) throw needsConfirm([...same.slice(0, 3), same.length > 3 ? `ve ${same.length - 3} soru daha.` : ""].filter(Boolean).join(" "));
   }
+  await canon.flush();
   const keys = await storeImages(ownerId, rows.map((_, i) => images[i] ?? null));
   let ids: string[];
   try {
@@ -349,7 +350,9 @@ export async function updateWrittenItem(ownerId: string, id: string, meta: unkno
   const m = meta as WrittenMeta;
   const w = cleanWritten(m, hasImage);
   const tags = cleanTags(m);
-  const linked = (await canonizer(ownerId))(tags);
+  const canon = await canonizer(ownerId);
+  const linked = canon(tags);
+  await canon.flush();
   const extra = { explanation: cleanExplanation(m.explanation), sourceNote: cleanSourceNote(m.sourceNote) };
   const [key] = img ? await storeImages(ownerId, [img]) : [image === "remove" ? "" : it.imageKey];
   try {
@@ -541,10 +544,12 @@ export async function updateItems(ownerId: string, ids: unknown, patch: unknown)
   if ("subject" in data || "topic" in data || "grade" in data || "sourceNote" in data) {
     const canon = await canonizer(ownerId);
     const rows = await prisma.questionItem.findMany({ where, select: { id: true, subject: true, grade: true, topic: true, text: true, sourceNote: true } });
-    for (const r of rows) {
+    const updates = rows.map((r) => {
       const c = canon(r);
-      await prisma.questionItem.update({ where: { id: r.id }, data: { ...c, searchText: searchOf(c, r.text, r.sourceNote) } });
-    }
+      return { id: r.id, data: { ...c, searchText: searchOf(c, r.text, r.sourceNote) } };
+    });
+    await canon.flush();
+    for (const u of updates) await prisma.questionItem.update({ where: { id: u.id }, data: u.data });
   }
   if (!hasAnswer) return { updated, skipped: 0 };
 

@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/db";
 import { invalid } from "@/shared/errors";
-import { subjectMatches } from "@/shared/subjects";
+import { catalogResolver } from "@/modules/catalog/server";
+import { sameSubject } from "@/modules/catalog";
 import { gradeScope, gradeSortKey, normGrade, planSourceOf, SAMPLE_CURRICULUM, topicKey, type CurriculumRow, type OutcomeRow } from "../index";
 
 const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -69,21 +70,30 @@ export async function curriculumTopicNames(ownerId: string) {
  * korunur (aynı ünite + konu adı, sırayla), çünkü yıllık plan satırları konuya kimlikle bağlıdır. Yeni konular
  * eklenir, listede olmayanlar silinir (bağlı plan satırları konu metniyle kalır, bağı boşalır).
  */
-async function writeSets(ownerId: string, rows: CurriculumRow[]) {
-  const sets = new Map<string, CurriculumRow[]>();
+async function writeSets(ownerId: string, input: CurriculumRow[]) {
+  // Ders ve düzey kataloğa bağlanır; ad katalogdaki yazılış olur ("T.C. İnkılap Tarihi" → "İnkılap Tarihi", "8. sınıf" → "8")
+  const catalog = await catalogResolver(ownerId);
+  const rows = input.map((r) => {
+    const s = catalog.subject(r.subject)!;
+    const l = catalog.level(r.grade);
+    return { ...r, subject: s.name, subjectId: s.id, grade: l?.name ?? r.grade, levelId: l?.id ?? null };
+  });
+  await catalog.flush();
+  const sets = new Map<string, typeof rows>();
   for (const r of rows) {
     const k = `${r.subject}\u0000${r.grade}`;
     (sets.get(k) ?? sets.set(k, []).get(k)!).push(r);
   }
   const ops = [];
   for (const list of sets.values()) {
-    const { subject, grade } = list[0];
-    const existing = await prisma.curriculumTopic.findMany({ where: { ownerId, subject, grade }, orderBy: { order: "asc" }, select: { id: true, unit: true, topic: true } });
+    const { subject, grade, subjectId, levelId } = list[0];
+    // Eski yazılışla kalmış set de bulunur (kimlikle)
+    const existing = await prisma.curriculumTopic.findMany({ where: { ownerId, OR: [{ subject, grade }, ...(levelId ? [{ subjectId, levelId }] : [])] }, orderBy: { order: "asc" }, select: { id: true, unit: true, topic: true } });
     const pool = new Map<string, string[]>();
     const key = (unit: string, topic: string) => `${topicKey(unit)}\u0000${topicKey(topic)}`;
     for (const e of existing) (pool.get(key(e.unit, e.topic)) ?? pool.set(key(e.unit, e.topic), []).get(key(e.unit, e.topic))!).push(e.id);
     const kept = new Set<string>();
-    const fresh: (CurriculumRow & { ownerId: string; order: number })[] = [];
+    const fresh: ((typeof rows)[number] & { ownerId: string; order: number })[] = [];
     list.forEach((r, i) => {
       const id = pool.get(key(r.unit, r.topic))?.shift();
       const data = { ...r, ownerId, order: i };
@@ -97,7 +107,7 @@ async function writeSets(ownerId: string, rows: CurriculumRow[]) {
     if (fresh.length) ops.push(prisma.curriculumTopic.createMany({ data: fresh }));
   }
   await prisma.$transaction(ops);
-  return { sets: sets.size, subjects: [...new Set(rows.map((r) => r.subject))] };
+  return { sets: sets.size, subjects: [...new Set(rows.map((r) => r.subject))], grades: [...new Set(rows.map((r) => r.grade))] };
 }
 
 /** Düzenleme ekranından bir setin tamamını kaydeder (sıra = gönderilen sıra). Boş liste seti siler. */
@@ -112,8 +122,9 @@ export async function saveCurriculumSet(ownerId: string, subject: unknown, grade
     await prisma.curriculumTopic.deleteMany({ where: { ownerId, subject: s, grade: g } });
     return { saved: 0, subjects: [s] };
   }
-  await writeSets(ownerId, clean);
-  return { saved: clean.length, subjects: [s] };
+  const w = await writeSets(ownerId, clean);
+  // Kaydedilen setin katalogdaki adı ve düzeyi (ekran bu adla yönlenir: "belagat" → "Belâgat")
+  return { saved: clean.length, subjects: w.subjects, subject: w.subjects[0], grade: w.grades[0] };
 }
 
 /**
@@ -176,12 +187,12 @@ export async function planTemplatesByClass(ownerId: string, classrooms: { id: st
 }
 
 /**
- * Bir sınıfın bir dersine karşılık gelen müfredat seti (yıllık plan konularını bağlamak için): ders adı eşleşen
+ * Bir sınıfın bir dersine karşılık gelen müfredat seti (yıllık plan konularını bağlamak için): aynı katalog dersi olan
  * ve düzeyi sınıfın düzeyini kapsayan set; sınıf düzeyiyle birebir aynı olan önceliklidir. Yoksa boş liste.
  */
 export async function curriculumForClass(ownerId: string, subject: string, level: string) {
   if (!level) return [];
-  const sets = (await curriculumSets(ownerId)).filter((s) => subjectMatches(s.subject, subject) && gradeScope(s.grade).levels.includes(level));
+  const sets = (await curriculumSets(ownerId)).filter((s) => sameSubject(s.subject, subject) && gradeScope(s.grade).levels.includes(level));
   const set = sets.find((s) => s.grade === level && s.subject === subject) ?? sets.find((s) => s.grade === level) ?? sets[0];
   if (!set) return [];
   return prisma.curriculumTopic.findMany({

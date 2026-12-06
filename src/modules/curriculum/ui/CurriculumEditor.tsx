@@ -21,7 +21,7 @@ export default function CurriculumEditor({
   subject?: string;
   grade?: string;
   rows: Row[];
-  /** Kurumdaki ders adları (Yönetim → Dersler) */
+  /** Ders kataloğundaki ders adları (Dersler → Ders kataloğu) */
   courseNames?: string[];
   /** Düzey seçenekleri (`curriculumGradeOptions`) */
   grades?: string[];
@@ -59,7 +59,10 @@ export default function CurriculumEditor({
     setBusy(false);
     if (!res.ok) return setMsg({ ok: false, text: json.error ?? "Kaydedilemedi." });
     setMsg({ ok: true, text: `${json.saved} konu kaydedildi.` });
-    router.push(`/kurum/mufredat?ders=${encodeURIComponent(meta.subject.trim())}&sinif=${encodeURIComponent(meta.grade)}&sekme=duzenle`);
+    // Sunucu adı katalogdaki yazılışa çevirir ("belagat" → "Belâgat"); o adla açılır
+    const subject = String(json.subject ?? meta.subject.trim());
+    const grade = String(json.grade ?? meta.grade);
+    router.push(`/kurum/mufredat?ders=${encodeURIComponent(subject)}&sinif=${encodeURIComponent(grade)}&sekme=duzenle`);
     router.refresh();
   }
 
@@ -84,7 +87,7 @@ export default function CurriculumEditor({
                 </select>
               ) : (
                 <span className="block pt-2 text-sm text-amber-700">
-                  Kurumda ders yok. <Link href="/kurum/dersler?yeni=1" className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>.
+                  Ders kataloğu boş. <Link href="/kurum/dersler?gorunum=katalog" className="font-medium text-brand-600 hover:underline">Ders kataloğuna ekleyin</Link>.
                 </span>
               )}
             </label>
@@ -96,14 +99,14 @@ export default function CurriculumEditor({
                 </select>
               ) : (
                 <span className="block pt-2 text-sm text-amber-700">
-                  Sınıflarda düzey yok. <Link href="/kurum/siniflar" className="font-medium text-brand-600 hover:underline">Sınıflar sayfasında sınıfa düzey yazın</Link>.
+                  Düzey listesi boş. <Link href="/kurum/dersler?gorunum=katalog" className="font-medium text-brand-600 hover:underline">Ders kataloğunda düzey ekleyin</Link>.
                 </span>
               )}
             </label>
           </div>
           <p className="mt-2 text-[12.5px] text-lead">
-            Müfredat ders açmaz: ders <Link href="/kurum/dersler" className="text-brand-600 hover:underline">Dersler</Link>&apos;de, düzey{" "}
-            <Link href="/kurum/siniflar" className="text-brand-600 hover:underline">Sınıflar</Link>&apos;da tanımlanır. Bu düzeydeki ve bu dersi alan bütün sınıflar müfredatı kullanır.
+            Ders ve düzey <Link href="/kurum/dersler?gorunum=katalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>ndan seçilir. Bu düzeydeki ve
+            bu dersi alan bütün sınıflar müfredatı kullanır.
           </p>
         </div>
       )}

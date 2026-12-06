@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { cleanStudent, normStudentNo, type StudentInput } from "../studentInput";
-import { normClassName } from "./classrooms";
+import { levelOf, normClassName } from "./classrooms";
 
 export type StudentFilter = {
   /** Tek sınıf ya da sınıf listesi. `null` = sınıfsız öğrenciler. */
@@ -149,7 +149,7 @@ export async function importStudents(ownerId: string, rows: unknown) {
     let classroomId: string | null = null;
     if (className) {
       if (!classes.has(className)) {
-        const c = await prisma.classroom.create({ data: { ownerId, name: className, level: className.match(/^\d+/)?.[0] ?? "" } });
+        const c = await prisma.classroom.create({ data: { ownerId, name: className, ...(await levelOf(ownerId, className.match(/^\d+/)?.[0] ?? "")) } });
         classes.set(className, c.id);
       }
       classroomId = classes.get(className)!;

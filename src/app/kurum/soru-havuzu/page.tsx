@@ -4,9 +4,8 @@ import { getSession, requireUser } from "@/modules/identity/server";
 import { DIFFICULTY, QUESTION_TYPES, TYPE_ORDER } from "@/modules/question-bank";
 import { bankSummary, countShareRequests, hashMissingImages, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, tidyBank, type ReviewGroup } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
-import { listCourses } from "@/modules/schedule/server";
-import { classroomsOf } from "@/modules/enrollment/server";
-import { curriculumOutcomes, curriculumTopicNames } from "@/modules/curriculum/server";
+import { catalogNames } from "@/modules/catalog/server";
+import { curriculumTopicNames } from "@/modules/curriculum/server";
 import { bankUsage } from "@/modules/exams/server";
 import QuestionGrid from "@/modules/question-bank/ui/QuestionGrid";
 import QuestionBankTabs, { MANAGED_BANK, type BankSearch } from "@/modules/question-bank/ui/QuestionBankTabs";
@@ -50,18 +49,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const queue = review ? await reviewQueue(ownerId, filter) : null;
   const group: ReviewGroup | null = review && isReviewGroup(sp.onay) ? sp.onay : null;
   if (queue && group) filter.only = filter.only ? queue.groups[group].filter((id) => filter.only!.includes(id)) : queue.groups[group];
-  const [summary, sources, list, curTopics, courses, cur, rooms, shareRequests] = await Promise.all([
+  const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage)),
     listSources(ownerId),
     listItems(ownerId, filter, page),
     curriculumTopicNames(ownerId),
-    listCourses(ownerId),
-    curriculumOutcomes(ownerId),
-    classroomsOf(ownerId),
+    catalogNames(ownerId),
     countShareRequests(ownerId),
   ]);
-  // Toplu değiştirmede sınıf / seviye seçenekleri (soru yazma ekranıyla aynı): sınıfların düzeyi (ör. Seviye-2), müfredat, havuz; sabit liste yok
-  const grades = mergeGrades(rooms.map((r) => r.level), cur.map((r) => r.grade), summary.grades);
+  // Toplu değiştirmede ve süzgeçte ders / düzey seçenekleri ders kataloğundan (soru yazma ekranıyla aynı)
+  const grades = mergeGrades(catalog.grades, summary.grades);
   // Sayfadaki soruların benzerleri (karttaki "Aynısı var" / "Benzeri var" rozeti; ayrıntı panelde açılır)
   const sim = await similarForItems(ownerId, list.items.map((i) => i.id));
   const similar = Object.fromEntries([...sim].map(([id, hs]) => [id, { same: hs.filter((h) => h.kind === "same").length, sibling: hs.filter((h) => h.kind === "sibling").length }]));
@@ -69,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const pageUsage = Object.fromEntries(list.items.flatMap((i) => (usage.usage[i.id] ? [[i.id, usage.usage[i.id]]] : [])));
   // Düzenleme önerileri: müfredat konuları önce (havuzda olmasa da seçilebilsin)
   const suggestions = mergeTopicSuggestions(curTopics, summary.topics);
-  const subjects = mergeSubjectNames(courses.filter((c) => c.kind !== "STUDY").map((c) => c.name), summary.subjects, review ? summary.pendingSubjects : [], Object.keys(curTopics));
+  const subjects = mergeSubjectNames(catalog.subjects, summary.subjects, review ? summary.pendingSubjects : []);
   // Süzgeçteki konular: her dersin havuzdaki konuları, müfredat sırasıyla (müfredatta olmayanlar sonda, alfabetik)
   const topicsBySubject = Object.fromEntries(
     Object.entries(summary.topics).map(([s, list]) => {

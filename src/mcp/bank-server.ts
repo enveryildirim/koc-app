@@ -77,22 +77,18 @@ export async function createBankServer(opts: BankServerOptions) {
   const { bankSummary, createWrittenItems, listItems, setTranscripts, similarForDrafts, untranscribedItems } = await import("@/modules/question-bank/server");
   const { curriculumOutcomes } = await import("@/modules/curriculum/server");
   const { mergeGrades, mergeSubjectNames, normGrade, subjectKey } = await import("@/modules/curriculum");
-  const { listCourses } = await import("@/modules/schedule/server");
-  const { classroomsOf } = await import("@/modules/enrollment/server");
+  const { levelKey } = await import("@/modules/catalog");
+  const { catalogNames } = await import("@/modules/catalog/server");
   const { COGNITIVE_LEVELS, COGNITIVE_HINTS } = await import("@/shared/cognitive");
 
   const ownerId = opts.ownerId;
   const reviewUrl = `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?durum=onay`;
 
-  /** Subjects and grades the institution already uses (courses, classes, curriculum, bank; no built-in defaults): what agents may save under. */
+  /** Subjects and grades from the institution's catalog (plus any the bank uses; no built-in defaults): what agents may save under. */
   async function known(id: string) {
-    const [summary, courses, outcomes, rooms] = await Promise.all([bankSummary(id), listCourses(id), curriculumOutcomes(id), classroomsOf(id)]);
-    const subjects = mergeSubjectNames(
-      courses.filter((c) => c.kind !== "STUDY").map((c) => c.name),
-      summary.subjects,
-      [...new Set(outcomes.map((o) => o.subject))],
-    );
-    const grades = mergeGrades(rooms.map((r) => r.level), outcomes.map((o) => o.grade), summary.grades);
+    const [summary, outcomes, catalog] = await Promise.all([bankSummary(id), curriculumOutcomes(id), catalogNames(id)]);
+    const subjects = mergeSubjectNames(catalog.subjects, summary.subjects);
+    const grades = mergeGrades(catalog.grades, summary.grades);
     return { summary, outcomes, subjects, grades };
   }
 
@@ -276,13 +272,13 @@ export async function createBankServer(opts: BankServerOptions) {
         // Subject and grade must be ones the institution uses, so questions don't scatter under "Mathematics" or "Grade 9"
         const k = await known(id);
         const subjectKeys = new Set(k.subjects.map(subjectKey));
-        const gradeSet = new Set(k.grades);
+        const gradeKeys = new Set(k.grades.map(levelKey));
         questions.forEach((q, i) => {
           if (q.confirmedNew) return;
           const at = many ? `${i + 1}. soru: ` : "";
           if (!subjectKeys.has(subjectKey(q.subject)))
             throw new Error(`${at}unknown subject "${q.subject}". Use one of: ${k.subjects.join(", ")}. If the user wants a new subject, confirm with them and set confirmedNew: true.`);
-          if (!gradeSet.has(normGrade(q.grade)))
+          if (!gradeKeys.has(levelKey(q.grade)))
             throw new Error(`${at}unknown grade "${q.grade}". Use one of: ${k.grades.join(", ")}. If the user wants a new grade, confirm with them and set confirmedNew: true.`);
         });
         const images = await Promise.all(questions.map((q, i) => imageBytes(q.image, many ? `${i + 1}. soru` : "", opts.localFiles)));

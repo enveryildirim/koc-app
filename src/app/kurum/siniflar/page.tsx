@@ -2,6 +2,7 @@ import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
 import { listCourses } from "@/modules/schedule/server";
+import { listLevels } from "@/modules/catalog/server";
 import { PageHeader } from "@/shared/ui/kurum";
 import ClassManager from "@/modules/enrollment/ui/ClassManager";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ yeni?: string }> }) {
   const ownerId = await requireOwner();
   const { yeni } = await searchParams;
-  const [classes, courses] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId)]);
+  const [classes, courses, levels] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listLevels(ownerId)]);
   const courseCount = (id: string) => courses.filter((c) => c.classroomId === id).length;
   return (
     <>
@@ -22,6 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       />
       <ClassManager
         open={yeni === "1"}
+        levels={levels.map((l) => l.name)}
         classes={classes.map((c) => ({
           id: c.id,
           name: c.name,

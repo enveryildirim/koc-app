@@ -1,7 +1,7 @@
 /** Analiz & Uyarılar merkezi için veri katmanı (sunucu). */
 import { prisma } from "@/shared/db";
 import { splitOutliers } from "@/shared/stats";
-import { subjectMatches } from "@/shared/subjects";
+import { sameSubject } from "@/modules/catalog";
 import { ExamSection, parseSections, round2 } from "@/modules/exams";
 import { teacherSub } from "@/modules/schedule";
 
@@ -131,7 +131,7 @@ export async function teacherPerformance(ownerId: string) {
     const byType = new Map<string, { exam: (typeof parsed)[number]; idx: number }[]>();
     for (const e of parsed) {
       if (!e.results.some((r) => r.student.classroomId === slot.classroomId)) continue;
-      const idx = e.secs.findIndex((s) => subjectMatches(s.name, slot.subject));
+      const idx = e.secs.findIndex((s) => sameSubject(s.name, slot.subject));
       if (idx < 0) continue;
       byType.set(e.type, [...(byType.get(e.type) ?? []), { exam: e, idx }]);
     }

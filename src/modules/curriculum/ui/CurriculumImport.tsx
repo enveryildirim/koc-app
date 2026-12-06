@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CURRICULUM_COLUMNS, gradeLabel, parseCurriculumTable, type CurriculumRow } from "../index";
+import { CURRICULUM_COLUMNS, gradeLabel, normGrade, parseCurriculumTable, subjectKey, type CurriculumRow } from "../index";
 
 function parseDelimited(text: string): string[][] {
   const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
@@ -12,7 +12,7 @@ function parseDelimited(text: string): string[][] {
 
 /**
  * Excel / CSV'den müfredat içe aktarma: dosyayı tarayıcıda okur, özet gösterir, seçilen kipte kaydeder.
- * Kurumda karşılığı olmayan ders adı ya da düzey uyarılır (aktarılır ama sınıflarla eşleşmez).
+ * Ders kataloğunda olmayan ders adı ya da düzey uyarılır (aktarılınca kataloğa eklenir; yazım farkıysa dosya düzeltilmeli).
  */
 export default function CurriculumImport({
   hasData,
@@ -94,10 +94,9 @@ export default function CurriculumImport({
     const e = existing.find((x) => x.subject === s.subject && x.grade === s.grade);
     return e ? [{ ...s, have: e.topics }] : [];
   });
-  // Kurumda karşılığı olmayanlar (yazım farkı olabilir)
-  const lower = (x: string) => x.toLocaleLowerCase("tr-TR");
-  const unknownSubjects = [...new Set((parsed?.rows ?? []).map((r) => r.subject))].filter((x) => !courseNames.some((c) => lower(c) === lower(x)));
-  const unknownGrades = [...new Set((parsed?.rows ?? []).map((r) => r.grade))].filter((g) => !grades.includes(g));
+  // Katalogda karşılığı olmayanlar (yazım farkı olabilir; şapka, büyük/küçük harf ve eş adlar aynı sayılır)
+  const unknownSubjects = [...new Set((parsed?.rows ?? []).map((r) => r.subject))].filter((x) => !courseNames.some((c) => subjectKey(c) === subjectKey(x)));
+  const unknownGrades = [...new Set((parsed?.rows ?? []).map((r) => r.grade))].filter((g) => !grades.includes(normGrade(g)));
 
   if (!open)
     return (
@@ -140,8 +139,8 @@ export default function CurriculumImport({
               </p>
               {(unknownSubjects.length > 0 || unknownGrades.length > 0) && (
                 <ul className="mt-1 text-xs text-amber-800">
-                  {unknownSubjects.length > 0 && <li>Kurumda bu adla ders yok: {unknownSubjects.join(", ")}. Aktarılır ama hiçbir sınıfın dersiyle eşleşmez; adı Dersler&apos;deki adla aynı yapın.</li>}
-                  {unknownGrades.length > 0 && <li>Kurumda bu düzeyde sınıf yok: {unknownGrades.map(gradeLabel).join(", ")}. Sınıflar&apos;da sınıfa düzey yazın ya da dosyadaki düzeyi düzeltin.</li>}
+                  {unknownSubjects.length > 0 && <li>Ders kataloğunda yok: {unknownSubjects.join(", ")}. Aktarınca kataloğa yeni ders olarak eklenir; yazım farkıysa dosyadaki adı katalogdakiyle aynı yapın.</li>}
+                  {unknownGrades.length > 0 && <li>Düzey listesinde yok: {unknownGrades.map(gradeLabel).join(", ")}. Aktarınca listeye eklenir; yazım farkıysa dosyadaki düzeyi düzeltin.</li>}
                 </ul>
               )}
               {parsed.errors.length > 0 && (

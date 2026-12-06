@@ -5,7 +5,8 @@ import { unlinkedTopics } from "@/modules/question-bank/server";
 import { allCurriculum, curriculumSets, curriculumTopics } from "@/modules/curriculum/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { listCourses } from "@/modules/schedule/server";
-import { subjectMatches } from "@/shared/subjects";
+import { catalogNames } from "@/modules/catalog/server";
+import { sameSubject } from "@/modules/catalog";
 import { curriculumTracking } from "@/modules/reporting/server";
 import CurriculumEditor from "@/modules/curriculum/ui/CurriculumEditor";
 import CurriculumImport from "@/modules/curriculum/ui/CurriculumImport";
@@ -18,23 +19,32 @@ type SP = Promise<{ ders?: string; sinif?: string; sekme?: string; yeni?: string
 
 const q = (p: Record<string, string>) => `/kurum/mufredat?${new URLSearchParams(p)}`;
 
-/** Müfredat setini kullanan sınıflar: düzeyi uyan ve bu dersi (adı eşleşen) alan sınıflar. */
+/** Müfredat setini kullanan sınıflar: düzeyi uyan ve bu dersi (aynı katalog dersi) alan sınıflar. */
 type ClassUse = { id: string; name: string; level: string; courses: string[] };
 const usersOf = (classes: ClassUse[], subject: string, grade: string) =>
-  classes.filter((c) => gradeScope(grade).levels.includes(c.level) && c.courses.some((n) => subjectMatches(n, subject)));
+  classes.filter((c) => gradeScope(grade).levels.includes(c.level) && c.courses.some((n) => sameSubject(n, subject)));
 
 /**
- * Müfredat: (ders, düzey) başına konu listeleri. Ders açmaz: ders Yönetim → Dersler'de, düzey Sınıflar'da tanımlanır;
- * yeni sette ikisi de oradan seçilir (KROKI.md > Müfredat konusu).
+ * Müfredat: (ders, düzey) başına konu listeleri. Yeni sette ders ve düzey ders kataloğundan seçilir (Dersler → Ders kataloğu;
+ * KROKI.md > Müfredat konusu). Excel'den gelen ve katalogda olmayan ders / düzey kataloğa eklenir.
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
-  const [sets, all, classrooms, courses, unlinked] = await Promise.all([curriculumSets(ownerId), allCurriculum(ownerId), classroomsOf(ownerId), listCourses(ownerId), unlinkedTopics(ownerId)]);
+  const [sets, all, classrooms, courses, unlinked, catalog] = await Promise.all([
+    curriculumSets(ownerId),
+    allCurriculum(ownerId),
+    classroomsOf(ownerId),
+    listCourses(ownerId),
+    unlinkedTopics(ownerId),
+    catalogNames(ownerId),
+  ]);
   const current = sets.find((s) => s.subject === sp.ders && s.grade === sp.sinif) ?? (sp.yeni ? null : sets[0]);
   const tab = sp.sekme === "duzenle" ? "duzenle" : "takip";
-  const courseNames = [...new Set(courses.map((c) => c.name))].sort((a, b) => a.localeCompare(b, "tr"));
-  const grades = curriculumGradeOptions(classrooms.map((c) => c.level), sets.map((s) => s.grade));
+  // Ders ve düzey seçenekleri ders kataloğundan
+  const subjectNames = catalog.subjects;
+  const courseNames = [...new Set(courses.map((c) => c.name))];
+  const grades = curriculumGradeOptions(catalog.grades, sets.map((s) => s.grade));
   const classes: ClassUse[] = classrooms.map((c) => ({ id: c.id, name: c.name, level: c.level, courses: courses.filter((x) => x.classroomId === c.id).map((x) => x.name) }));
 
   // Havuzda sorusu olup müfredatı hiç girilmemiş ders / düzeyler (sorular kazanıma bağlanamıyor)
@@ -82,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return (
       <div>
         {header}
-        <CurriculumImport hasData={false} courseNames={courseNames} grades={grades} existing={sets} />
+        <CurriculumImport hasData={false} courseNames={subjectNames} grades={grades} existing={sets} />
         {missingNote}
         <Empty>
           Henüz müfredat yok. Excel dosyası yükleyin, örnek müfredatı yükleyin ya da <Link href={q({ yeni: "1" })} className="font-semibold text-graphite underline">elle girin</Link>.
@@ -99,7 +109,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <div>
       {header}
       <div className="mb-3 flex justify-end">
-        <CurriculumImport hasData courseNames={courseNames} grades={grades} existing={sets} />
+        <CurriculumImport hasData courseNames={subjectNames} grades={grades} existing={sets} />
       </div>
       {missingNote}
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -130,10 +140,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           {sp.yeni || !current ? (
             <>
               <h2 className="mb-3 font-semibold">Yeni müfredat</h2>
-              <CurriculumEditor key="yeni" rows={[]} courseNames={courseNames} grades={grades} />
+              <CurriculumEditor key="yeni" rows={[]} courseNames={subjectNames} grades={grades} />
             </>
           ) : (
-            <SetView ownerId={ownerId} subject={current.subject} grade={current.grade} tab={tab} users={usersOf(classes, current.subject, current.grade)} isCourse={courseNames.some((n) => subjectMatches(n, current.subject))} />
+            <SetView ownerId={ownerId} subject={current.subject} grade={current.grade} tab={tab} users={usersOf(classes, current.subject, current.grade)} isCourse={courseNames.some((n) => sameSubject(n, current.subject))} />
           )}
         </div>
       </div>
@@ -264,7 +274,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                   <td className={`${td} font-medium`}>{c.name}</td>
                   <td className={`${td} text-lead/70`} colSpan={2}>Yıllık plan yok; işlenen konular takip edilemez.</td>
                   <td className={`${td} text-right`}>
-                    <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ sinif: c.id, ders: c.courses.find((x) => subjectMatches(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
+                    <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ sinif: c.id, ders: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
                       Plan oluştur ›
                     </Link>
                   </td>

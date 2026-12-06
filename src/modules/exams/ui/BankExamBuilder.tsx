@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ANSWERS, answerLabel, DIFFICULTY, isOptical, opticalLetter, OPTION_LETTERS, QUESTION_TYPES, SIMILAR_KINDS, type QuestionContent, type QuestionType, type SimilarKind } from "@/modules/question-bank";
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
-import { subjectMatches } from "@/shared/subjects";
+import { sameSubject } from "@/modules/catalog";
 import { toInputDate } from "@/shared/date";
 import { choicesFor, EXAM_TYPES, LETTERS } from "../domain";
 
@@ -110,7 +110,7 @@ export default function BankExamBuilder({
   const [active, setActive] = useState(0);
   // Süzgecin ilk hâli: seçili dersin dersi ve sınıf düzeyi; yoksa açılan sorularınki (hepsi aynıysa); havuzda tek ders varsa o ders
   const courseFilter = (c: CourseOpt | undefined) => ({
-    subject: c ? (subjects.find((x) => x === c.subject) ?? subjects.find((x) => subjectMatches(c.subject, x)) ?? "") : "",
+    subject: c ? (subjects.find((x) => x === c.subject) ?? subjects.find((x) => sameSubject(c.subject, x)) ?? "") : "",
     grade: c && grades.includes(c.level) ? c.level : "",
   });
   const [f, setF] = useState<Filter>(() => {
@@ -241,7 +241,7 @@ export default function BankExamBuilder({
   /** Bölüme geçiş: bölümün adı bir dersin adıysa (ör. LGS'de "Matematik") havuz o derse geçer. */
   function selectSection(i: number) {
     setActive(i);
-    const match = subjects.find((x) => subjectMatches(secs[i].name, x));
+    const match = subjects.find((x) => sameSubject(secs[i].name, x));
     if (match && match !== f.subject) filter({ subject: match, topic: "" });
   }
   const move = (i: number, d: number) =>

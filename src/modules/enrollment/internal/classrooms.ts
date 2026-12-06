@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { resolveLevel } from "@/modules/catalog/server";
 
 /** Sınıf adları kurum içinde büyük harfe normalize edilerek tutulur. */
 export const normClassName = (name: unknown) => String(name ?? "").trim().toLocaleUpperCase("tr-TR");
@@ -31,7 +32,13 @@ export async function createClassroom(ownerId: string, body: Record<string, unkn
   if (await prisma.classroom.findUnique({ where: { ownerId_name: { ownerId, name } } })) {
     throw conflict("Bu isimde bir sınıf zaten var.");
   }
-  return prisma.classroom.create({ data: { ownerId, name, level: String(body.level ?? "").trim() } });
+  return prisma.classroom.create({ data: { ownerId, name, ...(await levelOf(ownerId, body.level)) } });
+}
+
+/** Sınıf düzeyi: katalogdaki düzeye bağlanır (yoksa açılır; "9. sınıf" → "9"); boş = düzey yok. */
+export async function levelOf(ownerId: string, level: unknown) {
+  const l = await resolveLevel(ownerId, String(level ?? ""));
+  return { level: l?.name ?? "", levelId: l?.id ?? null };
 }
 
 /** Sınıfı siler; öğrencisi (ana ya da ek üye) olan sınıf silinemez. Dersleri de silinir. */
@@ -51,7 +58,7 @@ export async function findClassroom(ownerId: string, id: string) {
 /** Sınıf adı ve düzeyini günceller. */
 export async function updateClassroom(ownerId: string, id: string, body: Record<string, unknown>) {
   const c = await getClassroom(ownerId, id);
-  const data: { name?: string; level?: string } = {};
+  const data: { name?: string; level?: string; levelId?: string | null } = {};
   if (body.name !== undefined) {
     const name = normClassName(body.name);
     if (!name) throw invalid("Sınıf adı gerekli.");
@@ -59,7 +66,7 @@ export async function updateClassroom(ownerId: string, id: string, body: Record<
     if (same && same.id !== c.id) throw conflict("Bu isimde bir sınıf zaten var.");
     data.name = name;
   }
-  if (body.level !== undefined) data.level = String(body.level ?? "").trim();
+  if (body.level !== undefined) Object.assign(data, await levelOf(ownerId, body.level));
   await prisma.classroom.update({ where: { id: c.id }, data });
 }
 

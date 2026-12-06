@@ -17,15 +17,16 @@ const compat = new FlatCompat({
  */
 const MODULES = {
   identity: [],
-  enrollment: ["identity"],
-  "question-bank": ["identity", "curriculum", "schedule"],
-  curriculum: ["identity"],
-  exams: ["identity", "enrollment", "question-bank", "schedule"],
-  homework: ["identity", "enrollment", "schedule"],
-  schedule: ["identity", "enrollment"],
-  planning: ["identity", "enrollment", "exams", "homework", "schedule", "curriculum"],
+  catalog: ["identity"],
+  enrollment: ["identity", "catalog"],
+  "question-bank": ["identity", "catalog", "curriculum"],
+  curriculum: ["identity", "catalog"],
+  exams: ["identity", "catalog", "enrollment", "question-bank", "schedule"],
+  homework: ["identity", "catalog", "enrollment", "schedule"],
+  schedule: ["identity", "catalog", "enrollment"],
+  planning: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "curriculum"],
   assessment: ["identity", "enrollment", "schedule", "planning"],
-  reporting: ["identity", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
+  reporting: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
 };
 const DB_IN_APP = "error";
 

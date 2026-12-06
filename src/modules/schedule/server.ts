@@ -5,3 +5,4 @@ export * from "./internal/slots";
 export * from "./internal/clashes";
 export * from "./internal/courses";
 export * from "./internal/attendance";
+export * from "./internal/catalog-names";

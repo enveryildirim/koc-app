@@ -64,13 +64,24 @@ Düzey serbest metindir (9, 10, Seviye-2…). Müfredat düzeyleri bu değerlerd
 
 Etüt mesulünün branşı yoktur (boş kaydedilir; listelerde "Etüt mesulü" yazar). Telefonda iki satırlık liste; giriş linki satırın içinde.
 
+### Ders kataloğu (`Subject`, `Level`)
+Kurumun ders ve düzey listesidir, sınıftan bağımsız. Sınıf dersi, sınıf düzeyi, soru, müfredat, ödev ve yıllık plan buraya kimlikle bağlıdır.
+
+| | |
+|---|---|
+| Oluşur | Dersler → **Ders kataloğu** → "+ Ders ekle" / "+ Düzey ekle". Ayrıca katalogda olmayan bir ad sınıf dersi, soru, müfredat ya da sınıf düzeyi olarak girilince kendiliğinden açılır (formlar önceden uyarır) |
+| Düzenlenir / silinir | Ders kataloğu → satıra tıkla: ad, kod, (derste) tür. **Ad değişince her yere yansır** (sınıf dersleri, program, ödev, plan, soru, müfredat; düzeyde sınıflar, soru, müfredat). Kullanılan kayıt silinmez. Yazılışı aynı sayılan ad başka kayıtta varsa reddedilir |
+| Seçilir | Sınıf dersi formu, Müfredat, Soru havuzu (yaz, kes, süzgeç, toplu değiştir), MCP, Sınıflar (düzey önerisi) |
+| Kim | Yönetici |
+| Kod | `modules/catalog/` · `ui/CatalogAdmin.tsx` · `app/api/kurum/katalog/*` (`propagate.ts`) |
+
 ### Ders (`Course`)
-Sınıfın dersidir; (sınıf, ad) tektir. Türü: Okul · Mesleki · Dini · Hazırlık · Etüt. "Başka kurumda alınıyor" işaretli olabilir.
+Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: Okul · Mesleki · Dini · Hazırlık · Etüt. "Başka kurumda alınıyor" işaretli olabilir.
 
 | | |
 |---|---|
 | Oluşur | **Yalnızca** Yönetim → **Dersler** → "+ Ders ekle" (yan panel, `?yeni=1`). Birden fazla sınıf seçilebilir |
-| Düzenlenir / silinir | Dersler → satıra tıkla (yan panel, `?ders=<id>`): ad, tür, sorumlu, dışarıda. Ad değişince programdaki satırlar da değişir. Programda saati olan ders silinmez |
+| Düzenlenir / silinir | Dersler → satıra tıkla (yan panel, `?ders=<id>`): ders, tür, sorumlu, dışarıda. Ders değişirse sınıfın dersi başka bir katalog dersine geçer; programdaki satırlar, sınıfın o dersteki ödevleri ve yıllık planı da geçer (yazılışı düzeltmek Ders kataloğu'ndan yapılır). Programda saati olan ders silinmez |
 | Görüntülenir | Sınıf sayfası (salt okunur; ders Dersler'deki paneli açar), ⌘K arama (paneli açar) |
 | Seçilir | Ders programı ve ek ders (kimlik ile; sunucu da var olan ders ister), Sözlü/yazılı (kimlik ile), Deneme → derse bağla (kimlik ile), Ödev ve Yıllık plan (sınıfın derslerinden seçilen ad ile), Takip → Dersler (ad ile birleşir) |
 | Kim | Yönetici, etüt mesulü |
@@ -107,7 +118,7 @@ Sınıfın dersidir; (sınıf, ad) tektir. Türü: Okul · Mesleki · Dini · Ha
 
 | | |
 |---|---|
-| Oluşur | Yönetim → **Müfredat** → "+ Müfredat ekle" (ders Dersler'deki adlardan, düzey Sınıflar'daki düzeylerden seçilir) · Excel'den yükle (eşleşmeyen ad / düzey uyarılır) · örnek müfredat |
+| Oluşur | Yönetim → **Müfredat** → "+ Müfredat ekle" (ders ve düzey Ders kataloğundan seçilir) · Excel'den yükle (katalogda olmayan ad / düzey uyarılır, aktarılınca kataloğa eklenir) · örnek müfredat |
 | Görüntülenir | Set başlığında "Kullanan sınıflar"; eşleşme yoksa sarı uyarı |
 | Kullanılır | Yıllık plan şablonu (sınıfın düzeyine uyan setler) ve plan satırlarının bağı (`PlanItem.curriculumTopicId`), Soru havuzu ve deneme konuları (ad ile), Müfredat → Takip |
 | Kim | Yönetici, etüt mesulü |

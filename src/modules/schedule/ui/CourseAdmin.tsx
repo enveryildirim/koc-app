@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import { subjectKey } from "@/modules/catalog";
 import { COURSE_KINDS, COURSE_KIND_KEYS, guessCourseKind, staffLabel } from "../labels";
 import type { CourseRow } from "../types";
 
@@ -20,7 +22,7 @@ export default function CourseAdmin({
   courses,
   classrooms,
   teachers,
-  names,
+  catalog,
   classroomId,
   open,
   editId,
@@ -28,8 +30,8 @@ export default function CourseAdmin({
   courses: Row[];
   classrooms: { id: string; name: string }[];
   teachers: Teacher[];
-  /** Kurumdaki ders adları: aynı dersin sınıflarda aynı adla açılması için öneri */
-  names: string[];
+  /** Ders kataloğu: ders adı buradan seçilir (yazılış farkı aynı ders sayılır); türü yeni dersin varsayılanıdır */
+  catalog: { name: string; kind: string }[];
   /** Süzülen sınıf ("" = tümü); yeni derste ön seçili sınıf */
   classroomId: string;
   open: boolean;
@@ -108,6 +110,7 @@ export default function CourseAdmin({
   }
 
   const isNew = (id: string) => added.includes(id);
+  const inCatalog = (name: string) => catalog.find((s) => subjectKey(s.name) === subjectKey(name));
   const kindBadge = (c: Row) => (
     <>
       <span className={`badge ${COURSE_KINDS[c.kind]?.cls ?? ""}`}>{COURSE_KINDS[c.kind]?.label ?? c.kind}</span>
@@ -115,6 +118,23 @@ export default function CourseAdmin({
     </>
   );
   const program = (c: Row) => (c.slotCount ? `${c.slotCount} saat · ${hours(c.weeklyMinutes)} sa/hafta` : "Programda yok");
+
+  /** Ders adının altındaki açıklama: katalogdaki hangi derse bağlanacağı, değişirse ne olacağı. */
+  const nameHint = (name: string, adding: boolean) => {
+    const hit = name.trim() ? inCatalog(name) : undefined;
+    const small = "mt-1 text-[12.5px]";
+    if (!name.trim()) return <p className={`${small} text-lead`}>Ders, kataloğundan seçilir. Adı ve kodu <Link href="/kurum/dersler?gorunum=katalog" className="text-brand-600 hover:underline">Ders kataloğu</Link>nda değişir.</p>;
+    if (!hit)
+      return (
+        <p className={`${small} text-amber-800`}>
+          “{name.trim()}” katalogda yok; kaydedince kataloğa yeni ders olarak eklenir.{!adding && " Bu sınıfın dersi, ödevleri ve yıllık planı ona geçer."}
+        </p>
+      );
+    if (!adding && editing && subjectKey(editing.name) !== subjectKey(name))
+      return <p className={`${small} text-amber-800`}>Bu sınıfın dersi {hit.name} dersine geçer; sınıfın {editing.name} ödevleri ve yıllık planı da geçer. Yalnızca yazılışı düzeltmek için Ders kataloğunu kullanın.</p>;
+    if (hit.name !== name.trim()) return <p className={`${small} text-lead`}>Katalogdaki {hit.name} dersine bağlanır.</p>;
+    return null;
+  };
 
   /** Panel alanları (ekleme ve düzenleme ortak). */
   const fields = (d: Draft, set: (d: Draft) => void, adding: boolean) => (
@@ -154,10 +174,12 @@ export default function CourseAdmin({
           list="course-names"
           placeholder="ör. Fizik"
           value={d.name}
-          onChange={(e) => set({ ...d, name: e.target.value, ...(adding && !kindTouched ? { kind: guessCourseKind(e.target.value) } : {}) })}
+          onChange={(e) =>
+            set({ ...d, name: e.target.value, ...(adding && !kindTouched ? { kind: inCatalog(e.target.value)?.kind ?? guessCourseKind(e.target.value) } : {}) })
+          }
         />
-        <datalist id="course-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <p className="mt-1 text-[12.5px] text-lead">Aynı ders her sınıfta aynı adla açılmalı; takip ve analiz dersleri adla birleştirir.</p>
+        <datalist id="course-names">{catalog.map((s) => <option key={s.name} value={s.name} />)}</datalist>
+        {nameHint(d.name, adding)}
       </div>
       <div>
         <label className="label" htmlFor="course-kind">Tür</label>

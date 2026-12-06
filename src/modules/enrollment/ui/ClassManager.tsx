@@ -10,7 +10,7 @@ export type ClassRow = { id: string; name: string; level: string; students: numb
  * Sınıflar listesi (masaüstünde tablo, telefonda iki satırlık liste) ve "Yeni sınıf" paneli.
  * Panel, sayfa başlığındaki "+ Yeni sınıf" bağlantısıyla (`?yeni=1`) açılır; kaydedilen sınıf listede vurgulanır.
  */
-export default function ClassManager({ classes, open }: { classes: ClassRow[]; open: boolean }) {
+export default function ClassManager({ classes, open, levels = [] }: { classes: ClassRow[]; open: boolean; /** Düzey listesi (ders kataloğu) */ levels?: string[] }) {
   const router = useRouter();
   const path = usePathname();
   const [name, setName] = useState("");
@@ -137,7 +137,8 @@ export default function ClassManager({ classes, open }: { classes: ClassRow[]; o
           </div>
           <div>
             <label className="label" htmlFor="cls-level">Düzey</label>
-            <input id="cls-level" className="input" placeholder="ör. 9 ya da Seviye-2" value={level} onChange={(e) => setLevel(e.target.value)} />
+            <input id="cls-level" className="input" list="cls-levels" placeholder="ör. 9 ya da Seviye-2" value={level} onChange={(e) => setLevel(e.target.value)} />
+            <datalist id="cls-levels">{levels.map((l) => <option key={l} value={l} />)}</datalist>
             <p className="mt-1 text-[12.5px] text-lead">Aynı düzeydeki sınıflar müfredatı ve karşılaştırmaları paylaşır. “Kaydet ve yenisini ekle” düzeyi korur.</p>
           </div>
           {err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}

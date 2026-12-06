@@ -2,9 +2,8 @@ import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
 import { bankSummary, findSource } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
-import { curriculumOutcomes, curriculumTopicNames } from "@/modules/curriculum/server";
-import { listCourses } from "@/modules/schedule/server";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { curriculumTopicNames } from "@/modules/curriculum/server";
+import { catalogNames } from "@/modules/catalog/server";
 import CropStudio from "@/modules/question-bank/ui/CropStudio";
 import { PageHeader } from "@/shared/ui/kurum";
 
@@ -14,10 +13,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const ownerId = await requireOwner();
   const source = await findSource(ownerId, (await params).id);
   if (!source) notFound();
-  const [summary, curTopics, cur, courses, rooms] = await Promise.all([bankSummary(ownerId), curriculumTopicNames(ownerId), curriculumOutcomes(ownerId), listCourses(ownerId), classroomsOf(ownerId)]);
-  // Seçenekler yalnız kurumun girdiklerinden (soru yazma ekranıyla aynı): Dersler, müfredat, havuz; sınıfların düzeyi
-  const subjects = mergeSubjectNames(courses.filter((c) => c.kind !== "STUDY").map((c) => c.name), Object.keys(curTopics), summary.subjects);
-  const grades = mergeGrades(rooms.map((r) => r.level), cur.map((r) => r.grade), summary.grades);
+  const [summary, curTopics, catalog] = await Promise.all([bankSummary(ownerId), curriculumTopicNames(ownerId), catalogNames(ownerId)]);
+  // Ders ve düzey seçenekleri ders kataloğundan (soru yazma ekranıyla aynı)
+  const subjects = mergeSubjectNames(catalog.subjects, summary.subjects);
+  const grades = mergeGrades(catalog.grades, summary.grades);
 
   return (
     <div>

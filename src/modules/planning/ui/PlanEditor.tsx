@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { schoolYearLabel, schoolYearRange } from "../calendar";
 import { isHolidayWeek, layoutPlan, mondayOf, parsePlan, PLAN_HELP, type Range } from "../plan";
 import { addDays } from "@/shared/date";
-import { subjectMatches } from "@/shared/subjects";
+import { sameSubject } from "@/modules/catalog";
 
 type Holiday = Range & { classroomId: string | null };
 
@@ -35,7 +35,7 @@ export default function PlanEditor(p: Props) {
   };
   const pickSubject = (classroomId: string, wanted: string) => {
     const opts = optionsFor(classroomId);
-    return opts.find((s) => s === wanted) ?? opts.find((s) => subjectMatches(s, wanted)) ?? opts[0] ?? "";
+    return opts.find((s) => s === wanted) ?? opts.find((s) => sameSubject(s, wanted)) ?? opts[0] ?? "";
   };
   const [f, setF] = useState(() => ({ ...p.initial, subject: pickSubject(p.initial.classroomId, p.initial.subject) }));
   const [error, setError] = useState("");
@@ -80,7 +80,7 @@ export default function PlanEditor(p: Props) {
 
   const subjects = optionsFor(f.classroomId);
   const allTemplates = p.templatesByClass?.[f.classroomId] ?? [];
-  const templates = f.subject.trim() ? allTemplates.filter((t) => subjectMatches(t.subject, f.subject)) : allTemplates;
+  const templates = f.subject.trim() ? allTemplates.filter((t) => sameSubject(t.subject, f.subject)) : allTemplates;
   const gradeName = (g: string) => (/^\d+$/.test(g) ? `${g}. sınıf` : g);
   function applyTemplate(t: (typeof allTemplates)[number]) {
     if (f.source.trim() && !confirm("Konu listesi müfredattaki konularla değiştirilsin mi?")) return;

@@ -3,7 +3,7 @@ import { conflict, forbidden, invalid, notFound, unauthorized } from "@/shared/e
 import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
 import type { Session } from "@/modules/identity/server";
 import { answerLabel, needsAnswer, normalizeAnswer, parseContent, searchKey, TEXT_LIMITS } from "../written";
-import { cleanWritten } from "./items";
+import { cleanWritten, tidyBank } from "./items";
 import type { WrittenMeta } from "../types";
 
 const publicOrder = [{ publishedAt: "desc" }, { questionId: "desc" }] as const;
@@ -160,6 +160,8 @@ export async function reviewQuestionShare(session: Session, id: string, body: Re
     }
     await tx.personalQuestion.update({ where: { id }, data: clear });
   });
+  // Kuruma alınan soruyu ders kataloğuna bağla (işlem içinde kataloğa yazılamaz: SQLite tek yazıcı); yalnız değişen sorular yazılır
+  if (body.action === "approve") await tidyBank(ownerId);
 }
 
 export async function listShareRequests(session: Session, page: number) {

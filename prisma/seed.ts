@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { seedKurum } from "./seed-kurum";
+import { backfillCatalog } from "./catalog-backfill";
 
 const prisma = new PrismaClient();
 
@@ -22,6 +23,8 @@ async function main() {
   });
 
   await seedKurum(prisma, user.id);
+  // Örnek verideki ders / düzey adlarından ders kataloğu ve bağlar
+  await backfillCatalog(prisma, user.id, { apply: true });
 
   console.log("Seed tamamlandı → giriş: demo@derstakip.com / demo1234");
 }

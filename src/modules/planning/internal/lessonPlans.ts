@@ -4,6 +4,7 @@ import { classroomsOf, getClassroom } from "@/modules/enrollment/server";
 import { listCourses, listSlots, teachesSubject } from "@/modules/schedule/server";
 import { topicKey } from "@/modules/curriculum";
 import { curriculumForClass } from "@/modules/curriculum/server";
+import { resolveSubject } from "@/modules/catalog/server";
 import { schoolYearOf, schoolYearRange, YMD } from "../calendar";
 import { byWeek, itemState, layoutPlan, mondayOf, parsePlan, planProgress, type PlanSlot, type Range } from "../plan";
 
@@ -109,11 +110,11 @@ async function ownedPlan(ownerId: string, id: string) {
 
 export async function createPlan(ownerId: string, body: Record<string, unknown>) {
   const classroomId = String(body.classroomId ?? "");
-  const subject = String(body.subject ?? "").trim();
+  const typed = String(body.subject ?? "").trim();
   const year = Number(body.year);
   const startDate = String(body.startDate ?? "");
   const source = String(body.source ?? "");
-  if (!subject) throw invalid("Ders adı gerekli.");
+  if (!typed) throw invalid("Ders adı gerekli.");
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw invalid("Geçersiz eğitim yılı.");
   try {
     await getClassroom(ownerId, classroomId);
@@ -121,11 +122,13 @@ export async function createPlan(ownerId: string, body: Record<string, unknown>)
     throw invalid("Sınıf bulunamadı.");
   }
   checkStart(startDate, year);
+  // Ders kataloğa bağlanır; ad katalogdaki yazılış olur
+  const { name: subject, id: subjectId } = await resolveSubject(ownerId, typed);
   const slots = await buildSlots(ownerId, classroomId, subject, year, source, startDate);
-  if (await prisma.lessonPlan.findUnique({ where: { ownerId_classroomId_subject_year: { ownerId, classroomId, subject, year } } })) {
+  if (await prisma.lessonPlan.findFirst({ where: { ownerId, classroomId, year, OR: [{ subject }, { subjectId }] }, select: { id: true } })) {
     throw conflict("Bu sınıfın bu ders için bu yıla ait planı zaten var.");
   }
-  const plan = await prisma.lessonPlan.create({ data: { ownerId, classroomId, subject, year, startDate, source } });
+  const plan = await prisma.lessonPlan.create({ data: { ownerId, classroomId, subject, subjectId, year, startDate, source } });
   await prisma.planItem.createMany({ data: newRows(plan.id, slots) });
   return plan;
 }
@@ -201,7 +204,7 @@ export async function copyPlan(ownerId: string, id: string, classroomIds: unknow
     }
     const slots = await buildSlots(ownerId, cid, plan.subject, plan.year, plan.source, plan.startDate);
     const copy = await prisma.lessonPlan.create({
-      data: { ownerId, classroomId: cid, subject: plan.subject, year: plan.year, startDate: plan.startDate, source: plan.source },
+      data: { ownerId, classroomId: cid, subject: plan.subject, subjectId: plan.subjectId, year: plan.year, startDate: plan.startDate, source: plan.source },
     });
     await prisma.planItem.createMany({ data: newRows(copy.id, slots) });
     created.push(name);

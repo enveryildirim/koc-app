@@ -5,3 +5,4 @@ export * from "./internal/feed";
 export * from "./internal/lessonPlans";
 export * from "./internal/coverage";
 export * from "./internal/weeklyImport";
+export * from "./internal/catalog-names";
