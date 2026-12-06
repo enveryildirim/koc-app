@@ -17,123 +17,185 @@ export const newParentToken = () => randomBytes(18).toString("base64url");
 
 type StudentWithClass = Student & { classroom: Classroom | null };
 
-async function buildParentReport(student: StudentWithClass, from: string, to: string) {
-  const studentId = student.id;
-  const owner = await prisma.institution.findUniqueOrThrow({ where: { id: student.ownerId }, select: { name: true } });
+/** Bir öğrencinin karnesi için toplu yüklenmiş veriler (öğrenci başına sorgu atılmasın). */
+type Loaded = Awaited<ReturnType<typeof loadPeriod>>;
+
+/**
+ * Öğrencilerin dönem verisi tek seferde: sonuçlar, ödevler, devam, sözlü / yazılı ve yaklaşanlar için girdikleri deneme türleri.
+ * Sınıf içi karşılaştırma için dönemdeki denemelerin bütün sonuçları (öğrencinin sınıfıyla) bir kez okunur.
+ */
+async function loadPeriod(ownerId: string, students: StudentWithClass[], from: string, to: string) {
+  const ids = students.map((s) => s.id);
   const start = new Date(from + "T00:00:00");
   const end = new Date(to + "T23:59:59");
-
-  /* ------------------------------- Denemeler ------------------------------- */
-  const results = await prisma.examResult.findMany({
-    where: { studentId, exam: { date: { gte: start, lte: end } } },
-    include: { exam: true },
-    orderBy: { exam: { date: "asc" } },
-  });
-  const exams = [];
-  for (const r of results) {
-    const secs = parseSections(r.exam.sections);
-    const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
-    // Sınıf içi karşılaştırma (sınıfsız öğrencide kurum geneli)
-    const peers = await prisma.examResult.findMany({
-      where: { examId: r.examId, ...(student.classroomId ? { student: { classroomId: student.classroomId } } : {}) },
-      select: { totalNet: true, stats: true },
-    });
-    const peerStats = peers.map((p) => JSON.parse(p.stats) as { net: number }[]);
-    const better = peers.filter((p) => p.totalNet > r.totalNet).length;
-    exams.push({
-      id: r.id,
-      examId: r.examId,
-      name: r.exam.name,
-      type: r.exam.type,
-      date: r.exam.date,
-      sections: secs.map((s, i) => ({
-        name: s.name,
-        count: s.count,
-        ...stats[i],
-        classAvg: round2(peerStats.reduce((a, p) => a + (p[i]?.net ?? 0), 0) / Math.max(1, peerStats.length)),
-      })),
-      totalNet: r.totalNet,
-      score: r.score,
-      maxNet: secs.reduce((a, s) => a + s.count, 0),
-      classAvg: round2(peers.reduce((a, p) => a + p.totalNet, 0) / Math.max(1, peers.length)),
-      rank: better + 1,
-      peers: peers.length,
-    });
-  }
-
-  /* --------------------------------- Ödevler -------------------------------- */
-  const homeworks = await prisma.homeworkStatus.findMany({
-    where: { studentId, homework: { dueDate: { gte: start, lte: end } } },
-    include: { homework: true },
-    orderBy: { homework: { dueDate: "desc" } },
-  });
-
-  /* ---------------------------------- Devam --------------------------------- */
-  const attendance = await prisma.attendance.findMany({
-    where: { studentId, session: { date: { gte: from, lte: to } } },
-    include: { session: { include: { teacher: true } } },
-  });
-  const absences = attendance
-    .filter((a) => a.status !== "PRESENT")
-    .sort((a, b) => b.session.date.localeCompare(a.session.date) || b.session.startTime.localeCompare(a.session.startTime));
-
-  /* --------------------------- Sözlü / yazılı / uygulama --------------------------- */
-  const assessScores = await prisma.assessmentScore.findMany({
-    where: { studentId, assessment: { date: { gte: from, lte: to } } },
-    include: { assessment: { select: { date: true, title: true, type: true, course: { select: { name: true } } } } },
-    orderBy: { assessment: { date: "desc" } },
-  });
-
-  /* ------------------------------- Yaklaşanlar ------------------------------ */
-  // Denemelerin sınıfı yok: yalnızca öğrencinin daha önce girdiği türdeki denemeler gösterilir.
-  const types = await prisma.examResult.findMany({ where: { studentId }, select: { exam: { select: { type: true } } }, distinct: ["examId"] });
-  const upcoming = await upcomingForStudent(student.ownerId, student.classroomId, [...new Set(types.map((t) => t.exam.type))], ymd());
-
-  /* ------------------------- Sınıfta işlenen konular ------------------------ */
-  const topics = student.classroomId ? await classTopicsForPeriod(student.ownerId, student.classroomId, from, to) : [];
-
-  return {
-    institution: owner.name,
-    upcoming,
-    topics,
-    student: {
-      id: student.id,
-      name: `${student.firstName} ${student.lastName}`,
-      studentNo: student.studentNo,
-      className: student.classroom?.name ?? (student.external ? "Kurum dışı" : "—"),
-      parentName: student.parentName,
-      note: student.parentNote,
-    },
-    period: { from, to },
-    exams,
-    assessments: assessScores.map((s) => ({
-      id: s.id, date: s.assessment.date, title: s.assessment.title, type: s.assessment.type,
-      course: s.assessment.course.name, percent: s.percent, absent: s.absent, note: s.note,
-    })),
-    homework: {
-      ...homeworkSummary(homeworks),
-      list: homeworks.map((h) => ({ id: h.id, title: h.homework.title, subject: h.homework.subject, due: h.homework.dueDate, status: h.status, note: h.note })),
-    },
-    attendance: {
-      ...attendanceSummary(attendance),
-      list: absences.map((a) => ({
-        id: a.id,
-        date: a.session.date,
-        time: `${a.session.startTime}–${a.session.endTime}`,
-        subject: a.session.subject,
-        teacher: a.session.teacher.name,
-        status: a.status,
-      })),
-    },
-  };
+  const [institution, results, homeworks, attendance, assessScores, taken] = await Promise.all([
+    prisma.institution.findUniqueOrThrow({ where: { id: ownerId }, select: { name: true } }),
+    prisma.examResult.findMany({
+      where: { studentId: { in: ids }, exam: { date: { gte: start, lte: end } } },
+      include: { exam: true },
+      orderBy: { exam: { date: "asc" } },
+    }),
+    prisma.homeworkStatus.findMany({
+      where: { studentId: { in: ids }, homework: { dueDate: { gte: start, lte: end } } },
+      include: { homework: true },
+      orderBy: { homework: { dueDate: "desc" } },
+    }),
+    prisma.attendance.findMany({
+      where: { studentId: { in: ids }, session: { date: { gte: from, lte: to } } },
+      include: { session: { include: { teacher: true } } },
+    }),
+    prisma.assessmentScore.findMany({
+      where: { studentId: { in: ids }, assessment: { date: { gte: from, lte: to } } },
+      include: { assessment: { select: { date: true, title: true, type: true, course: { select: { name: true } } } } },
+      orderBy: { assessment: { date: "desc" } },
+    }),
+    prisma.examResult.findMany({ where: { studentId: { in: ids } }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
+  ]);
+  const examIds = [...new Set(results.map((r) => r.examId))];
+  const peers = examIds.length
+    ? await prisma.examResult.findMany({ where: { examId: { in: examIds } }, select: { examId: true, totalNet: true, stats: true, student: { select: { classroomId: true } } } })
+    : [];
+  return { institution: institution.name, results, homeworks, attendance, assessScores, taken, peers };
 }
 
-export type ParentReport = Awaited<ReturnType<typeof buildParentReport>>;
+const groupBy = <T, K>(rows: T[], key: (r: T) => K) => {
+  const m = new Map<K, T[]>();
+  for (const r of rows) {
+    const list = m.get(key(r));
+    if (list) list.push(r);
+    else m.set(key(r), [r]);
+  }
+  return m;
+};
+
+/** Öğrencilerin dönem karneleri (verilen sırayla). Yaklaşanlar ve işlenen konular sınıf başına bir kez hesaplanır. */
+async function buildParentReports(ownerId: string, students: StudentWithClass[], from: string, to: string) {
+  if (!students.length) return [];
+  const d: Loaded = await loadPeriod(ownerId, students, from, to);
+  const resultsOf = groupBy(d.results, (r) => r.studentId);
+  const homeworksOf = groupBy(d.homeworks, (h) => h.studentId);
+  const attendanceOf = groupBy(d.attendance, (a) => a.studentId);
+  const scoresOf = groupBy(d.assessScores, (s) => s.studentId);
+  const takenOf = groupBy(d.taken, (t) => t.studentId);
+  const peersOfExam = groupBy(d.peers, (p) => p.examId);
+  const today = ymd();
+
+  // Sınıf içi karşılaştırma (sınıfsız öğrencide kurum geneli): (deneme, sınıf) başına bir kez
+  const peerCache = new Map<string, { totalNet: number; stats: { net: number }[] }[]>();
+  const peersFor = (examId: string, classroomId: string | null) => {
+    const k = `${examId}|${classroomId ?? ""}`;
+    let v = peerCache.get(k);
+    if (!v) {
+      const all = peersOfExam.get(examId) ?? [];
+      v = (classroomId ? all.filter((p) => p.student.classroomId === classroomId) : all).map((p) => ({ totalNet: p.totalNet, stats: JSON.parse(p.stats) as { net: number }[] }));
+      peerCache.set(k, v);
+    }
+    return v;
+  };
+  const memo = <T>(cache: Map<string, Promise<T>>, k: string, fn: () => Promise<T>) => {
+    let v = cache.get(k);
+    if (!v) cache.set(k, (v = fn()));
+    return v;
+  };
+  const upcomingCache = new Map<string, ReturnType<typeof upcomingForStudent>>();
+  const topicsCache = new Map<string, ReturnType<typeof classTopicsForPeriod>>();
+
+  return Promise.all(
+    students.map(async (student) => {
+      /* ------------------------------- Denemeler ------------------------------- */
+      const exams = (resultsOf.get(student.id) ?? []).map((r) => {
+        const secs = parseSections(r.exam.sections);
+        const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
+        const peers = peersFor(r.examId, student.classroomId);
+        const better = peers.filter((p) => p.totalNet > r.totalNet).length;
+        return {
+          id: r.id,
+          examId: r.examId,
+          name: r.exam.name,
+          type: r.exam.type,
+          date: r.exam.date,
+          sections: secs.map((s, i) => ({
+            name: s.name,
+            count: s.count,
+            ...stats[i],
+            classAvg: round2(peers.reduce((a, p) => a + (p.stats[i]?.net ?? 0), 0) / Math.max(1, peers.length)),
+          })),
+          totalNet: r.totalNet,
+          score: r.score,
+          maxNet: secs.reduce((a, s) => a + s.count, 0),
+          classAvg: round2(peers.reduce((a, p) => a + p.totalNet, 0) / Math.max(1, peers.length)),
+          rank: better + 1,
+          peers: peers.length,
+        };
+      });
+
+      const homeworks = homeworksOf.get(student.id) ?? [];
+      const attendance = attendanceOf.get(student.id) ?? [];
+      const absences = attendance
+        .filter((a) => a.status !== "PRESENT")
+        .sort((a, b) => b.session.date.localeCompare(a.session.date) || b.session.startTime.localeCompare(a.session.startTime));
+      const assessScores = scoresOf.get(student.id) ?? [];
+
+      /* ------------------------------- Yaklaşanlar ------------------------------ */
+      // Denemelerin sınıfı yok: yalnızca öğrencinin daha önce girdiği türdeki denemeler gösterilir.
+      const seen = new Set<string>();
+      const types: string[] = [];
+      for (const t of takenOf.get(student.id) ?? []) {
+        if (seen.has(t.examId)) continue;
+        seen.add(t.examId);
+        types.push(t.exam.type);
+      }
+      const typeList = [...new Set(types)];
+      const [upcoming, topics] = await Promise.all([
+        memo(upcomingCache, `${student.classroomId ?? ""}|${typeList.join(",")}`, () => upcomingForStudent(ownerId, student.classroomId, typeList, today)),
+        /* ------------------------- Sınıfta işlenen konular ------------------------ */
+        student.classroomId ? memo(topicsCache, student.classroomId, () => classTopicsForPeriod(ownerId, student.classroomId!, from, to)) : Promise.resolve([]),
+      ]);
+
+      return {
+        institution: d.institution,
+        upcoming,
+        topics,
+        student: {
+          id: student.id,
+          name: `${student.firstName} ${student.lastName}`,
+          studentNo: student.studentNo,
+          className: student.classroom?.name ?? (student.external ? "Kurum dışı" : "—"),
+          parentName: student.parentName,
+          note: student.parentNote,
+        },
+        period: { from, to },
+        exams,
+        assessments: assessScores.map((s) => ({
+          id: s.id, date: s.assessment.date, title: s.assessment.title, type: s.assessment.type,
+          course: s.assessment.course.name, percent: s.percent, absent: s.absent, note: s.note,
+        })),
+        homework: {
+          ...homeworkSummary(homeworks),
+          list: homeworks.map((h) => ({ id: h.id, title: h.homework.title, subject: h.homework.subject, due: h.homework.dueDate, status: h.status, note: h.note })),
+        },
+        attendance: {
+          ...attendanceSummary(attendance),
+          list: absences.map((a) => ({
+            id: a.id,
+            date: a.session.date,
+            time: `${a.session.startTime}–${a.session.endTime}`,
+            subject: a.session.subject,
+            teacher: a.session.teacher.name,
+            status: a.status,
+          })),
+        },
+      };
+    }),
+  );
+}
+
+export type ParentReport = Awaited<ReturnType<typeof buildParentReports>>[number];
 
 /** Kurumun filtreye uyan öğrencilerinin (numara sırasıyla) dönem karneleri. */
 export async function parentReports(ownerId: string, filter: StudentFilter, from: string, to: string): Promise<ParentReport[]> {
   const students = await listStudents(ownerId, filter, "number");
-  return Promise.all(students.map((s) => buildParentReport(s, from, to)));
+  return buildParentReports(ownerId, students, from, to);
 }
 
 /**
@@ -147,7 +209,8 @@ export async function parentReportByToken(token: string, from: string, to: strin
   if (viewerId !== student.ownerId) {
     await prisma.student.update({ where: { id: student.id }, data: { parentViewedAt: new Date() } });
   }
-  return buildParentReport(student, from, to);
+  const [report] = await buildParentReports(student.ownerId, [student], from, to);
+  return report;
 }
 
 /** Veli paylaşım panelinin öğrenci satırı (ui/veli/share.ts > ShareStudent ile aynı şekil). */

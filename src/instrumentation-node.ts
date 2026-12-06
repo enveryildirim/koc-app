@@ -8,6 +8,24 @@ import { alignNames, backfillCatalog, catalogOwners, rekeyCatalog, unlinkedCount
  * - Kataloğa bağlanmamış kayıt varsa (katalogdan önceki veri, ya da eski bir yoldan yazılmış kayıt) doldurma çalışır. Üretim imajında tsx yok; migrate deploy'dan sonra elle betik çalıştırmak
  * gerekmesin diye buradadır. Hata sunucuyu durdurmaz, günlüğe yazılır.
  */
+/**
+ * Açılışta soru havuzlarını toparlar: kazanım bağları ve arama anahtarı yenilenir (tidyBank), parmak izi olmayan eski
+ * kesilmiş soruların görsel parmak izi hesaplanır. Eskiden havuz sayfası her açılışta yapıyordu; sayfa artık yalnızca okur.
+ */
+export async function tidyQuestionBanks() {
+  try {
+    const { hashMissingImages, tidyBank } = await import("@/modules/question-bank/server");
+    const owners = await prisma.questionItem.findMany({ select: { ownerId: true }, distinct: ["ownerId"] });
+    for (const { ownerId } of owners) {
+      const tidied = await tidyBank(ownerId);
+      const hashed = await hashMissingImages(ownerId, 5000);
+      if (tidied || hashed) console.log(`[başlangıç] Soru havuzu: ${tidied} soru toparlandı, ${hashed} görselin parmak izi hesaplandı.`);
+    }
+  } catch (e) {
+    console.error("[başlangıç] Soru havuzu toparlanamadı:", e);
+  }
+}
+
 export async function completeCatalog() {
   try {
     const owners = await prisma.subject.findMany({ select: { ownerId: true }, distinct: ["ownerId"] });

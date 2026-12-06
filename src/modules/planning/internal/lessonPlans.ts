@@ -128,9 +128,12 @@ export async function createPlan(ownerId: string, body: Record<string, unknown>)
   if (await prisma.lessonPlan.findFirst({ where: { ownerId, classroomId, year, OR: [{ subject }, { subjectId }] }, select: { id: true } })) {
     throw conflict("Bu sınıfın bu ders için bu yıla ait planı zaten var.");
   }
-  const plan = await prisma.lessonPlan.create({ data: { ownerId, classroomId, subject, subjectId, year, startDate, source } });
-  await prisma.planItem.createMany({ data: newRows(plan.id, slots) });
-  return plan;
+  // Plan ve satırları birlikte yazılır: satırlar yazılamazsa satırsız plan kalmaz
+  return prisma.$transaction(async (tx) => {
+    const plan = await tx.lessonPlan.create({ data: { ownerId, classroomId, subject, subjectId, year, startDate, source } });
+    await tx.planItem.createMany({ data: newRows(plan.id, slots) });
+    return plan;
+  });
 }
 
 /**

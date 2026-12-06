@@ -7,7 +7,7 @@ import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
 import { ALL_KINDS, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
-import { addDays } from "@/shared/date";
+import { addDays, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +18,18 @@ const dayMonth = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "nume
 /** Bugünün kokpiti: günün dersleri ve yoklaması, önümüzdeki hafta, dikkat isteyenler. */
 export default async function Page() {
   const ownerId = await requireOwner();
-  const d = await institutionDashboard(ownerId);
-  const { today, dow, exams, attendance, homework } = d;
+  // Her şey birlikte yüklenir (önce özet, sonra geri kalanı diye bekleme yok); "bugün" özetle aynı hesaptır
+  const today = ymd();
   const year = schoolYearOf(today);
-  const [week, holidays, plans, scores, setup] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup] = await Promise.all([
+    institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
     planOverview(ownerId, year, today),
     successScores(ownerId),
     setupSteps(ownerId),
   ]);
+  const { dow, exams, attendance, homework } = d;
   const lastExam = exams[0];
   const weekNo = Math.floor((Date.parse(today) - Date.parse(defaultPlanStart(year))) / (7 * 86400000)) + 1;
   const behind = plans.filter((p) => p.plan && p.plan.progress.behindWeeks > 0);

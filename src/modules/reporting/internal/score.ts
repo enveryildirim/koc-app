@@ -65,17 +65,18 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     orderBy: { studentNo: "asc" },
   });
   const ids = students.map((s) => s.id);
-  const [results, att, hw] = await Promise.all([
-    // Yüzdelik ve sınıf denemeleri için kurumun bütün sonuçları gerekir.
+  const classIds = [...new Set(students.map((s) => s.classroomId!).filter(Boolean))];
+  const [results, windowResults, att, hw] = await Promise.all([
+    // Öğrencilerin kendi sonuçları (gelişim için geçmişin tamamı gerekir; kurumun tamamı değil)
     prisma.examResult.findMany({
-      where: { exam: { ownerId, date: { lte: endOf(asOf) } } },
-      select: {
-        studentId: true,
-        totalNet: true,
-        score: true,
-        student: { select: { classroomId: true } },
-        exam: { select: { id: true, name: true, type: true, date: true } },
-      },
+      where: { studentId: { in: ids }, exam: { ownerId, date: { lte: endOf(asOf) } } },
+      select: { studentId: true, totalNet: true, score: true, exam: { select: { id: true, name: true, type: true, date: true } } },
+    }),
+    // Katılım: sınıfların pencere içinde girdiği denemeler
+    prisma.examResult.findMany({
+      where: { exam: { ownerId, date: { gte: startOf(examFrom), lte: endOf(asOf) } }, student: { classroomId: { in: classIds } } },
+      select: { examId: true, student: { select: { classroomId: true } } },
+      distinct: ["examId", "studentId"],
     }),
     prisma.attendance.groupBy({
       by: ["studentId", "status"],
@@ -89,16 +90,30 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     }),
   ]);
 
-  // Deneme başına puanlar (yüzdelik için) ve sınıfların pencere içindeki denemeleri
-  const scoresByExam = new Map<string, number[]>();
   const classExams = new Map<string, Set<string>>();
+  for (const r of windowResults) {
+    const c = r.student.classroomId!;
+    if (!classExams.has(c)) classExams.set(c, new Set());
+    classExams.get(c)!.add(r.examId);
+  }
+  const byStudent = new Map<string, typeof results>();
   for (const r of results) {
-    scoresByExam.set(r.exam.id, [...(scoresByExam.get(r.exam.id) ?? []), r.score]);
-    const c = r.student.classroomId;
-    if (c && r.exam.date >= startOf(examFrom)) {
-      if (!classExams.has(c)) classExams.set(c, new Set());
-      classExams.get(c)!.add(r.exam.id);
-    }
+    const l = byStudent.get(r.studentId);
+    if (l) l.push(r);
+    else byStudent.set(r.studentId, [r]);
+  }
+  for (const l of byStudent.values()) l.sort((a, b) => a.exam.date.getTime() - b.exam.date.getTime());
+
+  // Yüzdelik yalnızca her öğrencinin son denemesi için gerekir: o denemelerin bütün puanları
+  const lastExamIds = [...new Set([...byStudent.values()].map((l) => l[l.length - 1].exam.id))];
+  const scoreRows = lastExamIds.length
+    ? await prisma.examResult.findMany({ where: { examId: { in: lastExamIds } }, select: { examId: true, score: true } })
+    : [];
+  const scoresByExam = new Map<string, number[]>();
+  for (const r of scoreRows) {
+    const l = scoresByExam.get(r.examId);
+    if (l) l.push(r.score);
+    else scoresByExam.set(r.examId, [r.score]);
   }
   const percentile = (examId: string, score: number) => {
     const all = scoresByExam.get(examId) ?? [];
@@ -106,13 +121,15 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     const equal = all.filter((x) => x === score).length;
     return all.length ? ((below + 0.5 * equal) / all.length) * 100 : 50;
   };
-  const byStudent = new Map<string, typeof results>();
-  for (const r of results) byStudent.set(r.studentId, [...(byStudent.get(r.studentId) ?? []), r]);
-  const count = (arr: { studentId: string; status: string; _count: number }[], id: string, st: string) =>
-    arr.find((a) => a.studentId === id && a.status === st)?._count ?? 0;
+  const tally = (rows: { studentId: string; status: string; _count: number }[]) => {
+    const m = new Map(rows.map((x) => [`${x.studentId}|${x.status}`, x._count]));
+    return (id: string, status: string) => m.get(`${id}|${status}`) ?? 0;
+  };
+  const attCount = tally(att);
+  const hwCount = tally(hw);
 
   return students.map((s) => {
-    const mine = (byStudent.get(s.id) ?? []).sort((a, b) => a.exam.date.getTime() - b.exam.date.getTime());
+    const mine = byStudent.get(s.id) ?? [];
     const last = mine[mine.length - 1];
     // Gelişim türü: en az iki denemesi olan türlerden en son girileni; yoksa son denemenin türü.
     const typeCount = new Map<string, number>();
@@ -120,8 +137,8 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     const growthType = [...mine].reverse().find((r) => typeCount.get(r.exam.type)! >= 2)?.exam.type ?? last?.exam.type;
     const sameType = growthType ? mine.filter((r) => r.exam.type === growthType).slice(-SCORE_RULES.growthExams) : [];
     const expected = s.classroomId ? (classExams.get(s.classroomId) ?? new Set<string>()) : new Set<string>();
-    const present = count(att, s.id, "PRESENT") + count(att, s.id, "LATE");
-    const absent = count(att, s.id, "ABSENT");
+    const present = attCount(s.id, "PRESENT") + attCount(s.id, "LATE");
+    const absent = attCount(s.id, "ABSENT");
     const signals: ScoreSignals = {
       lastExam: last
         ? {
@@ -133,8 +150,8 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
       nets: sameType.map((r) => ({ name: r.exam.name, net: r.totalNet })),
       netsType: growthType ? (EXAM_TYPES[growthType]?.label ?? growthType) : "",
       exams: { expected: expected.size, taken: mine.filter((r) => expected.has(r.exam.id)).length },
-      attendance: { total: present + absent + count(att, s.id, "EXCUSED"), present, absent },
-      homework: { done: count(hw, s.id, "DONE"), partial: count(hw, s.id, "PARTIAL"), notDone: count(hw, s.id, "NOT_DONE") },
+      attendance: { total: present + absent + attCount(s.id, "EXCUSED"), present, absent },
+      homework: { done: hwCount(s.id, "DONE"), partial: hwCount(s.id, "PARTIAL"), notDone: hwCount(s.id, "NOT_DONE") },
     };
     return {
       student: {

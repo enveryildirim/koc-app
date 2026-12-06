@@ -104,7 +104,7 @@ export const cleanExplanation = (v: unknown) => String(v ?? "").replace(/\r\n?/g
 const cleanSourceNote = (v: unknown) => str(v, TEXT_LIMITS.sourceNote).replace(/\s+/g, " ");
 
 /**
- * Havuzu toparlar (havuz açılırken çağrılır): ders ve konu yazılışlarını birleştirir, kazanım bağını yeniler (müfredat sonradan
+ * Havuzu toparlar (müfredat ya da katalog değişince ve sunucu açılışında çağrılır; sayfa açılışında değil): ders ve konu yazılışlarını birleştirir, kazanım bağını yeniler (müfredat sonradan
  * yüklendiyse bağlanır, satırı silinirse boşalır), arama anahtarını günceller. Yalnızca değişen sorular yazılır; sayısını döndürür.
  */
 export async function tidyBank(ownerId: string) {
@@ -122,7 +122,7 @@ export async function tidyBank(ownerId: string) {
     return same ? [] : [{ id: it.id, data: { ...c, searchText } }];
   });
   await canon.flush();
-  for (const u of updates) await prisma.questionItem.update({ where: { id: u.id }, data: u.data });
+  if (updates.length) await prisma.$transaction(updates.map((u) => prisma.questionItem.update({ where: { id: u.id }, data: u.data })));
   return updates.length;
 }
 
@@ -549,7 +549,7 @@ export async function updateItems(ownerId: string, ids: unknown, patch: unknown)
       return { id: r.id, data: { ...c, searchText: searchOf(c, r.text, r.sourceNote) } };
     });
     await canon.flush();
-    for (const u of updates) await prisma.questionItem.update({ where: { id: u.id }, data: u.data });
+    if (updates.length) await prisma.$transaction(updates.map((u) => prisma.questionItem.update({ where: { id: u.id }, data: u.data })));
   }
   if (!hasAnswer) return { updated, skipped: 0 };
 
@@ -632,7 +632,7 @@ export async function reviewQueue(ownerId: string, f: ItemFilter = {}) {
 }
 
 /**
- * Parmak izi olmayan kesilmiş sorular için parmak izi hesaplar (bu özellikten önce kesilenler). Havuz açılırken çağrılır;
+ * Parmak izi olmayan kesilmiş sorular için parmak izi hesaplar (bu özellikten önce kesilenler). Sunucu açılışında çağrılır;
  * bir seferde en fazla `limit` soru (görsel okuma maliyetli). Hesaplanan sayıyı döndürür.
  */
 export async function hashMissingImages(ownerId: string, limit = 100) {

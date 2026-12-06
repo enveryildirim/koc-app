@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
-import { dayOfWeek } from "@/shared/date";
+import { Prisma } from "@prisma/client";
+import { addDays, dayOfWeek } from "@/shared/date";
 import { listStudents } from "@/modules/enrollment/server";
 import { parseSlot } from "./validate";
 import { teachesSubject } from "./teachers";
@@ -107,24 +108,20 @@ export async function deleteSession(ownerId: string, id: string, opts: { teacher
   await prisma.lessonSession.delete({ where: { id } });
 }
 
+const withCount = { include: { _count: { select: { students: true, members: true } } } } as const;
+const findSlots = (where: Prisma.ScheduleSlotWhereInput) =>
+  prisma.scheduleSlot.findMany({ where, include: { classroom: withCount, teacher: true } });
+const findSessions = (where: Prisma.LessonSessionWhereInput) =>
+  prisma.lessonSession.findMany({ where, include: { classroom: withCount, teacher: true, attendances: { select: { status: true } } } });
+type SlotRow = Awaited<ReturnType<typeof findSlots>>[number];
+type SessionRow = Awaited<ReturnType<typeof findSessions>>[number];
+
 /**
  * Bir günün dersleri: o günün programındaki dersler (varsa o günkü oturumlarıyla) + programda olmayan
  * (ek ya da programdan silinmiş) oturumlar. Başlangıç saati ve sınıfa göre sıralı.
  * `taken`: en az bir öğrencinin yoklaması girilmiş; `total`: sınıfın öğrenci sayısı (ek üyeler dahil).
  */
-export async function lessonsOn(ownerId: string, date: string) {
-  const withCount = { include: { _count: { select: { students: true, members: true } } } } as const;
-  const [slots, sessions] = await Promise.all([
-    prisma.scheduleSlot.findMany({
-      where: { ownerId, dayOfWeek: dayOfWeek(date) },
-      include: { classroom: withCount, teacher: true },
-    }),
-    prisma.lessonSession.findMany({
-      where: { ownerId, date },
-      include: { classroom: withCount, teacher: true, attendances: { select: { status: true } } },
-    }),
-  ]);
-
+function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
   const bySlot = new Map(sessions.filter((s) => s.slotId).map((s) => [s.slotId!, s]));
   const slotIds = new Set(slots.map((sl) => sl.id));
   const summary = (s?: (typeof sessions)[number]) => ({
@@ -169,6 +166,25 @@ export async function lessonsOn(ownerId: string, date: string) {
         extra: true,
       })),
   ].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.classroom.localeCompare(b.classroom, "tr"));
+}
+
+export type DayLesson = ReturnType<typeof buildLessons>[number];
+
+/** Verilen günün dersleri: programdaki dersler (oturumu varsa yoklama özetiyle) ve programda olmayan ek dersler. */
+export async function lessonsOn(ownerId: string, date: string) {
+  const [slots, sessions] = await Promise.all([findSlots({ ownerId, dayOfWeek: dayOfWeek(date) }), findSessions({ ownerId, date })]);
+  return buildLessons(slots, sessions);
+}
+
+/** [from, to] aralığındaki her gün için `lessonsOn` ile aynı liste (gün → dersler); gün gün sorgu atmamak için. */
+export async function lessonsBetween(ownerId: string, from: string, to: string) {
+  const [slots, sessions] = await Promise.all([findSlots({ ownerId }), findSessions({ ownerId, date: { gte: from, lte: to } })]);
+  const out = new Map<string, DayLesson[]>();
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const dow = dayOfWeek(d);
+    out.set(d, buildLessons(slots.filter((s) => s.dayOfWeek === dow), sessions.filter((s) => s.date === d)));
+  }
+  return out;
 }
 
 /**

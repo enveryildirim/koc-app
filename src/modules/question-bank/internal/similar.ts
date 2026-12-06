@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prisma } from "@/shared/db";
 import { subjectKey } from "@/modules/curriculum";
 import { answerKey, findSimilar, type SimDoc, type SimilarKind } from "../similarity";
@@ -176,13 +177,29 @@ export async function similarForDrafts(ownerId: string, drafts: SimilarDraft[], 
 /**
  * Deneme kurma ekranı için: seçilebilir sorular (arşivdekiler ve onay bekleyenler hariç) arasındaki aynı / benzer soru çiftleri.
  * kimlik → { id, kind }[] (iki yönlü; benzeri olmayan yok). Aynı denemeye benzer iki soru konmasın diye ekranda uyarı verilir.
- * Not: ders başına tüm çiftler karşılaştırılır (n²); havuz binlerce soruya çıkınca önbelleğe alınmalı.
+ * Ders başına tüm çiftler karşılaştırılır (n²). Sonuç kurum başına bellekte tutulur; anahtar, okunan satırların parmak izidir
+ * (soru eklenince, değişince ya da arşivlenince parmak izi değişir), bu yüzden ayrıca geçersiz kılmak gerekmez.
  */
 export async function similarPairs(ownerId: string) {
   const rows = await prisma.questionItem.findMany({
     where: { ownerId, archivedAt: null, needsReview: false },
     select: { id: true, subject: true, type: true, answer: true, content: true, transcript: true, imageHash: true },
+    orderBy: { id: "asc" },
   });
+  const key = createHash("sha1");
+  for (const r of rows) key.update(`${r.id}\0${r.subject}\0${r.type}\0${r.answer}\0${r.content}\0${r.transcript}\0${r.imageHash}\n`);
+  const fp = key.digest("hex");
+  const hit = pairsCache.get(ownerId);
+  if (hit?.fp === fp) return hit.out;
+  const out = computePairs(rows);
+  pairsCache.set(ownerId, { fp, out });
+  return out;
+}
+
+type PairRow = { id: string; subject: string; type: string; answer: string; content: string; transcript: string; imageHash: string };
+const pairsCache = new Map<string, { fp: string; out: Record<string, { id: string; kind: SimilarKind }[]> }>();
+
+function computePairs(rows: PairRow[]) {
   const docs = rows.flatMap((r) => {
     const c = contentOf(r);
     return c && plainText(c) ? [{ subject: r.subject, d: doc(r.id, c, r.type, r.answer) }] : [];

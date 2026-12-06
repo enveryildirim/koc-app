@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, requireUser } from "@/modules/identity/server";
 import { DIFFICULTY, QUESTION_TYPES, TYPE_ORDER } from "@/modules/question-bank";
-import { bankSummary, countShareRequests, hashMissingImages, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, tidyBank, type ReviewGroup } from "@/modules/question-bank/server";
+import { bankSummary, countShareRequests, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, type ReviewGroup } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
 import { catalogNames } from "@/modules/catalog/server";
 import { curriculumTopicNames } from "@/modules/curriculum/server";
@@ -39,9 +39,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     return <SharedQuestionViews session={session} search={sp} view={sp.gorunum} managed />;
   }
   const page = Math.max(1, Number(sp.s) || 1);
-  // Havuz toparlanır: ders / konu yazılışları birleşir, kazanım bağları ve arama anahtarı yenilenir (müfredat ya da Dersler değişmiş olabilir)
-  // Parmak izi olmayan eski kesilmiş sorular da tamamlanır (aynı görselin yeniden kesilmesini yakalamak için)
-  const [usage] = await Promise.all([bankUsage(ownerId), tidyBank(ownerId), hashMissingImages(ownerId)]);
+  // Sayfa okur, yazmaz: havuzun toparlanması (tidyBank) müfredat / katalog değişince, görsel parmak izi sunucu açılışında yapılır
+  const usage = await bankUsage(ownerId);
   const archive = sp.durum === "arsiv";
   const review = sp.durum === "onay";
   const filter = { subject: sp.ders, grade: sp.seviye, topic: sp.konu, difficulty: sp.zorluk, type: sp.tur, sourceId: sp.kaynak, missing: sp.eksik, q: sp.q, archived: archive, review, ...usageFilter(usage.usage, sp) };

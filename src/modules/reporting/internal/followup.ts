@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/db";
 import { addDays } from "@/shared/date";
-import { lessonsOn } from "@/modules/schedule/server";
-import { holidaysOn, planOverview } from "@/modules/planning/server";
+import { lessonsBetween } from "@/modules/schedule/server";
+import { holidaysBetween, planOverview } from "@/modules/planning/server";
 import { schoolYearOf } from "@/modules/planning";
 import { ASSESSMENT_TYPES, parseCriteria } from "@/modules/assessment";
 import { splitOutliers } from "@/shared/stats";
@@ -68,12 +68,15 @@ async function scopeStudents(ownerId: string, classIds: string[] | null) {
 /** Son `days` günde yoklaması alınmamış (tatil olmayan) dersler; öğretmene göre. */
 async function missingEntries(ownerId: string, today: string, days: number, classIds: string[] | null) {
   const out: { teacherId: string; teacher: string; classroom: string; subject: string; date: string }[] = [];
+  const from = addDays(today, -days);
+  const to = addDays(today, -1);
+  const [byDay, holidays] = await Promise.all([lessonsBetween(ownerId, from, to), holidaysBetween(ownerId, from, to)]);
   for (let i = 1; i <= days; i++) {
     const d = addDays(today, -i);
-    const [lessons, holidays] = await Promise.all([lessonsOn(ownerId, d), holidaysOn(ownerId, d)]);
-    for (const l of lessons) {
+    const dayHolidays = holidays.onDay(d);
+    for (const l of byDay.get(d) ?? []) {
       if (l.taken || (classIds && !classIds.includes(l.classroomId))) continue;
-      if (holidays.some((h) => !h.classroomId || h.classroomId === l.classroomId)) continue;
+      if (dayHolidays.some((h) => !h.classroomId || h.classroomId === l.classroomId)) continue;
       out.push({ teacherId: l.teacherId, teacher: l.teacher, classroom: l.classroom, subject: l.subject, date: d });
     }
   }
@@ -236,14 +239,45 @@ export async function classComparison(ownerId: string, today: string, classIds: 
     where: { ownerId, archivedAt: null, ...(classIds ? { id: { in: classIds } } : {}) },
     include: { mentor: { select: { name: true } }, _count: { select: { students: true, members: true } } },
   });
-  const plans = await planOverview(ownerId, schoolYearOf(today), today);
+  const ids = classes.map((c) => c.id);
+  // Sınıf başına üç sorgu yerine üç toplu sorgu; sınıfa göre bellekte ayrılır
+  const [plans, attRows, hwRows, scRows] = await Promise.all([
+    planOverview(ownerId, schoolYearOf(today), today),
+    prisma.attendance.findMany({
+      where: { session: { classroomId: { in: ids }, date: { gte: from, lt: today } } },
+      select: { status: true, session: { select: { classroomId: true } } },
+    }),
+    prisma.homeworkStatus.findMany({
+      where: { homework: { classroomId: { in: ids }, dueDate: { gte: new Date(from + "T00:00:00"), lt: new Date(today + "T00:00:00") } } },
+      select: { status: true, homework: { select: { classroomId: true } } },
+    }),
+    prisma.assessmentScore.findMany({
+      where: { absent: false, percent: { not: null }, assessment: { date: { gte: from }, course: { classroomId: { in: ids } } } },
+      select: { id: true, percent: true, assessmentId: true, assessment: { select: { course: { select: { classroomId: true } } } } },
+    }),
+  ]);
+  const countBy = (list: { status: string; classroomId: string }[]) => {
+    const m = new Map<string, { status: string; _count: number }[]>();
+    for (const x of list) {
+      const l = m.get(x.classroomId) ?? [];
+      const e = l.find((y) => y.status === x.status);
+      if (e) e._count++;
+      else l.push({ status: x.status, _count: 1 });
+      m.set(x.classroomId, l);
+    }
+    return m;
+  };
+  const attBy = countBy(attRows.map((a) => ({ status: a.status, classroomId: a.session.classroomId })));
+  const hwBy = countBy(hwRows.map((h) => ({ status: h.status, classroomId: h.homework.classroomId })));
+  const scBy = groupBy(
+    scRows.map(({ assessment, ...x }) => ({ ...x, classroomId: assessment.course.classroomId })),
+    (x) => x.classroomId,
+  );
   const rows = [];
   for (const c of classes) {
-    const [att, hw, sc] = await Promise.all([
-      prisma.attendance.groupBy({ by: ["status"], where: { session: { classroomId: c.id, date: { gte: from, lt: today } } }, _count: true }),
-      prisma.homeworkStatus.groupBy({ by: ["status"], where: { homework: { classroomId: c.id, dueDate: { gte: new Date(from + "T00:00:00"), lt: new Date(today + "T00:00:00") } } }, _count: true }),
-      prisma.assessmentScore.findMany({ where: { absent: false, percent: { not: null }, assessment: { date: { gte: from }, course: { classroomId: c.id } } }, select: { id: true, percent: true, assessmentId: true } }),
-    ]);
+    const att = attBy.get(c.id) ?? [];
+    const hw = hwBy.get(c.id) ?? [];
+    const sc = scBy.get(c.id) ?? [];
     const n = (l: { status: string; _count: number }[], k: string) => l.find((x) => x.status === k)?._count ?? 0;
     const attTotal = att.reduce((a, x) => a + x._count, 0);
     const hwDue = n(hw, "DONE") + n(hw, "PARTIAL") + n(hw, "NOT_DONE");
@@ -340,11 +374,11 @@ export async function teacherActivity(ownerId: string, today: string) {
   const from = addDays(today, -days);
   const teachers = await prisma.teacher.findMany({ where: { ownerId, archivedAt: null }, select: { id: true, name: true, role: true } });
   const lessons = new Map<string, { total: number; taken: number }>();
-  for (let i = 1; i <= days; i++) {
-    const d = addDays(today, -i);
-    const [ls, holidays] = await Promise.all([lessonsOn(ownerId, d), holidaysOn(ownerId, d)]);
+  const [byDay, holidays] = await Promise.all([lessonsBetween(ownerId, from, addDays(today, -1)), holidaysBetween(ownerId, from, addDays(today, -1))]);
+  for (const [d, ls] of byDay) {
+    const dayHolidays = holidays.onDay(d);
     for (const l of ls) {
-      if (!l.taken && holidays.some((h) => !h.classroomId || h.classroomId === l.classroomId)) continue;
+      if (!l.taken && dayHolidays.some((h) => !h.classroomId || h.classroomId === l.classroomId)) continue;
       const x = lessons.get(l.teacherId) ?? { total: 0, taken: 0 };
       x.total++;
       if (l.taken) x.taken++;

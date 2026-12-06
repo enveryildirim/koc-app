@@ -28,6 +28,15 @@ export async function holidaysOn(ownerId: string, date: string) {
   });
 }
 
+/** [from, to] aralığıyla kesişen tatiller; `onDay` ile bir günü kapsayanlar seçilir (holidaysOn'un toplu hâli). */
+export async function holidaysBetween(ownerId: string, from: string, to: string) {
+  const list = await prisma.calendarEvent.findMany({
+    where: { ownerId, kind: "HOLIDAY", startDate: { lte: to }, endDate: { gte: from } },
+    include: { classroom: { select: { name: true } } },
+  });
+  return { list, onDay: (date: string) => list.filter((h) => h.startDate <= date && h.endDate >= date) };
+}
+
 async function parseEvent(ownerId: string, body: Record<string, unknown>) {
   const title = String(body.title ?? "").trim();
   const kind = String(body.kind ?? "EVENT");
