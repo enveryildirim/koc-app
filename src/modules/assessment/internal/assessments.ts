@@ -211,3 +211,14 @@ export async function classAssessmentSummary(ownerId: string, classroomId: strin
     ]),
   );
 }
+
+/**
+ * Yıllık planlar birleşince (planning > moveClassPlans) silinen plan satırına bağlı değerlendirmeler kalan satıra geçer; karşılığı yoksa
+ * bağsız kalır (planTopic'te konu adı yazılıdır).
+ */
+export async function relinkPlanItems(ownerId: string, remap: Record<string, string | null>) {
+  const entries = Object.entries(remap);
+  if (!entries.length) return 0;
+  const r = await prisma.$transaction(entries.map(([from, to]) => prisma.assessment.updateMany({ where: { ownerId, planItemId: from }, data: { planItemId: to } })));
+  return r.reduce((a, x) => a + x.count, 0);
+}

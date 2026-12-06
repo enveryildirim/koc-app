@@ -7,12 +7,13 @@
  *    (büyük/küçük harf, şapka, kesme, eş adlar) tek derste birleşir; ad olarak önce katalogdaki, sonra Dersler'deki, sonra
  *    müfredattaki, sonra en çok kullanılan yazılış alınır. Birleşik ders adı ("Maksûd ve Avâmil"; iki parça da ayrı ders olarak varsa)
  *    katalogda açılmaz; bu adla girilmiş sorular ilk derse taşınır.
- * 2) Bağ: her kayda subjectId / levelId yazılır, adı katalogdaki yazılış olur. Sınıf dersi ve yıllık planda ad tekil olmalı:
- *    aynı sınıfta iki kayıt aynı derse düşüyorsa ad değiştirilmez (sınıf dersinde ikincisi bağlanmaz), raporda listelenir.
+ * 2) Bağ: her kayda subjectId / levelId yazılır, adı katalogdaki yazılış olur. Aynı sınıfta aynı derse düşen sınıf dersleri ve aynı
+ *    yılın yıllık planları önce tek kayıtta birleşir (catalog-merge.ts), raporda listelenir.
  */
 import type { PrismaClient } from "@prisma/client";
 import { combinedFirstKey, gradeSortKey, levelKey, normGrade, subjectKey, suggestLevelCode, suggestSubjectCode } from "../src/modules/catalog/index";
 import { guessCourseKind } from "../src/modules/schedule/labels";
+import { mergeCourseInto, mergePlanGroup } from "./catalog-merge";
 
 type Spelling = { name: string; uses: number; rank: number };
 type Log = (line: string) => void;
@@ -90,8 +91,8 @@ export async function alignNames(prisma: PrismaClient, ownerId: string) {
  * Katalog anahtarlarını güncel kurala göre yeniden hesaplar (catalog > subjectKey / levelKey değişirse eski anahtarla aranan ad bulunamaz,
  * aynı ders ikinci kez açılırdı). Yeni kurala göre aynı anahtara düşen kayıtlar ("Mantık" / "Mantik") birleşir: en çok kullanılan
  * (eşitse eski olan) kalır, diğerinin bağlı kayıtları ona taşınır ve diğeri silinir. Ad sütunlarını sonra alignNames eşitler.
- * Ders birleşirken aynı sınıfta iki sınıf dersi ya da aynı yılın iki yıllık planı aynı derse düşecekse o ders birleşmez; ayrı kalır,
- * raporda listelenir (Dersler'den birini silip ya da katalogda adını değiştirip tekrar açın). Değişen kayıt sayısını döndürür.
+ * Aynı sınıfta iki sınıf dersi ya da aynı yılın iki yıllık planı aynı derse düşüyorsa onlar da birleşir (catalog-merge.ts).
+ * Değişen kayıt sayısını döndürür.
  */
 export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: Log = () => {}) {
   let n = 0;
@@ -100,8 +101,8 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
     orderBy: { createdAt: "asc" },
     include: {
       _count: { select: { courses: true, questions: true, topics: true, homeworks: true, plans: true } },
-      courses: { select: { classroomId: true } },
-      plans: { select: { classroomId: true, year: true } },
+      courses: { select: { id: true, classroomId: true, classroom: { select: { name: true } } } },
+      plans: { select: { id: true, classroomId: true, year: true } },
     },
   });
   const sGroups = new Map<string, typeof subjects>();
@@ -109,15 +110,24 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
   for (const [key, group] of sGroups) {
     const uses = (s: (typeof subjects)[number]) => Object.values(s._count).reduce((a, b) => a + b, 0);
     const [keep, ...rest] = [...group].sort((a, b) => uses(b) - uses(a));
-    const classes = new Set(keep.courses.map((c) => c.classroomId));
-    const planYears = new Set(keep.plans.map((p) => `${p.classroomId}|${p.year}`));
+    const courseOf = new Map(keep.courses.map((c) => [c.classroomId, c.id]));
+    const planOf = new Map(keep.plans.map((p) => [`${p.classroomId}|${p.year}`, p.id]));
     for (const o of rest) {
-      const clash = o.courses.some((c) => classes.has(c.classroomId)) || o.plans.some((p) => planYears.has(`${p.classroomId}|${p.year}`));
-      if (clash) {
-        const own = `${key}~${o.code.toLowerCase()}`;
-        if (o.key !== own) n += (await prisma.subject.updateMany({ where: { id: o.id }, data: { key: own } })).count;
-        log(`  ! "${o.name}" ile "${keep.name}" aynı ders sayılıyor ama aynı sınıfta ikisinin de sınıf dersi ya da yıllık planı var; birleştirilmedi.`);
-        continue;
+      // Aynı sınıfta iki sınıf dersi / aynı yılın iki planı aynı derse düşüyorsa önce onlar birleşir
+      for (const c of o.courses) {
+        const k = courseOf.get(c.classroomId);
+        if (!k) continue;
+        await mergeCourseInto(prisma, k, c.id);
+        n++;
+        log(`  ${c.classroom.name}: "${o.name}" sınıf dersi "${keep.name}" dersine katıldı`);
+      }
+      for (const p of o.plans) {
+        const k = planOf.get(`${p.classroomId}|${p.year}`);
+        if (!k) continue;
+        const m = await mergePlanGroup(prisma, [k, p.id]);
+        planOf.set(`${p.classroomId}|${p.year}`, m.keptId);
+        n++;
+        log(`  ${p.year} yıllık planları birleşti` + (m.unmatched ? ` (${m.unmatched} konu kalan planda yok, düştü)` : ""));
       }
       const move = { where: { ownerId, subjectId: o.id }, data: { subjectId: keep.id } };
       const r = await prisma.$transaction([
@@ -129,8 +139,8 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
         prisma.subject.delete({ where: { id: o.id } }),
       ]);
       n += r.slice(0, 5).reduce((a, x) => a + (x as { count: number }).count, 0) + 1;
-      o.courses.forEach((c) => classes.add(c.classroomId));
-      o.plans.forEach((p) => planYears.add(`${p.classroomId}|${p.year}`));
+      for (const c of o.courses) if (!courseOf.has(c.classroomId)) courseOf.set(c.classroomId, c.id);
+      for (const p of o.plans) if (!planOf.has(`${p.classroomId}|${p.year}`)) planOf.set(`${p.classroomId}|${p.year}`, p.id);
       log(`  "${o.name}" → "${keep.name}" dersiyle birleşti`);
     }
     if (keep.key !== key) n += (await prisma.subject.updateMany({ where: { id: keep.id }, data: { key } })).count;
@@ -285,11 +295,11 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     .map((r, i) => ({ ...r, code: r.old?.code ?? suggestLevelCode(r.name, levelCodes), order: r.old?.order ?? i + 1 }));
 
   // ---- Tekillik çakışmaları: aynı sınıfta aynı derse düşen sınıf dersleri / yıllık planlar
-  const courseClash = new Set<string>(); // bağlanmayacak sınıf dersleri (kimlik)
+  const courseClash = new Map<string, string>(); // aynı sınıfta aynı derse düşen sınıf dersi → katılacağı ders
   const seenCourse = new Map<string, string>();
   for (const c of [...courses].sort((a, b) => (a.subjectId ? 0 : 1) - (b.subjectId ? 0 : 1) || a.name.localeCompare(b.name, "tr"))) {
     const k = `${c.classroomId}|${target(sk(c.name))}`;
-    if (seenCourse.has(k)) courseClash.add(c.id);
+    if (seenCourse.has(k)) courseClash.set(c.id, seenCourse.get(k)!);
     else seenCourse.set(k, c.id);
   }
   const planGroups = new Map<string, typeof plans>();
@@ -297,7 +307,7 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     const k = `${p.classroomId}|${p.year}|${target(sk(p.subject))}`;
     (planGroups.get(k) ?? planGroups.set(k, []).get(k)!).push(p);
   }
-  const planClash = new Set([...planGroups.values()].filter((g) => g.length > 1).flat().map((p) => p.id));
+  const planClash = [...planGroups.values()].filter((g) => g.length > 1);
 
   // ---- Birleşik adlı sorular
   const moves = combined.size
@@ -321,13 +331,18 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     for (const q of moves) log(`    ${q.id}  ${q.grade}  "${q.subject}" → "${q.to}"`);
   }
   for (const c of courses.filter((c) => courseClash.has(c.id)))
-    log(`  ! ${c.classroom.name} sınıfında "${c.name}" başka bir dersle aynı derse düşüyor; bağlanmadı (Dersler'den birini silin ya da adını değiştirin).`);
-  for (const p of plans.filter((p) => planClash.has(p.id)))
-    log(`  ! ${p.classroom.name} ${p.year} yıllık planı "${p.subject}" başka bir planla aynı derse düşüyor; adı değiştirilmedi.`);
+    log(`  ${c.classroom.name} sınıfında "${c.name}" başka bir sınıf dersiyle aynı derse düşüyor; ona katılır.`);
+  for (const g of planClash) log(`  ${g[0].classroom.name} ${g[0].year}: aynı derse düşen ${g.length} yıllık plan (${g.map((p) => `"${p.subject}"`).join(", ")}) tek planda birleşir.`);
 
   if (!opts.apply) return { fresh, linked: 0 };
 
-  // ---- 2) Yaz: katalog, sonra bağlar
+  // ---- 2) Yaz: önce aynı derse düşen sınıf dersleri ve planlar birleşir, sonra katalog, sonra bağlar
+  for (const [dropId, keepId] of courseClash) await mergeCourseInto(prisma, keepId, dropId);
+  const droppedPlans = new Set<string>();
+  for (const g of planClash) {
+    const { keptId } = await mergePlanGroup(prisma, g.map((p) => p.id));
+    g.filter((p) => p.id !== keptId).forEach((p) => droppedPlans.add(p.id));
+  }
   await prisma.$transaction([
     ...subjectRows.filter((r) => !r.old).map((r) => prisma.subject.create({ data: { ownerId, code: r.code, name: r.name, key: r.key, kind: r.kind } })),
     ...levelRows.filter((r) => !r.old).map((r) => prisma.level.create({ data: { ownerId, code: r.code, name: r.name, key: r.key, order: r.order } })),
@@ -362,9 +377,9 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     const s = subjectOf(h.subject)!;
     ops.push(prisma.homework.updateMany({ where: { ownerId, subject: h.subject }, data: { subject: s.name, subjectId: s.id } }));
   }
-  for (const p of plans) {
+  for (const p of plans.filter((p) => !droppedPlans.has(p.id))) {
     const s = subjectOf(p.subject)!;
-    ops.push(prisma.lessonPlan.update({ where: { id: p.id }, data: planClash.has(p.id) ? { subjectId: s.id } : { subject: s.name, subjectId: s.id } }));
+    ops.push(prisma.lessonPlan.update({ where: { id: p.id }, data: { subject: s.name, subjectId: s.id } }));
   }
   for (const r of rooms) {
     const l = levelOf(r.level);
@@ -376,7 +391,7 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     if (courseClash.has(c.id)) continue;
     const s = subjectOf(c.name)!;
     ops.push(prisma.course.update({ where: { id: c.id }, data: { name: s.name, subjectId: s.id } }));
-    if (s.name !== c.name) ops.push(prisma.scheduleSlot.updateMany({ where: { courseId: c.id }, data: { subject: s.name } }));
+    ops.push(prisma.scheduleSlot.updateMany({ where: { courseId: c.id, subject: { not: s.name } }, data: { subject: s.name } }));
   }
   await prisma.$transaction(ops);
   log(`  → yazıldı (${fresh} yeni katalog kaydı)`);
