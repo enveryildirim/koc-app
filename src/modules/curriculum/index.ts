@@ -102,7 +102,7 @@ type Field = keyof CurriculumRow;
 /** Excel sütunları: başlık, kabul edilen başlık yazımları. Şablon ve dışa aktarma bu sırayı kullanır. */
 export const CURRICULUM_COLUMNS: { key: Field; label: string; aliases: string[]; required?: boolean }[] = [
   { key: "subject", label: "Ders", aliases: ["ders", "ders adi", "brans"], required: true },
-  { key: "grade", label: "Sınıf", aliases: ["sinif", "duzey", "sinif duzeyi", "seviye"], required: true },
+  { key: "grade", label: "Düzey", aliases: ["sinif", "duzey", "sinif duzeyi", "seviye"], required: true },
   { key: "unit", label: "Ünite", aliases: ["unite", "unite adi", "ogrenme alani", "tema"] },
   { key: "topic", label: "Konu", aliases: ["konu", "konu adi", "alt konu"], required: true },
   { key: "code", label: "Kazanım kodu", aliases: ["kazanim kodu", "kod", "kazanim no"] },

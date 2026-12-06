@@ -516,7 +516,7 @@ export default function BankExamBuilder({
               {subjects.map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
             {grades.length > 0 && (
-              <select className="input w-auto" value={f.grade} onChange={(e) => filter({ grade: e.target.value, topic: "" })} aria-label="Sınıf / seviye">
+              <select className="input w-auto" value={f.grade} onChange={(e) => filter({ grade: e.target.value, topic: "" })} aria-label="Düzey">
                 <option value="">Tüm sınıflar</option>
                 {gradeChoices.map((g) => <option key={g} value={g}>{gradeName(g)}</option>)}
               </select>

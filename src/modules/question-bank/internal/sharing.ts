@@ -59,7 +59,7 @@ export async function editPersonalQuestion(session: Session, id: string | null, 
   const subject = String(body.subject ?? "").trim();
   const grade = String(body.grade ?? "").trim();
   if (!subject || subject.length > 60) throw invalid("1–60 karakterlik bir ders adı girin.");
-  if (grade.length > 20) throw invalid("Seviye en fazla 20 karakter olabilir.");
+  if (grade.length > 20) throw invalid("Düzey en fazla 20 karakter olabilir.");
   const written = cleanWritten(body as WrittenMeta, false);
   if (body.answer && !written.answer) throw invalid("Cevap, soru türü veya şıklarla uyuşmuyor.");
   const data = {

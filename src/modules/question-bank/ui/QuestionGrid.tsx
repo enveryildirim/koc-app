@@ -74,7 +74,7 @@ export default function QuestionGrid({
   institutionId: string;
   subjects: string[];
   topics: Record<string, string[]>;
-  /** Sınıf / seviye seçenekleri: sınıfların düzeyi (ör. Seviye-2), müfredat ve havuzdaki sorular; sabit liste yok */
+  /** Düzey seçenekleri: sınıfların düzeyi (ör. Seviye-2), müfredat ve havuzdaki sorular; sabit liste yok */
   grades: string[];
   /** Sayfadaki soruların kullanım geçmişi (kullanılmamışlar yok) */
   usage?: Record<string, BankUsage>;
@@ -118,7 +118,7 @@ export default function QuestionGrid({
       changes.push(label);
     };
     if (bulk.subject) put("subject", bulk.subject, `ders: ${bulk.subject}`);
-    if (bulk.grade) put("grade", bulk.grade, `sınıf / seviye: ${gradeLabel(bulk.grade)}`);
+    if (bulk.grade) put("grade", bulk.grade, `düzey: ${gradeLabel(bulk.grade)}`);
     if (bulk.topic) put("topic", bulk.topic, `konu: ${bulk.topic}`);
     if (bulk.difficulty) put("difficulty", Number(bulk.difficulty), `zorluk: ${DIFFICULTY[Number(bulk.difficulty)]}`);
     if (bulk.level) put("level", bulk.level, `bilişsel düzey: ${bulk.level}`);
@@ -220,7 +220,7 @@ export default function QuestionGrid({
                 Seçilenleri onayla
               </button>
             )}
-            <button type="button" className="btn-secondary py-1" disabled={busy} onClick={() => setEditing(true)} title="Ders, sınıf / seviye, konu, zorluk, bilişsel düzey ya da doğru cevabı seçili sorularda birlikte değiştirin">
+            <button type="button" className="btn-secondary py-1" disabled={busy} onClick={() => setEditing(true)} title="Ders, düzey, konu, zorluk, bilişsel düzey ya da doğru cevabı seçili sorularda birlikte değiştirin">
               Bilgilerini değiştir…
             </button>
             <button type="button" className="btn-secondary py-1" disabled={busy} onClick={() => setArchived([...sel], !archive)}>{archive ? "Arşivden çıkar" : "Arşive kaldır"}</button>
@@ -282,7 +282,7 @@ export default function QuestionGrid({
             </select>
           </label>
           <label className="block">
-            <span className="text-xs text-lead">Sınıf / seviye</span>
+            <span className="text-xs text-lead">Düzey</span>
             <select className="input" {...field("grade")}>
               <option value="">— değiştirme —</option>
               {grades.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
@@ -392,7 +392,7 @@ export default function QuestionGrid({
                       {q.transcript ? (q.transcriptBy === "AI" ? "Metin · YZ" : "Metin") : "Metinsiz"}
                     </button>
                   )}
-                  {/* Sınıf / seviye üstteki ders satırında; burada yalnız kaynak */}
+                  {/* Düzey üstteki ders satırında; burada yalnız kaynak */}
                   <span className="truncate" title={[q.sourceNote, q.source ? `${q.source.name}${q.page ? `, s. ${q.page}` : ""}` : ""].filter(Boolean).join(" · ")}>
                     {q.sourceNote || (q.content ? "" : q.source ? `${q.source.name}${q.page ? `, s. ${q.page}` : ""}` : "Kaynak silinmiş")}
                   </span>

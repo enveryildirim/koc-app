@@ -128,8 +128,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <>
           <form className="no-print mb-3 flex flex-wrap items-center gap-2">
             <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.ders} topic={sp.konu} />
-            {grades.length > 0 && <select name="seviye" defaultValue={sp.seviye ?? ""} className="input w-auto" aria-label="Seviye">
-              <option value="">Her seviye</option>
+            {grades.length > 0 && <select name="seviye" defaultValue={sp.seviye ?? ""} className="input w-auto" aria-label="Düzey">
+              <option value="">Her düzey</option>
               {grades.map((grade) => <option key={grade} value={grade}>{/^\d+$/.test(grade) ? `${grade}. sınıf` : grade}</option>)}
             </select>}
             <select name="zorluk" defaultValue={sp.zorluk ?? ""} className="input w-auto" aria-label="Zorluk">

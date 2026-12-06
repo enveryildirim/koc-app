@@ -75,7 +75,7 @@ export default function ScoreSettingsForm({ initial, dims }: Props) {
             </label>
           ))}
         </div>
-        <h3 className="mt-5 mb-2 text-[15px] font-semibold">Seviye eşikleri</h3>
+        <h3 className="mt-5 mb-2 text-[15px] font-semibold">Risk durumu eşikleri</h3>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
             İyi: en az

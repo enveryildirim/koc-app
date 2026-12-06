@@ -178,13 +178,13 @@ export default async function Page() {
             <div className="space-y-6">
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
-                  <h3 className="text-[15px] font-semibold">Risk seviyesine düşenler, son {SCORE_RULES.trendDays} gün</h3>
+                  <h3 className="text-[15px] font-semibold">Risk durumuna düşenler, son {SCORE_RULES.trendDays} gün</h3>
                   <Link href="/kurum/analiz?tab=skor&seviye=RISK" className="text-sm text-lead hover:text-graphite">
                     Risk altında {scores.levelCounts.RISK}
                   </Link>
                 </div>
                 {scores.newlyRisk.length === 0 ? (
-                  <p className="text-sm text-lead">Bu dönemde risk seviyesine düşen öğrenci yok.</p>
+                  <p className="text-sm text-lead">Bu dönemde risk durumuna düşen öğrenci yok.</p>
                 ) : (
                   <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
                     {scores.newlyRisk.slice(0, 5).map((r) => (

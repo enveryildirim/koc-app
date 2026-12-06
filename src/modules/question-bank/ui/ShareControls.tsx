@@ -57,7 +57,7 @@ export function PersonalQuestionForm({ initial }: { initial?: InitialQuestion })
     }}>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="label">Ders<input className="input mt-1 w-full" name="subject" defaultValue={initial?.subject} maxLength={60} required /></label>
-        <label className="label">Seviye<input className="input mt-1 w-full" name="grade" defaultValue={initial?.grade} maxLength={20} placeholder="Örn. Seviye-2" /></label>
+        <label className="label">Düzey<input className="input mt-1 w-full" name="grade" defaultValue={initial?.grade} maxLength={20} placeholder="Örn. Seviye-2" /></label>
         <label className="label">Soru türü<select className="input mt-1 w-full" value={type} onChange={(e) => setType(e.target.value)}>
           {TYPE_ORDER.map((value) => <option key={value} value={value}>{QUESTION_TYPES[value].label}</option>)}
         </select></label>

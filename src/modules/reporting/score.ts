@@ -6,7 +6,7 @@
  */
 
 export const SCORE_DIMS = {
-  ACADEMIC: { label: "Akademik düzey", short: "Düzey", hint: "Son denemedeki tahmini puanın kurum içi yüzdeliği" },
+  ACADEMIC: { label: "Akademik düzey", short: "Akademik", hint: "Son denemedeki tahmini puanın kurum içi yüzdeliği" },
   GROWTH: { label: "Gelişim", short: "Gelişim", hint: "Aynı türdeki son denemelerde netin gidişi" },
   PARTICIPATION: { label: "Deneme katılımı", short: "Katılım", hint: "Sınıfının girdiği denemelerden kaçına girdiği (60 gün)" },
   ATTENDANCE: { label: "Devam", short: "Devam", hint: "Derse gelme oranı (30 gün)" },

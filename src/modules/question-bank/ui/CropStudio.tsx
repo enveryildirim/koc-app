@@ -41,7 +41,7 @@ export default function CropStudio(props: {
   saved: Saved[];
   subjects: string[];
   topics: Record<string, string[]>;
-  /** Sınıf / seviye seçenekleri (yalnız kurumun girdikleri: sınıflar, müfredat, havuz) */
+  /** Düzey seçenekleri (yalnız kurumun girdikleri: sınıflar, müfredat, havuz) */
   grades: string[];
 }) {
   const { source } = props;

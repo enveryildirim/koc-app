@@ -63,7 +63,7 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
               {subjects.map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
-          <label className="label">Seviye
+          <label className="label">Düzey
             <select className="input mt-1 block min-w-32" name="seviye" defaultValue={grade}><option value="">Tümü</option>
               {grades.map((value) => <option key={value}>{value}</option>)}
             </select>

@@ -232,7 +232,7 @@ async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: strin
         <Kpi label={LEVELS.GOOD.label} value={r.levelCounts.GOOD} hint={`${r.settings.good} ve üstü`} />
         <Kpi label={LEVELS.WATCH.label} value={r.levelCounts.WATCH} hint={`${r.settings.watch}–${r.settings.good - 1}`} />
         <Kpi label={LEVELS.RISK.label} value={r.levelCounts.RISK} hint={`${r.settings.watch} altı`} />
-        <Kpi label="Risk seviyesine düşen" value={r.newlyRisk.length} hint={`son ${SCORE_RULES.trendDays} günde`} />
+        <Kpi label="Risk durumuna düşen" value={r.newlyRisk.length} hint={`son ${SCORE_RULES.trendDays} günde`} />
       </div>
 
       <div className="no-print card flex flex-wrap items-center gap-2 p-4">
@@ -241,14 +241,14 @@ async function Score({ ownerId, sinif, seviye }: { ownerId: string; sinif: strin
         {classes.map((c) => (
           <Link key={c.id} href={href({ sinif: c.id })} className={chip(cls === c.id)}>{c.name}</Link>
         ))}
-        <span className="ml-2 text-sm font-medium text-lead">Seviye</span>
+        <span className="ml-2 text-sm font-medium text-lead">Risk durumu</span>
         {LEVEL_FILTERS.map((f) => (
           <Link key={f.key} href={href({ seviye: f.key })} className={chip(lv === f.key)}>{f.label}</Link>
         ))}
         <div className="ml-auto">
           <ExportButton
             fileName={`basari_skoru${className ? "_" + className : ""}`}
-            headers={["Skor", "Seviye", "4 hafta önce", "Değişim", "Öğrenci No", "Öğrenci", "Sınıf", ...DIM_KEYS.map((k) => SCORE_DIMS[k].label), "Açıklama", "Veli", "Veli telefonu"]}
+            headers={["Skor", "Risk durumu", "4 hafta önce", "Değişim", "Öğrenci No", "Öğrenci", "Sınıf", ...DIM_KEYS.map((k) => SCORE_DIMS[k].label), "Açıklama", "Veli", "Veli telefonu"]}
             rows={rows.map((x) => [
               x.score,
               x.level ? LEVELS[x.level].label : "",
