@@ -13,6 +13,9 @@ export function marksToAnswers(marks: number[][]) {
   return marks.map((m) => (m.length === 0 ? " " : m.length > 1 ? "*" : LETTERS[m[0]] ?? " ")).join("");
 }
 
+/** Bir aktarımda en fazla satır (bir kurumun bir denemesi için fazlasıyla yeter; aşırı büyük isteği erken reddeder). */
+const MAX_IMPORT_ROWS = 5000;
+
 /**
  * Sonuç kaydı. İki biçim kabul edilir:
  *  - Optik tarama: { sheets: [{ studentNo, booklet, answers: number[][] }] }
@@ -38,9 +41,11 @@ export async function importResults(ownerId: string, examId: string, body: Recor
     throw invalid("Geçersiz istek.");
   }
 
+  if (rows.length > MAX_IMPORT_ROWS) throw invalid(`Tek seferde en fazla ${MAX_IMPORT_ROWS} satır yüklenebilir.`);
+
   const studentIdOf = await studentNoMatcher(ownerId);
   const total = exam.secs.reduce((s, x) => s + x.count, 0);
-  let saved = 0;
+  const writes = [];
   const skipped: string[] = [];
   const badBooklet: string[] = [];
   for (const r of rows) {
@@ -58,14 +63,17 @@ export async function importResults(ownerId: string, examId: string, body: Recor
     const answers = r.answers.toUpperCase().padEnd(total, " ").slice(0, total);
     const g = gradeExam(exam.secs, answers, booklet, exam.wrongPer, exam.scoringResolved);
     const data = { booklet, answers, stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score, source };
-    await prisma.examResult.upsert({
-      where: { examId_studentId: { examId: exam.id, studentId } },
-      create: { examId: exam.id, studentId, ...data },
-      update: data,
-    });
-    saved++;
+    writes.push(
+      prisma.examResult.upsert({
+        where: { examId_studentId: { examId: exam.id, studentId } },
+        create: { examId: exam.id, studentId, ...data },
+        update: data,
+      }),
+    );
   }
-  return { saved, skipped, badBooklet };
+  // Tek işlem: yarıda kalan aktarım olmaz, SQLite her satır için ayrı diske yazmaz
+  await prisma.$transaction(writes);
+  return { saved: writes.length, skipped, badBooklet };
 }
 
 /** Denemedeki bir sonucu siler; sonuç bu denemeye / kuruma ait değilse notFound. */

@@ -68,7 +68,11 @@ export async function takeAttendance(ownerId: string, input: TakeAttendanceInput
     const { dayOfWeek: _d, courseId: _c, ...d } = await parseSlot(ownerId, { ...input.extra, dayOfWeek: 1 });
     void _d;
     void _c;
-    if (opts.teacherId && d.teacherId !== opts.teacherId) throw invalid("Ek dersi yalnızca kendi adınıza girebilirsiniz.");
+    if (opts.teacherId) {
+      if (d.teacherId !== opts.teacherId) throw invalid("Ek dersi yalnızca kendi adınıza girebilirsiniz.");
+      // Kendi adına girmek yetmez: sınıfın bu dersini okutuyor olmalı (programda ya da dersin sorumlusu)
+      if (!(await teachesSubject(ownerId, opts.teacherId, d.classroomId, d.subject))) throw notFound("Ders bulunamadı.");
+    }
     session = await prisma.lessonSession.create({ data: { ownerId, slotId: null, date, ...d } });
   } else {
     throw invalid("Ders seçilmedi.");

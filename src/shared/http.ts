@@ -1,8 +1,27 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { AppError, type AppErrorKind } from "./errors";
 
 const STATUS: Record<AppErrorKind, number> = { unauthorized: 401, forbidden: 403, invalid: 400, not_found: 404, conflict: 409, too_many: 429 };
+
+/**
+ * İstemci kaynaklı ama AppError olarak fırlatılmamış hatalar: bozuk JSON gövdesi, benzersizlik çakışması (iki istek aynı anda),
+ * silinmiş kayda yazma, Prisma'nın reddettiği değer (ör. geçersiz tarih). Bunlar 500 değil 4xx döner; geri kalan her şey
+ * gerçek bir hatadır ve fırlatılır (Next.js genel 500 döner, ayrıntı istemciye gitmez).
+ */
+function clientError(e: unknown): { status: number; error: string } | null {
+  if (e instanceof SyntaxError) return { status: 400, error: "İstek gövdesi okunamadı." };
+  if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    if (e.code === "P2002") return { status: 409, error: "Bu kayıt zaten var." };
+    if (e.code === "P2025") return { status: 404, error: "Bulunamadı." };
+  }
+  if (e instanceof Prisma.PrismaClientValidationError) {
+    console.error("Geçersiz veri (PrismaClientValidationError):", e.message);
+    return { status: 400, error: "Gönderilen veri geçersiz." };
+  }
+  return null;
+}
 
 /**
  * Route handler sarmalayıcı: handler'ın döndürdüğü değeri JSON'a, fırlattığı AppError'ı
@@ -15,6 +34,8 @@ export function api<Ctx = unknown>(handler: (req: Request, ctx: Ctx) => Promise<
       return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
     } catch (e) {
       if (e instanceof AppError) return NextResponse.json({ ...e.data, error: e.message }, { status: STATUS[e.kind] });
+      const c = clientError(e);
+      if (c) return NextResponse.json({ error: c.error }, { status: c.status });
       throw e;
     }
   };

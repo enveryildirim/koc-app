@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { listApiKeys, requireOwner } from "@/modules/identity/server";
+import { isAccountOwner, listApiKeys, requireOwner } from "@/modules/identity/server";
 import ApiKeys from "@/modules/identity/ui/ApiKeys";
 import { PageHeader } from "@/shared/ui/kurum";
 
@@ -8,6 +8,14 @@ export const dynamic = "force-dynamic";
 /** Yapay zekâ agent'larının uzaktan bağlantısı (MCP): kurum API anahtarları ve bağlanma komutları. */
 export default async function Page() {
   const ownerId = await requireOwner();
+  if (!(await isAccountOwner())) {
+    return (
+      <div className="max-w-3xl">
+        <PageHeader title="Yapay zekâ bağlantısı" back={{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }} />
+        <p className="text-sm text-lead">API anahtarlarını yalnızca kurum hesabı oluşturup yönetebilir.</p>
+      </div>
+    );
+  }
   const keys = await listApiKeys(ownerId);
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";

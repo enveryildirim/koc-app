@@ -19,7 +19,8 @@ const empty = (role: Role): Form => ({ name: "", role, branch: "", classroomIds:
  * Ekleme `?yeni=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer;
  * giriş linki korunur. Eklenenler listede vurgulanır.
  */
-export default function PersonnelManager({ role, people, classes, open }: { role: Role; people: TeacherRow[]; classes: ClassOpt[]; open: boolean }) {
+/** `canManageLinks`: giriş linklerini yalnızca kurum hesabı görür ve yönetir; etüt mesulüne gizlenir. */
+export default function PersonnelManager({ role, people, classes, open, canManageLinks }: { role: Role; people: TeacherRow[]; classes: ClassOpt[]; open: boolean; canManageLinks: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
@@ -185,7 +186,7 @@ export default function PersonnelManager({ role, people, classes, open }: { role
               <span className="shrink-0 text-[13px] text-lead">Haftada {t.slotCount} ders</span>
             </div>
             <div className="text-[13px] text-lead">{sub(t)}</div>
-            <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} />
+            {canManageLinks ? <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} /> : <span className="text-sm text-lead">Yalnızca kurum hesabı</span>}
             <button className="text-sm text-lead hover:text-brand-600" onClick={() => startEdit(t)}>Düzenle</button>
           </li>
         ))}
@@ -218,7 +219,7 @@ export default function PersonnelManager({ role, people, classes, open }: { role
                 <td className={`px-4 py-3 ${isMentor && !t.classes?.length ? "text-amber-700" : ""}`}>{sub(t)}</td>
                 {!isMentor && <td className="num px-4 py-3 text-lead">{t.courseCount ?? 0}</td>}
                 <td className="num px-4 py-3 text-lead">{t.slotCount}</td>
-                <td className="px-4 py-3"><AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} /></td>
+                <td className="px-4 py-3">{canManageLinks ? <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} /> : <span className="text-sm text-lead">Yalnızca kurum hesabı</span>}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
                   <button className="text-sm text-lead hover:text-brand-600" onClick={() => startEdit(t)}>Düzenle</button>
                 </td>

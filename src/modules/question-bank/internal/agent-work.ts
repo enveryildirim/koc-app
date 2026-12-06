@@ -13,6 +13,7 @@ import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { getFile } from "@/shared/storage";
 import { normalizeLevel } from "@/shared/cognitive";
+import { foldName, levelKey, subjectKey } from "@/modules/catalog";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { countBlanks, isQuestionType, LIMITS, MAX_OPTIONS, normalizeAnswer, OPTION_LETTERS, parseContent, plainText, splitFill, TEXT_LIMITS, type QuestionContent } from "../index";
 import { canonizer, cleanExplanation, NO_ANSWER, searchOf } from "./items";
@@ -43,6 +44,8 @@ export type WorkFilter = {
 };
 
 const WORK_LIMIT = 20;
+/** Tek yanıtta gönderilen görsellerin toplam boyutu (base64 öncesi); aşılınca liste kısalır, agent offset ile devam eder. */
+const IMAGE_BUDGET = 12 * 1024 * 1024;
 
 /**
  * Bakımda bırakılan notun başı. Agent bir soruya bakıp dolduramadığında (emin değil, okunamadı) not bu önekle eklenir ve soru bakım
@@ -69,7 +72,8 @@ export async function workQueue(ownerId: string, f: WorkFilter = {}) {
     case "untranscribed": Object.assign(where, { content: "", transcript: "", imageKey: { not: "" } }); break;
     case "agent_note": where.agentNote = { not: "" }; break;
   }
-  if (f.status && f.status !== "agent_note" && !f.includeNoted) and.push({ NOT: { agentNote: { contains: MAINTENANCE_NOTE } } });
+  // Bakım notu bırakılan soru, status verilmese de listeden çıkar (agent aynı soruların etrafında dönmesin); agent_note durumu notluları listelemek içindir
+  if (f.status !== "agent_note" && !f.includeNoted) and.push({ NOT: { agentNote: { contains: MAINTENANCE_NOTE } } });
   if (and.length) where.AND = and;
   const take = Math.min(Math.max(1, f.limit ?? 10), WORK_LIMIT);
   const [total, rows] = await Promise.all([
@@ -88,12 +92,16 @@ export async function workQueue(ownerId: string, f: WorkFilter = {}) {
   ]);
   const outcomes = rows.some((r) => r.curriculumTopicId) ? new Map((await curriculumOutcomes(ownerId)).map((o) => [o.id, o])) : new Map();
   const items = [];
+  let imageBytes = 0;
   for (const { content, transcript, imageKey, curriculumTopicId, source, ...r } of rows) {
     const written = parseContent(content);
     const text = written ?? parseContent(transcript);
     const cut = !written && !!imageKey;
     const o = curriculumTopicId ? outcomes.get(curriculumTopicId) : undefined;
-    const file = cut && (!text || f.images || f.status === "untranscribed") ? await getFile(ownerId, imageKey).catch(() => null) : null;
+    const wantsImage = cut && (!text || !!f.images || f.status === "untranscribed");
+    const file = wantsImage ? await getFile(ownerId, imageKey).catch(() => null) : null;
+    if (file && items.length && imageBytes + file.data.length > IMAGE_BUDGET) break;
+    if (file) imageBytes += file.data.length;
     items.push({
       ...r,
       status: r.needsReview ? "pending review" : "approved",
@@ -103,6 +111,8 @@ export async function workQueue(ownerId: string, f: WorkFilter = {}) {
       outcome: o ? { code: o.code, text: o.outcome } : null,
       source: source?.name ?? "",
       image: file ? { data: Buffer.from(file.data).toString("base64"), mimeType: file.type } : null,
+      // Görsel dosyası okunamadı: agent okuyamayacağı soruya metin yazmasın, not bırakıp geçsin
+      ...(wantsImage && !file ? { imageMissing: true } : {}),
     });
   }
   return { total, items };
@@ -115,6 +125,8 @@ export type AgentEdit = {
   explanation?: string;
   topic?: string;
   level?: string;
+  /** Müfredat kazanımı: kodu ya da konu adı (get_bank_context); sorunun kazanım bağı boşsa bağlanır, konu boşsa kazanımın konusu yazılır */
+  outcome?: string;
   /** Yalnızca kesilmiş sorular: görseldeki kök ve şıklar */
   text?: { stem: string; options?: string[] };
   /** Agent notuna eklenir (şüphe, çözülemeyen nokta, dolu alan için öneri) */
@@ -132,9 +144,10 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
     where: { ownerId, id: { in: list.map((x) => String(x.id)) }, archivedAt: null, withdrawnByAuthorAt: null },
     select: {
       id: true, type: true, content: true, transcript: true, imageKey: true, answer: true, explanation: true, topic: true, level: true,
-      subject: true, grade: true, text: true, sourceNote: true, agentNote: true,
+      subject: true, grade: true, text: true, sourceNote: true, agentNote: true, curriculumTopicId: true, transcriptBy: true,
     },
   });
+  const outcomes = list.some((x) => x.outcome?.trim()) ? await curriculumOutcomes(ownerId) : [];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const many = list.length > 1;
 
@@ -149,9 +162,12 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
     const filled: string[] = [];
     const kept: string[] = [];
     let topic: string | null = null;
+    let outcome: (typeof outcomes)[number] | null = null;
     let transcript: QuestionContent | null = null;
 
-    if (x.answer !== undefined && String(x.answer).trim()) {
+    if (x.answer !== undefined) {
+      const given = Array.isArray(x.answer) ? x.answer.map((a) => String(a ?? "").trim()) : [String(x.answer ?? "").trim()];
+      if (!given.length || given.some((a) => !a)) throw invalid(`${at}cevap boş; bilmiyorsanız answer göndermeyin, nedenini note'a yazın.`);
       if (r.answer) kept.push("answer");
       else {
         const answer = normalizeAnswer(type, x.answer, shown?.options?.length);
@@ -176,6 +192,18 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
         filled.push("topic");
       }
     }
+    if (x.outcome?.trim()) {
+      const given = x.outcome.trim();
+      // Sorunun ders ve düzeyindeki müfredat; önce kazanım kodu, kodsuz müfredatlarda konu adı (yazım farkı gözetilmez)
+      const own = outcomes.filter((c) => subjectKey(c.subject) === subjectKey(r.subject) && levelKey(c.grade) === levelKey(r.grade));
+      const o = own.find((c) => c.code && c.code === given) ?? own.find((c) => foldName(c.topic) === foldName(given));
+      if (!o) throw invalid(`${at}"${given}" ${r.subject} ${r.grade} müfredatında bir kazanım kodu ya da konu değil; get_bank_context'teki code ya da topic değerini kullanın.`);
+      if (r.curriculumTopicId) kept.push("outcome");
+      else {
+        outcome = o;
+        filled.push("outcome");
+      }
+    }
     if (x.level !== undefined && x.level.trim()) {
       const level = normalizeLevel(x.level);
       if (!level) throw invalid(`${at}bilişsel düzey geçersiz (${x.level}).`);
@@ -187,7 +215,8 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
     }
     if (x.text) {
       if (written || !r.imageKey) throw invalid(`${at}bu soru yazılı; metin yalnızca kesilmiş (görsel) sorulara yazılır.`);
-      if (r.transcript) kept.push("text");
+      // Öğretmenin elle yazdığı metin korunur; agent'ın önceki metni düzeltilebilir
+      if (r.transcript && r.transcriptBy !== "AI") kept.push("text");
       else {
         const stem = String(x.text.stem ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.stem);
         if (!stem) throw invalid(`${at}metin boş.`);
@@ -203,14 +232,21 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
     }
     // Cevap, çözüm, konu ya da düzey değiştiyse öğretmen yeniden bakar; yalnızca metin ya da not yazıldıysa onay durumu değişmez
     if (filled.some((k) => k !== "text")) data.needsReview = true;
-    return { r, data, filled, kept, topic, transcript, noted: !!x.note?.trim() };
+    if (outcome && !r.topic && !topic) {
+      topic = outcome.topic;
+      filled.push("topic");
+    }
+    return { r, data, filled, kept, topic, transcript, outcome, noted: !!x.note?.trim() };
   });
 
   const canon = plans.some((p) => p.topic || p.transcript) ? await canonizer(ownerId) : null;
   const writes = plans.map((p) => {
     const data = { ...p.data };
     let tags = { subject: p.r.subject, topic: p.r.topic };
-    if (p.topic && canon) {
+    if (p.outcome) {
+      Object.assign(data, { curriculumTopicId: p.outcome.id, ...(p.topic ? { topic: p.topic } : {}) });
+      if (p.topic) tags = { subject: p.r.subject, topic: p.topic };
+    } else if (p.topic && canon) {
       const c = canon({ subject: p.r.subject, grade: p.r.grade, topic: p.topic });
       Object.assign(data, { topic: c.topic, curriculumTopicId: c.curriculumTopicId });
       tags = { subject: c.subject, topic: c.topic };

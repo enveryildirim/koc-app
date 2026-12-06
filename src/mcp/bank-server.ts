@@ -113,7 +113,11 @@ export async function createBankServer(opts: BankServerOptions) {
         const id = await ownerId();
         const [{ summary, outcomes, subjects, grades }, name] = await Promise.all([known(id), institutionName(id)]);
         const sets = new Map<string, { subject: string; grade: string; topics: number }>();
+        // Only sets add_questions accepts (subject and grade known to the institution)
+        const subjectKeys = new Set(subjects.map(subjectKey));
+        const gradeKeys = new Set(grades.map(levelKey));
         for (const o of outcomes) {
+          if (!subjectKeys.has(subjectKey(o.subject)) || !gradeKeys.has(levelKey(o.grade))) continue;
           const k = `${o.subject}|${o.grade}`;
           const s = sets.get(k) ?? { subject: o.subject, grade: o.grade, topics: 0 };
           s.topics++;
@@ -314,12 +318,13 @@ export async function createBankServer(opts: BankServerOptions) {
         "status picks what is missing: " +
         Object.entries(WORK_STATUSES).map(([k, v]) => `${k} (${v})`).join(", ") +
         ". Cut questions (cut: true) come with their image when they have no text, or when images is true. " +
-        "Questions you left a note on with update_questions are skipped unless includeNoted. Returns total (all matching) and up to limit questions; " +
+        "If a cut question's image can't be loaded it comes with imageMissing: true; don't write its text, leave a note. " +
+        "Questions you left a note on with update_questions are skipped unless includeNoted (status agent_note lists noted questions). Returns total (all matching) and up to limit questions; " +
         "fill the gaps with update_questions, then call again (use offset to step past questions you skipped).",
       inputSchema: {
         status: z.enum(STATUS).optional(),
-        subject: z.string().optional().describe("Exact subject name from get_bank_context"),
-        grade: z.string().optional(),
+        subject: z.string().optional().describe("Subject name from get_bank_context"),
+        grade: z.string().optional().describe("Grade from get_bank_context"),
         topic: z.string().optional(),
         includeNoted: z.boolean().optional(),
         images: z.boolean().optional().describe("Also send the image of cut questions that already have text"),
@@ -329,14 +334,33 @@ export async function createBankServer(opts: BankServerOptions) {
     },
     async (f) => {
       try {
-        const { total, items } = await workQueue(await ownerId(), { ...f, grade: f.grade ? normGrade(f.grade) : undefined });
+        const id = await ownerId();
+        // Subject and grade are matched to the institution's names loosely, like add_questions ("seviye 2" → "Seviye-2")
+        let subject = f.subject?.trim() || undefined;
+        let grade = f.grade?.trim() ? normGrade(f.grade) : undefined;
+        if (subject || grade) {
+          const k = await known(id);
+          if (subject) {
+            const match = k.subjects.find((s) => subjectKey(s) === subjectKey(subject!));
+            if (!match) throw new Error(`unknown subject "${subject}". Use one of: ${k.subjects.join(", ")}.`);
+            subject = match;
+          }
+          if (grade) {
+            const match = k.grades.find((g) => levelKey(g) === levelKey(grade!));
+            if (!match) throw new Error(`unknown grade "${f.grade}". Use one of: ${k.grades.join(", ")}.`);
+            grade = match;
+          }
+        }
+        const { total, items } = await workQueue(id, { ...f, subject, grade });
         const meta = {
           total,
           returned: items.length,
           offset: f.offset,
-          next: items.length
-            ? "Fill only what is missing with update_questions (a batch at a time). Leave a note on any question you can't do with confidence; it then drops out of this list."
-            : "Nothing matches.",
+          next: !items.length
+            ? "Nothing matches."
+            : f.status === "agent_note"
+              ? "These questions have notes. Read them; fill what you can with update_questions. Noted questions stay in this list."
+              : "Fill only what is missing with update_questions (a batch at a time). Leave a note on any question you can't do with confidence (and on any with imageMissing); it then drops out of this list.",
           questions: items.map(({ image, ...q }) => ({ ...q, image: image ? "attached below" : undefined })),
         };
         return {
@@ -356,19 +380,24 @@ export async function createBankServer(opts: BankServerOptions) {
     {
       title: "Fill missing fields of bank questions",
       description:
-        "Fills EMPTY fields of existing questions (from list_questions): answer, explanation, topic, cognitive level, and for cut questions the text read from the image. " +
+        "Fills EMPTY fields of existing questions (from list_questions): answer, explanation, topic, learning outcome (by code or curriculum topic), cognitive level, and for cut questions the text read from the image. " +
         "A field that already has a value is never changed (returned in kept); if you think it is wrong, say so in note instead. " +
-        "Filling answer, explanation, topic or level sends the question back to a teacher's review (an answer you give is marked as solved by the agent). " +
+        "Text you wrote earlier for a cut question can be corrected; text a teacher wrote can't. " +
+        "Filling answer, explanation, topic, outcome or level sends the question back to a teacher's review (an answer you give is marked as solved by the agent). " +
         "Text of cut questions and notes alone don't. All-or-nothing per call: an invalid entry stops the batch and the error names it (e.g. '3. soru: ...').",
       inputSchema: {
         questions: z
           .array(
             z.object({
               id: z.string(),
-              answer: z.union([z.string(), z.array(z.string())]).optional().describe("MC: letter; TF: D or Y; FILL: one answer per blank; OPEN: model answer"),
+              answer: z
+                .union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)])
+                .optional()
+                .describe("MC: letter; TF: D or Y; FILL: one answer per blank; OPEN: model answer. Leave it out if you don't know"),
               explanation: z.string().optional().describe("Worked solution"),
               topic: z.string().optional().describe("Curriculum topic name from get_bank_context (subject and grade of the question)"),
               level: z.enum(COGNITIVE_LEVELS).optional().describe("Cognitive level"),
+              outcome: z.string().trim().min(1).optional().describe("Learning outcome from get_bank_context for the question's subject and grade: its code, or its topic name when the curriculum has no codes. Links questions with status no_outcome"),
               text: z
                 .object({ stem: z.string().min(1), options: z.array(z.string()).optional() })
                 .optional()
@@ -414,14 +443,14 @@ export async function createBankServer(opts: BankServerOptions) {
       title: "Fill in missing answers, solutions, topics",
       description: "Go through bank questions that miss something (answer, solution, topic, learning outcome, cognitive level) and fill it in; the teacher reviews what was filled.",
       argsSchema: {
-        status: z.string().describe(`What is missing: ${Object.keys(WORK_STATUSES).join(", ")}`),
+        status: z.enum(STATUS).describe(`What is missing: ${Object.keys(WORK_STATUSES).join(", ")}`),
         subject: z.string().optional().describe("Only this subject"),
         grade: z.string().optional().describe("Only this grade"),
         count: z.string().optional().describe("At most this many"),
         notes: z.string().optional(),
       },
     },
-    (args) => ({ messages: [{ role: "user", content: { type: "text", text: maintainQuestionsPrompt(args) } }] }),
+    (args) => ({ messages: [{ role: "user", content: { type: "text", text: maintainQuestionsPrompt(args, STATUS) } }] }),
   );
 
   server.registerPrompt(

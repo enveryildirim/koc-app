@@ -5,13 +5,18 @@ import { conflict, invalid, unauthorized } from "@/shared/errors";
 import { adminOrThrow } from "./institutions";
 import { createSession } from "./session";
 
+/** Kullanıcı yokken de bir karşılaştırma yapılır: yanıt süresi e-postanın kayıtlı olup olmadığını ele vermesin. */
+let dummyHash: Promise<string> | null = null;
+const dummy = () => (dummyHash ??= bcrypt.hash("kullanici-yok", 10));
+
 /** E-posta + şifre ile giriş yapar ve oturum çerezini yazar. */
 export async function login(body: Record<string, unknown>) {
   const user = await prisma.user.findUnique({
     where: { email: String(body.email ?? "").toLowerCase().trim() },
     include: { platformAdmin: { select: { id: true } }, memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], take: 1 } },
   });
-  if (!user || !(await bcrypt.compare(String(body.password ?? ""), user.passwordHash))) {
+  const ok = await bcrypt.compare(String(body.password ?? ""), user?.passwordHash ?? (await dummy()));
+  if (!user || !ok) {
     throw unauthorized("E-posta veya şifre hatalı.");
   }
   const first = user.memberships[0];

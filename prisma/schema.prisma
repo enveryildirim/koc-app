@@ -225,6 +225,7 @@ model Student {
   scores         AssessmentScore[]
 
   @@unique([ownerId, studentNo])
+  @@index([classroomId])
 }
 
 model Exam {
@@ -260,6 +261,7 @@ model Exam {
   solutionsOpen Boolean  @default(false)
   createdAt DateTime     @default(now())
   results   ExamResult[]
+  @@index([ownerId, date])
 }
 
 model ExamResult {
@@ -283,6 +285,7 @@ model ExamResult {
   createdAt DateTime @default(now())
 
   @@unique([examId, studentId])
+  @@index([studentId])
 }
 
 model Homework {
@@ -299,6 +302,8 @@ model Homework {
   assignedAt  DateTime         @default(now())
   dueDate     DateTime
   statuses    HomeworkStatus[]
+  @@index([ownerId, dueDate])
+  @@index([classroomId])
 }
 
 model HomeworkStatus {
@@ -312,6 +317,7 @@ model HomeworkStatus {
   note       String   @default("")
 
   @@unique([homeworkId, studentId])
+  @@index([studentId])
 }
 
 model Teacher {
@@ -325,6 +331,7 @@ model Teacher {
   sessions LessonSession[]
   courses  Course[]
   mentorOf Classroom[]     @relation("ClassMentor")
+  @@index([ownerId])
 }
 
 /// Sınıfın dersi. Program satırları, değerlendirmeler ve (ad üzerinden) ödev / plan buna bağlanır
@@ -373,6 +380,9 @@ model ScheduleSlot {
   startTime   String
   endTime     String
   sessions    LessonSession[]
+  @@index([ownerId, dayOfWeek])
+  @@index([classroomId])
+  @@index([teacherId])
 }
 
 /// Belirli bir tarihte işlenen ders (yoklama bu kayda bağlanır)
@@ -394,6 +404,9 @@ model LessonSession {
   attendances Attendance[]
 
   @@unique([slotId, date])
+  @@index([ownerId, date])
+  @@index([classroomId])
+  @@index([teacherId])
 }
 
 model Attendance {
@@ -406,6 +419,7 @@ model Attendance {
   status    String
 
   @@unique([sessionId, studentId])
+  @@index([studentId])
 }
 
 /// Yıllık takvim etkinliği (planning modülü). classroomId boş = tüm kurum

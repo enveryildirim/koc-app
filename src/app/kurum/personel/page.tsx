@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { accessLinksOf, getUser, requireOwner } from "@/modules/identity/server";
+import { accessLinksOf, getUser, isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { listCourses, listTeachers } from "@/modules/schedule/server";
 import { PageHeader, Tabs } from "@/shared/ui/kurum";
 import PersonnelManager from "@/modules/schedule/ui/PersonnelManager";
@@ -18,7 +18,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const { rol = "ogretmen", yeni } = await searchParams;
   const tab = rol === "mesul" || rol === "yonetici" ? rol : "ogretmen";
-  const [teachers, links, classrooms, courses, user] = await Promise.all([listTeachers(ownerId), accessLinksOf(ownerId), classroomsOf(ownerId), listCourses(ownerId), getUser()]);
+  const accountOwner = await isAccountOwner();
+  // Giriş linkleri (token) yalnızca kurum hesabına gönderilir; etüt mesulü başkasının linkiyle giremesin
+  const [teachers, links, classrooms, courses, user] = await Promise.all([listTeachers(ownerId), accountOwner ? accessLinksOf(ownerId) : new Map<string, never>(), classroomsOf(ownerId), listCourses(ownerId), getUser()]);
 
   const people = teachers.map((t) => {
     const l = links.get(t.id);
@@ -75,6 +77,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             people={tab === "mesul" ? mentors : plain}
             classes={classrooms.map((c) => ({ id: c.id, name: c.name, mentorId: c.mentorId, mentorName: c.mentor?.name ?? null }))}
             open={yeni === "1"}
+            canManageLinks={accountOwner}
           />
         </>
       )}

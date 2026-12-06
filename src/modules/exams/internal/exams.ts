@@ -5,6 +5,14 @@ import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTER
 import { parseReaderFormat, readerFormatError, type ReaderFormat } from "../reader";
 import { findCourse } from "@/modules/schedule/server";
 
+/** Formdan gelen deneme tarihi (YYYY-MM-DD); boşsa varsayılan, okunamıyorsa 400. */
+function examDate(value: unknown, fallback: Date) {
+  if (!value) return fallback;
+  const d = new Date(String(value));
+  if (isNaN(d.getTime())) throw invalid("Tarih geçersiz.");
+  return d;
+}
+
 /** İstekteki kitapçık sayısı (1–4); booklets yoksa eski bookletB alanı, o da yoksa fallback. */
 function bookletInput(body: Record<string, unknown>, fallback: number) {
   if (body.booklets !== undefined) {
@@ -69,7 +77,7 @@ export async function createExam(ownerId: string, body: Record<string, unknown>)
       ownerId,
       name,
       type,
-      date: body.date ? new Date(String(body.date)) : new Date(),
+      date: examDate(body.date, new Date()),
       sections: JSON.stringify(sections),
       ...bookletFields(bookletInput(body, 2)),
       wrongPer: t.wrongPer,
@@ -193,7 +201,7 @@ export async function updateExam(ownerId: string, id: string, body: Record<strin
     where: { id },
     data: {
       name: String(body.name ?? exam.name).trim() || exam.name,
-      date: body.date ? new Date(String(body.date)) : exam.date,
+      date: examDate(body.date, exam.date),
       ...bookletFields(n),
       wrongPer: Math.max(0, Math.min(10, Number(body.wrongPer ?? exam.wrongPer))),
       sections: JSON.stringify(sections),

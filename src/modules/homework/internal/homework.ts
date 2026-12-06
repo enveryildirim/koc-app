@@ -96,7 +96,7 @@ export async function deleteHomework(ownerId: string, id: string) {
 export type StatusUpdate = { studentId: string; status?: string; note?: string };
 
 /**
- * Öğrenci durumlarını günceller (tek ya da toplu). Başka kurumun öğrencileri ve
+ * Öğrenci durumlarını günceller (tek ya da toplu). Ödevin sınıfında olmayan öğrenciler ve
  * bilinmeyen durumlar sessizce atlanır; not 500 karakterle sınırlanır.
  */
 export async function setHomeworkStatuses(ownerId: string, id: string, updates: unknown, opts: Opts = {}) {
@@ -104,7 +104,8 @@ export async function setHomeworkStatuses(ownerId: string, id: string, updates: 
   await assertTeaches(ownerId, opts, hw.classroomId, hw.subject);
   if (!Array.isArray(updates)) throw invalid("Geçersiz istek.");
   const list = updates as StatusUpdate[];
-  const valid = new Set((await listStudents(ownerId, { ids: list.map((u) => u.studentId) })).map((s) => s.id));
+  // Yalnızca ödevin sınıfındaki öğrenciler (ek üyeler dahil); başka sınıfın öğrencisine durum yazılmaz
+  const valid = new Set((await listStudents(ownerId, { ids: list.map((u) => u.studentId), inClass: hw.classroomId })).map((s) => s.id));
 
   await prisma.$transaction(
     list

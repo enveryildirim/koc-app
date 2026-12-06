@@ -66,13 +66,15 @@ const CUT = `Cut questions (images in the bank without text)
 - Write exactly what the image says: the stem in stem, and for multiple choice each option without its letter in options. Do not rephrase or correct it. Answering is a separate job (see Maintaining questions); do it only if the user asked.
 - Math as plain text with Unicode (√2, x², π, ≤, ½, |AB|, m(ABC)); no LaTeX. Keep Arabic and Ottoman script as written.
 - Figures: describe nothing; write only the text that appears. If the question is only a figure, write the words it has (labels, the question sentence).
-- If you can't read part of it, don't save its text; leave a note on that question saying what you couldn't read, and tell the user.`;
+- If you can't read part of it, or the question comes with imageMissing, don't save its text; leave a note on that question saying why, and tell the user.
+- Text you saved earlier can be corrected with update_questions text; text a teacher wrote is kept.`;
 
 const MAINTAIN = `Maintaining questions already in the bank
 - list_questions gives questions that miss something (status: no_answer, no_explanation, no_topic, no_outcome, no_level, untranscribed, agent_note), filtered by subject, grade and topic. update_questions fills them.
 - You can only fill EMPTY fields. A field that has a value is never changed; if you think it is wrong, write that in note.
 - Answers: solve each question from scratch, as if there were no key. Give an answer only when you are confident; write the reasoning in explanation. If you are not sure (unclear wording, more than one defensible option, a fact you can't verify), don't answer: put the reason in note.
 - Topic: use a curriculum topic name for the question's subject and grade, exactly as get_bank_context returns it. If none fits, leave it and say so in note.
+- Learning outcome (status no_outcome): pick the outcome that fits from get_bank_context (subject and grade of the question) and send its code (or its topic name when the curriculum has no codes) in outcome. If none fits, leave a note.
 - A note you leave with update_questions takes the question out of the list, so the next call brings new ones (includeNoted shows them again). Notes written when the question was imported don't; read them, they may explain a problem with the text.
 - Filling answer, explanation, topic or cognitive level sends the question back to a teacher's review; answers you give are marked as solved by the agent.
 - Work in batches. Report to the user: how many you filled (by field), each question you left with a note and why, and the review link.`;
@@ -141,13 +143,15 @@ ${CUT}`;
 export type MaintainRequest = { status: string; subject?: string; grade?: string; count?: string; notes?: string };
 
 /** maintain_questions prompt: fill what bank questions are missing (answer, solution, topic, cognitive level). */
-export function maintainQuestionsPrompt(r: MaintainRequest) {
+export function maintainQuestionsPrompt(r: MaintainRequest, statuses: readonly string[]) {
   const scope = [clean(r.subject) && `subject: ${clean(r.subject)}`, clean(r.grade) && `grade: ${clean(r.grade)}`].filter(Boolean).join(", ");
-  return `Fill in what the bank questions are missing: status "${clean(r.status) || "no_answer"}"${scope ? ` (${scope})` : ""}${clean(r.count) ? `, at most ${clean(r.count)} questions` : ""}.${clean(r.notes) ? `\nNotes: ${clean(r.notes)}` : ""}
+  if (!statuses.includes(r.status)) throw new Error(`Unknown status "${r.status}". Use one of: ${statuses.join(", ")}.`);
+  const filter = [`status "${r.status}"`, clean(r.subject) && `subject "${clean(r.subject)}"`, clean(r.grade) && `grade "${clean(r.grade)}"`].filter(Boolean).join(", ");
+  return `Fill in what the bank questions are missing: status "${r.status}"${scope ? ` (${scope})` : ""}${clean(r.count) ? `, at most ${clean(r.count)} questions` : ""}.${clean(r.notes) ? `\nNotes: ${clean(r.notes)}` : ""}
 
-Steps: call get_bank_context for the subject and grade; call list_questions; work through the questions; save with update_questions a batch at a time; repeat until done or the limit is reached; then report.
+Steps: call get_bank_context for the subject and grade; call list_questions with ${filter} every time; work through the questions; save with update_questions a batch at a time; repeat until done or the limit is reached; then report.
 
 ${MAINTAIN}
-
+${r.status === "untranscribed" ? `\n${CUT}\n` : ""}
 ${ALWAYS}`;
 }

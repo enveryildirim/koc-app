@@ -1,5 +1,6 @@
 import { api, type Params } from "@/shared/http";
-import { ownerOrThrow } from "@/modules/identity/server";
+import { notFound } from "@/shared/errors";
+import { accountOwnerOrThrow, ownerOrThrow } from "@/modules/identity/server";
 import { setMentorClasses } from "@/modules/enrollment/server";
 import { deleteTeacher, findTeacher, updateTeacher } from "@/modules/schedule/server";
 
@@ -7,7 +8,12 @@ import { deleteTeacher, findTeacher, updateTeacher } from "@/modules/schedule/se
 export const PUT = api<Params<{ id: string }>>(async (req, ctx) => {
   const ownerId = await ownerOrThrow();
   const { id } = await ctx.params;
-  await updateTeacher(ownerId, id, await req.json());
+  const body = await req.json();
+  const current = await findTeacher(ownerId, id);
+  if (!current) throw notFound();
+  // Rol değişimi giriş bağlantısının yetkisini de değiştirir (öğretmen ↔ etüt mesulü): yalnızca kurum hesabı yapar
+  if (body?.role !== undefined && body.role !== current.role) await accountOwnerOrThrow();
+  await updateTeacher(ownerId, id, body);
   if ((await findTeacher(ownerId, id))?.role !== "MENTOR") await setMentorClasses(ownerId, id, []);
 });
 

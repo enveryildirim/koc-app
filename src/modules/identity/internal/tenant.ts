@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { unauthorized } from "@/shared/errors";
+import { forbidden, unauthorized } from "@/shared/errors";
 import { getSession, getUser, requireUser } from "./session";
 
 /** Kurum sayfaları için: giriş zorunlu (kurum hesabı ya da etüt mesulü). Dönen değer kurumun kimliği (ownerId). */
@@ -19,6 +19,24 @@ export async function ownerOrThrow() {
   const id = await apiOwner();
   if (!id) throw unauthorized();
   return id;
+}
+
+/**
+ * Yalnızca kurum hesabı (OWNER); etüt mesulü 403 alır. Giriş bağlantıları, API anahtarları ve etüt mesulü atama gibi
+ * kalıcı erişim veren işlemler içindir: mesulün yetkisi kendi bağlantısına bağlıdır, bağlantısı iptal edilince
+ * oluşturduğu erişimler de geride kalmamalı.
+ */
+export async function accountOwnerOrThrow() {
+  const s = await getSession();
+  if (!s) throw unauthorized();
+  if (!s.account || s.active?.role !== "OWNER") throw forbidden("Bu işlemi yalnızca kurum hesabı yapabilir.");
+  return s.active.id;
+}
+
+/** Sayfalar için: oturum kurum hesabının mı (etüt mesulü değil)? */
+export async function isAccountOwner() {
+  const s = await getSession();
+  return !!s?.account && s.active?.role === "OWNER";
 }
 
 /**

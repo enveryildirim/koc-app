@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -56,7 +57,11 @@ async function accountSession(userId: string, requested: unknown): Promise<Accou
   return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1 };
 }
 
-export async function getSession(): Promise<Session | null> {
+/**
+ * Geçerli oturum. İstek başına bir kez çözülür (React cache): layout, sayfa ve yardımcılar aynı isteği tekrar
+ * doğrulamaz, kullanıcıyı tekrar okumaz.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
@@ -72,7 +77,7 @@ export async function getSession(): Promise<Session | null> {
   } catch {
     return null;
   }
-}
+});
 
 /** Kurum panelindeki mevcut çağrılar için id, aktif kurumun kimliğidir. */
 export async function getUser(session?: Session | null) {
