@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       />
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Ödevler <span className="font-normal text-lead">({list.length})</span></h2>
+        <h2 className="card-title">Ödevler <span className="font-normal text-lead">({list.length})</span></h2>
         <FilterBar
           filters={[
             { name: "class", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },

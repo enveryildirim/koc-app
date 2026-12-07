@@ -27,7 +27,8 @@ function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: 
     f.rank = [...used].sort((a, b) => usage[b].uses.length - usage[a].uses.length || (usage[b].last ?? "").localeCompare(usage[a].last ?? ""));
   }
   if (sp.usage === "flagged") f.only = used.filter((id) => usage[id].flag);
-  if (sp.unseen) f.except = [...(f.except ?? []), ...used.filter((id) => usage[id].classIds.includes(sp.unseen!))];
+  const unseen = sp.unseen;
+  if (unseen) f.except = [...(f.except ?? []), ...used.filter((id) => usage[id].classIds.includes(unseen))];
   return f;
 }
 
@@ -47,7 +48,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // Onay kuyruğu: süzgece uyan bütün onay bekleyenler gruplara ayrılır; ?review= ile bir grup gösterilir
   const queue = review ? await reviewQueue(ownerId, filter) : null;
   const group: ReviewGroup | null = review && isReviewGroup(sp.review) ? sp.review : null;
-  if (queue && group) filter.only = filter.only ? queue.groups[group].filter((id) => filter.only!.includes(id)) : queue.groups[group];
+  const only = filter.only;
+  if (queue && group) filter.only = only ? queue.groups[group].filter((id) => only.includes(id)) : queue.groups[group];
   const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage)),
     listSources(ownerId),

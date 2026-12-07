@@ -14,8 +14,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const year = Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(ymd());
   const data = await planEditorData(ownerId, year);
   // Müfredattan "plan oluştur" ile gelince (?subject=) o dersi olan ilk sınıf seçilir
-  const withSubject = sp.subject ? data.classrooms.find((c) => data.subjectsByClass[c.id]?.includes(sp.subject!)) : undefined;
-  const classroomId = data.classrooms.some((c) => c.id === sp.class) ? sp.class! : (withSubject?.id ?? data.classrooms[0]?.id ?? "");
+  const subject = sp.subject;
+  const withSubject = subject ? data.classrooms.find((c) => data.subjectsByClass[c.id]?.includes(subject)) : undefined;
+  const classroomId = sp.class && data.classrooms.some((c) => c.id === sp.class) ? sp.class : (withSubject?.id ?? data.classrooms[0]?.id ?? "");
 
   return (
     <div>

@@ -70,7 +70,7 @@ export default function ItemsTab({ exam, report, rows, base, fileBase, classes, 
         const list = items.filter((x) => x.section === sec.name);
         return (
           <div key={sec.name} className="card mb-4 overflow-x-auto">
-            <h3 className="border-b border-rule/70 px-4 py-2 font-semibold">
+            <h3 className="border-b border-rule/70 px-4 py-2 card-title">
               {sec.name}
               {list.some((x) => x.flag) && <span className="ml-2 text-xs font-normal text-red-700">{list.filter((x) => x.flag).length} soru gözden geçirilmeli</span>}
             </h3>
@@ -115,7 +115,7 @@ export default function ItemsTab({ exam, report, rows, base, fileBase, classes, 
                           <div className="h-2 flex-1 overflow-hidden rounded bg-mist">
                             <div className={x.p < 40 ? "h-full bg-red-400" : "h-full bg-emerald-500"} style={{ width: `${x.p}%` }} />
                           </div>
-                          <span className={`w-9 text-right text-xs font-semibold ${x.p < 40 ? "text-red-600" : ""}`}>%{x.p}</span>
+                          <span className={`w-9 text-right text-xs font-semibold ${x.p < 40 ? "text-red-700" : ""}`}>%{x.p}</span>
                         </div>
                       </td>
                       <td className={`${td} text-right tabular-nums`}>

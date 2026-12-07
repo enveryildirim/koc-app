@@ -19,7 +19,7 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
     <>
       {levels.length > 0 && (
         <div className="card mb-4 p-4">
-          <h2 className="font-semibold">Bilişsel düzeye göre başarı</h2>
+          <h2 className="card-title">Bilişsel düzeye göre başarı</h2>
           <p className="mb-3 text-xs text-lead">
             Soruların bilişsel düzeyine göre doğru oranı. Bilgi ile analiz arasındaki fark büyükse öğrenciler ezberde iyi, yorum ve akıl yürütmede zayıf demektir.
           </p>
@@ -84,7 +84,7 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
                         <div className="h-2.5 flex-1 overflow-hidden rounded bg-mist">
                           <div className={`h-full ${t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${t.rate}%` }} />
                         </div>
-                        <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-600" : ""}`}>%{t.rate}</span>
+                        <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-700" : ""}`}>%{t.rate}</span>
                       </div>
                     </td>
                     {classId && <td className={`${td} text-right text-lead`}>%{genRate.get(t.section + "|" + t.topic) ?? "—"}</td>}

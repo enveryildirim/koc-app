@@ -31,7 +31,7 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
   const t = EXAM_TYPES[type];
   return (
     <form id="yeni-deneme" onSubmit={submit} className="card h-fit scroll-mt-16 space-y-3 p-5">
-      <h2 className="font-semibold">Yeni deneme</h2>
+      <h2 className="card-title">Yeni deneme</h2>
       <div>
         <label className="label">Sınav adı</label>
         <input className="input" placeholder="ör. LGS Deneme 4" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -85,7 +85,7 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
           </select>
         </div>
       )}
-      {err && <p className="text-sm text-red-600">{err}</p>}
+      {err && <p className="text-sm text-red-700">{err}</p>}
       <button className="btn-primary w-full" disabled={busy}>Oluştur ve cevap anahtarını gir</button>
     </form>
   );

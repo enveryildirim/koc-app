@@ -148,8 +148,10 @@ export async function updateExam(ownerId: string, id: string, input: unknown) {
     // Havuz soruları yalnızca soru sayısı değişmediyse korunur (gönderilmediyse kayıttakiler).
     const rawItems = s.items ?? exam.secs[si]?.items;
     const items = rawItems && rawItems.length === count ? rawItems.map((x) => x.slice(0, 40)) : undefined;
-    const topics = s.topics ? Array.from({ length: count }, (_, i) => (s.topics![i] ?? "").trim().slice(0, 80)) : undefined;
-    const levels = s.levels ? Array.from({ length: count }, (_, i) => normalizeLevel(s.levels![i])) : undefined;
+    const rawTopics = s.topics;
+    const rawLevels = s.levels;
+    const topics = rawTopics ? Array.from({ length: count }, (_, i) => (rawTopics[i] ?? "").trim().slice(0, 80)) : undefined;
+    const levels = rawLevels ? Array.from({ length: count }, (_, i) => normalizeLevel(rawLevels[i])) : undefined;
     let sec: ExamSection = {
       name,
       count,

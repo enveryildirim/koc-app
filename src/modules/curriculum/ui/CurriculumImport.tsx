@@ -108,7 +108,7 @@ export default function CurriculumImport({
   return (
     <div className="card mb-4 w-full px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Excel&apos;den müfredat yükle</h2>
+        <h2 className="card-title">Excel&apos;den müfredat yükle</h2>
         {hasData && <button className="text-[13px] text-lead hover:text-graphite" onClick={() => setOpen(false)}>Kapat</button>}
       </div>
       <p className="mt-1 text-[13px] text-lead">

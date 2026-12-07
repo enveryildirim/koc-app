@@ -75,6 +75,8 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
   }
 
   async function save() {
+    // Kaydet düğmesi yalnızca tablo yüklüyken görünür
+    if (!table) return;
     setBusy(true);
     setError("");
     setResult(null);
@@ -82,7 +84,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
       classroomIds: selected,
       plans: plans.map((p) => ({ subject: subjectName(p.subject), startDate: p.startDate, source: p.source })),
       izin: izin.map((z) => ({ start: z.start, end: z.end, label: z.label })),
-      teachWeeks: table!.weeks.filter((w) => !w.izin).map((w) => w.monday),
+      teachWeeks: table.weeks.filter((w) => !w.izin).map((w) => w.monday),
       addHolidays,
       replace,
     });
@@ -94,7 +96,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
   return (
     <div className="space-y-4">
       <section className="card p-4">
-        <h2 className="font-semibold">1. Tablo</h2>
+        <h2 className="card-title">1. Tablo</h2>
         <p className="mt-1 text-sm text-lead">
           İlk sütun haftanın tarihi (ör. “7 Eylül 2026” ya da 07.09.2026), diğer sütunlar ders adları; her hücre o hafta işlenecek konu.
           Boş hücre önceki konunun bir hafta daha sürdüğü anlamına gelir. Bütün dersleri boş ya da “izin / tatil” yazan satır izin haftasıdır.
@@ -118,7 +120,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
             if (e.target.value.trim()) load(parseDelimitedTable(e.target.value), "yapıştırılan tablo");
           }}
         />
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
         {table && table.errors.length > 0 && (
           <ul className="mt-2 list-inside list-disc text-sm text-amber-800">
             {table.errors.slice(0, 5).map((e, i) => <li key={i}>{e}</li>)}
@@ -131,7 +133,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
         <>
           <section className="card">
             <div className="border-b border-rule/70 px-4 py-3">
-              <h2 className="font-semibold">2. Önizleme</h2>
+              <h2 className="card-title">2. Önizleme</h2>
               <p className="text-[13px] text-lead">
                 {table.weeks.length} hafta ({table.weeks.length - izin.length} ders haftası, {izin.length} izin) · {plans.length} ders.
                 Ders adını sınıftaki ders kaydıyla aynı yazın; yoklama ve “işlendi” işareti bu adla eşleşir.
@@ -164,7 +166,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
           </section>
 
           <section className="card p-4">
-            <h2 className="font-semibold">3. Sınıflar</h2>
+            <h2 className="card-title">3. Sınıflar</h2>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {classes.map((c) => {
                 const on = selected.includes(c.id);

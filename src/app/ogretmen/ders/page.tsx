@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {course && (
         <section className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Sözlü / yazılı</h2>
+            <h2 className="card-title">Sözlü / yazılı</h2>
             <Link href={`/ogretmen/degerlendirme/yeni?course=${course.id}`} className="btn-secondary py-2">+ Başlat</Link>
           </div>
           {todays.length > 0 && <AssessmentList items={todays} hrefBase="/ogretmen/degerlendirme" empty="" />}
@@ -77,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       )}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Ödev</h2>
+          <h2 className="card-title">Ödev</h2>
           <Link href={`/ogretmen/odev/yeni?class=${lesson.classroomId}&subject=${encodeURIComponent(lesson.subject)}&back=${encodeURIComponent(here)}`} className="btn-secondary py-2">+ Ödev ver</Link>
         </div>
         {homework.length > 0 && (

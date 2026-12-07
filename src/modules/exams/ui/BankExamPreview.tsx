@@ -11,7 +11,7 @@ export default function BankExamPreview({ name, secs, byId, onClose }: { name: s
     <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Sınav önizlemesi" onClick={onClose} onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="h-fit w-full max-w-3xl rounded-lg bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-t-lg border-b border-rule bg-surface px-4 py-2">
-          <h2 className="mr-auto font-semibold">Önizleme{name.trim() ? `: ${name.trim()}` : ""}</h2>
+          <h2 className="mr-auto card-title">Önizleme{name.trim() ? `: ${name.trim()}` : ""}</h2>
           <label className="flex items-center gap-1.5 text-[13px]">
             <input type="checkbox" checked={answers} onChange={(e) => setAnswers(e.target.checked)} />
             Cevapları göster

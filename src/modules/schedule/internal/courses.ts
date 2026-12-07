@@ -135,7 +135,8 @@ export async function createCourse(ownerId: string, input: unknown) {
   });
   await checkTeacher(ownerId, f.teacherId);
   const catalog = await catalogResolver(ownerId);
-  const subject = catalog.subject(f.name, f.kind)!;
+  const subject = catalog.subject(f.name, f.kind);
+  if (!subject) throw invalid("Ders adı gerekli.");
   const same = await sameCourse(classroomId, subject);
   if (same && !same.archivedAt) throw conflict(`Bu sınıfta ${subject.name} dersi zaten var.`);
   if (same) {
@@ -165,7 +166,8 @@ export async function updateCourse(ownerId: string, id: string, input: unknown) 
   const data: typeof rest & { name?: string; subjectId?: string } = rest;
   if (name && name !== c.name) {
     const catalog = await catalogResolver(ownerId);
-    const subject = catalog.subject(name, f.kind ?? c.kind)!;
+    const subject = catalog.subject(name, f.kind ?? c.kind);
+    if (!subject) throw invalid("Ders adı gerekli.");
     if (subject.id !== c.subjectId || subject.name !== c.name) {
       const same = await sameCourse(c.classroomId, subject, c.id);
       if (same) throw conflict(same.archivedAt ? `Bu sınıfta arşivde bir ${subject.name} dersi var. Dersi yeniden ekleyerek onu geri alın.` : `Bu sınıfta ${subject.name} dersi zaten var.`);
@@ -219,7 +221,7 @@ export async function findCourse(ownerId: string, id: string) {
 export async function coursesForTeacher(ownerId: string, teacherId: string) {
   const all = await listCourses(ownerId);
   const viaSlots = new Set(
-    (await prisma.scheduleSlot.findMany({ where: { ownerId, teacherId, courseId: { not: null } }, select: { courseId: true } })).map((s) => s.courseId!),
+    (await prisma.scheduleSlot.findMany({ where: { ownerId, teacherId, courseId: { not: null } }, select: { courseId: true } })).flatMap((s) => (s.courseId ? [s.courseId] : [])),
   );
   return all.filter((c) => c.teacherId === teacherId || viaSlots.has(c.id));
 }

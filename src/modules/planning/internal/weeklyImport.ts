@@ -52,7 +52,11 @@ const WeeklyImportInput = z.object({
 export async function importWeeklyPlans(ownerId: string, input: unknown) {
   const { classroomIds: ids, plans, izin, teachWeeks, addHolidays, replace } = parse(WeeklyImportInput, input);
   const classes = new Map((await classroomsOf(ownerId)).map((c) => [c.id, c.name]));
-  for (const id of ids) if (!classes.has(id)) throw invalid("Sınıf bulunamadı.");
+  const targets = ids.map((id) => {
+    const name = classes.get(id);
+    if (name === undefined) throw invalid("Sınıf bulunamadı.");
+    return { id, name };
+  });
 
   let holidaysAdded = 0;
   if (addHolidays) {
@@ -74,8 +78,7 @@ export async function importWeeklyPlans(ownerId: string, input: unknown) {
   const replaced: string[] = [];
   const skipped: string[] = [];
   const warnings: string[] = [];
-  for (const id of ids) {
-    const cname = classes.get(id)!;
+  for (const { id, name: cname } of targets) {
     for (const p of plans) {
       const subject = p.subject;
       const year = schoolYearOf(p.startDate);

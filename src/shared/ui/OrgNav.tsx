@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
+import { LogoutAllButton } from "./LogoutAllButton";
 
 /**
  * Menü işe göre gruplanır: günlük bilgi girişi ve takibat üstte; yılda birkaç kez yapılan tanımlar
@@ -78,7 +79,7 @@ export default function OrgNav() {
  * Telefonda, tablette ve küçük dizüstünde (1280 pikselden dar) kenar çubuğu yerine: kurum adı ve bulunulan sayfa tek satırda, menü düğmesiyle açılan gruplu liste.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function OrgMobileBar({ org, email, add, switcher }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode }) {
+export function OrgMobileBar({ org, email, add, switcher, account = false }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; account?: boolean }) {
   const { path, isActive } = useIsActive();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -157,6 +158,7 @@ export function OrgMobileBar({ org, email, add, switcher }: { org: string; email
                 <button className="font-semibold text-graphite">Çıkış yap</button>
               </form>
             </div>
+            {account && <LogoutAllButton className="px-2 pt-2" />}
           </div>
         </>
       )}

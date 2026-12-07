@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   // Eski "risk" bağlantıları Başarı skoru sekmesine gider.
   const asked = sp.tab === "risk" ? "score" : sp.tab;
-  const tab = ANALYSIS_TABS.some((t) => t.key === asked && t.key !== "attendance") ? asked! : "progress";
+  const tab = asked && ANALYSIS_TABS.some((t) => t.key === asked && t.key !== "attendance") ? asked : "progress";
 
   return (
     <div>

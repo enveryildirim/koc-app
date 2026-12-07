@@ -187,8 +187,8 @@ export function computeLayout(spec: FormSpec): Layout {
     ),
   );
   // Sürüm 1: en fazla 4 baloncuk x 50–74 mm, y 112. Sürüm 2: numaranın sağında, x 96'dan.
-  const booklet = (spec.booklets?.length ?? 0) > 1
-    ? spec.booklets!.slice(0, 4).map((label, k) => (v1 ? { x: 50 + k * 8, y: 112, label } : { x: B2.x0 + k * B2.dx, y: B2.y, label }))
+  const booklet = spec.booklets && spec.booklets.length > 1
+    ? spec.booklets.slice(0, 4).map((label, k) => (v1 ? { x: 50 + k * 8, y: 112, label } : { x: B2.x0 + k * B2.dx, y: B2.y, label }))
     : [];
   const studentBox = v1
     ? { x: STUDENT_X - 5, y: STUDENT_Y - 6, w: STUDENT_DIGITS * STUDENT_DX + 3.6, h: 8 + 10 * STUDENT_DY + 2 }
@@ -359,15 +359,16 @@ function headerV1(p: Prim[], spec: FormSpec, L: Layout) {
 
   if (per) {
     // QR (insan ve telefon için) ve kimlik şeridi (okuyucu için)
-    if (per.qr) {
+    const qr = per.qr;
+    if (qr) {
       const side = 30;
-      const m = side / per.qr.size;
+      const m = side / qr.size;
       const x0 = L.studentBox.x + (L.studentBox.w - side) / 2;
       const y0 = L.studentBox.y + 4;
-      per.qr.data.forEach((v, i) => {
+      qr.data.forEach((v, i) => {
         if (!v) return;
-        const r = Math.floor(i / per.qr!.size);
-        const c = i % per.qr!.size;
+        const r = Math.floor(i / qr.size);
+        const c = i % qr.size;
         p.push({ kind: "rect", x: x0 + c * m, y: y0 + r * m, w: m + 0.02, h: m + 0.02, fill: "#000" });
       });
       p.push({ kind: "text", x: L.studentBox.x + L.studentBox.w / 2, y: y0 + side + 5, text: "Başkasıyla değiştirmeyin", size: 2.4, fill: "#6b7280", anchor: "middle" });

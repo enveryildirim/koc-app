@@ -100,8 +100,8 @@ export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId
                 </td>
                 <td className="px-3 py-2 text-xs">
                   {state[r.studentId] === "saving" && <span className="text-lead">Kaydediliyor…</span>}
-                  {state[r.studentId] === "saved" && <span className="text-emerald-600">Kaydedildi ✓</span>}
-                  {state[r.studentId] === "error" && <span className="text-red-600">Hata!</span>}
+                  {state[r.studentId] === "saved" && <span className="text-emerald-700">Kaydedildi ✓</span>}
+                  {state[r.studentId] === "error" && <span className="text-red-700">Hata!</span>}
                 </td>
               </tr>
             ))}

@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                             style={{ width: `${r.rate}%` }}
                           />
                         </div>
-                        <span className={`w-10 text-right font-semibold ${r.rate < 50 ? "text-red-600" : ""}`}>%{r.rate}</span>
+                        <span className={`w-10 text-right font-semibold ${r.rate < 50 ? "text-red-700" : ""}`}>%{r.rate}</span>
                       </div>
                     )}
                   </td>

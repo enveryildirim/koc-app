@@ -55,7 +55,7 @@ export default function ClassesTab({ exam, report, base, fileBase, uc }: { exam:
                     {removed(c) > 0 && <div className="text-[11px] font-normal text-lead">{removed(c)} ayrıldı</div>}
                   </td>
                   {v.sections.map((x, i) => (
-                    <td key={i} className={`${td} text-right tabular-nums ${x < gen.sections[i] ? "text-red-600" : "text-emerald-700"}`}>{fmtNet(x)}</td>
+                    <td key={i} className={`${td} text-right tabular-nums ${x < gen.sections[i] ? "text-red-700" : "text-emerald-700"}`}>{fmtNet(x)}</td>
                   ))}
                   <td className={`${td} text-right font-bold tabular-nums`}>
                     {fmtNet(v.total)}

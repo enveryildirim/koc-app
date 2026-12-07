@@ -43,15 +43,15 @@ export default async function PlanTab({ ownerId }: { ownerId: string }) {
                   </thead>
                   <tbody className="divide-y divide-rule/70">
                     {a.behind.map((r) => (
-                      <tr key={r.plan!.id}>
+                      <tr key={r.plan.id}>
                         <td className={`${td} pin font-medium`}>{r.classroom}</td>
                         <td className={td}>{r.subject}</td>
                         <td className={`${td} text-lead`}>{r.teachers.join(", ") || "—"}</td>
-                        <td className={`${td} text-right font-semibold ${behindTone(r.plan!.progress.behindWeeks).text}`}>{r.plan!.progress.behindWeeks} hafta</td>
-                        <td className={`${td} text-right`}>{r.plan!.progress.late}</td>
-                        <td className={`${td} text-right text-lead`}>{r.plan!.progress.done} / {r.plan!.progress.total}</td>
+                        <td className={`${td} text-right font-semibold ${behindTone(r.plan.progress.behindWeeks).text}`}>{r.plan.progress.behindWeeks} hafta</td>
+                        <td className={`${td} text-right`}>{r.plan.progress.late}</td>
+                        <td className={`${td} text-right text-lead`}>{r.plan.progress.done} / {r.plan.progress.total}</td>
                         <td className={`${td} text-right`}>
-                          <Link href={`/kurum/takvim/plan/${r.plan!.id}`} className="text-brand-700 hover:underline">Plan</Link>
+                          <Link href={`/kurum/takvim/plan/${r.plan.id}`} className="text-brand-700 hover:underline">Plan</Link>
                         </td>
                       </tr>
                     ))}
@@ -92,7 +92,7 @@ export default async function PlanTab({ ownerId }: { ownerId: string }) {
                         <td className={td}>{e.section}</td>
                         <td className={td}>{e.topic}</td>
                         <td className={`${td} text-lead`}>{e.plannedWeek ? `${fmtShort(e.plannedWeek)} haftası` : "—"}</td>
-                        <td className={`${td} text-right ${e.rate < 50 ? "font-semibold text-red-600" : ""}`}>%{e.rate}</td>
+                        <td className={`${td} text-right ${e.rate < 50 ? "font-semibold text-red-700" : ""}`}>%{e.rate}</td>
                       </tr>
                     ))}
                   </tbody>

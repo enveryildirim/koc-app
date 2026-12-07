@@ -11,5 +11,5 @@ import { takeAttendance } from "@/modules/schedule/server";
  */
 export const POST = api(async (req) => {
   const a = await actorOrThrow();
-  return takeAttendance(a.ownerId, await req.json(), { teacherId: a.role === "TEACHER" ? a.teacherId! : undefined });
+  return takeAttendance(a.ownerId, await req.json(), { teacherId: a.role === "TEACHER" ? a.teacherId : undefined });
 });

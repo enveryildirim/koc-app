@@ -2,6 +2,7 @@ import Link from "next/link";
 import OrgNav, { OrgMobileBar } from "./OrgNav";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
+import { LogoutAllButton } from "./LogoutAllButton";
 
 /**
  * Kurum panelinin çerçevesi: solda gruplu kenar çubuğu, sağda sayfa. 1280 pikselden dar ekranda (telefon, tablet, küçük dizüstü)
@@ -16,7 +17,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
   const who = user.staff ? `${user.staff.name} · etüt mesulü` : user.email;
   return (
     <div className="xl:grid xl:min-h-screen xl:grid-cols-[208px_1fr] print:block">
-      <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} />
+      <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} account={!user.staff} />
       <aside className="no-print hidden border-r border-rule bg-sidebar px-3 py-3 xl:sticky xl:top-0 xl:flex xl:h-screen xl:flex-col xl:gap-3">
         <Link href="/kurum" className="block px-2">
           <Logo sub={user.name} />
@@ -36,6 +37,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
               <button className="shrink-0 font-semibold text-graphite hover:text-ink">Çıkış</button>
             </form>
           </div>
+          {!user.staff && <LogoutAllButton className="mt-1" />}
         </div>
       </aside>
       <div className="min-w-0 px-4 py-4 sm:px-6 xl:py-5 print:p-0">

@@ -44,7 +44,7 @@ export default function AccessLinkPanel({ teacherId, name, link }: { teacherId: 
     return (
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn-secondary whitespace-nowrap py-1" disabled={busy} onClick={() => send("POST")}>Link oluştur</button>
-        {error && <span className="text-sm text-red-600">{error}</span>}
+        {error && <span className="text-sm text-red-700">{error}</span>}
       </div>
     );
   }
@@ -69,7 +69,7 @@ export default function AccessLinkPanel({ teacherId, name, link }: { teacherId: 
       <span className="text-[12.5px] text-lead">
         {link.lastUsedAt ? `Son giriş ${new Date(link.lastUsedAt).toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}` : "Henüz kullanılmadı"}
       </span>
-      {error && <span className="text-sm text-red-600">{error}</span>}
+      {error && <span className="text-sm text-red-700">{error}</span>}
     </div>
   );
 }

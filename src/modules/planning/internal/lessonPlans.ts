@@ -186,11 +186,12 @@ export async function updatePlan(ownerId: string, id: string, input: unknown) {
   });
   const fresh = slots.filter((_, n) => !matched[n]);
   await prisma.$transaction([
-    ...slots.flatMap((s, n) =>
-      matched[n]
-        ? [prisma.planItem.update({ where: { id: matched[n]!.id }, data: { order: s.order, topic: s.topic, unit: s.unit, week: s.week, endWeek: s.endWeek, curriculumTopicId: s.curriculumTopicId } })]
-        : [],
-    ),
+    ...slots.flatMap((s, n) => {
+      const item = matched[n];
+      return item
+        ? [prisma.planItem.update({ where: { id: item.id }, data: { order: s.order, topic: s.topic, unit: s.unit, week: s.week, endWeek: s.endWeek, curriculumTopicId: s.curriculumTopicId } })]
+        : [];
+    }),
     prisma.planItem.deleteMany({ where: { id: { in: left.map((i) => i.id) } } }),
     prisma.planItem.createMany({ data: newRows(plan.id, fresh) }),
     prisma.lessonPlan.update({ where: { id: plan.id }, data: { startDate, source } }),

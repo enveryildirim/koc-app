@@ -6,5 +6,5 @@ import { setHomeworkStatuses } from "@/modules/homework/server";
 export const PATCH = api<Params<{ id: string }>>(async (req, ctx) => {
   const a = await actorOrThrow();
   const { id } = await ctx.params;
-  await setHomeworkStatuses(a.ownerId, id, await req.json(), { teacherId: a.role === "TEACHER" ? a.teacherId! : undefined });
+  await setHomeworkStatuses(a.ownerId, id, await req.json(), { teacherId: a.role === "TEACHER" ? a.teacherId : undefined });
 });

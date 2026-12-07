@@ -112,7 +112,7 @@ export default async function Progress({ ownerId, type: askedType, section, uc }
                     </td>
                   ))}
                   <td className={`${td} text-right tabular-nums`}>{change === null ? "—" : <Signed v={change} />}</td>
-                  {!p.section && <td className={`${td} text-right tabular-nums`}>{r.cells[lastIdx]?.score != null ? fmtNet(r.cells[lastIdx]!.score!) : "—"}</td>}
+                  {!p.section && <td className={`${td} text-right tabular-nums`}>{netOrDash(r.cells[lastIdx]?.score)}</td>}
                 </tr>
               );
             })}
@@ -131,14 +131,14 @@ export default async function Progress({ ownerId, type: askedType, section, uc }
                   return v.length > 1 ? <Signed v={v[v.length - 1] - v[0]} /> : "—";
                 })()}
               </td>
-              {!p.section && <td className={`${td} text-right tabular-nums`}>{p.total[lastIdx]?.score != null ? fmtNet(p.total[lastIdx].score!) : "—"}</td>}
+              {!p.section && <td className={`${td} text-right tabular-nums`}>{netOrDash(p.total[lastIdx]?.score)}</td>}
             </tr>
           </tbody>
         </table>
       </div>
 
       <div className="card p-5">
-        <h3 className="mb-2 font-semibold">{metricLabel} · sınıf ortalamaları</h3>
+        <h3 className="mb-2 card-title">{metricLabel} · sınıf ortalamaları</h3>
         <LineChart
           labels={labels}
           max={max}
@@ -156,6 +156,11 @@ export default async function Progress({ ownerId, type: askedType, section, uc }
   );
 }
 
+/** Değer yoksa (null/undefined) tire. */
+function netOrDash(v: number | null | undefined) {
+  return v != null ? fmtNet(v) : "—";
+}
+
 function prevValue(vals: (number | null)[], i: number) {
   for (let k = i - 1; k >= 0; k--) if (vals[k] !== null) return vals[k];
   return null;
@@ -165,5 +170,5 @@ function Delta({ now, prev }: { now: number; prev: number | null }) {
   if (prev === null) return null;
   const d = now - prev;
   if (Math.abs(d) < 0.005) return <span className="ml-1 text-xs text-lead">=</span>;
-  return <span className={`ml-1 text-xs ${d > 0 ? "text-emerald-600" : "text-red-600"}`}>{d > 0 ? "▲" : "▼"}{fmtNet(Math.abs(d))}</span>;
+  return <span className={`ml-1 text-xs ${d > 0 ? "text-emerald-700" : "text-red-700"}`}>{d > 0 ? "▲" : "▼"}{fmtNet(Math.abs(d))}</span>;
 }

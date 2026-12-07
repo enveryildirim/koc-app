@@ -48,10 +48,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const rows = results.map((r) => {
     const names = parseSections(r.exam.sections).map((s) => s.name);
     const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
+    const standing = standings.get(r.examId);
+    // classStandings her sonuç için bir kayıt döndürür.
+    if (!standing) throw new Error(`Sınıf sıralaması bulunamadı: ${r.examId}`);
     return {
       r,
       nets: secNames.map((n) => (names.includes(n) ? stats[names.indexOf(n)]?.net ?? 0 : null)),
-      ...standings.get(r.examId)!,
+      ...standing,
     };
   });
   const topics = combinedTopics(results).sort((a, b) => a.rate - b.rate);

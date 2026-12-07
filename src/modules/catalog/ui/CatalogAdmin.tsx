@@ -77,7 +77,7 @@ export default function CatalogAdmin({ subjects, levels, kinds }: { subjects: Ca
     <>
       <section className="mb-6">
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 className="text-[15px] font-semibold">Dersler <span className="font-normal text-lead">{subjects.length}</span></h2>
+          <h2 className="card-title">Dersler <span className="font-normal text-lead">{subjects.length}</span></h2>
           <button className="btn-secondary" onClick={() => open({ what: "subject", name: "", code: "", kind: "SCHOOL" })}>+ Ders ekle</button>
         </div>
         <div className="card overflow-x-auto">
@@ -109,7 +109,7 @@ export default function CatalogAdmin({ subjects, levels, kinds }: { subjects: Ca
 
       <section>
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 className="text-[15px] font-semibold">Düzeyler <span className="font-normal text-lead">{levels.length}</span></h2>
+          <h2 className="card-title">Düzeyler <span className="font-normal text-lead">{levels.length}</span></h2>
           <button className="btn-secondary" onClick={() => open({ what: "level", name: "", code: "" })}>+ Düzey ekle</button>
         </div>
         <div className="card overflow-x-auto">

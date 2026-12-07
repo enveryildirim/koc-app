@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const exam = await findExam(ownerId, id);
   if (!exam) notFound();
 
-  const booklet = (exam.letters as string[]).includes(sp.k ?? "") ? sp.k! : "A";
+  const booklet = sp.k && (exam.letters as string[]).includes(sp.k) ? sp.k : "A";
   const cols = sp.sutun === "1" ? 1 : 2;
   const withKey = sp.cevap === "1";
   const worksheet = exam.purpose === "WORKSHEET";

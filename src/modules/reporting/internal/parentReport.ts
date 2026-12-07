@@ -154,10 +154,11 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         types.push(t.exam.type);
       }
       const typeList = [...new Set(types)];
+      const { classroomId } = student;
       const [upcoming, topics] = await Promise.all([
         memo(upcomingCache, `${student.classroomId ?? ""}|${typeList.join(",")}`, () => upcomingForStudent(ownerId, student.classroomId, typeList, today)),
         /* ------------------------- Sınıfta işlenen konular ------------------------ */
-        student.classroomId ? memo(topicsCache, student.classroomId, () => classTopicsForPeriod(ownerId, student.classroomId!, from, to)) : Promise.resolve([]),
+        classroomId ? memo(topicsCache, classroomId, () => classTopicsForPeriod(ownerId, classroomId, from, to)) : Promise.resolve([]),
       ]);
 
       return {

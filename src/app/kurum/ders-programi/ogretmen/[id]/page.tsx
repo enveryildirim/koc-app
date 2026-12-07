@@ -42,7 +42,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   // Öğretmeni ilgilendirmeyen ödevler (başka derslerin) çıkarılır
   const upcoming = feed.filter((i) => i.kind !== "ODEV" || subjects.some((s) => sameSubject(i.subject ?? "", s)));
   const planned = plans.filter((p) => p.plan);
-  const behind = planned.filter((p) => p.plan!.progress.behindWeeks > 0);
+  const behind = plans.filter((p) => p.plan && p.plan.progress.behindWeeks > 0);
 
   return (
     <div>

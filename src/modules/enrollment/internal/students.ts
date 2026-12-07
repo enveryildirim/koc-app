@@ -147,11 +147,12 @@ export async function importStudents(ownerId: string, rows: unknown) {
     const className = normClassName(r.className);
     let classroomId: string | null = null;
     if (className) {
-      if (!classes.has(className)) {
+      classroomId = classes.get(className) ?? null;
+      if (!classroomId) {
         const c = await prisma.classroom.create({ data: { ownerId, name: className, ...(await levelOf(ownerId, className.match(/^\d+/)?.[0] ?? "")) } });
         classes.set(className, c.id);
+        classroomId = c.id;
       }
-      classroomId = classes.get(className)!;
     }
     const { data, error } = cleanStudent({ ...r, classroomId });
     if (!data) {

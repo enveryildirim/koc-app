@@ -34,7 +34,7 @@ export function OutlierBox({ items, title = "Uç değerler", note }: { items: Ou
   return (
     <section className="card mt-4">
       <div className="border-b border-rule/70 px-4 py-2.5">
-        <h2 className="font-semibold">{title} ({items.length})</h2>
+        <h2 className="card-title">{title} ({items.length})</h2>
         <p className="text-[13px] text-lead">
           Bu sonuçlar ortalamaya katılmadı. Çok düşük sonuçlar yanlış kitapçık ya da okuma hatası olabilir; önce sonucu kontrol edin.
           {note ? <> {note}</> : null}
@@ -43,7 +43,7 @@ export function OutlierBox({ items, title = "Uç değerler", note }: { items: Ou
       <ul className="divide-y divide-rule/70">
         {sorted.map((o) => (
           <li key={o.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
-            <span className={`w-24 shrink-0 text-[12.5px] font-semibold ${o.dir === "low" ? "text-red-600" : "text-emerald-700"}`}>
+            <span className={`w-24 shrink-0 text-[12.5px] font-semibold ${o.dir === "low" ? "text-red-700" : "text-emerald-700"}`}>
               {o.dir === "low" ? "↓ Çok düşük" : "↑ Çok yüksek"}
             </span>
             <span className="min-w-[11rem] flex-1">

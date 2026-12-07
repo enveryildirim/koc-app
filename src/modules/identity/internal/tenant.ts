@@ -44,7 +44,9 @@ export async function isAccountOwner() {
  * Öğretmenin de kullanabildiği rotalar (yoklama, işlenen konu) bunu kullanır ve TEACHER için
  * kaydın o öğretmene ait olduğunu ilgili modül denetler.
  */
-export type Actor = { ownerId: string; teacherId: string | null; role: "OWNER" | "MENTOR" | "TEACHER" };
+export type Actor =
+  | { ownerId: string; teacherId: null; role: "OWNER" }
+  | { ownerId: string; teacherId: string; role: "MENTOR" | "TEACHER" };
 
 export async function actorOrThrow(): Promise<Actor> {
   const s = await getSession();

@@ -21,25 +21,26 @@ export async function examTypesOf(ownerId: string) {
 
 /** `trim`: her hücrede (sınıf × deneme) uç değerler o grubun içinde ayrılır; `removed` kaç kişinin ayrıldığıdır. */
 export async function classProgress(ownerId: string, type: string, section: string, trim = false) {
-  const exams = await prisma.exam.findMany({
-    where: { ownerId, type, results: { some: {} } },
-    orderBy: { date: "asc" },
-    include: { results: { select: { totalNet: true, score: true, stats: true, student: { select: { classroomId: true } } } } },
-  });
-  const secsOf = new Map(exams.map((e) => [e.id, parseSections(e.sections)]));
+  const exams = (
+    await prisma.exam.findMany({
+      where: { ownerId, type, results: { some: {} } },
+      orderBy: { date: "asc" },
+      include: { results: { select: { totalNet: true, score: true, stats: true, student: { select: { classroomId: true } } } } },
+    })
+  ).map((e) => ({ ...e, secs: parseSections(e.sections) }));
   // Bölüm adları: tüm denemelerde geçen adlar (ilk görüldüğü sırayla)
   const sectionNames: string[] = [];
-  for (const e of exams) for (const s of secsOf.get(e.id)!) if (!sectionNames.includes(s.name)) sectionNames.push(s.name);
+  for (const e of exams) for (const s of e.secs) if (!sectionNames.includes(s.name)) sectionNames.push(s.name);
   const sel = sectionNames.includes(section) ? section : "";
 
   const valueOf = (e: (typeof exams)[number], r: (typeof exams)[number]["results"][number]) => {
     if (!sel) return r.totalNet;
-    const idx = secsOf.get(e.id)!.findIndex((s) => s.name === sel);
+    const idx = e.secs.findIndex((s) => s.name === sel);
     if (idx < 0) return null;
     return (JSON.parse(r.stats) as Stat[])[idx]?.net ?? null;
   };
   const maxOf = (e: (typeof exams)[number]) => {
-    const secs = secsOf.get(e.id)!;
+    const secs = e.secs;
     return sel ? (secs.find((s) => s.name === sel)?.count ?? 0) : secs.reduce((a, s) => a + s.count, 0);
   };
 

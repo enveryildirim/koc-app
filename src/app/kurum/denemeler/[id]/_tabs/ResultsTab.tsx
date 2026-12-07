@@ -16,9 +16,10 @@ export default function ResultsTab({ id, exam, report, rows, base, fileBase, cla
   const removedN = uc ? scope.low.length + scope.high.length : 0;
   const mark = new Map<string, "low" | "high">(uc ? [...scope.low.map((o) => [o.id, "low"] as const), ...scope.high.map((o) => [o.id, "high"] as const)] : []);
   const avgHint = !uc ? undefined : !scope.fences ? `${OUTLIER_NOTE_SMALL}` : removedN ? `${removedN} ayrıldı · hepsiyle ${fmtNet(scope.total)}` : "Uç değer yok";
-  const outliers: OutlierItem[] = [...mark.entries()].map(([rid, dir]) => {
-    const r = report.rows.find((x) => x.id === rid)!;
-    return { key: rid, name: r.name, sub: r.className, value: `${fmtNet(r.totalNet)} net`, dir, href: `${base}/karne/${rid}` };
+  // Uç değerler satırlardan hesaplandığı için her biri report.rows içinde bulunur.
+  const outliers: OutlierItem[] = [...mark.entries()].flatMap(([rid, dir]) => {
+    const r = report.rows.find((x) => x.id === rid);
+    return r ? [{ key: rid, name: r.name, sub: r.className, value: `${fmtNet(r.totalNet)} net`, dir, href: `${base}/karne/${rid}` }] : [];
   });
   return (
     <>
@@ -85,7 +86,7 @@ export default function ResultsTab({ id, exam, report, rows, base, fileBase, cla
               <td className={td}>
                 <Link href={`${base}/karne/${r.id}`} className="font-medium hover:text-brand-600">{r.name}</Link>
                 {mark.has(r.id) && (
-                  <span className={`no-print ml-1.5 whitespace-nowrap text-[11px] font-semibold ${mark.get(r.id) === "low" ? "text-red-600" : "text-emerald-700"}`} title="Uç değer: ortalamaya katılmadı">
+                  <span className={`no-print ml-1.5 whitespace-nowrap text-[11px] font-semibold ${mark.get(r.id) === "low" ? "text-red-700" : "text-emerald-700"}`} title="Uç değer: ortalamaya katılmadı">
                     {mark.get(r.id) === "low" ? "uç ↓" : "uç ↑"}
                   </span>
                 )}
@@ -129,7 +130,7 @@ function Cells({ s }: { s: { d: number; y: number; net: number } }) {
   return (
     <>
       <td className="px-1 text-center tabular-nums text-emerald-700">{s.d}</td>
-      <td className="px-1 text-center tabular-nums text-red-600">{s.y}</td>
+      <td className="px-1 text-center tabular-nums text-red-700">{s.y}</td>
       <td className="px-1 text-center font-semibold tabular-nums">{fmtNet(s.net)}</td>
     </>
   );

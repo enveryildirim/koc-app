@@ -52,9 +52,9 @@ export default function PlanEditor(p: Props) {
 
   // Önizleme satırları: haftalar sırayla, tatil haftaları arada gösterilir
   const weeks = useMemo(() => {
-    if (!slots.length) return [];
+    if (last === null) return [];
     const out: { week: string; topics: string[]; holiday: boolean }[] = [];
-    for (let w = mondayOf(f.startDate); w <= last!; w = addDays(w, 7)) {
+    for (let w = mondayOf(f.startDate); w <= last; w = addDays(w, 7)) {
       out.push({
         week: w,
         topics: slots.filter((s) => s.week <= w && w <= s.endWeek).map((s) => s.topic),
@@ -158,7 +158,7 @@ export default function PlanEditor(p: Props) {
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-rule/70 px-5 py-3">
-          <h3 className="font-semibold">Önizleme</h3>
+          <h3 className="card-title">Önizleme</h3>
           <span className="text-xs text-lead">
             {lines.length} konu · {weeks.filter((w) => !w.holiday).length} ders haftası
           </span>

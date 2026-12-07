@@ -19,17 +19,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { entry, outliers } = await searchParams;
   const uc = outliersOn(outliers) && !entry;
   const { assessment: a, course, students } = sheet;
-  const allScored = students.filter((s) => s.score && !s.score.absent && s.score.percent !== null);
+  const allScored = students.flatMap(({ id, score }) =>
+    score && !score.absent && score.percent !== null ? [{ id, percent: score.percent, scores: score.scores }] : [],
+  );
   // Uç değerler (düğme açıkken) ortalamaya ve kriter ortalamalarına katılmaz; tabloda işaretli kalır
-  const split = splitOutliers(allScored, (s) => s.score!.percent!);
+  const split = splitOutliers(allScored, (s) => s.percent);
   const mark = new Map<string, "low" | "high">(uc ? [...split.low.map((s) => [s.id, "low"] as const), ...split.high.map((s) => [s.id, "high"] as const)] : []);
   const scored = allScored.filter((s) => !mark.has(s.id));
-  const fullAvg = allScored.length ? allScored.reduce((p, s) => p + s.score!.percent!, 0) / allScored.length : null;
+  const fullAvg = allScored.length ? allScored.reduce((p, s) => p + s.percent, 0) / allScored.length : null;
   const critAvg = a.criteria.map((c, i) => {
-    const v = scored.map((s) => s.score!.scores[i]).filter((x) => typeof x === "number");
+    const v = scored.map((s) => s.scores[i]).filter((x) => typeof x === "number");
     return v.length ? (v.reduce((p, q) => p + q, 0) / v.length / c.max) * 100 : null;
   });
-  const avg = scored.length ? scored.reduce((p, s) => p + s.score!.percent!, 0) / scored.length : null;
+  const avg = scored.length ? scored.reduce((p, s) => p + s.percent, 0) / scored.length : null;
   const dateLabel = fmtDay(a.date, { day: "numeric", month: "long", year: "numeric" });
 
   return (
@@ -90,7 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <Link href={`/kurum/ogrenciler/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
                     {s.guest && <span className="text-[12.5px] text-lead"> · {s.guest}</span>}
                     {mark.has(s.id) && (
-                      <span className={`ml-1.5 whitespace-nowrap text-[11px] font-semibold ${mark.get(s.id) === "low" ? "text-red-600" : "text-emerald-700"}`} title="Uç değer: ortalamaya katılmadı">
+                      <span className={`ml-1.5 whitespace-nowrap text-[11px] font-semibold ${mark.get(s.id) === "low" ? "text-red-700" : "text-emerald-700"}`} title="Uç değer: ortalamaya katılmadı">
                         {mark.get(s.id) === "low" ? "uç ↓" : "uç ↑"}
                       </span>
                     )}

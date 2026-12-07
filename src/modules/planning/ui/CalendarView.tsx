@@ -162,10 +162,11 @@ function MonthView({ month, today, items, onDay, onItem }: Props & { onDay: (d: 
                 key={d}
                 onClick={() => onDay(d)}
                 className={`min-h-14 cursor-pointer border-r border-rule/70 p-1 last:border-0 sm:min-h-28 sm:p-1.5 hover:bg-paper ${
-                  holiday ? "bg-red-50/60" : i >= 5 ? "bg-paper/60" : ""
-                } ${inMonth ? "" : "opacity-40"}`}
+                  holiday ? "bg-red-50/60" : i >= 5 || !inMonth ? "bg-paper/60" : ""
+                }`}
               >
-                <div className={`mb-1 text-right text-xs ${d === today ? "font-bold text-brand-700" : "text-lead"}`}>
+                {/* Ay dışındaki günler soluklaştırılmaz (okunmaz olurdu): gün numarası gri, bu ayınkiler koyu */}
+                <div className={`mb-1 text-right text-xs ${d === today ? "font-bold text-brand-700" : inMonth ? "font-medium text-graphite" : "text-lead"}`}>
                   {d === today ? <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-surface">{Number(d.slice(8))}</span> : Number(d.slice(8))}
                 </div>
                 {/* Telefonda etiketler sığmaz: türe göre renkli noktalar, ayrıntı aşağıdaki listede. */}

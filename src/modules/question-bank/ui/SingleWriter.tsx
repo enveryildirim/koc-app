@@ -311,7 +311,7 @@ export default function SingleWriter({ common, setCommon, edit }: { common: Comm
       </section>
 
       <section className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-        <h2 className="mb-1.5 text-sm font-semibold">Kâğıtta böyle görünür</h2>
+        <h2 className="mb-1.5 card-title">Kâğıtta böyle görünür</h2>
         <div className="paper rounded-lg bg-white p-4 text-black ring-1 ring-rule">
           {d.stem.trim() || imageSrc || (d.type === "MC" && d.options.some(Boolean)) ? (
             <div className="flex gap-1.5">
@@ -327,7 +327,7 @@ export default function SingleWriter({ common, setCommon, edit }: { common: Comm
         {!edit && (d.type === "OPEN" || d.type === "FILL") && <p className="mt-1.5 text-xs text-lead">{QUESTION_TYPES[d.type].label} sorular optikle okunamaz; çalışma kağıdında kullanılır.</p>}
         {saved.length > 0 && (
           <div className="mt-4">
-            <h3 className="mb-1 flex items-center text-sm font-semibold">
+            <h3 className="mb-1 flex items-center card-title">
               Bu oturumda eklenenler ({saved.length})
               <Link href="/kurum/soru-havuzu" className="ml-auto text-[13px] font-normal text-lead hover:text-graphite">Havuzda gör ›</Link>
             </h3>

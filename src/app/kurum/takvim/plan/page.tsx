@@ -15,11 +15,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const today = ymd();
   const year = Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(today);
   const classrooms = await classroomsOf(ownerId);
-  const classroomId = classrooms.some((c) => c.id === sp.class) ? sp.class! : "";
+  const classroomId = sp.class && classrooms.some((c) => c.id === sp.class) ? sp.class : "";
   const rows = await planOverview(ownerId, year, today, classroomId || undefined);
 
-  const planned = rows.filter((r) => r.plan);
-  const behind = planned.filter((r) => r.plan!.progress.behindWeeks > 0);
+  const planned = rows.flatMap((r) => (r.plan ? [r.plan] : []));
+  const behind = planned.filter((plan) => plan.progress.behindWeeks > 0);
   const q = (x: { year?: number; classId?: string }) =>
     `/kurum/takvim/plan?year=${x.year ?? year}${(x.classId ?? classroomId) ? `&class=${x.classId ?? classroomId}` : ""}`;
 
@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
         <Kpi label="Plana göre geride" value={behind.length} hint={behind.length ? "aşağıda kırmızı" : "tüm planlar yolunda"} />
         <Kpi
           label="İşlenen konu"
-          value={`${planned.reduce((a, r) => a + r.plan!.progress.done, 0)} / ${planned.reduce((a, r) => a + r.plan!.progress.total, 0)}`}
+          value={`${planned.reduce((a, plan) => a + plan.progress.done, 0)} / ${planned.reduce((a, plan) => a + plan.progress.total, 0)}`}
         />
       </div>
 

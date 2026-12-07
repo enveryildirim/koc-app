@@ -16,7 +16,7 @@ export default function BankExamSelected({ b }: { b: BankExamBuilderState }) {
             <input className="input w-44 font-semibold text-graphite" value={sec.name} onChange={(e) => renameSection(e.target.value)} placeholder="Ör. Türkçe" />
           </label>
         ) : (
-          <h2 className="font-semibold">{sec.name}</h2>
+          <h2 className="card-title">{sec.name}</h2>
         )}
         <span className="num text-[13px] text-lead">{sec.items.length}{sec.target ? ` / ${sec.target} soru` : " soru"}</span>
         {sec.items.length > 0 && <button className="ml-auto text-xs text-lead hover:text-graphite" onClick={clearSection}>Bölümü boşalt</button>}
@@ -92,9 +92,9 @@ export default function BankExamSelected({ b }: { b: BankExamBuilderState }) {
                         ))}
                       </div>
                     </div>
-                  ) : letters.length > 0 ? (
+                  ) : q && letters.length > 0 ? (
                     <span className="text-[12px] text-lead" title="Doğru cevap (soru havuzunda düzenlenir)">
-                      Cevap <b className="text-graphite">{answerLabel(q!.type, q!.answer)}</b>
+                      Cevap <b className="text-graphite">{answerLabel(q.type, q.answer)}</b>
                     </span>
                   ) : (
                     <span className="max-w-32 truncate text-[11px] text-lead">{QUESTION_TYPES[q?.type as QuestionType]?.label}</span>

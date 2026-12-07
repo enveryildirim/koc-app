@@ -48,7 +48,6 @@ export default function CropStudio(props: {
   const { source } = props;
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfDoc | null>(null);
 
   const [pageCount, setPageCount] = useState(source.kind === "IMAGE" ? source.files : 0);
@@ -83,9 +82,10 @@ export default function CropStudio(props: {
     (async () => {
       setRendering(true);
       setMsg(null);
-      const canvas = canvasRef.current!;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
       try {
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+        if (!canvas || !ctx) throw new Error("Tuval hazır değil.");
         if (source.kind === "PDF") {
           pdfRef.current ??= await loadPdf(`/api/org/question-bank/sources/${source.id}/files/0`);
           if (cancelled) return;
@@ -125,7 +125,9 @@ export default function CropStudio(props: {
   const detect = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !canvas.width || renderedPage !== page) return;
-    const found = detectQuestions(canvas.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, canvas.width, canvas.height), { sensitivity });
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    const found = detectQuestions(ctx.getImageData(0, 0, canvas.width, canvas.height), { sensitivity });
     const overlaps = (a: Crop, b: Crop) => {
       const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
       const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -173,7 +175,8 @@ export default function CropStudio(props: {
 
   /* --- Fareyle çizme / taşıma / boyutlandırma --- */
   const point = (e: React.PointerEvent) => {
-    const r = overlayRef.current!.getBoundingClientRect();
+    // İşleyiciler katmanın kendisinde; currentTarget katmandır
+    const r = e.currentTarget.getBoundingClientRect();
     return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
   };
 
@@ -181,11 +184,11 @@ export default function CropStudio(props: {
     if (e.button !== 0 || rendering || renderedPage !== page) return;
     const p = point(e);
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-box]");
-    overlayRef.current!.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     if (el) {
-      const id = el.dataset.box!;
+      const id = el.dataset.box;
       const box = pageBoxes.find((b) => b.id === id);
-      if (!box) return;
+      if (!id || !box) return;
       setSelected(id);
       setDrag({ kind: ((e.target as HTMLElement).dataset.handle as Handle) ?? "move", id, start: p, orig: box.crop });
     } else {
@@ -231,13 +234,16 @@ export default function CropStudio(props: {
 
   /* --- Kaydetme --- */
   function cropBlob(c: Crop) {
-    const src = canvasRef.current!;
+    const src = canvasRef.current;
+    if (!src) throw new Error("crop");
     const out = document.createElement("canvas");
     const sx = Math.round(c.x * src.width);
     const sy = Math.round(c.y * src.height);
     out.width = Math.max(1, Math.round(c.w * src.width));
     out.height = Math.max(1, Math.round(c.h * src.height));
-    out.getContext("2d")!.drawImage(src, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
+    const ctx = out.getContext("2d");
+    if (!ctx) throw new Error("crop");
+    ctx.drawImage(src, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
     return new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("crop"))), "image/png"));
   }
 
@@ -315,7 +321,6 @@ export default function CropStudio(props: {
         </div>
 
         <div
-          ref={overlayRef}
           className={`relative touch-none select-none rounded-md bg-white ring-1 ring-rule ${rendering ? "opacity-50" : ""} ${drag ? "" : "cursor-crosshair"}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -366,7 +371,7 @@ export default function CropStudio(props: {
       {/* Yan panel */}
       <aside className="flex flex-col gap-3 lg:sticky lg:top-4 lg:self-start">
         <section className="card p-3">
-          <h2 className="mb-2 text-sm font-semibold">Bu kaynaktaki sorular için</h2>
+          <h2 className="mb-2 card-title">Bu kaynaktaki sorular için</h2>
           <div className="grid grid-cols-2 gap-2">
             <label className="col-span-2">
               <span className="label">Ders</span>
@@ -413,7 +418,7 @@ export default function CropStudio(props: {
 
         <section className="card p-3">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Otomatik bul</h2>
+            <h2 className="card-title">Otomatik bul</h2>
             <label className="flex items-center gap-1.5 text-xs text-lead">
               <input type="checkbox" checked={autoDetect} onChange={(e) => setAutoDetect(e.target.checked)} />
               Sayfa açılınca
@@ -430,7 +435,7 @@ export default function CropStudio(props: {
 
         <section className="card p-3">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Bu sayfadaki kutular</h2>
+            <h2 className="card-title">Bu sayfadaki kutular</h2>
             {pageBoxes.length > 0 && (
               <button className="text-xs text-lead hover:text-graphite" onClick={() => setPageBoxes(() => [])}>Temizle</button>
             )}

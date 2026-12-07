@@ -251,10 +251,11 @@ export async function createBankServer(opts: BankServerOptions) {
    * and grades written as "9. sınıf". Everything else is validated by the bank, and errors go back to the agent.
    */
   const tidy = (q: z.infer<typeof question>) => {
-    const lettered = (q.options ?? []).length > 0 && q.options!.every((o, i) => new RegExp(`^\\s*${qb.OPTION_LETTERS[i]}\\s*[).:-]\\s*`, "i").test(o));
+    const opts = q.options;
+    const lettered = !!opts && opts.length > 0 && opts.every((o, i) => new RegExp(`^\\s*${qb.OPTION_LETTERS[i]}\\s*[).:-]\\s*`, "i").test(o));
     return {
       ...q,
-      options: lettered ? q.options!.map((o) => o.replace(/^\s*[A-Ea-e]\s*[).:-]\s*/, "")) : q.options,
+      options: opts && lettered ? opts.map((o) => o.replace(/^\s*[A-Ea-e]\s*[).:-]\s*/, "")) : q.options,
       grade: q.grade ? normGrade(q.grade) : q.grade,
     };
   };
@@ -341,12 +342,14 @@ export async function createBankServer(opts: BankServerOptions) {
         if (subject || grade) {
           const k = await known(id);
           if (subject) {
-            const match = k.subjects.find((s) => subjectKey(s) === subjectKey(subject!));
+            const wanted = subjectKey(subject);
+            const match = k.subjects.find((s) => subjectKey(s) === wanted);
             if (!match) throw new Error(`unknown subject "${subject}". Use one of: ${k.subjects.join(", ")}.`);
             subject = match;
           }
           if (grade) {
-            const match = k.grades.find((g) => levelKey(g) === levelKey(grade!));
+            const wanted = levelKey(grade);
+            const match = k.grades.find((g) => levelKey(g) === wanted);
             if (!match) throw new Error(`unknown grade "${f.grade}". Use one of: ${k.grades.join(", ")}.`);
             grade = match;
           }

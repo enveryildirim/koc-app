@@ -116,7 +116,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                         <tr key={s.name}>
                           <td className="px-3 py-1.5">{s.name}</td>
                           <td className="px-2 py-1.5 text-right text-emerald-700">{s.d}</td>
-                          <td className="px-2 py-1.5 text-right text-red-600">{s.y}</td>
+                          <td className="px-2 py-1.5 text-right text-red-700">{s.y}</td>
                           <td className="px-2 py-1.5 text-right text-lead">{s.b}</td>
                           <td className="px-2 py-1.5 text-right font-bold">{fmtNet(s.net)}</td>
                           <td className="px-2 py-1.5 text-right text-lead">{fmtNet(s.classAvg)}</td>

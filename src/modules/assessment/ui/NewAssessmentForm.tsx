@@ -124,7 +124,7 @@ export default function NewAssessmentForm({
           <input id="title" className="input" value={title} maxLength={80} placeholder="Boşsa konu / cetvel adı" onChange={(e) => setTitle(e.target.value)} />
         </div>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
       <button className="btn-primary w-full py-2.5" disabled={busy || !course || !rubricId}>{busy ? "Oluşturuluyor…" : "Başlat ve puan gir"}</button>
     </form>
   );

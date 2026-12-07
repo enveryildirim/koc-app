@@ -21,13 +21,15 @@ type AccountSession = {
 };
 export type Session = AccountSession | { account: null; ownerId: string; staff: Staff; active: null; institutions: []; admin: false };
 
-async function sign(payload: Record<string, string>, sub: string) {
+async function sign(payload: Record<string, string | number>, sub: string) {
   const token = await new SignJWT(payload).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime("30d").sign(authSecret());
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
+/** Hesap oturumu. Token kullanıcının güncel oturum sürümünü (`sv`) taşır; sürüm artınca oturum geçersiz olur. */
 export async function createSession(userId: string, institutionId?: string) {
-  await sign(institutionId ? { institutionId } : {}, userId);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true } });
+  await sign({ sv: user?.sessionVersion ?? 0, ...(institutionId ? { institutionId } : {}) }, userId);
 }
 
 export async function createStaffSession(ownerId: string, linkId: string) {
@@ -38,18 +40,30 @@ export async function destroySession() {
   (await cookies()).delete(COOKIE);
 }
 
+/**
+ * Kullanıcının bütün cihazlardaki hesap oturumlarını kapatır (bu cihaz dahil): oturum sürümü artar, eski
+ * token'lar bir sonraki istekte reddedilir. Öğretmen link oturumları linkin iptaliyle kapanır, buradan etkilenmez.
+ */
+export async function revokeAllSessions() {
+  const s = await getSession();
+  if (s?.account) await prisma.user.update({ where: { id: s.account.id }, data: { sessionVersion: { increment: 1 } } });
+  await destroySession();
+}
+
 /** Seçilen kurum bir oturum tercihi. Erişim her istekte güncel üyelikten doğrulanır. */
-async function accountSession(userId: string, requested: unknown): Promise<AccountSession | null> {
+async function accountSession(userId: string, requested: unknown, version: unknown): Promise<AccountSession | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
-      id: true, name: true, email: true,
+      id: true, name: true, email: true, sessionVersion: true,
       platformAdmin: { select: { id: true } },
       memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], select: { role: true, institution: { select: { id: true, name: true } } } },
     },
   });
-  if (!user) return null;
-  const { memberships, platformAdmin, ...account } = user;
+  // Sürümü olmayan eski token'lar 0 sayılır: ilk "Tüm cihazlardan çık" ile onlar da kapanır
+  if (!user || (typeof version === "number" ? version : 0) !== user.sessionVersion) return null;
+  const { memberships, platformAdmin } = user;
+  const account = { id: user.id, name: user.name, email: user.email };
   const institutions = memberships.flatMap<InstitutionChoice>(({ institution, role }) =>
     role === "OWNER" || role === "MEMBER" ? [{ ...institution, role }] : [],
   );
@@ -67,7 +81,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   try {
     const { payload } = await jwtVerify(token, authSecret(), { algorithms: ["HS256"] });
     if (!payload.sub) return null;
-    if (typeof payload.lid !== "string") return await accountSession(payload.sub, payload.institutionId);
+    if (typeof payload.lid !== "string") return await accountSession(payload.sub, payload.institutionId, payload.sv);
     const link = await prisma.accessLink.findFirst({ where: { id: payload.lid, ownerId: payload.sub } });
     if (!link) return null;
     return {

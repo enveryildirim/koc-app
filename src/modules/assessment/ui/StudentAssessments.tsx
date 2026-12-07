@@ -13,15 +13,15 @@ export default function StudentAssessments({ items, hrefBase }: { items: Item[];
   const byCourse = new Map<string, Item[]>();
   for (const i of items) byCourse.set(i.course, [...(byCourse.get(i.course) ?? []), i]);
   const rows = [...byCourse].map(([course, list]) => {
-    const scored = list.filter((x) => !x.absent && x.percent !== null);
-    const avg = scored.length ? scored.reduce((s, x) => s + x.percent!, 0) / scored.length : null;
-    const trend = scored.length >= 2 ? scored[0].percent! - scored[1].percent! : null;
+    const scored = list.flatMap((x) => (!x.absent && x.percent !== null ? [x.percent] : []));
+    const avg = scored.length ? scored.reduce((s, p) => s + p, 0) / scored.length : null;
+    const trend = scored.length >= 2 ? scored[0] - scored[1] : null;
     return { course, avg, trend, count: list.length, absent: list.filter((x) => x.absent).length, last: list.slice(0, 3) };
   }).sort((a, b) => (a.avg ?? 101) - (b.avg ?? 101));
 
   return (
     <section className="card">
-      <h2 className="border-b border-rule/70 px-4 py-3 font-semibold">Sözlü ve yazılı <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(en düşük ortalama üstte)</span></h2>
+      <h2 className="border-b border-rule/70 px-4 py-3 card-title">Sözlü ve yazılı <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(en düşük ortalama üstte)</span></h2>
       <ul className="divide-y divide-rule/70">
         {rows.map((r) => (
           <li key={r.course} className="px-4 py-2.5">

@@ -15,8 +15,9 @@ import type { SlotInput } from "./validate";
 
 type SlotLike = Omit<SlotInput, "courseId"> & { id?: string; classroomName: string; teacherName: string };
 type Roster = Map<string, Map<string, string>>;
-type Kind = "dup" | "class" | "teacher" | "students";
-type Pair = { kind: Kind; hard: boolean; a: SlotLike; b: SlotLike; common?: string[] };
+type PairBase = { hard: boolean; a: SlotLike; b: SlotLike };
+/** Ortak öğrenci çakışmasında `common`: ortak öğrencilerin adları */
+type Pair = (PairBase & { kind: "dup" | "class" | "teacher" }) | (PairBase & { kind: "students"; common: string[] });
 
 export type Clash = {
   /** Kesin hata mı (true) yoksa onayla geçilebilen uyarı mı */
@@ -50,15 +51,16 @@ function pairClashes(a: SlotLike, b: SlotLike, rosters: Roster): Pair[] {
   if (a.classroomId !== b.classroomId) {
     const ra = rosters.get(a.classroomId);
     const rb = rosters.get(b.classroomId);
-    const common = ra && rb ? [...ra.keys()].filter((id) => rb.has(id)).map((id) => ra.get(id)!) : [];
+    const common = ra && rb ? [...ra.entries()].filter(([id]) => rb.has(id)).map(([, name]) => name) : [];
     if (common.length) out.push({ kind: "students", hard: false, a, b, common });
   }
   return out;
 }
 
 /** Form mesajı: kaydedilecek ders (a) ile programdaki ders (b). */
-function formMessage({ kind, b, common }: Pair) {
-  switch (kind) {
+function formMessage(p: Pair) {
+  const { b } = p;
+  switch (p.kind) {
     case "dup":
       return `${label(b)} (${b.teacherName}) ${when(b)} programda zaten var.`;
     case "class":
@@ -66,14 +68,15 @@ function formMessage({ kind, b, common }: Pair) {
     case "teacher":
       return `${b.teacherName} ${when(b)} arası ${label(b)} dersinde.`;
     case "students":
-      return `${common!.length} öğrenci (${sample(common!)}) aynı saatte ${label(b)} dersinde de var (${when(b)}).`;
+      return `${p.common.length} öğrenci (${sample(p.common)}) aynı saatte ${label(b)} dersinde de var (${when(b)}).`;
   }
 }
 
 /** Liste mesajı: iki dersi birlikte anlatır. */
-function listMessage({ kind, a, b, common }: Pair) {
+function listMessage(p: Pair) {
+  const { a, b } = p;
   const day = DAYS[a.dayOfWeek];
-  switch (kind) {
+  switch (p.kind) {
     case "dup":
       return `${label(a)} (${a.teacherName}) ${when(a)} programda birden fazla kez var.`;
     case "class":
@@ -81,7 +84,7 @@ function listMessage({ kind, a, b, common }: Pair) {
     case "teacher":
       return `${a.teacherName} ${day} aynı saatte iki derste: ${label(a)} ${hours(a)} ve ${label(b)} ${hours(b)}.`;
     case "students":
-      return `${common!.length} öğrenci (${sample(common!)}) ${day} aynı saatte iki derste: ${label(a)} ${hours(a)} ve ${label(b)} ${hours(b)}.`;
+      return `${p.common.length} öğrenci (${sample(p.common)}) ${day} aynı saatte iki derste: ${label(a)} ${hours(a)} ve ${label(b)} ${hours(b)}.`;
   }
 }
 

@@ -156,10 +156,12 @@ export async function classRosters(ownerId: string) {
   ]);
   const map = new Map<string, Map<string, string>>();
   const add = (classroomId: string, s: { id: string; firstName: string; lastName: string }) => {
-    if (!map.has(classroomId)) map.set(classroomId, new Map());
-    map.get(classroomId)!.set(s.id, `${s.firstName} ${s.lastName}`);
+    let roster = map.get(classroomId);
+    if (!roster) map.set(classroomId, (roster = new Map()));
+    roster.set(s.id, `${s.firstName} ${s.lastName}`);
   };
-  for (const s of students) add(s.classroomId!, s);
+  // Sorgu sınıfı olanları getirir; kontrol yalnızca tipi daraltır
+  for (const s of students) if (s.classroomId) add(s.classroomId, s);
   for (const m of members) add(m.classroomId, m.student);
   return map;
 }

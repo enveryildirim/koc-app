@@ -44,7 +44,11 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "t
   // Okuyucu kâğıttaki sürüm işaretine göre düzeni seçer (eski basılı formlar da okunur)
   const layoutFor = useMemo(() => {
     const cache = new Map<FormVersion, ReturnType<typeof computeLayout>>();
-    return (v: FormVersion) => cache.get(v) ?? cache.set(v, computeLayout({ ...spec, version: v })).get(v)!;
+    return (v: FormVersion) => {
+      let layout = cache.get(v);
+      if (!layout) cache.set(v, (layout = computeLayout({ ...spec, version: v })));
+      return layout;
+    };
   }, [spec]);
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [saving, setSaving] = useState(false);
@@ -68,7 +72,8 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "t
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * ratio);
       canvas.height = Math.round(img.height * ratio);
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("Görüntü işlenemedi.");
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       const scan = scanForm(ctx.getImageData(0, 0, canvas.width, canvas.height), layoutFor);
       patch(key, {
@@ -156,7 +161,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "t
   return (
     <div className="space-y-4">
       <div className="card p-5">
-        <h2 className="font-semibold">Doldurulmuş formları tarayın</h2>
+        <h2 className="card-title">Doldurulmuş formları tarayın</h2>
         <p className="mt-1 text-sm text-lead">
           Tarayıcıdan aldığınız görüntüleri veya telefonla çektiğiniz fotoğrafları yükleyin. Birden fazla dosya seçebilirsiniz.
           İşleme tamamen tarayıcınızda yapılır.
@@ -263,6 +268,7 @@ function SheetCard({
     } else y++;
   });
   const net = wrongPer > 0 ? d - y / wrongPer : d;
+  const scan = s.scan;
   const problems = s.scan?.questions.filter((q) => q.status === "multiple" || q.status === "uncertain").length ?? 0;
 
   return (
@@ -279,7 +285,7 @@ function SheetCard({
           <p className="text-sm text-red-700">{s.error}</p>
         </div>
       )}
-      {s.status === "done" && s.scan && (
+      {s.status === "done" && scan && (
         <div className="grid gap-4 p-4 md:grid-cols-[220px_1fr]">
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -315,21 +321,21 @@ function SheetCard({
               </div>
             </div>
             <p className="mt-1.5 text-xs text-lead">
-              {s.scan.studentSource === "id"
+              {scan.studentSource === "id"
                 ? "Numara kişisel formun kimlik şeridinden okundu."
-                : s.scan.studentSource === "invalid"
+                : scan.studentSource === "invalid"
                   ? <span className="text-red-700">Kimlik şeridi okunamadı (kirli ya da katlanmış olabilir); numarayı elle girin.</span>
                   : spec.studentNumber === false
                     ? "Bu formda numara alanı yok; öğrenciyi listeden seçin."
                     : "Numara kodlama alanından okundu."}
-              {s.scan.rotation !== 0 && ` Form ${s.scan.rotation}° dönük çekilmiş; düzeltilerek okundu.`}
-              {!s.scan.oriented && " Formda yön işareti yok (eski form); düz çekildiği varsayıldı."}
+              {scan.rotation !== 0 && ` Form ${scan.rotation}° dönük çekilmiş; düzeltilerek okundu.`}
+              {!scan.oriented && " Formda yön işareti yok (eski form); düz çekildiği varsayıldı."}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-              {(spec.booklets?.length ?? 0) > 1 && (
+              {spec.booklets && spec.booklets.length > 1 && (
                 <span className="flex items-center gap-1">
                   Kitapçık:
-                  {spec.booklets!.map((k) => (
+                  {spec.booklets.map((k) => (
                     <button
                       key={k}
                       onClick={() => onPatch({ booklet: k })}
@@ -338,7 +344,7 @@ function SheetCard({
                       {k}
                     </button>
                   ))}
-                  {!s.scan.booklet && <span className="text-xs text-amber-600">(okunamadı)</span>}
+                  {!scan.booklet && <span className="text-xs text-amber-700">(okunamadı)</span>}
                 </span>
               )}
               <span className="badge bg-mist px-3 py-1 text-sm text-graphite">
@@ -352,7 +358,7 @@ function SheetCard({
             </div>
             <div className="mt-3 grid max-h-96 grid-cols-1 gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
               {spec.questions.map((fq, qi) => {
-                const read = s.scan!.questions[qi];
+                const read = scan.questions[qi];
                 const a = s.answers[qi] ?? [];
                 const flag = read.status === "multiple" || read.status === "uncertain";
                 const k = key[qi];
@@ -413,7 +419,8 @@ function drawOverlay(src: HTMLCanvasElement, scan: ScanResult) {
   const c = document.createElement("canvas");
   c.width = src.width;
   c.height = src.height;
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Görüntü işlenemedi.");
   ctx.drawImage(src, 0, 0);
   ctx.lineWidth = Math.max(2, c.width / 450);
   for (const [x, y] of scan.markers) {

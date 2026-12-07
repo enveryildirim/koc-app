@@ -51,6 +51,9 @@ const groupBy = <T>(list: T[], key: (t: T) => string) => {
   for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
   return m;
 };
+/** Sorgular `percent: { not: null }` ile süzülse de tip bunu bilmez; yüzdesi olanları tipi daraltarak bırakır. */
+const withPercent = <T extends { percent: number | null }>(list: T[]) =>
+  list.flatMap((x) => (x.percent === null ? [] : [{ ...x, percent: x.percent }]));
 const shortDate = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 /** Kapsamdaki öğrenciler (ana sınıf ya da ek üyelik), kurum dışı hariç. */
@@ -117,11 +120,13 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Not: aynı derste son iki not arasında düşüş ya da son 30 gün ortalaması düşük
   const quietFrom = addDays(today, -R.quietDays);
-  const scores = await prisma.assessmentScore.findMany({
-    where: { studentId: { in: ids }, absent: false, percent: { not: null } },
-    select: { studentId: true, percent: true, assessment: { select: { date: true, course: { select: { id: true, name: true } } } } },
-    orderBy: { assessment: { date: "desc" } },
-  });
+  const scores = withPercent(
+    await prisma.assessmentScore.findMany({
+      where: { studentId: { in: ids }, absent: false, percent: { not: null } },
+      select: { studentId: true, percent: true, assessment: { select: { date: true, course: { select: { id: true, name: true } } } } },
+      orderBy: { assessment: { date: "desc" } },
+    }),
+  );
   const byStudentCourse = new Map<string, typeof scores>();
   for (const s of scores) {
     const k = `${s.studentId}|${s.assessment.course.id}`;
@@ -134,11 +139,11 @@ export async function attention(ownerId: string, today: string, classIds: string
     if (!st) continue;
     const course = list[0].assessment.course.name;
     let r: Reason | null = null;
-    if (list.length >= 2 && list[1].percent! - list[0].percent! >= R.dropPoints) {
-      r = { kind: "grade", text: `${course}: ${pct(list[1].percent!)} → ${pct(list[0].percent!)}` };
+    if (list.length >= 2 && list[1].percent - list[0].percent >= R.dropPoints) {
+      r = { kind: "grade", text: `${course}: ${pct(list[1].percent)} → ${pct(list[0].percent)}` };
     } else {
       const last30 = list.filter((x) => x.assessment.date >= quietFrom);
-      const avg = last30.length ? last30.reduce((a, x) => a + x.percent!, 0) / last30.length : null;
+      const avg = last30.length ? last30.reduce((a, x) => a + x.percent, 0) / last30.length : null;
       if (avg !== null && avg < R.lowAvg) r = { kind: "grade", text: `${course} ortalaması ${pct(avg)}` };
     }
     if (r) {
@@ -159,23 +164,27 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Uç değer: son 30 günde bir sözlü / yazılıda ya da denemede kendi grubunun çok altında kalan sonuç.
   // Ortalamalardan ayrılan öğrenci kaybolmasın diye düğmeden bağımsız olarak her zaman listelenir.
-  const assessScores = await prisma.assessmentScore.findMany({
-    where: { absent: false, percent: { not: null }, assessment: { ownerId, date: { gte: quietFrom }, ...(classIds ? { course: { classroomId: { in: classIds } } } : {}) } },
-    select: { id: true, studentId: true, percent: true, assessmentId: true, assessment: { select: { date: true, type: true, course: { select: { id: true, name: true } } } } },
-  });
+  const assessScores = withPercent(
+    await prisma.assessmentScore.findMany({
+      where: { absent: false, percent: { not: null }, assessment: { ownerId, date: { gte: quietFrom }, ...(classIds ? { course: { classroomId: { in: classIds } } } : {}) } },
+      select: { id: true, studentId: true, percent: true, assessmentId: true, assessment: { select: { date: true, type: true, course: { select: { id: true, name: true } } } } },
+    }),
+  );
   const byAssessment = groupBy(assessScores, (x) => x.assessmentId);
-  const aMarks = outlierMarks(byAssessment.values(), (x) => x.percent!, (x) => x.id);
+  const aMarks = outlierMarks(byAssessment.values(), (x) => x.percent, (x) => x.id);
   for (const x of assessScores) {
     if (aMarks.get(x.id) !== "low") continue;
-    const avg = meanOf(byAssessment.get(x.assessmentId)!.map((y) => y.percent!))!;
+    // x kendi grubunda olduğundan grup boş değildir; ortalama her zaman vardır
+    const avg = meanOf(byAssessment.get(x.assessmentId)?.map((y) => y.percent) ?? []);
+    if (avg === null) continue;
     const same = notReason.get(`${x.studentId}|${x.assessment.course.id}`);
     if (same) {
-      if (!same.text.includes("grubun çok altında")) same.text += `; ${shortDate(x.assessment.date)} ${pct(x.percent!)} ile grubun çok altında (ort. ${pct(avg)})`;
+      if (!same.text.includes("grubun çok altında")) same.text += `; ${shortDate(x.assessment.date)} ${pct(x.percent)} ile grubun çok altında (ort. ${pct(avg)})`;
       continue;
     }
     byId.get(x.studentId)?.reasons.push({
       kind: "outlier",
-      text: `${x.assessment.course.name} ${ASSESSMENT_TYPES[x.assessment.type]?.short.toLocaleLowerCase("tr-TR") ?? ""} (${shortDate(x.assessment.date)}): ${pct(x.percent!)}, grubun çok altında (ort. ${pct(avg)})`,
+      text: `${x.assessment.course.name} ${ASSESSMENT_TYPES[x.assessment.type]?.short.toLocaleLowerCase("tr-TR") ?? ""} (${shortDate(x.assessment.date)}): ${pct(x.percent)}, grubun çok altında (ort. ${pct(avg)})`,
     });
   }
   const examRows = await prisma.examResult.findMany({
@@ -193,7 +202,9 @@ export async function attention(ownerId: string, today: string, classIds: string
   const eMarks = outlierMarks(byExamClass.values(), (r) => r.totalNet, (r) => r.id);
   for (const r of examRows) {
     if (eMarks.get(r.id) !== "low") continue;
-    const avg = meanOf(byExamClass.get(`${r.examId}|${r.student.classroomId}`)!.map((y) => y.totalNet))!;
+    // r de kendi grubunda (aynı deneme × sınıf) olduğundan ortalama her zaman vardır
+    const avg = meanOf(byExamClass.get(`${r.examId}|${r.student.classroomId}`)?.map((y) => y.totalNet) ?? []);
+    if (avg === null) continue;
     byId.get(r.studentId)?.reasons.push({ kind: "outlier", text: `${r.exam.name}: ${fmt2(r.totalNet)} net, sınıfının çok altında (ort. ${fmt2(avg)}). Kitapçık / okuma hatası olabilir.` });
   }
 
@@ -209,8 +220,11 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Plana göre geride kalan dersler
   const plans = (await planOverview(ownerId, schoolYearOf(today), today))
-    .filter((p) => p.plan && p.plan.progress.behindWeeks > 0 && (!classIds || classIds.includes(p.classroomId)))
-    .map((p) => ({ planId: p.plan!.id, classroom: p.classroom, subject: p.subject, teachers: p.teachers, behindWeeks: p.plan!.progress.behindWeeks, late: p.plan!.progress.late }))
+    .flatMap(({ plan, ...p }) =>
+      plan && plan.progress.behindWeeks > 0 && (!classIds || classIds.includes(p.classroomId))
+        ? [{ planId: plan.id, classroom: p.classroom, subject: p.subject, teachers: p.teachers, behindWeeks: plan.progress.behindWeeks, late: plan.progress.late }]
+        : [],
+    )
     .sort((a, b) => b.behindWeeks - a.behindWeeks);
 
   // Girişi eksik dersler (son 7 gün), öğretmene göre
@@ -270,7 +284,7 @@ export async function classComparison(ownerId: string, today: string, classIds: 
   const attBy = countBy(attRows.map((a) => ({ status: a.status, classroomId: a.session.classroomId })));
   const hwBy = countBy(hwRows.map((h) => ({ status: h.status, classroomId: h.homework.classroomId })));
   const scBy = groupBy(
-    scRows.map(({ assessment, ...x }) => ({ ...x, classroomId: assessment.course.classroomId })),
+    withPercent(scRows).map(({ assessment, ...x }) => ({ ...x, classroomId: assessment.course.classroomId })),
     (x) => x.classroomId,
   );
   const rows = [];
@@ -281,7 +295,7 @@ export async function classComparison(ownerId: string, today: string, classIds: 
     const n = (l: { status: string; _count: number }[], k: string) => l.find((x) => x.status === k)?._count ?? 0;
     const attTotal = att.reduce((a, x) => a + x._count, 0);
     const hwDue = n(hw, "DONE") + n(hw, "PARTIAL") + n(hw, "NOT_DONE");
-    const marks = trim ? outlierMarks(groupBy(sc, (x) => x.assessmentId).values(), (x) => x.percent!, (x) => x.id) : new Map<string, "low" | "high">();
+    const marks = trim ? outlierMarks(groupBy(sc, (x) => x.assessmentId).values(), (x) => x.percent, (x) => x.id) : new Map<string, "low" | "high">();
     const kept = sc.filter((x) => !marks.has(x.id));
     rows.push({
       id: c.id,
@@ -290,7 +304,7 @@ export async function classComparison(ownerId: string, today: string, classIds: 
       students: c._count.students + c._count.members,
       attendance: attTotal ? ((n(att, "PRESENT") + n(att, "LATE")) / attTotal) * 100 : null,
       homework: hwDue ? ((n(hw, "DONE") + n(hw, "PARTIAL") * 0.5) / hwDue) * 100 : null,
-      assessAvg: meanOf(kept.map((x) => x.percent!)),
+      assessAvg: meanOf(kept.map((x) => x.percent)),
       assessCount: sc.length,
       removed: marks.size,
       behind: plans.filter((p) => p.classroomId === c.id && p.plan && p.plan.progress.behindWeeks > 0).length,
@@ -327,7 +341,7 @@ export async function courseAnalysis(ownerId: string, today: string, classIds: s
     const crit = new Map<string, { sum: number; n: number }>();
     // Uç değerler (düğme açıkken) her değerlendirmenin kendi içinde; hem ortalamadan hem kriterlerden ayrılır
     const marks = trim
-      ? outlierMarks(c.assessments.map((a) => a.scores.filter((s) => s.percent !== null)), (s) => s.percent!, (s) => s.id)
+      ? outlierMarks(c.assessments.map((a) => withPercent(a.scores)), (s) => s.percent, (s) => s.id)
       : new Map<string, "low" | "high">();
     for (const a of c.assessments) {
       const cr = parseCriteria(a.criteria);

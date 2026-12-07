@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const year = view === "month" ? schoolYearOf(`${month}-01`) : Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(today);
 
   const classrooms = await classroomsOf(ownerId);
-  const classroomId = classrooms.some((c) => c.id === sp.class) ? sp.class! : "";
+  const classroomId = sp.class && classrooms.some((c) => c.id === sp.class) ? sp.class : "";
   const grid = monthGrid(month);
   const range = view === "month" ? { from: grid[0][0], to: grid[grid.length - 1][6] } : schoolYearRange(year);
   const items = await calendarFeed(ownerId, range, classroomId || undefined);

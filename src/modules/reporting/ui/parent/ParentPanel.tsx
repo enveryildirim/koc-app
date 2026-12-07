@@ -105,8 +105,7 @@ export default function ParentPanel({ institution, classes, classId, from, to, s
               onClick={() =>
                 copy(
                   (sel.length ? sel : students)
-                    .filter((s) => s.token)
-                    .map((s) => `${s.name} – ${s.parentName || "Veli"} ${s.parentPhone}\n${reportUrl(s.token!, from, to)}`)
+                    .flatMap((s) => (s.token ? [`${s.name} – ${s.parentName || "Veli"} ${s.parentPhone}\n${reportUrl(s.token, from, to)}`] : []))
                     .join("\n\n"),
                   "Bağlantı listesi kopyalandı.",
                 )
@@ -174,7 +173,7 @@ export default function ParentPanel({ institution, classes, classId, from, to, s
                         {s.parentName || <span className="text-lead">—</span>}
                         <div className="text-xs text-lead max-sm:inline max-sm:pl-1">
                           {s.parentPhone || "telefon yok"}
-                          {s.parentPhone && !waPhone(s.parentPhone) && <span className="ml-1 text-amber-600">(cep no değil)</span>}
+                          {s.parentPhone && !waPhone(s.parentPhone) && <span className="ml-1 text-amber-700">(cep no değil)</span>}
                         </div>
                       </td>
                       <td className="px-3 py-2 max-sm:col-start-2 max-sm:px-0 max-sm:py-1.5">
@@ -206,7 +205,7 @@ export default function ParentPanel({ institution, classes, classId, from, to, s
                               <summary className="btn-secondary cursor-pointer list-none px-2 py-1 text-xs">⋯</summary>
                               <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg bg-surface p-1 text-left shadow-lg ring-1 ring-rule">
                                 <button className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-paper" onClick={() => act("renew", [s.id])}>Yeni bağlantı üret</button>
-                                <button className="block w-full rounded px-3 py-1.5 text-left text-xs text-red-600 hover:bg-red-50" onClick={() => act("revoke", [s.id])}>Bağlantıyı iptal et</button>
+                                <button className="block w-full rounded px-3 py-1.5 text-left text-xs text-red-700 hover:bg-red-50" onClick={() => act("revoke", [s.id])}>Bağlantıyı iptal et</button>
                               </div>
                             </details>
                           )}

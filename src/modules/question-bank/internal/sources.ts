@@ -13,8 +13,9 @@ const keysOf = (files: string) => JSON.parse(files) as string[];
  */
 export async function createSource(ownerId: string, name: string, files: UploadFile[]) {
   if (!files.length) throw invalid("En az bir dosya seçin.");
-  const kinds = files.map((f) => sniff(f.bytes));
-  if (kinds.some((k) => !k)) throw invalid("Yalnızca PDF, PNG, JPG ya da WEBP yükleyebilirsiniz.");
+  const sniffed = files.map((f) => sniff(f.bytes));
+  const kinds = sniffed.flatMap((k) => (k ? [k] : []));
+  if (kinds.length !== sniffed.length) throw invalid("Yalnızca PDF, PNG, JPG ya da WEBP yükleyebilirsiniz.");
   const isPdf = kinds[0] === "pdf";
   if (isPdf && files.length > 1) throw invalid("PDF'ler tek tek yüklenir.");
   if (!isPdf && kinds.includes("pdf")) throw invalid("PDF ile resimler aynı kaynağa eklenemez.");
@@ -25,7 +26,7 @@ export async function createSource(ownerId: string, name: string, files: UploadF
   const title = name.trim() || files[0].name.replace(/\.[^.]+$/, "") || "Adsız kaynak";
   const keys: string[] = [];
   try {
-    for (let i = 0; i < files.length; i++) keys.push(await putFile(ownerId, kinds[i]!, files[i].bytes));
+    for (let i = 0; i < files.length; i++) keys.push(await putFile(ownerId, kinds[i], files[i].bytes));
     const src = await prisma.questionSource.create({
       data: { ownerId, name: title.slice(0, 120), kind: isPdf ? "PDF" : "IMAGE", files: JSON.stringify(keys) },
     });
@@ -58,7 +59,7 @@ export async function findSource(ownerId: string, id: string) {
     name: s.name,
     kind: s.kind as "PDF" | "IMAGE",
     files: keysOf(s.files).length,
-    cut: s.items.filter((i) => i.page && i.crop).map((i) => ({ id: i.id, page: i.page!, crop: JSON.parse(i.crop), answer: i.answer, topic: i.topic })),
+    cut: s.items.flatMap((i) => (i.page && i.crop ? [{ id: i.id, page: i.page, crop: JSON.parse(i.crop), answer: i.answer, topic: i.topic }] : [])),
   };
 }
 

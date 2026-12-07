@@ -15,6 +15,9 @@ export default function SourceUpload() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!files.length) return setErr("Dosya seçin.");
+    if (files.reduce((n, f) => n + f.size, 0) > LIMITS.requestMB * 1024 * 1024) {
+      return setErr(`Seçilen dosyalar toplam ${LIMITS.requestMB} MB'ı geçiyor; birkaç kaynak hâlinde yükleyin.`);
+    }
     setBusy(true);
     setErr("");
     const form = new FormData();

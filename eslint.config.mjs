@@ -85,10 +85,19 @@ const dateRules = {
   },
 };
 
+/** Non-null assertion (`x!`) yok: tipi daraltan kontrol, erken dönüş ya da anlamlı hata kullanın. */
+const strictnessRules = {
+  files: ["src/**/*.{ts,tsx}"],
+  rules: {
+    "@typescript-eslint/no-non-null-assertion": "error",
+  },
+};
+
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   ...boundaryRules,
   dateRules,
+  strictnessRules,
   {
     ignores: [
       "node_modules/**",

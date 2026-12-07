@@ -56,7 +56,7 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
   const thisWeek = mondayOf(ymd());
   const ids = new Set(topics.map((t) => t.id));
   // Konuya bağlı değerlendirmeler: plan satırı üzerinden
-  const itemTopic = new Map(subjectPlans.flatMap((p) => p.items.filter((i) => i.curriculumTopicId && ids.has(i.curriculumTopicId)).map((i) => [i.id, i.curriculumTopicId!] as const)));
+  const itemTopic = new Map(subjectPlans.flatMap((p) => p.items.flatMap((i) => (i.curriculumTopicId && ids.has(i.curriculumTopicId) ? [[i.id, i.curriculumTopicId] as const] : []))));
   const assessments = itemTopic.size
     ? await prisma.assessment.findMany({ where: { ownerId, planItemId: { in: [...itemTopic.keys()] } }, select: { planItemId: true, scores: { select: { percent: true } } } })
     : [];
@@ -76,8 +76,10 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       if (matched.every((i) => i.doneDate)) done++;
       else if (matched.some((i) => !i.doneDate && i.endWeek < thisWeek)) late++;
     }
-    const pct = assessments.filter((a) => itemTopic.get(a.planItemId!) === t.id).flatMap((a) => a.scores.map((s) => s.percent).filter((x): x is number => x !== null));
-    const count = assessments.filter((a) => itemTopic.get(a.planItemId!) === t.id).length;
+    // Sorgu planItemId'si itemTopic anahtarlarında olanları getirir; boş planItemId burada eşleşmez
+    const ofTopic = assessments.filter((a) => a.planItemId !== null && itemTopic.get(a.planItemId) === t.id);
+    const pct = ofTopic.flatMap((a) => a.scores.map((s) => s.percent).filter((x): x is number => x !== null));
+    const count = ofTopic.length;
     const ex = examStats.filter((s) => topicMatches(s.topic, t.topic));
     const total = ex.reduce((a, s) => a + s.total, 0);
     const correct = ex.reduce((a, s) => a + s.correct, 0);

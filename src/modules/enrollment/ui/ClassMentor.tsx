@@ -39,7 +39,7 @@ export default function ClassMentor({ classroomId, mentorId, mentors }: { classr
           Listede kimse yok. <Link href="/kurum/personel?role=mentor&new=1" className="font-medium text-brand-600 hover:underline">Etüt mesulü ekleyin</Link> ya da Personel&apos;de bir öğretmenin rolünü değiştirin.
         </p>
       )}
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

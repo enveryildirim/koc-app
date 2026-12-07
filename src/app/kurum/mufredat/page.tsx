@@ -54,7 +54,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   for (const u of unlinked) {
     const k = setKey(u.subject, u.grade);
     if (haveSets.has(k)) continue;
-    const m = missing.get(k) ?? missing.set(k, { subject: u.subject, grade: normGrade(u.grade), count: 0 }).get(k)!;
+    let m = missing.get(k);
+    if (!m) missing.set(k, (m = { subject: u.subject, grade: normGrade(u.grade), count: 0 }));
     m.count += u.count;
   }
   const missingNote = missing.size > 0 && (
@@ -103,7 +104,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   // Sol liste: sınıf düzeyine göre gruplu setler
   const byGrade = new Map<string, typeof sets>();
-  for (const s of sets) (byGrade.get(s.grade) ?? byGrade.set(s.grade, []).get(s.grade)!).push(s);
+  for (const s of sets) {
+    let list = byGrade.get(s.grade);
+    if (!list) byGrade.set(s.grade, (list = []));
+    list.push(s);
+  }
 
   return (
     <div>
@@ -139,7 +144,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <div className="min-w-0">
           {sp.new || !current ? (
             <>
-              <h2 className="mb-3 font-semibold">Yeni müfredat</h2>
+              <h2 className="mb-3 card-title">Yeni müfredat</h2>
               <CurriculumEditor key="yeni" rows={[]} courseNames={subjectNames} grades={grades} />
             </>
           ) : (
@@ -211,7 +216,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
   const plannedTopics = t.rows.filter((r) => r.plan.planned).length;
   const noBank = t.rows.filter((r) => !r.bank).length;
   const measured = t.rows.filter((r) => r.exam.rate !== null);
-  const weak = measured.filter((r) => r.exam.rate! < 50).length;
+  const weak = measured.filter((r) => r.exam.rate !== null && r.exam.rate < 50).length;
   const units = [...new Set(t.rows.map((r) => r.unit))];
   const bar = (v: number, cls: string) => (
     <div className="h-1.5 w-full overflow-hidden rounded bg-mist">
@@ -367,7 +372,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
 
       {unmatched.some(([, l]) => l.length) && (
         <div className="card mt-4 px-4 py-3 text-sm">
-          <h3 className="font-semibold">Müfredatta karşılığı bulunmayan konu adları</h3>
+          <h3 className="card-title">Müfredatta karşılığı bulunmayan konu adları</h3>
           <p className="mt-0.5 text-xs text-lead">Yazım farkı olabilir ya da konu müfredata eklenmemiş olabilir. Bu adlar takipte sayılmaz.</p>
           <dl className="mt-2 grid gap-2 sm:grid-cols-3">
             {unmatched.map(([label, list]) => (

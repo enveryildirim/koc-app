@@ -93,7 +93,7 @@ export async function solutionsByToken(token: string, bookletParam?: string) {
 
   const secs = parseSections(exam.sections);
   const letters = bookletLetters(bookletCount(exam));
-  const booklet = result ? result.booklet || "A" : (letters as string[]).includes(bookletParam ?? "") ? bookletParam! : "A";
+  const booklet = result ? result.booklet || "A" : bookletParam && (letters as string[]).includes(bookletParam) ? bookletParam : "A";
   const sections = await bookletOf(exam.ownerId, secs, booklet);
 
   let no = 0;

@@ -53,7 +53,7 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="mb-2 font-semibold">Yeni anahtar</h2>
+        <h2 className="mb-2 card-title">Yeni anahtar</h2>
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-64 flex-1">
             <span className="label">Ad <span className="font-normal text-lead">(kim, hangi araçta kullanacak)</span></span>
@@ -74,7 +74,7 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
       </section>
 
       <section>
-        <h2 className="mb-2 font-semibold">Bağlanma</h2>
+        <h2 className="mb-2 card-title">Bağlanma</h2>
         <p className="mb-2 text-sm text-lead">
           Adres: <code className="font-mono text-[13px] text-graphite">{endpoint}</code>. {fresh ? "Komutlarda yeni anahtar hazır." : "Komutta <ANAHTAR> yerine anahtarınızı yazın."}
         </p>
@@ -93,7 +93,7 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
       </section>
 
       <section>
-        <h2 className="mb-2 font-semibold">Anahtarlar</h2>
+        <h2 className="mb-2 card-title">Anahtarlar</h2>
         {keys.length === 0 ? (
           <p className="text-sm text-lead">Henüz anahtar yok.</p>
         ) : (

@@ -139,7 +139,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
     <div className="space-y-4">
       <div className="card p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">1. Okuyucu biçimi (FMT)</h2>
+          <h2 className="card-title">1. Okuyucu biçimi (FMT)</h2>
           <span className={`text-[13px] ${saved && !dirty ? "text-emerald-700" : "text-amber-700"}`}>
             {dirty ? "Kaydedilmemiş değişiklik var" : saved ? "Bu sınava kayıtlı" : "Varsayılan biçim (kaydedilmedi)"}
           </span>
@@ -182,13 +182,13 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
           <button className="btn-primary" disabled={!!fmtError || !dirty} onClick={() => saveFormat(def)}>Biçimi bu sınava kaydet</button>
           <button className="font-medium text-brand-600" onClick={() => updateDef({ sectionStarts: contiguous(def.sectionStarts[0], sections) })}>Bölümleri arka arkaya diz</button>
           {saved && <button className="text-lead hover:text-graphite" onClick={() => saveFormat(null)}>Varsayılana dön</button>}
-          {fmtError && <span className="text-red-600">{fmtError}</span>}
-          {fmtMsg && <span className={fmtMsg.includes("kaydedildi") || fmtMsg.includes("dönüldü") ? "text-emerald-700" : "text-red-600"}>{fmtMsg}</span>}
+          {fmtError && <span className="text-red-700">{fmtError}</span>}
+          {fmtMsg && <span className={fmtMsg.includes("kaydedildi") || fmtMsg.includes("dönüldü") ? "text-emerald-700" : "text-red-700"}>{fmtMsg}</span>}
         </div>
       </div>
 
       <div className="card p-5">
-        <h2 className="font-semibold">2. Dosyayı yükleyin</h2>
+        <h2 className="card-title">2. Dosyayı yükleyin</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <label className="btn-primary cursor-pointer">
             TXT / DAT dosyası seç
@@ -212,7 +212,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
         <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200">
           {result.saved} sonuç kaydedildi.
           {result.skipped.length > 0 && <span className="text-amber-700"> Eşleşmeyen numaralar atlandı: {result.skipped.join(", ")}.</span>}
-          {(result.badBooklet?.length ?? 0) > 0 && <span className="text-red-700"> Kitapçık türü geçersiz olduğu için kaydedilmedi: {result.badBooklet!.join(", ")}.</span>}{" "}
+          {result.badBooklet && result.badBooklet.length > 0 && <span className="text-red-700"> Kitapçık türü geçersiz olduğu için kaydedilmedi: {result.badBooklet.join(", ")}.</span>}{" "}
           <Link href={`/kurum/denemeler/${examId}?tab=results`} className="font-semibold underline">Sıralı listeyi gör</Link>
         </div>
       )}
@@ -220,7 +220,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
       {parsed.length > 0 && (
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 p-4">
-            <h2 className="font-semibold">
+            <h2 className="card-title">
               3. Önizleme · {parsed.length} satır, {matched} öğrenci eşleşti
               {parsed.length - matched > 0 && <span className="text-amber-700"> ({parsed.length - matched} eşleşmeyen atlanacak)</span>}
             </h2>
@@ -252,7 +252,7 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
                     <td className="px-3 py-1.5">{p.name || "—"}</td>
                     <td className="px-3 py-1.5 font-mono">{p.studentNo || "—"}</td>
                     <td className="px-3 py-1.5">{p.match ?? <span className="text-amber-700">Eşleşmedi</span>}</td>
-                    {bookletB && <td className={`px-3 py-1.5 font-bold ${p.bookletOk ? "" : "text-red-600"}`}>{p.booklet || "?"}</td>}
+                    {bookletB && <td className={`px-3 py-1.5 font-bold ${p.bookletOk ? "" : "text-red-700"}`}>{p.booklet || "?"}</td>}
                     <td className="max-w-md truncate px-3 py-1.5 font-mono text-lead">{p.answers.replace(/ /g, "·")}</td>
                   </tr>
                 ))}

@@ -9,7 +9,7 @@ export default function ScoreCard({ s }: { s: SuccessScoreRow & { settings: Scor
   return (
     <section className="card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Başarı skoru</h2>
+        <h2 className="card-title">Başarı skoru</h2>
         <Link href="/kurum/analiz?tab=score" className="no-print text-xs text-lead hover:text-graphite">Bütün öğrenciler</Link>
       </div>
       {s.score === null || s.level === null ? (

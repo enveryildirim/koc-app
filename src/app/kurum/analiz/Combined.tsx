@@ -45,7 +45,9 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
   const secIndex = new Map(selected.map((e) => [e.id, e.secs.map((s) => s.name)]));
   const netsOf = (r: (typeof results)[number]) => {
     const st = JSON.parse(r.stats) as { net: number }[];
-    const names = secIndex.get(r.examId)!;
+    const names = secIndex.get(r.examId);
+    // Sonuçlar yalnızca seçili denemelerden istendiği için her zaman bulunur.
+    if (!names) throw new Error(`Deneme sonucu seçili denemelere ait değil: ${r.examId}`);
     return sectionNames.map((n) => {
       const i = names.indexOf(n);
       return i >= 0 ? st[i]?.net ?? 0 : null;
@@ -156,7 +158,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
                       <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${r.id}/birlesik?type=${examType}`}>{r.name}</Link>
                     </td>
                     <td className={td}>{r.cls}</td>
-                    <td className={`${td} text-right ${r.count < selected.length ? "text-amber-600" : ""}`}>{r.count}/{selected.length}</td>
+                    <td className={`${td} text-right ${r.count < selected.length ? "text-amber-700" : ""}`}>{r.count}/{selected.length}</td>
                     {r.sections.map((v, j) => (
                       <td key={j} className={`${td} text-right tabular-nums`}>{fmtNet(v)}</td>
                     ))}
@@ -206,7 +208,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
         <h1 className="text-xl font-bold">{cls.name} – {EXAM_TYPES[examType]?.label ?? examType} Birleştirilmiş Karne</h1>
       </div>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-semibold">{cls.name} · deneme bazında sınıf ortalamaları</h2>
+        <h2 className="card-title">{cls.name} · deneme bazında sınıf ortalamaları</h2>
         <ExportButton
           fileName={`${cls.name} birleştirilmiş karne - ${examType}`}
           headers={["Deneme", "Tarih", "Katılım", ...sectionNames, "Sınıf ort. net", "Kurum ort. net", "Ort. puan"]}
@@ -243,9 +245,9 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
                   ))}
                   <td className={`${td} text-right text-sm font-bold tabular-nums`}>
                     {fmtNet(p.net)}
-                    {prev && <span className={`ml-1 text-[10px] ${p.net >= prev.net ? "text-emerald-600" : "text-red-600"}`}>{p.net >= prev.net ? "▲" : "▼"}</span>}
+                    {prev && <span className={`ml-1 text-[10px] ${p.net >= prev.net ? "text-emerald-700" : "text-red-700"}`}>{p.net >= prev.net ? "▲" : "▼"}</span>}
                   </td>
-                  <td className={`${td} text-right tabular-nums ${p.net >= p.kurumNet ? "text-emerald-700" : "text-red-600"}`}>{fmtNet(p.kurumNet)}</td>
+                  <td className={`${td} text-right tabular-nums ${p.net >= p.kurumNet ? "text-emerald-700" : "text-red-700"}`}>{fmtNet(p.kurumNet)}</td>
                   <td className={`${td} text-right tabular-nums`}>{fmtNet(p.score)}</td>
                 </tr>
               );
@@ -264,7 +266,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
       </div>
 
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-semibold">Öğrenci bazında toplam netler</h2>
+        <h2 className="card-title">Öğrenci bazında toplam netler</h2>
         <ExportButton
           fileName={`${cls.name} öğrenci netleri - ${examType}`}
           headers={["No", "Ad Soyad", ...selected.map((e) => e.name), "Ortalama", "Değişim (ilk→son)"]}
@@ -292,10 +294,10 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
                   <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${m.st.id}/birlesik?type=${examType}`}>{m.st.firstName} {m.st.lastName}</Link>
                 </td>
                 {m.nets.map((n, j) => (
-                  <td key={j} className={`${td} text-right tabular-nums`}>{n === null ? <span className="text-amber-600">girmedi</span> : fmtNet(n)}</td>
+                  <td key={j} className={`${td} text-right tabular-nums`}>{n === null ? <span className="text-amber-700">girmedi</span> : fmtNet(n)}</td>
                 ))}
                 <td className={`${td} text-right font-bold tabular-nums`}>{fmtNet(m.avg)}</td>
-                <td className={`${td} text-right tabular-nums ${m.trend === null ? "" : m.trend >= 0 ? "text-emerald-700" : "text-red-600"}`}>
+                <td className={`${td} text-right tabular-nums ${m.trend === null ? "" : m.trend >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                   {m.trend === null ? "—" : `${m.trend >= 0 ? "▲" : "▼"} ${fmtNet(Math.abs(m.trend))}`}
                 </td>
               </tr>

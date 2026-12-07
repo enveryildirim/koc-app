@@ -40,7 +40,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
           }, "Hesap açıldı.");
           if (result) form.reset();
         }}>
-          <h2 className="font-semibold">Yeni hesap</h2>
+          <h2 className="card-title">Yeni hesap</h2>
           <label className="label" htmlFor="admin-account-name">Ad soyad</label>
           <input className="input w-full" id="admin-account-name" name="name" autoComplete="name" maxLength={120} required />
           <label className="label" htmlFor="admin-account-email">E-posta</label>

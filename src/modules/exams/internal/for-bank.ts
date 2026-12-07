@@ -77,13 +77,13 @@ export async function bankUsage(ownerId: string, except?: string) {
         // Anahtar uyarısı az öğrenciyle de anlamlı; ayırt edicilik uyarıları ancak yeterli öğrenciyle
         const flag = st?.flag && (st.flag === "KEY" || n >= ITEM_RULES.minN) ? ITEM_FLAGS[st.flag] : null;
         const a = get(id);
-        a.uses.push({ examId: e.id, name: e.name, date, worksheet, classes, n, p: n ? st!.p : null, flag });
+        a.uses.push({ examId: e.id, name: e.name, date, worksheet, classes, n, p: st && n ? st.p : null, flag });
         if (worksheet) a.worksheets++;
         else a.exams++;
         if (!a.last || date > a.last) a.last = date;
-        if (n) {
+        if (st && n) {
           a.n += n;
-          a.correct += (st!.p * n) / 100;
+          a.correct += (st.p * n) / 100;
         }
         // Uyarı: sonucu olan en son sınavınki (sonra düzgün çalıştıysa eski uyarı kalmaz)
         if (n && (!a.flagAt || date > a.flagAt)) {

@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {upload === "1" && (
         <section className="mb-5">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">Excel&apos;den yükle</h2>
+            <h2 className="card-title">Excel&apos;den yükle</h2>
             <Link href={link({})} scroll={false} className="text-[13px] text-lead hover:text-graphite">Kapat</Link>
           </div>
           <ImportStudents classNames={classes.map((c) => c.name)} />

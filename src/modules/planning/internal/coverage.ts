@@ -33,7 +33,7 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
   const report = await examReport(ownerId, examId);
   if (!report) return null;
   const examDate = ymd(report.exam.date);
-  const secs = report.secs.filter((s) => s.topics?.some(Boolean));
+  const secs = report.secs.filter((s): s is (typeof report.secs)[number] & { topics: string[] } => !!s.topics?.some(Boolean));
   const byClass = new Map<string, { name: string; rows: typeof report.rows }>();
   for (const r of report.rows) {
     if (r.classId === "_") continue;
@@ -52,7 +52,7 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
       const stats = topicStats(report.secs, c.rows);
       const sections: SectionCoverage[] = secs.map((s) => {
         const plan = plans.find((p) => p.classroomId === classroomId && sameSubject(s.name, p.subject)) ?? null;
-        const names = [...new Set(s.topics!.filter(Boolean))];
+        const names = [...new Set(s.topics.filter(Boolean))];
         const topics = names.map((topic): TopicCoverage => {
           const st = stats.find((x) => x.section === s.name && x.topic === topic);
           const base = { topic, questions: st?.questions ?? 0, rate: st?.rate ?? 0 };
@@ -86,8 +86,8 @@ export async function planAlerts(ownerId: string, today: string, days = 45) {
   const year = schoolYearOf(today);
   const overview = await planOverview(ownerId, year, today);
   const behind = overview
-    .filter((r) => r.plan && r.plan.progress.behindWeeks > 0)
-    .sort((a, b) => b.plan!.progress.behindWeeks - a.plan!.progress.behindWeeks);
+    .filter((r): r is (typeof overview)[number] & { plan: NonNullable<(typeof overview)[number]["plan"]> } => !!r.plan && r.plan.progress.behindWeeks > 0)
+    .sort((a, b) => b.plan.progress.behindWeeks - a.plan.progress.behindWeeks);
 
   const from = ymd(new Date(Date.parse(today) - days * 86400000));
   const exams = await examsBetween(ownerId, from, today);

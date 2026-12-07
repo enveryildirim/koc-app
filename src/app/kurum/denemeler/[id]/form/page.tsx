@@ -70,7 +70,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           çoğaltmayın. A4, kenar boşluğu “yok”, ölçek %100 yazdırın. QR kod okutulduğunda öğrencinin kurum sayfası açılır.
         </p>
       </div>
-      {students.length === 0 ? (
+      {!cls || students.length === 0 ? (
         <p className="text-sm text-lead">Bu sınıfta öğrenci yok.</p>
       ) : (
         <div className="space-y-6 print:space-y-0">
@@ -80,7 +80,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               personal: {
                 studentNo: st.studentNo,
                 name: `${st.firstName} ${st.lastName}`,
-                className: cls!.name,
+                className: cls.name,
                 qr: qrMatrix(`${origin}/kurum/ogrenciler/${st.id}`),
               },
             };

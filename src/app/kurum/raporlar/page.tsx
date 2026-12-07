@@ -104,7 +104,7 @@ async function Absence({ ownerId, range }: P) {
             </td>
             <td className={td}>{r.s.classroom?.name ?? "—"}</td>
             <td className={td}>{r.total}</td>
-            <td className={td + " font-semibold text-red-600"}>{r.absent || "—"}</td>
+            <td className={td + " font-semibold text-red-700"}>{r.absent || "—"}</td>
             <td className={td + " text-amber-700"}>{r.late || "—"}</td>
             <td className={td + " text-sky-700"}>{r.excused || "—"}</td>
             <td className={td}>{r.rate === null ? "—" : <RateBar v={r.rate} />}</td>
@@ -265,7 +265,7 @@ function RateBar({ v }: { v: number }) {
       <div className="h-2 w-20 overflow-hidden rounded-full bg-mist">
         <div className={`h-full ${color}`} style={{ width: `${v}%` }} />
       </div>
-      <span className={`text-xs font-semibold ${v < 80 ? "text-red-600" : ""}`}>%{v}</span>
+      <span className={`text-xs font-semibold ${v < 80 ? "text-red-700" : ""}`}>%{v}</span>
     </div>
   );
 }

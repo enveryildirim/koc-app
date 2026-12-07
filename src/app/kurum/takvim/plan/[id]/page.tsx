@@ -40,7 +40,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     );
   }
 
-  const t = (await planTopicTracking(ownerId, plan.id, today))!;
+  const t = await planTopicTracking(ownerId, plan.id, today);
+  // Plan yukarıda bulundu; arada silinmişse sayfa yine "bulunamadı" olur.
+  if (!t) notFound();
   const p = t.progress;
   const others = (await planEditorData(ownerId, plan.year)).classrooms.filter((c) => c.id !== plan.classroomId);
   const total = t.rows.length;

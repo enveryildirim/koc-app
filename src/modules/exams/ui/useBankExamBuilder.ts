@@ -138,7 +138,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     f.grade ? gradeName(f.grade) : "tüm sınıflar",
     autoMode === "topic" ? "" : f.topic || "tüm konular",
     f.unused && "hiç kullanılmamış",
-    room && f.unseen && `${course!.classroomName} görmedi`,
+    room && f.unseen && course && `${course.classroomName} görmedi`,
     f.q.trim() && `“${f.q.trim()}” geçen`,
   ].filter(Boolean);
   const gradeChoices = grades.filter((g) => g === f.grade || items.some((q) => q.grade === g && (!f.subject || q.subject === f.subject)));
@@ -158,7 +158,11 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   // Ders seçili değilken konu listesi ders başlıkları altında gruplanır (dersler birbirine karışmasın)
   const topicGroups = useMemo(() => {
     const g = new Map<string, string[]>();
-    for (const [t, { subject }] of topicEntries) (g.get(subject) ?? g.set(subject, []).get(subject)!).push(t);
+    for (const [t, { subject }] of topicEntries) {
+      let list = g.get(subject);
+      if (!list) g.set(subject, (list = []));
+      list.push(t);
+    }
     return [...g.entries()];
   }, [topicEntries]);
   // Konulara göre seçimin satırları: süzgece uyan, henüz eklenmemiş soru sayısı ve denemeye eklenmiş olanlar
@@ -237,7 +241,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     if (!q) return "";
     if (worksheet) return "";
     if (!isOptical(q.type)) return `${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type} optikle okunamaz`;
-    if ((q.content?.options?.length ?? 0) > allowed.length) return `${q.content!.options!.length} şık var, bu türde ${allowed.length}`;
+    const optionCount = q.content?.options?.length ?? 0;
+    if (optionCount > allowed.length) return `${optionCount} şık var, bu türde ${allowed.length}`;
     const k = opticalLetter(q.type, q.answer);
     if (!k) return "cevap yok";
     if (!allowed.includes(k)) return `${k} şıkkı ${EXAM_TYPES[meta.type].label} türünde yok`;
@@ -271,8 +276,17 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
       type: "reorder",
       reorder: (items) => {
         const l = [...items];
-        if (how === "curriculum") l.sort((a, b) => byId.get(a)!.subject.localeCompare(byId.get(b)!.subject, "tr") || rankOf(byId.get(a)) - rankOf(byId.get(b)) || (byId.get(a)!.topic || "").localeCompare(byId.get(b)!.topic || "", "tr") || d(a) - d(b));
-        else if (how === "difficulty") l.sort((a, b) => d(a) - d(b));
+        if (how === "curriculum") {
+          // Bölümdeki bütün sorular yüklüyse sıralanır; bilinmeyen soru varsa sıra korunur
+          const known = l.flatMap((id) => {
+            const q = byId.get(id);
+            return q ? [{ id, q }] : [];
+          });
+          if (known.length < l.length) return l;
+          return known
+            .sort((a, b) => a.q.subject.localeCompare(b.q.subject, "tr") || rankOf(a.q) - rankOf(b.q) || (a.q.topic || "").localeCompare(b.q.topic || "", "tr") || d(a.id) - d(b.id))
+            .map((x) => x.id);
+        } else if (how === "difficulty") l.sort((a, b) => d(a) - d(b));
         else if (how === "shuffle") return shuffle(l);
         return l;
       },

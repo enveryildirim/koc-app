@@ -59,6 +59,8 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 
 - [x] **2.9 İstek sınırı:** girişe (şifre deneme) ve `/api/mcp`'ye.
 - [x] **2.10 Güvenlik başlıkları:** `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`.
+- [x] **2.11 Oturum iptali:** kurum panelindeki "Tüm cihazlardan çık" bütün hesap oturumlarını kapatır (`User.sessionVersion`).
+- [ ] **2.12 Yükleme sınırı (Traefik):** uygulama 200 MB'tan büyük yüklemeyi `Content-Length`'e bakarak reddeder. Ayrıca vekilde de sınır koyun: Dokploy'da uygulamanın Traefik etiketlerine `traefik.http.middlewares.derstakip-body.buffering.maxRequestBodyBytes=209715200` ekleyip bu middleware'i router'a bağlayın.
 
 **Nerede?**
 
@@ -70,8 +72,10 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 | 2.6 | `prisma/migrations/` |
 | 2.7 | `src/app/api/health/route.ts` |
 | 2.8 | `scripts/db-backup.mjs` |
-| 2.9 | `src/shared/rateLimit.ts`: giriş 15 dakikada adres başına 30, e-posta başına 10; `/api/mcp` dakikada 300, geçersiz anahtarla 10 dakikada 20. Sayaçlar bellekte (tek kopya), yeniden başlatmada sıfırlanır |
+| 2.9 | `src/shared/rateLimit.ts`: giriş 15 dakikada adres başına 30, e-posta başına 10; `/api/mcp` dakikada 300, geçersiz anahtarla 10 dakikada 20. Sayaçlar bellekte (tek kopya), yeniden başlatmada sıfırlanır. Adres, `X-Forwarded-For`'daki son değerdir (Traefik'in eklediği); araya ikinci bir vekil girerse `clientIp` güncellenmeli |
 | 2.10 | `next.config.ts` |
+| 2.11 | `src/modules/identity/internal/session.ts`, `src/app/api/auth/logout-all/route.ts` |
+| 2.12 | `src/shared/http.ts > readForm`, `LIMITS.requestMB` (`src/modules/question-bank/index.ts`) |
 
 **Geliştiriciler için (migration düzeni)**
 - Şema değişikliği: `schema.prisma`'yı düzenleyin → `npm run db:migrate -- --name <ad>`. Oluşan `prisma/migrations/<tarih>_<ad>/` klasörünü commit'leyin.

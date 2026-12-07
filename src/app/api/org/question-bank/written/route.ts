@@ -1,7 +1,8 @@
-import { api } from "@/shared/http";
+import { api, readForm } from "@/shared/http";
 import { invalid } from "@/shared/errors";
 import { ownerOrThrow } from "@/modules/identity/server";
 import { createWrittenItems } from "@/modules/question-bank/server";
+import { LIMITS } from "@/modules/question-bank";
 
 /**
  * Elle yazılan / yapıştırılıp bölünen soruları kaydet (multipart):
@@ -10,9 +11,7 @@ import { createWrittenItems } from "@/modules/question-bank/server";
  */
 export const POST = api(async (req) => {
   const ownerId = await ownerOrThrow();
-  const form = await req.formData().catch(() => {
-    throw invalid("Geçersiz istek.");
-  });
+  const form = await readForm(req, LIMITS.requestMB);
   let metas: unknown;
   try {
     metas = JSON.parse(String(form.get("meta") ?? "[]"));

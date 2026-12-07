@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         booklets: exam.letters.length,
         purpose: exam.purpose,
         courseId: exam.courseId ?? "",
-        sections: exam.secs.filter((s) => s.items?.length).map((s) => ({ name: s.name, items: s.items! })),
+        sections: exam.secs.flatMap((s) => (s.items?.length ? [{ name: s.name, items: s.items }] : [])),
       }
     : undefined;
   const known = new Set(bank.map((q) => q.id));

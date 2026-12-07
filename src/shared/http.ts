@@ -2,9 +2,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
-import { AppError, type AppErrorKind } from "./errors";
+import { AppError, invalid, tooLarge, type AppErrorKind } from "./errors";
 
-const STATUS: Record<AppErrorKind, number> = { unauthorized: 401, forbidden: 403, invalid: 400, not_found: 404, conflict: 409, too_many: 429 };
+const STATUS: Record<AppErrorKind, number> = { unauthorized: 401, forbidden: 403, invalid: 400, not_found: 404, conflict: 409, too_many: 429, too_large: 413 };
 
 /**
  * İstemci kaynaklı ama AppError olarak fırlatılmamış hatalar: bozuk JSON gövdesi, doğrudan `schema.parse` ile yakalanan
@@ -49,3 +49,17 @@ export const created = (body: unknown) => NextResponse.json(body, { status: 201 
 
 /** Next 15 dinamik route parametreleri için bağlam tipi. */
 export type Params<P extends Record<string, string>> = { params: Promise<P> };
+
+/**
+ * Dosya yüklemesi (multipart) gövdesini okur. Boyut, gövde belleğe alınmadan **önce** Content-Length'ten denetlenir;
+ * Node sunucusu gövdeyi bildirilen uzunlukta keser, bu yüzden başlık küçük gösterilerek sınır aşılamaz.
+ * Uzunluğu bildirilmeyen (chunked) yükleme reddedilir; tarayıcılar FormData için her zaman bildirir.
+ */
+export async function readForm(req: Request, maxMB: number): Promise<FormData> {
+  const length = Number(req.headers.get("content-length") ?? NaN);
+  if (!Number.isFinite(length) || length <= 0) throw invalid("Yükleme boyutu bildirilmedi.");
+  if (length > maxMB * 1024 * 1024) throw tooLarge(`Tek seferde en fazla ${maxMB} MB yüklenebilir; dosyaları birkaç parçada yükleyin.`);
+  return req.formData().catch(() => {
+    throw invalid("Geçersiz istek.");
+  });
+}

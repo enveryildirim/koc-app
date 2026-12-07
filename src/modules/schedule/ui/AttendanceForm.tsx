@@ -87,7 +87,7 @@ export default function AttendanceForm({
             Dersi sil
           </button>
         )}
-        {msg && <span className="text-sm text-red-600">{msg}</span>}
+        {msg && <span className="text-sm text-red-700">{msg}</span>}
         <button className="btn-secondary ml-auto" onClick={() => router.push(backHref)}>Vazgeç</button>
         <button className="btn-primary" disabled={busy || !students.length} onClick={save}>
           {busy ? "Kaydediliyor…" : "Yoklamayı kaydet"}

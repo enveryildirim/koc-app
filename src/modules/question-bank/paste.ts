@@ -44,13 +44,14 @@ function normalize(text: string) {
 
 /** Satır şık listesi olarak bölünebiliyorsa (A) … B) … sıralı) şıklar; değilse null. */
 function inlineOptions(line: string, expected: number): { text: string; star: boolean }[] | null {
-  const hits = [...line.matchAll(INLINE_OPT_RE)];
-  if (!hits.length || line.slice(0, hits[0].index! + hits[0][1].length).trim()) return null;
-  if (hits.some((h, i) => OPTION_LETTERS.indexOf(h[3] as never) !== expected + i)) return null;
+  // matchAll her eşleşmeye index verir; filtre yalnızca tipi daraltır
+  const hits = [...line.matchAll(INLINE_OPT_RE)].flatMap((h) => (h.index === undefined ? [] : [{ m: h, at: h.index }]));
+  if (!hits.length || line.slice(0, hits[0].at + hits[0].m[1].length).trim()) return null;
+  if (hits.some(({ m: h }, i) => OPTION_LETTERS.indexOf(h[3] as never) !== expected + i)) return null;
   if (hits.length < 2) return null;
-  return hits.map((h, i) => {
-    const start = h.index! + h[0].length;
-    const end = i + 1 < hits.length ? hits[i + 1].index! : line.length;
+  return hits.map(({ m: h, at }, i) => {
+    const start = at + h[0].length;
+    const end = i + 1 < hits.length ? hits[i + 1].at : line.length;
     return { text: line.slice(start, end).trim(), star: h[2] === "*" };
   });
 }

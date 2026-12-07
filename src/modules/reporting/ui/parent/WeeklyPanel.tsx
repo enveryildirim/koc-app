@@ -193,8 +193,9 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
 
       <div className="space-y-3">
         {rows.map((r) => {
-          const isSent = !!r.dispatch.sentAt;
-          const opened = isSent && r.viewedAt && r.viewedAt >= r.dispatch.sentAt!;
+          const { sentAt } = r.dispatch;
+          const isSent = !!sentAt;
+          const opened = !!sentAt && !!r.viewedAt && r.viewedAt >= sentAt;
           const editing = noteFor === r.id;
           return (
             <article key={r.id} className={`card grid gap-4 p-4 md:grid-cols-[14rem_minmax(0,1fr)] ${isSent ? "" : "ring-graphite/30"}`}>
@@ -207,9 +208,9 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
                   {r.parentPhone ? <span className="num block">{r.parentPhone}</span> : <span className="block text-amber-700">Telefon yok</span>}
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {isSent ? (
+                  {sentAt ? (
                     <span className="badge bg-emerald-50 text-emerald-800">
-                      {DISPATCH_CHANNELS[r.dispatch.channel as DispatchChannel] ?? "Gönderildi"} · {fmt(r.dispatch.sentAt!)}
+                      {DISPATCH_CHANNELS[r.dispatch.channel as DispatchChannel] ?? "Gönderildi"} · {fmt(sentAt)}
                     </span>
                   ) : (
                     <span className="badge bg-mist text-graphite">Bekliyor</span>
@@ -288,7 +289,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
       </div>
 
       <details className="no-print card p-4">
-        <summary className="cursor-pointer text-[15px] font-semibold">Mesaj şablonu</summary>
+        <summary className="cursor-pointer card-title">Mesaj şablonu</summary>
         <p className="mt-2 text-xs text-lead">
           Ortadaki özet otomatik hazırlanır. Kullanılabilecek alanlar: {"{veli}"}, {"{ogrenci}"}, {"{hafta}"}, {"{kurum}"}.
         </p>

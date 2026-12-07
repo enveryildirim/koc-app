@@ -46,8 +46,8 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
             </div>
             <table className="w-full text-sm">
               <tbody className="divide-y divide-rule/70">
-                {c.sections.map((s) =>
-                  !s.plan ? (
+                {c.sections.map(({ plan, ...s }) =>
+                  !plan ? (
                     <tr key={s.section} className="bg-paper/60">
                       <td className="px-4 py-2 font-medium">{s.section}</td>
                       <td className="px-4 py-2 text-lead" colSpan={3}>
@@ -64,7 +64,7 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
                         <tr key={s.section + t.topic}>
                           <td className="w-40 px-4 py-2 align-top font-medium">
                             {i === 0 && (
-                              <Link href={`/kurum/takvim/plan/${s.plan!.id}`} className="hover:text-brand-700">
+                              <Link href={`/kurum/takvim/plan/${plan.id}`} className="hover:text-brand-700">
                                 {s.section}
                               </Link>
                             )}
@@ -84,7 +84,7 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
                               <div className="h-2 flex-1 overflow-hidden rounded bg-mist">
                                 <div className={`h-full ${t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${t.rate}%` }} />
                               </div>
-                              <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-600" : ""}`}>%{t.rate}</span>
+                              <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-700" : ""}`}>%{t.rate}</span>
                             </div>
                           </td>
                         </tr>

@@ -14,7 +14,7 @@ export default async function ScanTab({ ownerId, id, exam, base, multi }: { owne
   <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
     <aside className="space-y-4">
       <div className="card p-4">
-        <h2 className="font-semibold">Optik form</h2>
+        <h2 className="card-title">Optik form</h2>
         <p className="mt-1 text-sm text-lead">
           Bu sınava özel form: bölüm başlıkları{multi ? `, kitapçık türü (${exam.letters.join(", ")})` : ""}
           {exam.omrStudentNo !== false ? " ve 6 haneli öğrenci numarası alanı." : "; öğrenci numarası alanı yok."}

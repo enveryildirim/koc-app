@@ -193,7 +193,7 @@ export async function listShareRequests(session: Session, page: number) {
     }),
     prisma.personalQuestion.count({ where }),
   ]);
-  return { rows: rows.map(({ userId: _userId, ...row }) => (void _userId, { ...row, answer: answerLabel(row.type, row.answer) })), total, pageSize };
+  return { rows: rows.map(({ userId: _userId, ...row }) => (void _userId, { ...row, answer: answerLabel(row.type, row.answer) })), total, pageSize, institutionId };
 }
 
 export function countShareRequests(institutionId: string) {

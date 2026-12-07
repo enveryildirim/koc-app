@@ -229,7 +229,7 @@ export default function KeyEditor({
                 placeholder={"1-5: Sözcükte anlam\n6-12: Paragraf"}
                 onChange={(e) => setTopicText(setAt(topicText, i, e.target.value))}
               />
-              {parsedTopics.errors.length > 0 && <p className="mt-1 text-xs text-red-600">{parsedTopics.errors[0]}</p>}
+              {parsedTopics.errors.length > 0 && <p className="mt-1 text-xs text-red-700">{parsedTopics.errors[0]}</p>}
               <TopicPicker
                 topics={[...new Set(Object.entries(topicSuggestions).filter(([subj]) => sameSubject(s.name, subj)).flatMap(([, l]) => l))]}
                 count={s.count}
@@ -246,7 +246,7 @@ export default function KeyEditor({
                 placeholder={"1-6: Bilgi\n7-12: Kavrama\n13-18: Uygulama\n19-20: Analiz"}
                 onChange={(e) => setLevelText(setAt(levelText, i, e.target.value))}
               />
-              {parsedLevels.errors.length > 0 && <p className="mt-1 text-xs text-red-600">{parsedLevels.errors[0]}</p>}
+              {parsedLevels.errors.length > 0 && <p className="mt-1 text-xs text-red-700">{parsedLevels.errors[0]}</p>}
               {alts.length > 0 && (
                 <>
                   <p className="mt-3 text-xs text-lead">
@@ -274,7 +274,7 @@ export default function KeyEditor({
 
       <div className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Tahmini puan ayarları</h2>
+          <h2 className="card-title">Tahmini puan ayarları</h2>
           <button className="text-sm font-medium text-brand-600" onClick={() => setScoring(resolveScoring(type, v.sections, null))}>
             Varsayılan katsayılara dön
           </button>
@@ -307,7 +307,7 @@ export default function KeyEditor({
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn-secondary" onClick={addSection}>+ Bölüm ekle</button>
         <button className="btn-primary" disabled={busy} onClick={save}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
-        {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.text}</span>}
+        {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
         <button className="btn-danger ml-auto" onClick={remove}>Denemeyi sil</button>
       </div>
       <p className="text-xs text-lead">

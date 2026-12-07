@@ -15,10 +15,12 @@ export function hit(key: string, limit: number, windowMs: number, now = Date.now
 }
 
 /**
- * İsteğin geldiği adres. Dokploy'da Traefik, dışarıdan gelen X-Forwarded-For'u atıp kendisi yazar (güvenilmeyen
- * kaynaktan gelen başlıkları kabul etmez); ilk adres istemcidir. Doğrudan erişimde başlık yoksa "local".
+ * İsteğin geldiği adres. X-Forwarded-For'daki **son** adres kullanılır: onu, uygulamanın önündeki vekil
+ * (Dokploy'da Traefik) kendisi ekler; istemcinin başlığa yazdığı sahte adresler listenin başında kalır.
+ * Uygulama tek vekil arkasında çalışır (DEPLOY.md); araya ikinci bir vekil girerse burası güncellenmeli.
+ * Doğrudan erişimde başlık yoksa "local".
  */
 export function clientIp(req: Request) {
-  const xff = req.headers.get("x-forwarded-for");
-  return xff?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+  const last = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return last || req.headers.get("x-real-ip") || "local";
 }

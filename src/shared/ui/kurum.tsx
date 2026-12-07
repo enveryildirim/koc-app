@@ -1,14 +1,15 @@
 /** Kurum sayfalarında ortak kullanılan küçük sunucu bileşenleri. */
 import Link from "next/link";
+import { TabStrip } from "./TabStrip";
 
 export function PageHeader({ title, sub, back, actions }: { title: string; sub?: React.ReactNode; back?: { href: string; label: string }; actions?: React.ReactNode }) {
   /*
-   * Sıkı başlık: geri bağlantısı, başlık ve açıklama tek satırda; eylemler sağda. Geniş ekranda açıklama kırılmaz (sığmayan kısmı
-   * üzerine gelince görünür), böylece başlık çizgisi ve eylem düğmeleri her sayfada aynı yükseklikte durur. Telefonda alt satıra iner.
+   * Sıkı başlık: geri bağlantısı, başlık ve açıklama tek satırda; eylemler sağda. Telefonda başlık bloğu tam satırı alır (açıklama dar sütuna sıkışmaz), eylemler alta iner. Geniş ekranda açıklama kırılmaz (sığmayan kısmı
+   * üzerine gelince görünür), böylece başlık çizgisi ve eylem düğmeleri her sayfada aynı yükseklikte durur.
    */
   return (
     <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-3 sm:min-h-12">
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:flex-nowrap">
+      <div className="flex min-w-0 flex-1 basis-full flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:basis-0 sm:flex-nowrap">
         {back && (
           <Link href={back.href} className="inline-flex items-center gap-0.5 self-center text-[13px] text-lead hover:text-graphite" title={back.label}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -21,7 +22,7 @@ export function PageHeader({ title, sub, back, actions }: { title: string; sub?:
         <h1 className="shrink-0 text-[1.45rem] leading-tight font-semibold">{title}</h1>
         {sub && <p className="min-w-0 text-[13.5px] text-lead sm:truncate" title={typeof sub === "string" ? sub : undefined}>{sub}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap gap-2 sm:shrink-0">{actions}</div>}
     </div>
   );
 }
@@ -55,7 +56,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 /** Sunucu bileşenlerinde kullanılabilen sekme çubuğu (aktif sekme parametreyle verilir). */
 export function Tabs({ tabs, active }: { tabs: { href: string; label: string; key: string }[]; active: string }) {
   return (
-    <div className="no-print mb-4 flex gap-1 overflow-x-auto">
+    <TabStrip active={active}>
       {tabs.map((t) => (
         <Link
           key={t.key}
@@ -66,7 +67,7 @@ export function Tabs({ tabs, active }: { tabs: { href: string; label: string; ke
           {t.label}
         </Link>
       ))}
-    </div>
+    </TabStrip>
   );
 }
 

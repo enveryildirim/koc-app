@@ -77,7 +77,8 @@ function validate(rows: Row[]) {
     const errs: string[] = [];
     if (r.studentNo && !/^\d{1,6}$/.test(r.studentNo)) errs.push("numara 1–6 hane olmalı");
     if (!r.firstName || !r.lastName) errs.push("ad/soyad eksik");
-    if (r.studentNo && seen.has(r.studentNo)) errs.push(`numara ${seen.get(r.studentNo)! + 2}. satırla aynı`);
+    const firstRow = r.studentNo ? seen.get(r.studentNo) : undefined;
+    if (firstRow !== undefined) errs.push(`numara ${firstRow + 2}. satırla aynı`);
     if (r.studentNo) seen.set(r.studentNo, i);
     return errs;
   });
@@ -174,7 +175,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
     <div className="space-y-4">
       <div className="card grid gap-6 p-5 md:grid-cols-2">
         <div>
-          <h2 className="font-semibold">1. Dosya seçin</h2>
+          <h2 className="card-title">1. Dosya seçin</h2>
           <p className="mt-1 text-sm text-lead">
             Excel (.xlsx) veya CSV. İlk satır başlık olmalı: <b>Ad, Soyad, Sınıf</b> (isteğe bağlı: Numara, Telefon, Veli Adı, Veli Telefonu).
             Numara boşsa sıradaki numaralar verilir. Aynı numaralı öğrenci varsa bilgileri güncellenir, olmayan sınıflar otomatik oluşturulur.
@@ -189,7 +190,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
           </div>
         </div>
         <div>
-          <h2 className="font-semibold">…veya Excel’den kopyalayıp yapıştırın</h2>
+          <h2 className="card-title">…veya Excel’den kopyalayıp yapıştırın</h2>
           <textarea
             className="input mt-2 font-mono text-xs"
             rows={5}
@@ -221,7 +222,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
       {rows.length > 0 && (
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 p-4">
-            <h2 className="font-semibold">2. Önizleme ({rows.length} öğrenci{bad ? `, ${bad} hatalı satır atlanacak` : ""})</h2>
+            <h2 className="card-title">2. Önizleme ({rows.length} öğrenci{bad ? `, ${bad} hatalı satır atlanacak` : ""})</h2>
             <button className="btn-primary" disabled={busy || bad === rows.length} onClick={submit}>
               {busy ? "Yükleniyor…" : `${rows.length - bad} öğrenciyi yükle`}
             </button>

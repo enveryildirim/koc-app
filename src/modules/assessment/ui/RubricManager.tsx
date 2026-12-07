@@ -65,7 +65,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
             <div key={i} className="flex gap-2">
               <input className="input" value={c.name} placeholder="Kriter" onChange={(e) => setD({ ...edit.d, criteria: edit.d.criteria.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
               <input className="input num w-20" inputMode="numeric" value={c.max} placeholder="Puan" onChange={(e) => setD({ ...edit.d, criteria: edit.d.criteria.map((x, j) => (j === i ? { ...x, max: e.target.value.replace(/\D/g, "") } : x)) })} />
-              <button className="px-1 text-lead hover:text-red-600" aria-label="Kriteri sil" disabled={edit.d.criteria.length === 1} onClick={() => setD({ ...edit.d, criteria: edit.d.criteria.filter((_, j) => j !== i) })}>×</button>
+              <button className="px-1 text-lead hover:text-red-700" aria-label="Kriteri sil" disabled={edit.d.criteria.length === 1} onClick={() => setD({ ...edit.d, criteria: edit.d.criteria.filter((_, j) => j !== i) })}>×</button>
             </div>
           ))}
         </div>
@@ -76,7 +76,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
           <span className="text-lead">Toplam <span className="num font-semibold text-graphite">{edit.d.criteria.reduce((s, c) => s + (Number(c.max) || 0), 0)}</span> puan</span>
         </div>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex gap-2">
         <button className="btn-primary" disabled={busy} onClick={saveDraft}>Kaydet</button>
         <button className="btn text-lead" onClick={() => { setEdit(null); setError(""); }}>Vazgeç</button>
@@ -97,7 +97,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
       <section className="card">
         <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
-          <h2 className="font-semibold">Puan cetvelleri <span className="font-normal text-lead">({rubrics.length})</span></h2>
+          <h2 className="card-title">Puan cetvelleri <span className="font-normal text-lead">({rubrics.length})</span></h2>
           {!edit && <button className="text-sm font-medium text-brand-600" onClick={() => setEdit({ id: null, d: toDraft() })}>+ Yeni cetvel</button>}
         </div>
         {edit && !edit.id && form}
@@ -123,7 +123,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
       </section>
       {missingPresets.length > 0 && (
         <aside className="card p-3.5">
-          <h3 className="font-semibold">Hazır örnekler</h3>
+          <h3 className="card-title">Hazır örnekler</h3>
           <p className="mb-2 text-[13px] text-lead">Tek dokunuşla ekleyin, sonra kurumunuza göre değiştirin.</p>
           <ul className="space-y-1.5">
             {missingPresets.map((p) => (

@@ -51,7 +51,8 @@ export function renderSampleScan(info: FormSpec, fill: SampleFill): string {
   const page = document.createElement("canvas");
   page.width = PAGE_W * scale;
   page.height = PAGE_H * scale;
-  const ctx = page.getContext("2d")!;
+  const ctx = page.getContext("2d");
+  if (!ctx) throw new Error("Örnek form çizilemedi.");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, page.width, page.height);
   drawPrims(ctx, buildForm(info, L), scale);
@@ -92,7 +93,8 @@ export function renderSampleScan(info: FormSpec, fill: SampleFill): string {
   const out = document.createElement("canvas");
   out.width = side ? 1754 : 1240;
   out.height = side ? 1240 : 1754;
-  const o = out.getContext("2d")!;
+  const o = out.getContext("2d");
+  if (!o) throw new Error("Örnek form çizilemedi.");
   o.fillStyle = "#cfcac0";
   o.fillRect(0, 0, out.width, out.height);
   o.translate(out.width / 2 + jitter(20), out.height / 2 + jitter(20));

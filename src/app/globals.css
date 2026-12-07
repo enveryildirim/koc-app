@@ -169,6 +169,16 @@ table,
    * Sayfa düzeyi sekme (görünüm değiştirir): koyu hap. Aktif olan aria-current="page" ile işaretlenir, görünüm ondan gelir.
    * Süzgeçler (sınıf, kapsam) bunu değil kenarlıklı yuvarlak hapı kullanır.
    */
+  /*
+   * Kart başlığı: her kartta aynı font (dar başlık fontu), boyut ve kalınlık. Cümle düzeniyle yazılır ("Başarı skoru").
+   * Sayfa başlığı PageHeader'da, bölüm etiketleri (küçük gri büyük harf) ayrı kalır.
+   */
+  .card-title {
+    @apply text-[15px] leading-snug font-semibold;
+    font-family: var(--font-display);
+    font-stretch: 82%;
+    letter-spacing: -0.005em;
+  }
   .tab {
     @apply inline-flex shrink-0 items-center rounded-md px-3 py-1 text-[13.5px] text-lead hover:bg-mist hover:text-graphite;
   }

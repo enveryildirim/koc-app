@@ -89,7 +89,7 @@ function CourseList({ classroomId, courses, notes }: { classroomId: string; cour
   return (
     <section className="card">
       <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
-        <h2 className="font-semibold">Dersler <span className="font-normal text-lead">({courses.length})</span></h2>
+        <h2 className="card-title">Dersler <span className="font-normal text-lead">({courses.length})</span></h2>
         <Link href={`/kurum/dersler?class=${classroomId}`} className="text-sm font-medium text-brand-600 hover:underline">Dersleri düzenle</Link>
       </div>
       <ul className="divide-y divide-rule/70">

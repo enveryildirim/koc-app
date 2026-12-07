@@ -75,8 +75,10 @@ export async function weeklyReports(ownerId: string, filter: StudentFilter, week
   const byStudent = new Map(dispatches.map((d) => [d.studentId, d]));
   const reportOf = new Map(reports.map((r) => [r.student.id, r]));
 
-  return shares.map((share) => {
-    const r = reportOf.get(share.id)!;
+  return shares.flatMap((share) => {
+    // İki sorgu arasında eklenen öğrencinin raporu olmayabilir; o satır atlanır
+    const r = reportOf.get(share.id);
+    if (!r) return [];
     const att = r.attendance;
     const digest: WeeklyDigest = {
       exams: r.exams.map((e) => ({ name: e.name, totalNet: e.totalNet, classAvg: e.classAvg, score: e.score })),
@@ -93,15 +95,17 @@ export async function weeklyReports(ownerId: string, filter: StudentFilter, week
       topics: r.topics.map((t) => ({ subject: t.subject, done: t.done.map((x) => x.topic), next: t.next.map((x) => x.topic) })),
     };
     const d = byStudent.get(share.id);
-    return {
-      ...share,
-      digest,
-      dispatch: {
-        note: d?.note ?? "",
-        channel: d?.channel ?? "",
-        sentAt: d?.sentAt?.toISOString() ?? null,
+    return [
+      {
+        ...share,
+        digest,
+        dispatch: {
+          note: d?.note ?? "",
+          channel: d?.channel ?? "",
+          sentAt: d?.sentAt?.toISOString() ?? null,
+        },
       },
-    };
+    ];
   });
 }
 

@@ -25,7 +25,7 @@ export default function ParentCard({ student: initial, institution, from, to }: 
   return (
     <section className="no-print card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Veli karnesi <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(son 30 gün)</span></h2>
+        <h2 className="card-title">Veli karnesi <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(son 30 gün)</span></h2>
         <div className="text-xs">
           {!s.token ? (
             <span className="badge bg-mist text-lead">Paylaşılmadı</span>
@@ -40,7 +40,7 @@ export default function ParentCard({ student: initial, institution, from, to }: 
         <Link className="btn-secondary" href={`/kurum/veli-karnesi/yazdir?student=${s.id}&from=${from}&to=${to}`}>Önizle / yazdır</Link>
         {s.token ? (
           <>
-            <a className="btn bg-emerald-600 text-surface hover:bg-emerald-700" href={whatsappUrl(s, text)} target="_blank" rel="noreferrer">WhatsApp ile gönder</a>
+            <a className="btn bg-emerald-700 text-surface hover:bg-emerald-800" href={whatsappUrl(s, text)} target="_blank" rel="noreferrer">WhatsApp ile gönder</a>
             <button
               className="btn-secondary"
               onClick={async () => {

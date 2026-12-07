@@ -19,7 +19,7 @@ export function ScoreDelta({ delta }: { delta: number | null }) {
   if (delta === null) return <span className="text-xs text-lead">—</span>;
   if (delta === 0) return <span className="num text-xs text-lead">=</span>;
   return (
-    <span className={`num text-xs font-semibold ${delta > 0 ? "text-emerald-700" : "text-red-600"}`}>
+    <span className={`num text-xs font-semibold ${delta > 0 ? "text-emerald-700" : "text-red-700"}`}>
       {delta > 0 ? "▲" : "▼"}
       {Math.abs(delta)}
     </span>

@@ -8,14 +8,16 @@ datasource db {
 }
 
 model User {
-  id            String                  @id @default(cuid())
-  name          String
-  email         String                  @unique
-  passwordHash  String
-  createdAt     DateTime                @default(now())
-  memberships   InstitutionMembership[]
-  platformAdmin PlatformAdmin?
-  questions     PersonalQuestion[]
+  id             String                  @id @default(cuid())
+  name           String
+  email          String                  @unique
+  passwordHash   String
+  /// Artınca bu kullanıcının önceki bütün oturumları geçersiz olur ("Tüm cihazlardan çık").
+  sessionVersion Int                     @default(0)
+  createdAt      DateTime                @default(now())
+  memberships    InstitutionMembership[]
+  platformAdmin  PlatformAdmin?
+  questions      PersonalQuestion[]
 }
 
 model Institution {
@@ -104,11 +106,6 @@ model AccessLink {
   @@index([ownerId])
 }
 
-
-
-
-
-
 /**
  * ============================ Kurum modülleri ============================
  */
@@ -158,29 +155,28 @@ model Level {
   @@unique([ownerId, key])
 }
 
-
 model Classroom {
-  id        String          @id @default(cuid())
-  ownerId   String
-  name      String
-  level     String          @default("")
+  id         String          @id @default(cuid())
+  ownerId    String
+  name       String
+  level      String          @default("")
   /// Katalogdaki düzey (level adı bunun adıdır; ad değişince level de güncellenir). Boş = düzey girilmemiş
-  levelId   String?
-  levelRef  Level?          @relation(fields: [levelId], references: [id], onDelete: Restrict)
-  createdAt DateTime        @default(now())
-  students  Student[]
-  homeworks Homework[]
-  slots     ScheduleSlot[]
-  sessions  LessonSession[]
-  events    CalendarEvent[]
-  plans     LessonPlan[]
-  courses   Course[]
-  members   ClassMember[]
+  levelId    String?
+  levelRef   Level?          @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  createdAt  DateTime        @default(now())
+  students   Student[]
+  homeworks  Homework[]
+  slots      ScheduleSlot[]
+  sessions   LessonSession[]
+  events     CalendarEvent[]
+  plans      LessonPlan[]
+  courses    Course[]
+  members    ClassMember[]
   /// Sınıfın etüt mesulü (Teacher, role = MENTOR). Yazan: enrollment; öğretmen doğrulaması route'ta (schedule)
-  mentorId  String?
-  mentor    Teacher?        @relation("ClassMentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  mentorId   String?
+  mentor     Teacher?        @relation("ClassMentor", fields: [mentorId], references: [id], onDelete: SetNull)
   /// Arşivlendiyse dolu: geçmiş yoklama, ödev, plan ve değerlendirmeler korunur; ad "(arşiv)" ekiyle boşalır
-  archivedAt  DateTime?
+  archivedAt DateTime?
 
   @@unique([ownerId, name])
 }
@@ -200,25 +196,25 @@ model ClassMember {
 }
 
 model Student {
-  id             String           @id @default(cuid())
+  id             String            @id @default(cuid())
   ownerId        String
   classroomId    String?
-  classroom      Classroom?       @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+  classroom      Classroom?        @relation(fields: [classroomId], references: [id], onDelete: SetNull)
   studentNo      String
   firstName      String
   lastName       String
-  phone          String           @default("")
-  parentName     String           @default("")
-  parentPhone    String           @default("")
+  phone          String            @default("")
+  parentName     String            @default("")
+  parentPhone    String            @default("")
   /// Kurum dışı öğrenci (STS: dışarıdan sınava katılan)
-  external       Boolean          @default(false)
+  external       Boolean           @default(false)
   /// Veli karnesi paylaşım anahtarı (giriş gerektirmeyen link). null = paylaşılmadı / iptal edildi
-  parentToken    String?          @unique
+  parentToken    String?           @unique
   parentSharedAt DateTime?
   parentViewedAt DateTime?
   /// Veli karnesinde gösterilen öğretmen / rehberlik görüşü
-  parentNote     String           @default("")
-  createdAt      DateTime         @default(now())
+  parentNote     String            @default("")
+  createdAt      DateTime          @default(now())
   results        ExamResult[]
   homeworks      HomeworkStatus[]
   attendances    Attendance[]
@@ -231,60 +227,61 @@ model Student {
 }
 
 model Exam {
-  id        String       @id @default(cuid())
-  ownerId   String
-  name      String
+  id            String       @id @default(cuid())
+  ownerId       String
+  name          String
   /// LGS | TYT | AYT | SERBEST
-  type      String
-  date      DateTime
+  type          String
+  date          DateTime
   /// JSON: [{ name, count, keyA, keyB, topics?, levels?, bOrder? }] — key: "ABCD..." (her soru için bir harf);
   /// topics: A kitapçığı soru sırasıyla konu adları; bOrder[j] = B'deki j. sorunun A'daki indeksi
-  sections  String
+  sections      String
   /// Birden çok kitapçık var mı. false = tek kitapçık (A)
-  bookletB  Boolean      @default(true)
+  bookletB      Boolean      @default(true)
   /// bookletB true iken kitapçık sayısı (2–4: A/B, A/B/C, A/B/C/D). Kullanım: domain > bookletCount()
-  booklets  Int          @default(2)
+  booklets      Int          @default(2)
   /// Kaç yanlış bir doğruyu götürür (0 = götürmez)
-  wrongPer  Int          @default(4)
+  wrongPer      Int          @default(4)
   /// Tahmini puan ayarı JSON: { base, coefs: number[] } (bölüm sırasıyla). Boş = türün varsayılanı
-  scoring   String       @default("")
+  scoring       String       @default("")
   /// Optik okuyucu (FMT) TXT biçimi JSON: { nameStart, nameLen, noStart, noLen, bookletStart, sectionStarts[] }. Boş = varsayılan
-  readerFormat String    @default("")
+  readerFormat  String       @default("")
   /// Optik formda öğrenci numarası alanı. false: alan basılmaz, okuturken öğrenci listeden seçilir (kişisel form her durumda şeritten okunur)
-  omrStudentNo Boolean   @default(true)
+  omrStudentNo  Boolean      @default(true)
   /// EXAM | WORKSHEET (çalışma kağıdı: puanlanmaz, yalnızca yazdırılır)
-  purpose   String       @default("EXAM")
+  purpose       String       @default("EXAM")
   /// Hocanın kendi sınavıysa bağlı ders (Course); kurum denemesinde boş
-  courseId  String?
-  course    Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  courseId      String?
+  course        Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
   /// Çözüm sayfası (/cozum/<token>, girişsiz): kitapçığa basılan QR'ın anahtarı; ilk gerektiğinde üretilir
-  solutionToken String?  @unique
+  solutionToken String?      @unique
   /// Öğretmen "Çözümleri yayınla" deyince true; kapalıyken QR okutulsa da çözümler görünmez
-  solutionsOpen Boolean  @default(false)
-  createdAt DateTime     @default(now())
-  results   ExamResult[]
+  solutionsOpen Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  results       ExamResult[]
+
   @@index([ownerId, date])
 }
 
 model ExamResult {
-  id        String   @id @default(cuid())
-  examId    String
-  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
-  studentId String
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  booklet   String   @default("A")
+  id            String   @id @default(cuid())
+  examId        String
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  booklet       String   @default("A")
   /// Tüm sorular için cevap dizisi: harf, " " = boş, "*" = çift işaret
-  answers   String
+  answers       String
   /// JSON: [{ d, y, b, net }] bölüm sırasıyla
-  stats     String
-  totalNet  Float
+  stats         String
+  totalNet      Float
   /// Tahmini puan (Exam.scoring ile)
-  score     Float    @default(0)
+  score         Float    @default(0)
   /// OMR | TXT | MANUAL
-  source    String   @default("MANUAL")
+  source        String   @default("MANUAL")
   /// Karnedeki kişisel çözüm QR'ının anahtarı (yalnızca bu öğrencinin yanlış ve boşları); ilk gerektiğinde üretilir
-  solutionToken String? @unique
-  createdAt DateTime @default(now())
+  solutionToken String?  @unique
+  createdAt     DateTime @default(now())
 
   @@unique([examId, studentId])
   @@index([studentId])
@@ -304,6 +301,7 @@ model Homework {
   assignedAt  DateTime         @default(now())
   dueDate     DateTime
   statuses    HomeworkStatus[]
+
   @@index([ownerId, dueDate])
   @@index([classroomId])
 }
@@ -323,18 +321,19 @@ model HomeworkStatus {
 }
 
 model Teacher {
-  id       String          @id @default(cuid())
-  ownerId  String
-  name     String
-  branch   String
+  id         String          @id @default(cuid())
+  ownerId    String
+  name       String
+  branch     String
   /// TEACHER (öğretmen) | MENTOR (etüt mesulü: yönetici yetkisi + öğretmen işleri)
-  role     String          @default("TEACHER")
-  slots    ScheduleSlot[]
-  sessions LessonSession[]
-  courses  Course[]
-  mentorOf Classroom[]     @relation("ClassMentor")
+  role       String          @default("TEACHER")
+  slots      ScheduleSlot[]
+  sessions   LessonSession[]
+  courses    Course[]
+  mentorOf   Classroom[]     @relation("ClassMentor")
   /// Arşivlendiyse dolu: geçmiş ders oturumları korunur, listelerde ve seçimlerde görünmez
-  archivedAt  DateTime?
+  archivedAt DateTime?
+
   @@index([ownerId])
 }
 
@@ -386,6 +385,7 @@ model ScheduleSlot {
   startTime   String
   endTime     String
   sessions    LessonSession[]
+
   @@index([ownerId, dayOfWeek])
   @@index([classroomId])
   @@index([teacherId])
@@ -430,20 +430,20 @@ model Attendance {
 
 /// Yıllık takvim etkinliği (planning modülü). classroomId boş = tüm kurum
 model CalendarEvent {
-  id          String     @id @default(cuid())
-  ownerId     String
-  title       String
+  id            String     @id @default(cuid())
+  ownerId       String
+  title         String
   /// HOLIDAY | EXAM | MEETING | EVENT | OTHER
-  kind        String     @default("EVENT")
+  kind          String     @default("EVENT")
   /// YYYY-MM-DD, iki uç dahil
-  startDate   String
-  endDate     String
-  classroomId String?
-  classroom   Classroom? @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  note        String     @default("")
+  startDate     String
+  endDate       String
+  classroomId   String?
+  classroom     Classroom? @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  note          String     @default("")
   /// Veli karnesinin "Yaklaşanlar" bölümünde gösterilsin mi (iç toplantılar gösterilmez)
-  parentVisible Boolean  @default(false)
-  createdAt   DateTime   @default(now())
+  parentVisible Boolean    @default(false)
+  createdAt     DateTime   @default(now())
 
   @@index([ownerId, startDate])
 }
@@ -472,23 +472,23 @@ model LessonPlan {
 }
 
 model PlanItem {
-  id        String     @id @default(cuid())
-  planId    String
-  plan      LessonPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  order     Int
-  topic     String
+  id                String           @id @default(cuid())
+  planId            String
+  plan              LessonPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  order             Int
+  topic             String
   /// Plan metnindeki "# Ünite" başlığı; yoksa boş
-  unit      String     @default("")
+  unit              String           @default("")
   /// Karşılık gelen müfredat konusu (aynı ders + sınıf düzeyi). Boş = müfredatta yok (elle yazılmış konu)
   curriculumTopicId String?
   curriculumTopic   CurriculumTopic? @relation(fields: [curriculumTopicId], references: [id], onDelete: SetNull)
   /// Başlangıç ve bitiş haftasının Pazartesi'si (YYYY-MM-DD)
-  week      String
-  endWeek   String
+  week              String
+  endWeek           String
   /// İşlendiği tarih; null = işlenmedi
-  doneDate  String?
+  doneDate          String?
   /// İşaretlendiği ders oturumu (yoklama ekranından işaretlendiyse)
-  sessionId String?
+  sessionId         String?
 
   @@index([planId, order])
   @@index([curriculumTopicId])

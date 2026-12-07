@@ -60,7 +60,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
   return (
     <section className="card">
       <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
-        <h2 className="font-semibold">
+        <h2 className="card-title">
           Öğrenciler <span className="font-normal text-lead">({own.length + members.length})</span>
         </h2>
         {!open && <button className="text-sm font-medium text-brand-600" onClick={() => setOpen(true)}>+ Başka sınıftan ekle</button>}
@@ -96,7 +96,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
           {q.trim() && !matches.length && <p className="mt-2 text-sm text-lead">Eşleşen öğrenci yok.</p>}
         </div>
       )}
-      {error && <p className="px-3.5 pt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="px-3.5 pt-2 text-sm text-red-700">{error}</p>}
 
       <ul className="divide-y divide-rule/70">
         {own.map((s) => row(s, false))}

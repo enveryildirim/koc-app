@@ -101,7 +101,7 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
 
       {unmatched.length > 0 && (
         <div className="card p-4 text-sm">
-          <h3 className="font-semibold">Eşleşmeyen dersler</h3>
+          <h3 className="card-title">Eşleşmeyen dersler</h3>
           <p className="mt-1 text-xs text-lead">
             Bu derslere karşılık gelen bir deneme bölümü bulunamadı (ders adı ile bölüm adı eşleşmiyor veya sınıf bu derse ait bölüm içeren denemeye girmedi).
           </p>

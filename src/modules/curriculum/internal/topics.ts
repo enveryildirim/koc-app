@@ -1,5 +1,6 @@
 import { prisma } from "@/shared/db";
 import { parse } from "@/shared/validation";
+import { invalid } from "@/shared/errors";
 import { catalogResolver } from "@/modules/catalog/server";
 import { sameSubject } from "@/modules/catalog";
 import { gradeScope, gradeSortKey, planSourceOf, SAMPLE_CURRICULUM, topicKey, type CurriculumRow, type OutcomeRow } from "../index";
@@ -61,7 +62,8 @@ async function writeSets(ownerId: string, input: CurriculumRow[]) {
   // Ders ve düzey kataloğa bağlanır; ad katalogdaki yazılış olur ("T.C. İnkılap Tarihi" → "İnkılap Tarihi", "8. sınıf" → "8")
   const catalog = await catalogResolver(ownerId);
   const rows = input.map((r) => {
-    const s = catalog.subject(r.subject)!;
+    const s = catalog.subject(r.subject);
+    if (!s) throw invalid("Ders adı gerekli.");
     const l = catalog.level(r.grade);
     return { ...r, subject: s.name, subjectId: s.id, grade: l?.name ?? r.grade, levelId: l?.id ?? null };
   });
@@ -69,7 +71,9 @@ async function writeSets(ownerId: string, input: CurriculumRow[]) {
   const sets = new Map<string, typeof rows>();
   for (const r of rows) {
     const k = `${r.subject}\u0000${r.grade}`;
-    (sets.get(k) ?? sets.set(k, []).get(k)!).push(r);
+    let list = sets.get(k);
+    if (!list) sets.set(k, (list = []));
+    list.push(r);
   }
   const ops = [];
   for (const list of sets.values()) {
@@ -78,7 +82,12 @@ async function writeSets(ownerId: string, input: CurriculumRow[]) {
     const existing = await prisma.curriculumTopic.findMany({ where: { ownerId, OR: [{ subject, grade }, ...(levelId ? [{ subjectId, levelId }] : [])] }, orderBy: { order: "asc" }, select: { id: true, unit: true, topic: true } });
     const pool = new Map<string, string[]>();
     const key = (unit: string, topic: string) => `${topicKey(unit)}\u0000${topicKey(topic)}`;
-    for (const e of existing) (pool.get(key(e.unit, e.topic)) ?? pool.set(key(e.unit, e.topic), []).get(key(e.unit, e.topic))!).push(e.id);
+    for (const e of existing) {
+      const k = key(e.unit, e.topic);
+      let ids = pool.get(k);
+      if (!ids) pool.set(k, (ids = []));
+      ids.push(e.id);
+    }
     const kept = new Set<string>();
     const fresh: ((typeof rows)[number] & { ownerId: string; order: number })[] = [];
     list.forEach((r, i) => {
@@ -155,7 +164,9 @@ export async function planTemplatesByClass(ownerId: string, classrooms: { id: st
   const sets = new Map<string, typeof rows>();
   for (const r of rows) {
     const k = `${r.subject}\u0000${r.grade}`;
-    (sets.get(k) ?? sets.set(k, []).get(k)!).push(r);
+    let list = sets.get(k);
+    if (!list) sets.set(k, (list = []));
+    list.push(r);
   }
   const templates: PlanTemplate[] = [...sets.values()].map((l) => ({
     subject: l[0].subject,

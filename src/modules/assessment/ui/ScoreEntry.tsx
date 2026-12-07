@@ -26,7 +26,7 @@ export default function ScoreEntry({ assessmentId, criteria, maxTotal, students 
 
   const done = rows.filter((r) => r.score).length;
   const avg = useMemo(() => {
-    const p = rows.map((r) => r.score).filter((s): s is Score => !!s && !s.absent && s.percent !== null).map((s) => s.percent!);
+    const p = rows.flatMap((r) => (r.score && !r.score.absent && r.score.percent !== null ? [r.score.percent] : []));
     return p.length ? p.reduce((a, b) => a + b, 0) / p.length : null;
   }, [rows]);
 
@@ -63,7 +63,7 @@ export default function ScoreEntry({ assessmentId, criteria, maxTotal, students 
   return (
     <section className="card">
       <div className="flex items-center justify-between gap-3 border-b border-rule/70 px-3.5 py-2.5">
-        <h2 className="font-semibold">Puanlar</h2>
+        <h2 className="card-title">Puanlar</h2>
         <span className="text-[13px] text-lead">
           <span className="num font-semibold text-graphite">{done}</span>/{rows.length} girildi
           {avg !== null && <> · ort. <span className={`num font-semibold ${percentTone(avg)}`}>{fmtPercent(avg)}</span></>}
@@ -129,7 +129,7 @@ export default function ScoreEntry({ assessmentId, criteria, maxTotal, students 
                   </div>
                 ))}
                 <input className="input" placeholder="Not (isteğe bağlı)" value={draft.note} maxLength={300} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} />
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                {error && <p className="text-sm text-red-700">{error}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   <button className="btn-primary px-4 py-2.5" disabled={busy || !complete} onClick={() => save(r, { scores: draft.scores, note: draft.note })}>
                     Kaydet ve sonraki{complete && <span className="num font-normal opacity-80"> · {draftTotal}/{maxTotal}</span>}

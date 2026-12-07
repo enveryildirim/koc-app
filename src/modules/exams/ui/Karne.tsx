@@ -85,7 +85,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
                 <td className="px-2 py-1.5 font-semibold">{s.name}</td>
                 <td className="px-2 py-1.5 text-right">{s.count}</td>
                 <td className="px-2 py-1.5 text-right text-emerald-700">{st.d}</td>
-                <td className="px-2 py-1.5 text-right text-red-600">{st.y}</td>
+                <td className="px-2 py-1.5 text-right text-red-700">{st.y}</td>
                 <td className="px-2 py-1.5 text-right text-lead">{st.b}</td>
                 <td className="px-2 py-1.5 text-right font-bold">{fmtNet(st.net)}</td>
                 <td className="px-2 py-1.5 text-right">{fmtNet(cls?.sections[i] ?? 0)}</td>

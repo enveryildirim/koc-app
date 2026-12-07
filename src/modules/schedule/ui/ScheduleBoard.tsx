@@ -149,7 +149,7 @@ export default function ScheduleBoard({
                     )}
                     <div className="num font-semibold">{s.startTime}–{s.endTime}</div>
                     <div className="mt-0.5 text-sm font-semibold">{s.subject}</div>
-                    <div className="opacity-80">{view === "class" ? s.teacherName : `Sınıf ${s.classroomName}`}</div>
+                    <div>{view === "class" ? s.teacherName : `Sınıf ${s.classroomName}`}</div>
                     {s.lessonType !== "GRUP" && <div className="mt-0.5 font-medium">{LESSON_TYPES[s.lessonType]}</div>}
                   </button>
                 ))}
@@ -237,8 +237,8 @@ export default function ScheduleBoard({
                   </div>
                   <p className="mt-1 text-[12.5px] text-lead">
                     {draft.id
-                      ? (draft.seriesDays?.length ?? 0) > 1
-                        ? `Bu ders saati ${draft.seriesDays!.map((d) => DAYS_SHORT[d]).join(", ")} günlerinde var; değişiklik seçili günlerin hepsine uygulanır.`
+                      ? draft.seriesDays && draft.seriesDays.length > 1
+                        ? `Bu ders saati ${draft.seriesDays.map((d) => DAYS_SHORT[d]).join(", ")} günlerinde var; değişiklik seçili günlerin hepsine uygulanır.`
                         : "Başka gün seçerseniz aynı saat o güne de eklenir."
                       : "Aynı saat seçilen her güne eklenir."}
                   </p>
@@ -280,10 +280,10 @@ export default function ScheduleBoard({
               )}
               <button className="btn-secondary ml-auto" onClick={() => setDraft(null)}>Vazgeç</button>
               <button className="btn-primary" disabled={busy || !teachers.length || !draft.courseId || !draft.days?.length} onClick={() => save()}>
-                {busy ? "Kaydediliyor…" : (draft.days?.length ?? 0) > 1 ? `${draft.days!.length} güne kaydet` : "Kaydet"}
+                {busy ? "Kaydediliyor…" : draft.days && draft.days.length > 1 ? `${draft.days.length} güne kaydet` : "Kaydet"}
               </button>
             </div>
-            {!teachers.length && <p className="mt-2 text-xs text-amber-600">Önce menüdeki “Personel” sayfasından öğretmen ekleyin.</p>}
+            {!teachers.length && <p className="mt-2 text-xs text-amber-700">Önce menüdeki “Personel” sayfasından öğretmen ekleyin.</p>}
           </div>
         </div>
       )}

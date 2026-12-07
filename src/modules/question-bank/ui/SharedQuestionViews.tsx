@@ -12,7 +12,7 @@ function Preview({ row, image }: { row: { subject: string; grade: string; type: 
   return (
     <>
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
-        <h2 className="font-semibold">{row.subject}</h2>
+        <h2 className="card-title">{row.subject}</h2>
         {row.grade && <span className="text-xs text-lead">{row.grade}</span>}
       </div>
       <QuestionView type={row.type} content={parseContent(row.content) ?? { stem: "" }} imageSrc={image} />
@@ -111,7 +111,7 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
             <Preview row={q} />
             {q.answer && <p className="mt-2 text-sm">Cevap · {q.answer}</p>}
             {q.explanation && <p className="mt-2 whitespace-pre-wrap text-sm text-lead">{q.explanation}</p>}
-            <div className="mt-3 border-t border-rule pt-3"><PublishControls id={q.id} institutionId={session.ownerId!} mode="review" general={q.requestedScope === "GENEL"} /></div>
+            <div className="mt-3 border-t border-rule pt-3"><PublishControls id={q.id} institutionId={review.institutionId} mode="review" general={q.requestedScope === "GENEL"} /></div>
           </article>
         ))}
       </div>

@@ -47,7 +47,7 @@ export default function QuickAttendance({
   return (
     <section className="card">
       <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
-        <h2 className="font-semibold">Yoklama</h2>
+        <h2 className="card-title">Yoklama</h2>
         <span className="text-[13px] text-lead">Gelmeyene dokunun</span>
       </div>
       <ul className="divide-y divide-rule/70">
@@ -85,7 +85,7 @@ export default function QuickAttendance({
           {absent > 0 && <>, <span className="num font-semibold text-red-700">{absent}</span> gelmedi</>}
           {other > 0 && <>, <span className="num">{other}</span> geç/izinli</>}
         </span>
-        {msg && <span className="text-sm text-red-600">{msg}</span>}
+        {msg && <span className="text-sm text-red-700">{msg}</span>}
         <button className="btn-primary ml-auto px-5 py-2.5" disabled={busy || !students.length} onClick={save}>
           {busy ? "Kaydediliyor…" : "Kaydet"}
         </button>

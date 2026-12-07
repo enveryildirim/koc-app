@@ -318,8 +318,9 @@ export function topicStats(sections: ExamSection[], results: { answers: string; 
     s.topics.forEach((t) => {
       if (!t) return;
       const k = s.name + "|" + t;
-      if (!map.has(k)) map.set(k, { section: s.name, topic: t, questions: 0, correct: 0, total: 0, rate: 0 });
-      map.get(k)!.questions++;
+      let st = map.get(k);
+      if (!st) map.set(k, (st = { section: s.name, topic: t, questions: 0, correct: 0, total: 0, rate: 0 }));
+      st.questions++;
     });
     for (const r of results) {
       const order = orderFor(s, r.booklet || "A");
@@ -329,7 +330,9 @@ export function topicStats(sections: ExamSection[], results: { answers: string; 
         const aIdx = order[j];
         const t = s.topics[aIdx];
         if (!t) continue;
-        const st = map.get(s.name + "|" + t)!;
+        // Konu yukarıda sayıldığı için kayıt hep vardır
+        const st = map.get(s.name + "|" + t);
+        if (!st) continue;
         st.total++;
         if ((r.answers[start + j] ?? " ") === key[j]) st.correct++;
       }
@@ -361,7 +364,10 @@ export function levelStats(sections: ExamSection[], results: { answers: string; 
     const start = offset;
     offset += s.count;
     if (!s.levels?.some(Boolean)) continue;
-    s.levels.forEach((l) => l && map.get(l) && map.get(l)!.questions++);
+    s.levels.forEach((l) => {
+      const st = l ? map.get(l) : undefined;
+      if (st) st.questions++;
+    });
     for (const r of results) {
       const order = orderFor(s, r.booklet || "A");
       if (!order) continue;

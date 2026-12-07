@@ -121,7 +121,7 @@ export default async function Score({ ownerId, classId, level }: { ownerId: stri
       )}
 
       <details className="no-print card p-4">
-        <summary className="cursor-pointer text-[15px] font-semibold">Skor nasıl hesaplanıyor, ayarlar</summary>
+        <summary className="cursor-pointer card-title">Skor nasıl hesaplanıyor, ayarlar</summary>
         <div className="mt-3 space-y-5">
           <ul className="list-disc space-y-0.5 pl-5 text-xs text-lead">
             <li><b>Akademik düzey:</b> son denemedeki tahmini puanın kurum içi yüzdeliği (en iyi 100, en düşük 0).</li>

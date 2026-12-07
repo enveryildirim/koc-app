@@ -82,7 +82,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     orderBy: { studentNo: "asc" },
   });
   const ids = students.map((s) => s.id);
-  const classIds = [...new Set(students.map((s) => s.classroomId!).filter(Boolean))];
+  const classIds = [...new Set(students.flatMap((s) => (s.classroomId ? [s.classroomId] : [])))];
   const [results, windowResults, att, hw] = await Promise.all([
     // Öğrencilerin kendi sonuçları (gelişim için geçmişin tamamı gerekir; kurumun tamamı değil)
     prisma.examResult.findMany({
@@ -109,9 +109,12 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
 
   const classExams = new Map<string, Set<string>>();
   for (const r of windowResults) {
-    const c = r.student.classroomId!;
-    if (!classExams.has(c)) classExams.set(c, new Set());
-    classExams.get(c)!.add(r.examId);
+    // Sorgu yalnızca classIds içindeki sınıfları getirir; sınıfsız satır olmaz
+    const c = r.student.classroomId;
+    if (!c) continue;
+    let set = classExams.get(c);
+    if (!set) classExams.set(c, (set = new Set()));
+    set.add(r.examId);
   }
   const byStudent = new Map<string, typeof results>();
   for (const r of results) {
@@ -151,7 +154,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     // Gelişim türü: en az iki denemesi olan türlerden en son girileni; yoksa son denemenin türü.
     const typeCount = new Map<string, number>();
     for (const r of mine) typeCount.set(r.exam.type, (typeCount.get(r.exam.type) ?? 0) + 1);
-    const growthType = [...mine].reverse().find((r) => typeCount.get(r.exam.type)! >= 2)?.exam.type ?? last?.exam.type;
+    const growthType = [...mine].reverse().find((r) => { const n = typeCount.get(r.exam.type); return n !== undefined && n >= 2; })?.exam.type ?? last?.exam.type;
     const sameType = growthType ? mine.filter((r) => r.exam.type === growthType).slice(-SCORE_RULES.growthExams) : [];
     const expected = s.classroomId ? (classExams.get(s.classroomId) ?? new Set<string>()) : new Set<string>();
     const present = attCount(s.id, "PRESENT") + attCount(s.id, "LATE");
@@ -211,9 +214,10 @@ export async function successScores(ownerId: string, filter: Filter = {}) {
     })
     .sort((a, b) => (a.score ?? 101) - (b.score ?? 101) || a.studentNo.localeCompare(b.studentNo));
 
-  const scored = rows.filter((r) => r.score !== null);
+  const scored = rows.flatMap((r) => (r.score === null ? [] : [r.score]));
   const levelCounts = { GOOD: 0, WATCH: 0, RISK: 0 } as Record<ScoreLevel, number>;
-  for (const r of scored) levelCounts[r.level!]++;
+  // Seviye yalnızca skoru olanlarda vardır (levelOf)
+  for (const r of rows) if (r.level !== null) levelCounts[r.level]++;
   /** Son 4 haftada risk seviyesine düşenler (önceden skoru olup risk altında olmayanlar). */
   const newlyRisk = rows.filter((r) => r.level === "RISK" && r.prevLevel !== null && r.prevLevel !== "RISK");
 
@@ -224,7 +228,7 @@ export async function successScores(ownerId: string, filter: Filter = {}) {
     rows,
     levelCounts,
     newlyRisk,
-    average: scored.length ? Math.round(scored.reduce((a, r) => a + r.score!, 0) / scored.length) : null,
+    average: scored.length ? Math.round(scored.reduce((a, x) => a + x, 0) / scored.length) : null,
     dimKeys: DIM_KEYS,
   };
 }

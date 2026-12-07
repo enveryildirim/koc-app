@@ -32,7 +32,7 @@ export default async function Page() {
   const { dow, exams, attendance, homework } = d;
   const lastExam = exams[0];
   const weekNo = Math.floor((Date.parse(today) - Date.parse(defaultPlanStart(year))) / (7 * 86400000)) + 1;
-  const behind = plans.filter((p) => p.plan && p.plan.progress.behindWeeks > 0);
+  const behind = plans.flatMap(({ plan, ...p }) => (plan && plan.progress.behindWeeks > 0 ? [{ ...p, plan }] : []));
   const takenCount = d.todaySlots.filter((s) => s.taken).length;
   const holidayFor = (classroomId: string) => holidays.find((h) => !h.classroomId || h.classroomId === classroomId);
 
@@ -180,7 +180,7 @@ export default async function Page() {
             <div className="space-y-6">
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
-                  <h3 className="text-[15px] font-semibold">Risk durumuna düşenler, son {SCORE_RULES.trendDays} gün</h3>
+                  <h3 className="card-title">Risk durumuna düşenler, son {SCORE_RULES.trendDays} gün</h3>
                   <Link href="/kurum/analiz?tab=score&level=RISK" className="text-sm text-lead hover:text-graphite">
                     Risk altında {scores.levelCounts.RISK}
                   </Link>
@@ -208,16 +208,16 @@ export default async function Page() {
                 )}
               </div>
               <div>
-                <h3 className="mb-1.5 text-[15px] font-semibold">Yıllık plana göre geride</h3>
+                <h3 className="mb-1.5 card-title">Yıllık plana göre geride</h3>
                 {behind.length === 0 ? (
                   <p className="text-sm text-lead">Planı olan bütün dersler takvimde.</p>
                 ) : (
                   <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
                     {behind.map((b) => (
-                      <li key={b.plan!.id}>
-                        <Link href={`/kurum/takvim/plan/${b.plan!.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
+                      <li key={b.plan.id}>
+                        <Link href={`/kurum/takvim/plan/${b.plan.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
                           <span><b>{b.classroom}</b> {b.subject}</span>
-                          <span className={`num ${behindTone(b.plan!.progress.behindWeeks).text}`}>{b.plan!.progress.behindWeeks} hafta</span>
+                          <span className={`num ${behindTone(b.plan.progress.behindWeeks).text}`}>{b.plan.progress.behindWeeks} hafta</span>
                         </Link>
                       </li>
                     ))}
@@ -226,7 +226,7 @@ export default async function Page() {
               </div>
               <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
-                  <h3 className="text-[15px] font-semibold">En çok devamsızlık, son 30 gün</h3>
+                  <h3 className="card-title">En çok devamsızlık, son 30 gün</h3>
                   <Link href="/kurum/raporlar" className="text-sm text-lead hover:text-graphite">Devam raporu</Link>
                 </div>
                 {d.topAbsentees.length === 0 ? (
@@ -248,7 +248,7 @@ export default async function Page() {
               </div>
               {d.upcomingHomework.length > 0 && (
                 <div>
-                  <h3 className="mb-1.5 text-[15px] font-semibold">Teslimi yaklaşan ödevler</h3>
+                  <h3 className="mb-1.5 card-title">Teslimi yaklaşan ödevler</h3>
                   <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
                     {d.upcomingHomework.map((h) => (
                       <li key={h.id}>
@@ -276,12 +276,12 @@ export default async function Page() {
  */
 function SetupGuide({ steps }: { steps: SetupStep[] }) {
   const done = steps.filter((s) => s.count > 0).length;
-  if (done === steps.length) return null;
-  const next = steps.find((s) => s.count === 0)!;
+  const next = steps.find((s) => s.count === 0);
+  if (done === steps.length || !next) return null;
   return (
     <section className="card mb-5 px-4 py-3" aria-label="Kurulum">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">
+        <h2 className="card-title">
           Kurulum <span className="font-normal text-lead">· {done}/{steps.length} adım</span>
         </h2>
         <Link href={next.href} className="btn-primary py-1.5 text-sm">Sıradaki: {next.action}</Link>

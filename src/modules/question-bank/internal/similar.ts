@@ -109,13 +109,19 @@ export async function similarForItems(ownerId: string, ids: string[], top?: numb
   const pool = await poolOf(ownerId, [...new Set(own.map((o) => o.subject))]);
   const rowOf = new Map(pool.map((r) => [r.id, r]));
   for (const [k, rows] of bySubject(pool)) {
-    const queries = own.filter((o) => subjectKey(o.subject) === k && rowOf.has(o.id)).map((o) => rowDoc(rowOf.get(o.id)!));
+    const queries = own.flatMap((o) => {
+      const r = rowOf.get(o.id);
+      return r && subjectKey(o.subject) === k ? [rowDoc(r)] : [];
+    });
     if (!queries.length) continue;
     for (const [id, hits] of findSimilar(queries, rows.map(rowDoc), { top })) {
       if (!hits.length) continue;
       const have = out.get(id) ?? [];
       const seen = new Set(have.map((x) => x.id));
-      out.set(id, [...have, ...hits.filter((h) => !seen.has(h.id)).map((h) => summary(rowOf.get(h.id)!, h))].slice(0, Math.max(top ?? 5, have.length)));
+      out.set(id, [...have, ...hits.flatMap((h) => {
+        const r = rowOf.get(h.id);
+        return r && !seen.has(h.id) ? [summary(r, h)] : [];
+      })].slice(0, Math.max(top ?? 5, have.length)));
     }
   }
   return out;
@@ -167,7 +173,10 @@ export async function similarForDrafts(ownerId: string, drafts: SimilarDraft[], 
       const i = Number(id.slice(6));
       for (const h of hits) {
         if (h.id.startsWith("draft:")) res[i].drafts.push({ index: Number(h.id.slice(6)), kind: h.kind });
-        else res[i].bank.push(summary(rowOf.get(h.id)!, h));
+        else {
+          const r = rowOf.get(h.id);
+          if (r) res[i].bank.push(summary(r, h));
+        }
       }
     }
   }

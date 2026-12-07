@@ -124,9 +124,11 @@ type SessionRow = Awaited<ReturnType<typeof findSessions>>[number];
  * Bir günün dersleri: o günün programındaki dersler (varsa o günkü oturumlarıyla) + programda olmayan
  * (ek ya da programdan silinmiş) oturumlar. Başlangıç saati ve sınıfa göre sıralı.
  * `taken`: en az bir öğrencinin yoklaması girilmiş; `total`: sınıfın öğrenci sayısı (ek üyeler dahil).
+ * `key`: dersin günlük listedeki kimliği; programdaki derste slot, ek derste oturum kimliği.
  */
 function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
-  const bySlot = new Map(sessions.filter((s) => s.slotId).map((s) => [s.slotId!, s]));
+  const bySlot = new Map<string, SessionRow>();
+  for (const s of sessions) if (s.slotId) bySlot.set(s.slotId, s);
   const slotIds = new Set(slots.map((sl) => sl.id));
   const summary = (s?: (typeof sessions)[number]) => ({
     taken: !!s && s.attendances.length > 0,
@@ -137,6 +139,7 @@ function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
     ...slots.map((sl) => {
       const s = bySlot.get(sl.id);
       return {
+        key: sl.id,
         slotId: sl.id as string | null,
         sessionId: s?.id ?? null,
         classroomId: sl.classroomId,
@@ -155,6 +158,7 @@ function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
     ...sessions
       .filter((s) => !s.slotId || !slotIds.has(s.slotId))
       .map((s) => ({
+        key: s.id,
         slotId: s.slotId,
         sessionId: s.id as string | null,
         classroomId: s.classroomId,

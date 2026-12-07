@@ -23,7 +23,7 @@ export default function LessonTopics({ planId, items, date, sessionId, planLink 
   return (
     <div className="card mb-6 p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-semibold">Bu derste işlenen konu</h3>
+        <h3 className="card-title">Bu derste işlenen konu</h3>
         {planLink && <Link href={`/kurum/takvim/plan/${planId}`} className="text-sm text-brand-700 hover:underline">Konu takibi</Link>}
       </div>
       {items.length === 0 ? (
@@ -40,7 +40,7 @@ export default function LessonTopics({ planId, items, date, sessionId, planLink 
               <input type="checkbox" checked={!!t.doneDate} disabled={pending === t.id} onChange={() => toggle(t)} className="accent-emerald-600" />
               {t.unit && <span className="text-xs text-lead">{t.unit} ·</span>}
               {t.topic}
-              {!t.doneDate && t.state === "late" && <span className="text-xs text-red-600">gecikti</span>}
+              {!t.doneDate && t.state === "late" && <span className="text-xs text-red-700">gecikti</span>}
               {!t.doneDate && t.state === "current" && <span className="text-xs text-brand-600">bu hafta</span>}
             </label>
           ))}

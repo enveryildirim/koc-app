@@ -46,7 +46,9 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     setError("");
     try {
       const body = { name: f.name, role: f.role, branch: f.role === "MENTOR" ? "" : f.branch };
-      const id = f.id ?? (await call("/api/org/teachers", "POST", body)).id!;
+      const id = f.id ?? (await call("/api/org/teachers", "POST", body)).id;
+      // Oluşturma yanıtı her zaman kimlik taşır; yoksa sınıflar yazılamaz
+      if (id === undefined) throw new Error("Kayıt oluşturulamadı.");
       if (f.id) await call(`/api/org/teachers/${f.id}`, "PUT", body);
       if (f.role === "MENTOR") await call(`/api/org/teachers/${id}/classes`, "PUT", { classroomIds: f.classroomIds });
       router.refresh();

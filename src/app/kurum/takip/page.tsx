@@ -26,11 +26,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
   const ownerId = user.id;
   const sp = await searchParams;
-  const tab = ["classes", "courses", "teachers"].includes(sp.tab ?? "") ? sp.tab! : "attention";
+  const tab = sp.tab && ["classes", "courses", "teachers"].includes(sp.tab) ? sp.tab : "attention";
   const today = ymd();
   const uc = outliersOn(sp.outliers);
   const classes = await classroomsOf(ownerId);
-  const mine = user.staff ? classes.filter((c) => c.mentorId === user.staff!.teacherId) : [];
+  const staff = user.staff;
+  const mine = staff ? classes.filter((c) => c.mentorId === staff.teacherId) : [];
   const wide = sp.scope === "org" || !mine.length;
   const classIds = sp.class ? [sp.class] : wide ? null : mine.map((c) => c.id);
   const scopeLabel = sp.class ? classes.find((c) => c.id === sp.class)?.name ?? "" : wide ? "Tüm kurum" : mine.map((c) => c.name).join(", ");
@@ -132,7 +133,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           {groups.map((g) => (
             <section key={g.name} className="card">
               <div className="flex flex-wrap items-center gap-2 border-b border-rule/70 px-3.5 py-2.5">
-                <h2 className="font-semibold">{g.name}</h2>
+                <h2 className="card-title">{g.name}</h2>
                 <span className={`badge ${COURSE_KINDS[g.kind]?.cls ?? ""}`}>{COURSE_KINDS[g.kind]?.label}</span>
                 {g.criteria.length > 0 && (
                   <span className="ml-auto text-[13px] text-lead">
@@ -224,7 +225,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.3fr_1fr]">
         <section className="card">
           <div className="border-b border-rule/70 px-3.5 py-2.5">
-            <h2 className="font-semibold">Öğrenciler <span className="font-normal text-lead">({a.students.length} / {a.scopeSize})</span></h2>
+            <h2 className="card-title">Öğrenciler <span className="font-normal text-lead">({a.students.length} / {a.scopeSize})</span></h2>
             <p className="text-[12.5px] text-lead">
               Son {R.absentDays} günde derslerinin %{R.absentRate * 100}+ kadarına ({R.absentMin}+) gelmeme, aynı derste {R.dropPoints}+ puan düşüş ya da %{R.lowAvg} altı ortalama, {R.homeworkMissMin}+ yapılmayan ödev, son {R.quietDays} günde grubunun çok altında kalan bir sonuç (uç değer).
             </p>
@@ -254,7 +255,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
         <div className="space-y-4">
           <section className="card">
-            <h2 className="border-b border-rule/70 px-3.5 py-2.5 font-semibold">Girişi eksik ({R.entryDays} gün)</h2>
+            <h2 className="border-b border-rule/70 px-3.5 py-2.5 card-title">Girişi eksik ({R.entryDays} gün)</h2>
             <ul className="divide-y divide-rule/70">
               {a.entries.map((t) => (
                 <li key={t.teacherId} className="px-3.5 py-2">
@@ -267,7 +268,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             </ul>
           </section>
           <section className="card">
-            <h2 className="border-b border-rule/70 px-3.5 py-2.5 font-semibold">Plana göre geride</h2>
+            <h2 className="border-b border-rule/70 px-3.5 py-2.5 card-title">Plana göre geride</h2>
             <ul className="divide-y divide-rule/70">
               {a.plans.map((p) => (
                 <li key={p.planId} className="px-3.5 py-2">
@@ -280,7 +281,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             </ul>
           </section>
           <section className="card">
-            <h2 className="border-b border-rule/70 px-3.5 py-2.5 font-semibold">{R.quietDays} gündür sözlü/yazılı yok ({a.quiet.length})</h2>
+            <h2 className="border-b border-rule/70 px-3.5 py-2.5 card-title">{R.quietDays} gündür sözlü/yazılı yok ({a.quiet.length})</h2>
             <ul className="divide-y divide-rule/70">
               {a.quiet.slice(0, 12).map((c) => (
                 <li key={`${c.classroomId}-${c.course}`} className="flex items-baseline gap-2 px-3.5 py-1.5 text-sm">

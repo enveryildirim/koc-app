@@ -152,12 +152,13 @@ export function findSimilar(queries: SimDoc[], pool: SimDoc[], opts: { top?: num
   const vec = vectorize(f.map((x) => x.tf));
   const out = new Map<string, SimilarHit[]>();
   for (const q of queries) {
-    const qi = index.get(q.id)!;
+    const qi = index.get(q.id);
+    if (qi === undefined) continue; // docs sorguları içerdiği için olmaz
     const hits: SimilarHit[] = [];
     if (f[qi].words >= 4) {
       for (const p of pool) {
-        const j = index.get(p.id)!;
-        if (j === qi || f[j].words < 4) continue;
+        const j = index.get(p.id);
+        if (j === undefined || j === qi || f[j].words < 4) continue;
         const text = cosine(vec[qi], vec[j]);
         if (text < SIMILARITY.text && !opts.all) continue;
         const numbers = numberOverlap(f[qi].nums, f[j].nums);

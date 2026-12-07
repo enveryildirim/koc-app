@@ -98,7 +98,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
 
       <section className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-          <h2 className="text-sm font-semibold">{active.length ? `${active.length} soru bulundu` : "Önizleme"}</h2>
+          <h2 className="card-title">{active.length ? `${active.length} soru bulundu` : "Önizleme"}</h2>
           {counts.map(([t, n]) => <span key={t} className="text-lead">{QUESTION_TYPES[t].label.toLocaleLowerCase("tr")} {n}</span>)}
           {noAnswer.length > 0 && <span className="text-amber-700">{noAnswer.length} sorunun cevabı eksik</span>}
           {bad.length > 0 && <span className="text-red-700">{bad.length} soruda sorun var</span>}

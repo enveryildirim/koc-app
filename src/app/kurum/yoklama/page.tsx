@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const rows = lessons.map((l) => {
     const holiday = l.taken ? undefined : holidayFor(l.classroomId);
     return {
-      key: l.extra ? l.sessionId! : l.slotId!,
+      key: l.key,
       href: l.extra ? `/kurum/yoklama/al?session=${l.sessionId}` : `/kurum/yoklama/al?slot=${l.slotId}&date=${date}`,
       startTime: l.startTime,
       endTime: l.endTime,

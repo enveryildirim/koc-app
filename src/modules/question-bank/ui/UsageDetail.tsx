@@ -25,6 +25,7 @@ export default function UsageDetail({
   onArchive: () => void;
   onNotes: (set: { explanation: string; sourceNote: string }) => void;
 }) {
+  const measured = u?.measured;
   const title = stripEmphasis((q.content ?? q.transcript)?.stem.split("\n")[0] ?? "") || `${q.subject}${q.topic ? ` · ${q.topic}` : ""}`;
   const [explanation, setExplanation] = useState(q.explanation);
   const [sourceNote, setSourceNote] = useState(q.sourceNote);
@@ -78,9 +79,9 @@ export default function UsageDetail({
                 <span className="text-lead"> · ölçülen zorluk için en az 20 öğrencinin sonucu gerekir</span>
               )}
             </p>
-            {u.measured && u.measured !== q.difficulty && (
-              <button type="button" className="btn-secondary mt-2 py-1" disabled={busy} onClick={() => onDifficulty(u.measured!)}>
-                Zorluğu “{DIFFICULTY[u.measured]}” yap
+            {measured && measured !== q.difficulty && (
+              <button type="button" className="btn-secondary mt-2 py-1" disabled={busy} onClick={() => onDifficulty(measured)}>
+                Zorluğu “{DIFFICULTY[measured]}” yap
               </button>
             )}
             {u.flag && <p className="mt-1 font-semibold text-red-700">{u.flag} (son sınava göre). Soruyu ve cevap anahtarını kontrol edin.</p>}

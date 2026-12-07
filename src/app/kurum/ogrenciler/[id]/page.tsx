@@ -113,7 +113,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           return (
             <div key={type} className="card mb-4 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 px-4 py-3">
-                <h3 className="font-semibold">
+                <h3 className="card-title">
                   {EXAM_TYPES[type]?.label ?? type} · {results.length} sınav
                   <Link href={`/kurum/ogrenciler/${st.id}/birlesik?type=${type}`} className="no-print ml-3 text-xs font-medium text-brand-600 hover:underline">
                     Birleştirilmiş karne
@@ -169,11 +169,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {weakTopics.length > 0 && (
         <section className="card p-4">
-          <h2 className="font-semibold">Konu eksikleri <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(tüm denemelerde doğru oranı %50’nin altında)</span></h2>
+          <h2 className="card-title">Konu eksikleri <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(tüm denemelerde doğru oranı %50’nin altında)</span></h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {weakTopics.map((t) => (
               <span key={t.section + t.topic} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs text-red-800 ring-1 ring-red-100">
-                {t.topic} <span className="text-red-500">· {t.section}</span> <b>%{t.rate}</b>
+                {t.topic} <span className="text-red-700">· {t.section}</span> <b>%{t.rate}</b>
               </span>
             ))}
           </div>
@@ -182,7 +182,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card overflow-x-auto">
-          <h2 className="border-b border-rule/70 px-4 py-3 font-semibold">Son ödevler</h2>
+          <h2 className="border-b border-rule/70 px-4 py-3 card-title">Son ödevler</h2>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-rule/70">
               {homeworks.slice(0, 8).map((h) => (
@@ -203,7 +203,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </table>
         </section>
         <section className="card overflow-x-auto">
-          <h2 className="border-b border-rule/70 px-4 py-3 font-semibold">Son devamsızlıklar</h2>
+          <h2 className="border-b border-rule/70 px-4 py-3 card-title">Son devamsızlıklar</h2>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-rule/70">
               {absences.map((a) => (
@@ -227,7 +227,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {/* Nadiren gereken form kapalı durur; sayfa kısalır */}
       <details className="no-print card">
-        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold select-none">Öğrenci bilgilerini düzenle</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center px-4 select-none card-title">Öğrenci bilgilerini düzenle</summary>
         <div className="border-t border-rule/70 px-4 py-5 sm:px-6">
         <StudentForm
           classes={classes.map((c) => ({ id: c.id, name: c.name }))}

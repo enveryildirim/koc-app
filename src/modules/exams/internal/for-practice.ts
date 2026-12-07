@@ -53,10 +53,9 @@ export async function practiceSuggestions(ownerId: string, examId: string, scope
   const [similar, own, usage] = await Promise.all([similarForItems(ownerId, ids, 10), bankItemsByIds(ownerId, ids), bankUsage(ownerId)]);
   const ownById = new Map(own.map((q) => [q.id, q]));
   const classes = new Set(rows.map((r) => r.classId));
-  const items = ids
-    .map((id) => {
+  const items = [...wrong]
+    .map(([id, w]) => {
       const q = ownById.get(id);
-      const w = wrong.get(id)!;
       const candidates = (similar.get(id) ?? [])
         .filter((c) => !c.pending && !c.archived && !inExam.has(c.id))
         .map((c) => {

@@ -46,13 +46,18 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
   const allowed = LETTERS.slice(0, choicesFor(m.type));
 
   return filled.map((s) => {
-    const qs = s.ids.map((id) => found.get(id)!);
+    const qs = s.ids.map((id) => {
+      const q = found.get(id);
+      if (!q) throw invalid("Seçilen sorulardan bazıları havuzda bulunamadı. Sayfayı yenileyin.");
+      return q;
+    });
     if (m.purpose === "EXAM") {
       const open = qs.findIndex((q) => !isOptical(q.type));
       if (open >= 0)
         throw invalid(`${s.name}: ${open + 1}. soru ${QUESTION_TYPES[qs[open].type as QuestionType]?.label.toLocaleLowerCase("tr") ?? "optikle okunamayan türde"}; sınavda yalnızca çoktan seçmeli ve doğru / yanlış sorular olabilir. Çalışma kağıdı seçebilirsiniz.`);
-      const wide = qs.findIndex((q) => (q.content?.options?.length ?? 0) > allowed.length);
-      if (wide >= 0) throw invalid(`${s.name}: ${wide + 1}. soruda ${qs[wide].content!.options!.length} şık var; bu sınav türünde en fazla ${allowed.length} şık olur.`);
+      const optionCounts = qs.map((q) => q.content?.options?.length ?? 0);
+      const wide = optionCounts.findIndex((n) => n > allowed.length);
+      if (wide >= 0) throw invalid(`${s.name}: ${wide + 1}. soruda ${optionCounts[wide]} şık var; bu sınav türünde en fazla ${allowed.length} şık olur.`);
     }
     const keys = qs.map((q) => opticalLetter(q.type, q.answer));
     // Çalışma kağıdında cevap zorunlu değil; eksik cevap anahtarda boşluk olarak kalır

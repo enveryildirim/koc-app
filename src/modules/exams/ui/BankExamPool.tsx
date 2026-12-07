@@ -10,7 +10,7 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
   return (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
-        <h2 className="font-semibold">Soru havuzu</h2>
+        <h2 className="card-title">Soru havuzu</h2>
         <span className="num text-[13px] text-lead">
           {pool.length} soru{addedInPool > 0 ? ` · ${addedInPool} tanesi eklendi` : ""}
         </span>
@@ -47,10 +47,10 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
           <input type="checkbox" checked={f.unused} onChange={(e) => filter({ unused: e.target.checked })} />
           Yalnız hiç kullanılmamış
         </label>
-        {room && (
-          <label className="flex items-center gap-1.5" title={`${course!.classroomName} sınıfının daha önceki sınav ya da çalışma kağıtlarında gördüğü sorular`}>
+        {room && course && (
+          <label className="flex items-center gap-1.5" title={`${course.classroomName} sınıfının daha önceki sınav ya da çalışma kağıtlarında gördüğü sorular`}>
             <input type="checkbox" checked={f.unseen} onChange={(e) => filter({ unseen: e.target.checked })} />
-            {course!.classroomName} görmedi{seenByRoom > 0 && f.unseen ? <span className="text-lead"> ({seenByRoom} gizli)</span> : null}
+            {course.classroomName} görmedi{seenByRoom > 0 && f.unseen ? <span className="text-lead"> ({seenByRoom} gizli)</span> : null}
           </label>
         )}
         <label className="flex items-center gap-1.5">
@@ -87,8 +87,8 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
                 <div className="mt-auto flex items-center gap-1.5 border-t border-rule px-2 py-1 text-xs text-lead">
                   <span className="min-w-0 truncate" title={q.topic || q.subject}>{q.topic || q.subject}</span>
                   <span className="ml-auto shrink-0">{DIFFICULTY[q.difficulty]}</span>
-                  {room && q.classIds.includes(room) ? (
-                    <span className="shrink-0 font-semibold text-amber-700" title="Bu sınıf soruyu daha önce gördü">· {course!.classroomName} gördü</span>
+                  {room && course && q.classIds.includes(room) ? (
+                    <span className="shrink-0 font-semibold text-amber-700" title="Bu sınıf soruyu daha önce gördü">· {course.classroomName} gördü</span>
                   ) : q.uses > 0 ? (
                     <span className="shrink-0 text-amber-700" title="Daha önce sınav ya da çalışma kağıdında kullanıldı">· {q.uses}×</span>
                   ) : null}

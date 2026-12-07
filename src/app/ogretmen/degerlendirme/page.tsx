@@ -38,7 +38,7 @@ export default async function Page() {
         </ul>
       </section>
       <section>
-        <h2 className="mb-2 font-semibold">Son değerlendirmeler</h2>
+        <h2 className="mb-2 card-title">Son değerlendirmeler</h2>
         <AssessmentList items={items} hrefBase="/ogretmen/degerlendirme" empty="Henüz değerlendirme yok." />
       </section>
     </div>

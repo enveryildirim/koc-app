@@ -53,7 +53,7 @@ export default function ScoreSettingsForm({ initial, dims }: Props) {
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div>
-        <h3 className="mb-2 text-[15px] font-semibold">Ağırlıklar</h3>
+        <h3 className="mb-2 card-title">Ağırlıklar</h3>
         <div className="space-y-2.5">
           {DIM_KEYS.map((k) => (
             <label key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm">
@@ -71,7 +71,7 @@ export default function ScoreSettingsForm({ initial, dims }: Props) {
             </label>
           ))}
         </div>
-        <h3 className="mt-5 mb-2 text-[15px] font-semibold">Risk durumu eşikleri</h3>
+        <h3 className="mt-5 mb-2 card-title">Risk durumu eşikleri</h3>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
             İyi: en az
@@ -100,7 +100,7 @@ export default function ScoreSettingsForm({ initial, dims }: Props) {
       </div>
 
       <div>
-        <h3 className="mb-2 text-[15px] font-semibold">Bu ayarlarla</h3>
+        <h3 className="mb-2 card-title">Bu ayarlarla</h3>
         <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
           {(Object.keys(LEVELS) as ScoreLevel[]).map((lv) => (
             <li key={lv} className="flex justify-between py-1.5">

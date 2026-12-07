@@ -10,4 +10,5 @@ export const ANSWERS = ["A", "B", "C", "D", "E"] as const;
 // Ders ve sınıf / seviye için sabit liste yok: seçenekler kurumun girdiklerinden gelir (Dersler, Sınıflar, Müfredat, havuz).
 
 /** Tek seferde kaydedilebilecek soru sayısı ve dosya sınırları (sunucu da denetler). */
-export const LIMITS = { batch: 60, sourceMB: 40, imageMB: 15, cropMB: 5 };
+/** `requestMB`: tek yükleme isteğinin üst sınırı (kaynak resimleri ya da bir kayıt turundaki soru görselleri toplamı). */
+export const LIMITS = { batch: 60, sourceMB: 40, imageMB: 15, cropMB: 5, requestMB: 200 };
