@@ -5,6 +5,7 @@
  * algılandığını gösterir. Başlatan: site içi bağlantı tıklaması ve GET süzgeç formları (aynı sayfada yalnızca adres parametresi
  * değişse de). Biten: adres (yol ya da parametre) değişince; tam sayfa yüklemesinde sayfa zaten yenilenir. Hızlı geçişlerde
  * görünmez (kısa gecikme), takılırsa 20 sn sonra kendiliğinden kapanır. Kök yerleşimde bir kez kullanılır (Suspense içinde).
+ * Geçiş sürerken kökte `data-navigating` işareti durur; 300 ms'yi aşan geçişte içerik bununla hafifçe solar (globals.css .nav-dim).
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -43,6 +44,7 @@ export default function NavProgress() {
   const done = () => {
     if (!active.current) return;
     active.current = false;
+    delete document.documentElement.dataset.navigating;
     clear();
     setWidth(100);
     timers.current.push(window.setTimeout(() => setVisible(false), 200), window.setTimeout(() => setWidth(0), 450));
@@ -51,6 +53,8 @@ export default function NavProgress() {
   const start = () => {
     clear();
     active.current = true;
+    // Geçiş uzarsa (300 ms) içerik hafifçe solar; bkz. globals.css .nav-dim
+    document.documentElement.dataset.navigating = "";
     setWidth(0);
     timers.current.push(
       window.setTimeout(() => {

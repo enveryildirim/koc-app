@@ -41,7 +41,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
         </div>
       </aside>
       <div className="min-w-0 px-4 py-4 sm:px-6 xl:py-5 print:p-0">
-        <div className="mx-auto max-w-[1180px]">{children}</div>
+        <div className="nav-dim mx-auto max-w-[1180px]">{children}</div>
       </div>
     </div>
   );

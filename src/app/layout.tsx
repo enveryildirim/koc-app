@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NavProgress />
         </Suspense>
         {!bare && <SiteHeader />}
-        <main className="flex-1">{children}</main>
+        <main className="nav-dim flex-1">{children}</main>
         {!bare && (
           <footer className="no-print border-t border-rule py-6 text-center text-sm text-lead">
             DersTakip, {new Date().getFullYear()}

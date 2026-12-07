@@ -262,3 +262,41 @@ table,
 }
 .sheet-mark { animation: sheet-mark 0.18s ease-out backwards; }
 .sheet-result { animation: sheet-result 0.4s ease-out backwards; }
+
+/*
+ * Sayfa geçişi geri bildirimi (iskelet yerine). Bkz. ARCHITECTURE.md "Sayfa geçişi".
+ * 1) Üstte ince ilerleme çubuğu: shared/ui/NavProgress (120 ms sonra görünür).
+ * 2) Tıklanan bağlantı hemen "seçiliyor" görünür: bağlantının içindeki <LinkPending> işareti (useLinkStatus).
+ * 3) Geçiş 300 ms'yi aşarsa içerik hafifçe solar: NavProgress kökte data-navigating koyar. Hızlı geçişte fark edilmez.
+ */
+.link-pending {
+  display: none;
+}
+@keyframes link-pending-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.tab:has(> .link-pending):not([aria-current="page"]),
+.nav-link:has(> .link-pending):not([aria-current="page"]) {
+  background-color: var(--color-mist);
+  color: var(--color-graphite);
+}
+.nav-link:has(> .link-pending) .nav-dot {
+  border-color: var(--color-graphite);
+  background-color: var(--color-graphite);
+  animation: link-pending-pulse 0.9s ease-in-out infinite;
+}
+.nav-dim {
+  transition: opacity 150ms ease;
+}
+/* Yalnız en içteki alan solar (kök <main> ile panel içeriği iç içe; menü solmaz) */
+:root[data-navigating] .nav-dim:not(:has(.nav-dim)) {
+  opacity: 0.55;
+  transition: opacity 200ms ease 300ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-link:has(> .link-pending) .nav-dot {
+    animation: none;
+  }
+}

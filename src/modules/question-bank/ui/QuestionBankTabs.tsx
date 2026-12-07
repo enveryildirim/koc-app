@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/shared/ui/LinkPending";
 
 export const MANAGED_BANK = "/kurum/soru-havuzu";
 export const SHARED_BANK = "/sorular";
@@ -27,6 +28,7 @@ export default function QuestionBankTabs({ active, managed, personal, pending = 
           <Link key={key} href={bankHref(key, managed)} aria-current={active === key ? "page" : undefined}
             className="tab">
             {label}
+            <LinkPending />
           </Link>
         ))}
       </nav>
@@ -34,6 +36,7 @@ export default function QuestionBankTabs({ active, managed, personal, pending = 
         <Link href={bankHref("review", true)} aria-current={active === "review" ? "page" : undefined}
           className="tab">
           Paylaşım istekleri{pending > 0 ? <span className="ml-1.5 font-semibold tabular-nums">{pending}</span> : null}
+          <LinkPending />
         </Link>
       )}
       {switcher}

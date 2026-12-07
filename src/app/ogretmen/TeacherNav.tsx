@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LinkPending } from "@/shared/ui/LinkPending";
 
 const ITEMS = [
   { href: "/ogretmen", label: "Bugün", match: (p: string) => p === "/ogretmen" || p.startsWith("/ogretmen/ders") || p.startsWith("/ogretmen/odev") },
@@ -20,11 +21,12 @@ export default function TeacherNav() {
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-center text-[14px] ${
+            className={`nav-link flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-center text-[14px] ${
               active ? "bg-graphite font-semibold text-surface" : "text-lead ring-1 ring-rule ring-inset hover:text-graphite"
             }`}
           >
             {it.label}
+            <LinkPending />
           </Link>
         );
       })}

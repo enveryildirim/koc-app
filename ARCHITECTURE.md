@@ -110,6 +110,16 @@ Kodda İngilizce ad, ekranda Türkçe ad:
 - Lint, bir modülün **başka modülün tablosuna** prisma ile yazmasını yakalayamaz. Kod incelemesinde 2. ve 3. kurala dikkat edin.
 - `npm test` birim testlerini çalıştırır (Vitest, `src/**/*.test.ts`, test dosyası test ettiği dosyanın yanında). Veritabanı ve Next.js gerekmez; saf fonksiyonlar test edilir: net ve puan hesabı, kitapçık eşlemesi, madde analizi (`exams`), optik okuyucu TXT satırı, optik form tarama ve kimlik şeridi (`shared/omr`; tarama testi formu canvas olmadan piksele çizer), başarı skoru, cevap normalleştirme, tarih ve uç değer yardımcıları. Bu hesaplara dokunan değişiklikte önce testi güncelleyin.
 
+## Sayfa geçişi
+
+Sayfa geçişinde iskelet (`loading.tsx` ya da sayfanın tamamını saran `<Suspense>`) kullanılmaz. Ekranda bir yer tutucu belirince React gerçek içeriği yaklaşık 300 ms bekletir. Bu yüzden 30–80 ms'de hazır olan sayfa bile ~310 ms'de açılıyordu (7 Aralık ölçümü: menü geçişleri 311–353 ms → 29–127 ms). Geri bildirim üç katmanlıdır:
+
+1. Üstte ince ilerleme çubuğu (`shared/ui/NavProgress`, 120 ms sonra görünür).
+2. Tıklanan bağlantı hemen "seçiliyor" görünür. Menü ve sekme bağlantılarının içine `<LinkPending />` konur, görünüm CSS'tedir.
+3. Geçiş 300 ms'yi aşarsa içerik hafifçe solar (`.nav-dim`, `data-navigating`).
+
+Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspense>` sınırına alınır. Başlık, sekmeler ve süzgeçler beklemeden gelir.
+
 ## Yeni özellik eklerken
 
 1. Özelliğin hangi modülün tablolarına yazdığını belirleyin; kod o modüle gider.

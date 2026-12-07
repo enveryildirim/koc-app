@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
+import { LinkPending } from "./LinkPending";
 
 /**
  * Menü işe göre gruplanır: günlük bilgi girişi ve takibat üstte; yılda birkaç kez yapılan tanımlar
@@ -55,17 +56,18 @@ export default function OrgNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`group flex shrink-0 items-center gap-2.5 rounded-md px-2 py-[2px] text-[14px] ${
+                className={`nav-link group flex shrink-0 items-center gap-2.5 rounded-md px-2 py-[2px] text-[14px] ${
                   active ? "bg-surface font-semibold text-graphite ring-1 ring-rule" : "text-graphite/80 hover:bg-surface/60 hover:text-graphite"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`size-2 shrink-0 rounded-full border-[1.5px] ${
+                  className={`nav-dot size-2 shrink-0 rounded-full border-[1.5px] ${
                     active ? "border-graphite bg-graphite" : "border-ink/45 group-hover:border-graphite"
                   }`}
                 />
                 {label}
+                <LinkPending />
               </Link>
             );
           })}
@@ -139,12 +141,13 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
                         key={href}
                         href={href}
                         aria-current={active ? "page" : undefined}
-                        className={`flex min-h-10 items-center gap-2 rounded-md px-2 text-[14px] ${
+                        className={`nav-link flex min-h-10 items-center gap-2 rounded-md px-2 text-[14px] ${
                           active ? "bg-surface font-semibold ring-1 ring-rule" : "text-graphite/85"
                         }`}
                       >
-                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full border-[1.5px] ${active ? "border-graphite bg-graphite" : "border-ink/45"}`} />
+                        <span aria-hidden="true" className={`nav-dot size-2 shrink-0 rounded-full border-[1.5px] ${active ? "border-graphite bg-graphite" : "border-ink/45"}`} />
                         {label}
+                        <LinkPending />
                       </Link>
                     );
                   })}

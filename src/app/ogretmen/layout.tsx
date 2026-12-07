@@ -29,7 +29,7 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
         </div>
       </header>
       <TeacherNav />
-      <main className="mx-auto max-w-2xl px-3 py-3 sm:px-4">{children}</main>
+      <main className="nav-dim mx-auto max-w-2xl px-3 py-3 sm:px-4">{children}</main>
     </div>
   );
 }

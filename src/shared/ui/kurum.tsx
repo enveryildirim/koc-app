@@ -1,6 +1,7 @@
 /** Kurum sayfalarında ortak kullanılan küçük sunucu bileşenleri. */
 import Link from "next/link";
 import { TabStrip } from "./TabStrip";
+import { LinkPending } from "./LinkPending";
 
 export function PageHeader({ title, sub, back, actions }: { title: string; sub?: React.ReactNode; back?: { href: string; label: string }; actions?: React.ReactNode }) {
   /*
@@ -65,6 +66,7 @@ export function Tabs({ tabs, active }: { tabs: { href: string; label: string; ke
           className="tab"
         >
           {t.label}
+          <LinkPending />
         </Link>
       ))}
     </TabStrip>
@@ -73,29 +75,3 @@ export function Tabs({ tabs, active }: { tabs: { href: string; label: string; ke
 
 export const th = "px-3 py-1.5 text-left text-[12.5px] font-semibold text-lead";
 export const td = "px-3 py-1.5";
-
-/**
- * Sayfa yüklenirken gösterilen iskelet (app/…/loading.tsx): başlık çizgisi ve birkaç gri liste satırı. Gerçek düzene (başlık + liste)
- * benzer ki sayfa gelince içerik yerinden zıplamasın.
- */
-export function PageSkeleton({ rows = 8 }: { rows?: number }) {
-  const bar = "animate-pulse rounded bg-mist";
-  return (
-    <div role="status" aria-live="polite" aria-label="Yükleniyor">
-      <div className="mb-4 flex items-center gap-3 border-b border-rule pb-3">
-        <div className={`${bar} h-7 w-56`} />
-        <div className={`${bar} h-4 w-80 max-w-[40%]`} />
-      </div>
-      <div className="card divide-y divide-rule/70">
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="flex items-center gap-4 px-4 py-3">
-            <div className={`${bar} h-4 w-16`} />
-            <div className={`${bar} h-4`} style={{ width: `${30 + ((i * 17) % 35)}%` }} />
-            <div className={`${bar} ml-auto h-4 w-20`} />
-          </div>
-        ))}
-      </div>
-      <span className="sr-only">Yükleniyor…</span>
-    </div>
-  );
-}
