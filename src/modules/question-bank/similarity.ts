@@ -171,3 +171,35 @@ export function findSimilar(queries: SimDoc[], pool: SimDoc[], opts: { top?: num
   }
   return out;
 }
+
+/**
+ * Benzerlik çiftlerinden gruplar (birleşim): A–B ve B–C eşleşiyorsa A, B, C tek gruptur.
+ * `onlySame`: yalnızca "Aynı soru" çiftleri birleştirilir; aksi hâlde benzerler de.
+ */
+export function groupSimilar(pairs: Record<string, { id: string; kind: SimilarKind }[]>, onlySame: boolean): string[][] {
+  const parent = new Map<string, string>();
+  const root = (x: string): string => {
+    let r = x;
+    for (let p = parent.get(r); p !== undefined && p !== r; p = parent.get(r)) r = p;
+    parent.set(x, r);
+    return r;
+  };
+  for (const [a, hits] of Object.entries(pairs)) {
+    for (const h of hits) {
+      if (onlySame && h.kind !== "same") continue;
+      if (!parent.has(a)) parent.set(a, a);
+      if (!parent.has(h.id)) parent.set(h.id, h.id);
+      const ra = root(a);
+      const rb = root(h.id);
+      if (ra !== rb) parent.set(ra, rb);
+    }
+  }
+  const groups = new Map<string, string[]>();
+  for (const id of parent.keys()) {
+    const r = root(id);
+    let g = groups.get(r);
+    if (!g) groups.set(r, (g = []));
+    g.push(id);
+  }
+  return [...groups.values()];
+}

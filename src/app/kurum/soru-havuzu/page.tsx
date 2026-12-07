@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, requireUser } from "@/modules/identity/server";
 import { DIFFICULTY, QUESTION_TYPES, TYPE_ORDER } from "@/modules/question-bank";
-import { bankSummary, countShareRequests, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, type ReviewGroup } from "@/modules/question-bank/server";
+import { bankSummary, countShareRequests, DUPLICATE_FILTERS, duplicateGroups, isDuplicateFilter, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, type ReviewGroup } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
 import { catalogNames } from "@/modules/catalog/server";
 import { curriculumTopicNames } from "@/modules/curriculum/server";
@@ -15,7 +15,7 @@ import { Empty, Kpi, PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; q?: string };
+type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; similar?: string; q?: string };
 
 /** Kullanım süzgeçleri: kullanım kayıtta değil, denemelerden hesaplanır (exams > bankUsage). */
 function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: Search) {
@@ -50,6 +50,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const group: ReviewGroup | null = review && isReviewGroup(sp.review) ? sp.review : null;
   const only = filter.only;
   if (queue && group) filter.only = only ? queue.groups[group].filter((id) => only.includes(id)) : queue.groups[group];
+  // Tekrar süzgeci: aynı (ya da benzer) sorular gruplar hâlinde yan yana. Her grupta kalacak soru başta:
+  // kullanılmış olan (kitapçıklarda yeri var), yoksa en eski. "Tekrarları seç" diğerlerini seçer.
+  const dupFilter = !archive && !review && isDuplicateFilter(sp.similar) ? sp.similar : null;
+  const dupGroups = dupFilter
+    ? (await duplicateGroups(ownerId, dupFilter)).map((g) => [...g].sort((a, b) => Number(!!usage.usage[b]) - Number(!!usage.usage[a])))
+    : [];
+  if (dupFilter) {
+    const before = filter.only && new Set(filter.only);
+    const ordered = dupGroups.flat().filter((id) => !before || before.has(id));
+    filter.only = ordered;
+    filter.rank = ordered;
+  }
   const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage)),
     listSources(ownerId),
@@ -64,6 +76,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const sim = await similarForItems(ownerId, list.items.map((i) => i.id));
   const similar = Object.fromEntries([...sim].map(([id, hs]) => [id, { same: hs.filter((h) => h.kind === "same").length, sibling: hs.filter((h) => h.kind === "sibling").length }]));
   const unused = summary.unused ?? 0;
+  const groupOf = new Map(dupGroups.flatMap((g, i) => g.map((id) => [id, i + 1] as const)));
+  const duplicates = dupFilter
+    ? {
+        group: Object.fromEntries(list.items.flatMap((i) => (groupOf.has(i.id) ? [[i.id, groupOf.get(i.id) ?? 0]] : []))),
+        keep: list.items.filter((i) => dupGroups[(groupOf.get(i.id) ?? 0) - 1]?.[0] === i.id).map((i) => i.id),
+      }
+    : undefined;
   const pageUsage = Object.fromEntries(list.items.flatMap((i) => (usage.usage[i.id] ? [[i.id, usage.usage[i.id]]] : [])));
   // Düzenleme önerileri: müfredat konuları önce (havuzda olmasa da seçilebilsin)
   const suggestions = mergeTopicSuggestions(curTopics, summary.topics);
@@ -157,6 +176,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                 {usage.classes.map((c) => <option key={c.id} value={c.id}>{c.name} görmedi</option>)}
               </select>
             )}
+            {!archive && !review && (
+              <select name="similar" defaultValue={sp.similar ?? ""} className="input w-auto" aria-label="Tekrar">
+                <option value="">Tekrar: hepsi</option>
+                {Object.entries(DUPLICATE_FILTERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            )}
             <select name="missing" defaultValue={sp.missing ?? ""} className="input w-auto" aria-label="Eksik bilgi">
               <option value="">Eksik bilgi: hepsi</option>
               <option value="cevap">Cevabı girilmemiş</option>
@@ -199,9 +224,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           )}
 
           {list.items.length === 0 ? (
-            <Empty>{archive ? "Arşivde bu filtreye uygun soru yok." : review ? "Onay bekleyen soru yok." : "Bu filtreye uygun soru yok."}</Empty>
+            <Empty>{archive ? "Arşivde bu filtreye uygun soru yok." : review ? "Onay bekleyen soru yok." : dupFilter ? "Havuzda tekrar eden soru yok." : "Bu filtreye uygun soru yok."}</Empty>
           ) : (
-            <QuestionGrid items={list.items} institutionId={ownerId} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
+            <QuestionGrid items={list.items} institutionId={ownerId} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} duplicates={duplicates} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
           )}
 
           {pages > 1 && (

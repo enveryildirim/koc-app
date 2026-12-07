@@ -25,6 +25,7 @@ export default function QuestionGrid({
   grades,
   usage = {},
   similar = {},
+  duplicates,
   archive = false,
   review = false,
   reviewAll,
@@ -39,6 +40,8 @@ export default function QuestionGrid({
   usage?: Record<string, BankUsage>;
   /** Sayfadaki soruların benzer soru sayıları (benzeri olmayanlar yok) */
   similar?: Record<string, { same: number; sibling: number }>;
+  /** Tekrar süzgeci açıkken: sayfadaki soruların grup numarası ve her grupta kalacak soru(lar) */
+  duplicates?: { group: Record<string, number>; keep: string[] };
   /** Arşiv görünümü: toplu işlem "Arşivden çıkar" olur */
   archive?: boolean;
   /** Onay bekleyenler görünümü: toplu işlemlerin başında "Onayla" olur */
@@ -47,8 +50,9 @@ export default function QuestionGrid({
   reviewAll?: { ids: string[]; group: string | null };
 }) {
   const router = useRouter();
-  const [detail, setDetail] = useState<string | null>(null);
-  const shown = detail ? items.find((i) => i.id === detail) : undefined;
+  // Panelde açık soru: listeden düşse de (ör. tekrar süzgecinde son tekrarı silinince) kullanıcı kapatana kadar açık kalır
+  const [opened, setOpened] = useState<GridItem | null>(null);
+  const shown = opened ? (items.find((i) => i.id === opened.id) ?? opened) : undefined;
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,7 +86,7 @@ export default function QuestionGrid({
     const r = await send("PATCH", ids, { archived });
     if (r) {
       setSel(new Set());
-      setDetail(null);
+      setOpened(null);
       setMsg({ ok: true, text: archived ? `${ids.length} soru arşive kaldırıldı; havuzda ve sınav kurarken görünmez, eski kitapçıklarda yerinde kalır.` : `${ids.length} soru arşivden çıkarıldı.` });
     }
   }
@@ -146,6 +150,14 @@ export default function QuestionGrid({
         onRemove={removeSelected}
         onClear={() => setSel(new Set())}
         onAllInList={allInList}
+        onPickDuplicates={
+          duplicates
+            ? () => {
+                const keep = new Set(duplicates.keep);
+                setSel(new Set(items.filter((i) => duplicates.group[i.id] && !keep.has(i.id)).map((i) => i.id)));
+              }
+            : undefined
+        }
       />
       {msg && <p className={`mb-2 text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
 
@@ -170,10 +182,11 @@ export default function QuestionGrid({
             q={q}
             selected={sel.has(q.id)}
             similar={similar[q.id]}
+            duplicate={duplicates?.group[q.id] ? { group: duplicates.group[q.id], keep: duplicates.keep.includes(q.id) } : undefined}
             usage={usage[q.id]}
             busy={busy}
             onToggle={() => toggle(q.id)}
-            onOpen={() => setDetail(q.id)}
+            onOpen={() => setOpened(q)}
             onSetAnswer={(answer) => send("PATCH", [q.id], { answer })}
             onRemove={() => removeOne(q.id)}
             onApprove={() => approve([q.id])}
@@ -181,7 +194,7 @@ export default function QuestionGrid({
         ))}
       </ul>
 
-      <Drawer open={!!shown} title="Soru ayrıntısı" onClose={() => setDetail(null)}>
+      <Drawer open={!!shown} title="Soru ayrıntısı" onClose={() => setOpened(null)}>
         {shown && (
           <UsageDetail
             key={shown.id}

@@ -13,6 +13,7 @@ export default function SelectionBar({
   onRemove,
   onClear,
   onAllInList,
+  onPickDuplicates,
 }: {
   count: number;
   allSelected: boolean;
@@ -27,6 +28,8 @@ export default function SelectionBar({
   onRemove: () => void;
   onClear: () => void;
   onAllInList: (action: "approve" | "delete") => void;
+  /** Tekrar süzgecinde: her gruptan kalacak soru dışındakileri seç */
+  onPickDuplicates?: () => void;
 }) {
   return (
     <div className={`mb-2 flex flex-wrap items-center gap-2 text-[13px] ${count > 0 ? "card sticky top-14 z-20 px-2.5 py-2 lg:top-2" : ""}`}>
@@ -34,6 +37,17 @@ export default function SelectionBar({
         <input type="checkbox" checked={allSelected} onChange={() => onToggleAll()} />
         {count > 0 ? <b className="font-semibold">{count} soru seçili</b> : "Bu sayfadakilerin tümünü seç"}
       </label>
+      {onPickDuplicates && (
+        <button
+          type="button"
+          className="btn-secondary py-1"
+          disabled={busy}
+          onClick={() => onPickDuplicates()}
+          title="Her tekrar grubunda bir soru kalır (kullanılmış olan, yoksa en eski); diğerleri seçilir. Sonra arşive kaldırın ya da silin."
+        >
+          Tekrarları seç
+        </button>
+      )}
       {count > 0 ? (
         <>
           {review && (

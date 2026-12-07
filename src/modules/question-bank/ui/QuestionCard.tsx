@@ -13,6 +13,7 @@ export default function QuestionCard({
   q,
   selected: on,
   similar,
+  duplicate,
   usage,
   busy,
   onToggle,
@@ -24,6 +25,8 @@ export default function QuestionCard({
   q: GridItem;
   selected: boolean;
   similar?: { same: number; sibling: number };
+  /** Tekrar süzgecinde grup numarası; `keep`: grupta kalması önerilen soru */
+  duplicate?: { group: number; keep: boolean };
   usage?: BankUsage;
   busy: boolean;
   onToggle: () => void;
@@ -44,6 +47,14 @@ export default function QuestionCard({
           )}
           {q.needsReview && (q.basis === "transcribed" || !q.basis) && q.answerBy === "agent" && (
             <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
+          )}
+          {duplicate && (
+            <span
+              className={`badge shrink-0 ${duplicate.keep ? "bg-emerald-50 text-emerald-700" : "bg-mist text-graphite"}`}
+              title={duplicate.keep ? "Bu grupta kalması önerilen soru: kullanılmış olan, yoksa en eski" : "Aynı gruptaki tekrar"}
+            >
+              Grup {duplicate.group}{duplicate.keep ? " · kalsın" : ""}
+            </span>
           )}
           <SimilarBadge s={similar} onOpen={() => onOpen()} />
           {q.generalPublished && !q.archived && !q.needsReview && (

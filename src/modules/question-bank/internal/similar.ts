@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/shared/db";
 import { subjectKey } from "@/modules/curriculum";
-import { answerKey, findSimilar, type SimDoc, type SimilarKind } from "../similarity";
+import { answerKey, findSimilar, groupSimilar, type SimDoc, type SimilarKind } from "../similarity";
 import { parseContent, plainText, type QuestionContent } from "../written";
 import { hashDistance, IMAGE_SAME } from "./image-hash";
 
@@ -233,4 +233,26 @@ function computePairs(rows: PairRow[]) {
         add(cut[j].id, cut[i].id, "same");
       }
   return out;
+}
+
+/** Havuz listesindeki tekrar süzgeci: "same" = aynısı olanlar, "similar" = aynısı ya da benzeri olanlar. */
+export const DUPLICATE_FILTERS = { same: "Aynısı olanlar", similar: "Benzeri olanlar" } as const;
+export type DuplicateFilter = keyof typeof DUPLICATE_FILTERS;
+export const isDuplicateFilter = (v: unknown): v is DuplicateFilter => typeof v === "string" && v in DUPLICATE_FILTERS;
+
+/**
+ * Birbirinin aynısı (ya da benzeri) olan soruların grupları; seçilebilir sorular arasında (arşiv ve onay bekleyenler hariç, similarPairs).
+ * Bir grup, çiftlerin birleşimidir: A–B ve B–C aynıysa A, B, C tek gruptur. Grup içinde sorular eskiden yeniye,
+ * gruplar en son eklenen sorusu yeniden eskiye sıralıdır (listeyle aynı yön).
+ */
+export async function duplicateGroups(ownerId: string, filter: DuplicateFilter): Promise<string[][]> {
+  const groups = groupSimilar(await similarPairs(ownerId), filter === "same");
+  if (!groups.length) return [];
+  const created = new Map(
+    (await prisma.questionItem.findMany({ where: { ownerId, archivedAt: null }, select: { id: true, createdAt: true } })).map((r) => [r.id, r.createdAt.getTime()]),
+  );
+  const at = (id: string) => created.get(id) ?? 0;
+  return groups
+    .map((g) => g.sort((a, b) => at(a) - at(b) || a.localeCompare(b)))
+    .sort((a, b) => Math.max(...b.map(at)) - Math.max(...a.map(at)));
 }
