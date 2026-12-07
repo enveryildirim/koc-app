@@ -1,4 +1,5 @@
 "use client";
+import { ymd } from "@/shared/date";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { send } from "@/shared/ui/request";
@@ -114,7 +115,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
     try {
       if (/\.xlsx$/i.test(f.name)) {
         const { default: readXlsxFile } = await import("read-excel-file");
-        const table = (await readXlsxFile(f)).map((r) => r.map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : String(c ?? ""))));
+        const table = (await readXlsxFile(f)).map((r) => r.map((c) => (c instanceof Date ? ymd(c) : String(c ?? ""))));
         load(table, f.name);
       } else if (/\.xls$/i.test(f.name)) {
         setInfo("Eski .xls biçimi desteklenmiyor. Dosyayı Excel'de .xlsx veya CSV olarak kaydedip tekrar deneyin.");

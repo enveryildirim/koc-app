@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { ATTENDANCE } from "@/modules/schedule";
 import { HOMEWORK } from "@/modules/homework";
@@ -142,7 +143,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
           <ul className="divide-y divide-rule/70 rounded-lg ring-1 ring-rule">
             {r.assessments.map((a) => (
               <li key={a.id} className="flex items-baseline gap-3 px-3 py-1.5 text-xs">
-                <span className="w-14 shrink-0 text-lead">{new Date(a.date + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</span>
+                <span className="w-14 shrink-0 text-lead">{fmtDay(a.date, { day: "numeric", month: "short" })}</span>
                 <span className="min-w-0 flex-1">
                   <b>{a.course}</b> · {ASSESSMENT_TYPES[a.type]?.short ?? a.type}: {a.title}
                   {a.note && <span className="text-lead"> · {a.note}</span>}
@@ -164,7 +165,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                   <ul className="mt-1 space-y-1">
                     {t.done.map((d, i) => (
                       <li key={i} className="flex gap-3">
-                        <span className="w-14 shrink-0 text-lead">{new Date(d.date + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</span>
+                        <span className="w-14 shrink-0 text-lead">{fmtDay(d.date, { day: "numeric", month: "short" })}</span>
                         <span>
                           {d.topic}
                           {d.outcome && <span className="block text-lead">{d.outcome}</span>}

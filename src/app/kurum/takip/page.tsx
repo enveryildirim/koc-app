@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { behindTone } from "@/modules/planning";
-import { ymd } from "@/shared/date";
+import { fmtDay, ymd } from "@/shared/date";
 import { requireUser } from "@/modules/identity/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { attention, classComparison, courseAnalysis, teacherActivity, FOLLOW_RULES } from "@/modules/reporting/server";
@@ -16,7 +16,7 @@ type SP = Promise<{ tab?: string; scope?: string; class?: string; outliers?: str
 
 const KIND_LABEL = { attendance: "Devam", grade: "Not", homework: "Ödev", outlier: "Uç değer" } as const;
 const KIND_CLS = { attendance: "bg-red-50 text-red-700", grade: "bg-amber-50 text-amber-800", homework: "bg-violet-50 text-violet-700", outlier: "bg-sky-50 text-sky-800" } as const;
-const shortDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : "—");
+const shortDate = (d: string | null) => (d ? fmtDay(d, { day: "numeric", month: "short" }) : "—");
 
 /**
  * Takibat: dikkat isteyenler, sınıflar, dersler, öğretmenler. Etüt mesulünde kapsam varsayılan olarak

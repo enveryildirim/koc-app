@@ -1,9 +1,10 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import { ASSESSMENT_TYPES, fmtPercent, percentTone } from "../index";
 
 type Item = { id: string; date: string; title: string; type: string; course: string; classroom: string; scored: number; absent: number; avg: number | null; planTopic: string; trimmedAvg?: number | null; removed?: number };
 
-const day = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const day = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 /**
  * Değerlendirme listesi (telefon ve masaüstü): tarih, ders, sınıf, girilen sayı ve ortalama.

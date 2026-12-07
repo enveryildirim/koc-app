@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
@@ -29,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     return v.length ? (v.reduce((p, q) => p + q, 0) / v.length / c.max) * 100 : null;
   });
   const avg = scored.length ? scored.reduce((p, s) => p + s.score!.percent!, 0) / scored.length : null;
-  const dateLabel = new Date(a.date + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  const dateLabel = fmtDay(a.date, { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <div className="space-y-4">

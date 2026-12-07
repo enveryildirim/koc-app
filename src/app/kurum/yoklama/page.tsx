@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { dayOfWeek, ymd } from "@/shared/date";
+import { dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { DAYS } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
 import { lessonsOn, listCourses, listTeachers } from "@/modules/schedule/server";
@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const taken = rows.filter((r) => r.state === "taken").length;
   const expected = rows.filter((r) => r.state !== "holiday").length;
   const absent = lessons.reduce((s, r) => s + r.absent, 0);
-  const longDate = new Date(date + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
+  const longDate = fmtDay(date, { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <div>

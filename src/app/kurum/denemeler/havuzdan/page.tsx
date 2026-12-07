@@ -7,7 +7,7 @@ import { curriculumTopicNames } from "@/modules/curriculum/server";
 import { gradeSortKey, subjectKey, topicKey } from "@/modules/curriculum";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { bankUsage, findExam } from "@/modules/exams/server";
-import { toInputDate } from "@/shared/date";
+import { ymd } from "@/shared/date";
 import BankExamBuilder from "@/modules/exams/ui/BankExamBuilder";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
 
@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         id: exam.id,
         name: exam.name,
         type: exam.type,
-        date: toInputDate(exam.date),
+        date: ymd(exam.date),
         booklets: exam.letters.length,
         purpose: exam.purpose,
         courseId: exam.courseId ?? "",

@@ -1,6 +1,6 @@
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
-import { parse, z } from "@/shared/validation";
+import { field, parse, z } from "@/shared/validation";
 import { resolveLevel } from "@/modules/catalog/server";
 
 /** Sınıf adları kurum içinde büyük harfe normalize edilerek tutulur. */
@@ -24,6 +24,8 @@ const ClassroomUpdateInput = z.object({
   name: className.optional(),
   level: levelText.optional().transform((v) => (v === undefined ? undefined : levelOrEmpty(v))),
 });
+
+const ClassMemberInput = z.object({ studentId: field.id("Öğrenci seçin.") });
 
 /**
  * Kurumun sınıfları (ada göre). `studentCount`: ana sınıfı burası olanlar; `memberCount`: ek üyeler;
@@ -125,7 +127,8 @@ export async function setClassroomMentor(ownerId: string, id: string, mentorId: 
 }
 
 /** Öğrenciyi sınıfa ek üye yapar. Ana sınıfı zaten burasıysa ya da zaten üyeyse hata verir. */
-export async function addClassMember(ownerId: string, classroomId: string, studentId: string) {
+export async function addClassMember(ownerId: string, classroomId: string, input: unknown) {
+  const { studentId } = parse(ClassMemberInput, input);
   const c = await getClassroom(ownerId, classroomId);
   const st = await prisma.student.findFirst({ where: { id: studentId, ownerId } });
   if (!st) throw notFound("Öğrenci bulunamadı.");

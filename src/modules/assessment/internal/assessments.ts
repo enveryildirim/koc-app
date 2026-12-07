@@ -1,6 +1,6 @@
 import { splitOutliers } from "@/shared/stats";
 import { prisma } from "@/shared/db";
-import { invalid, notFound } from "@/shared/errors";
+import { AppError, invalid, notFound } from "@/shared/errors";
 import { ymd } from "@/shared/date";
 import { field, parse, z } from "@/shared/validation";
 import { listStudents } from "@/modules/enrollment/server";
@@ -105,15 +105,15 @@ export async function listAssessments(ownerId: string, f: AssessmentFilter = {},
     take,
   });
   return list.map((a) => {
-    const scored = a.scores.filter((s) => !s.absent && s.percent !== null);
+    const scored = a.scores.filter((s): s is { percent: number; absent: boolean } => !s.absent && s.percent !== null);
     // Uç değerler ayrılmış ortalama (sayfadaki düğme açıkken gösterilir)
-    const split = splitOutliers(scored, (s) => s.percent!);
+    const split = splitOutliers(scored, (s) => s.percent);
     return {
       id: a.id, date: a.date, title: a.title, type: a.type, rubricName: a.rubricName, planTopic: a.planTopic,
       courseId: a.courseId, course: a.course.name, kind: a.course.kind, classroomId: a.course.classroom.id, classroom: a.course.classroom.name,
       scored: scored.length, absent: a.scores.filter((s) => s.absent).length,
-      avg: scored.length ? scored.reduce((s, x) => s + x.percent!, 0) / scored.length : null,
-      trimmedAvg: split.kept.length ? split.kept.reduce((s, x) => s + x.percent!, 0) / split.kept.length : null,
+      avg: scored.length ? scored.reduce((s, x) => s + x.percent, 0) / scored.length : null,
+      trimmedAvg: split.kept.length ? split.kept.reduce((s, x) => s + x.percent, 0) / split.kept.length : null,
       removed: split.low.length + split.high.length,
     };
   });
@@ -123,7 +123,11 @@ export async function listAssessments(ownerId: string, f: AssessmentFilter = {},
 export async function assessmentSheet(ownerId: string, id: string, opts: Opts = {}) {
   const a = await prisma.assessment.findFirst({ where: { id, ownerId } });
   if (!a) return null;
-  const course = await courseFor(ownerId, a.courseId, opts).catch(() => null);
+  // Yalnızca "bulunamadı" (ders yok ya da öğretmenin dersi değil) null'a çevrilir; diğer hatalar yukarı çıkar
+  const course = await courseFor(ownerId, a.courseId, opts).catch((e: unknown) => {
+    if (e instanceof AppError && e.kind === "not_found") return null;
+    throw e;
+  });
   if (!course) return null;
   const [students, scores] = await Promise.all([
     listStudents(ownerId, { inClass: course.classroomId }, "name"),
@@ -158,7 +162,8 @@ export async function saveScore(ownerId: string, id: string, input: unknown, opt
   const a = await ownedAssessment(ownerId, id, opts);
   const { studentId, note } = b;
   const course = await findCourse(ownerId, a.courseId);
-  const ok = await listStudents(ownerId, { ids: [studentId], inClass: course!.classroomId });
+  if (!course) throw notFound("Ders bulunamadı.");
+  const ok = await listStudents(ownerId, { ids: [studentId], inClass: course.classroomId });
   if (!ok.length) throw invalid("Öğrenci bu sınıfta değil.");
   if (b.clear) {
     await prisma.assessmentScore.deleteMany({ where: { assessmentId: a.id, studentId } });

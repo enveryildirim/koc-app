@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
 import { schoolYearLabel, schoolYearRange } from "../calendar";
 import { isHolidayWeek, layoutPlan, mondayOf, parsePlan, PLAN_HELP, type Range } from "../plan";
-import { addDays } from "@/shared/date";
+import { addDays, fmtDay } from "@/shared/date";
 import { sameSubject } from "@/modules/catalog";
 
 type Holiday = Range & { classroomId: string | null };
@@ -21,7 +21,7 @@ type Props = {
   initial: { classroomId: string; subject: string; startDate: string; source: string };
 };
 
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const fmt = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 const EXAMPLE = "# 1. Ünite\nBirinci konu | 3\nİkinci konu | 2\n+ Aynı hafta işlenecek konu\n# 2. Ünite\nÜçüncü konu | 4";
 

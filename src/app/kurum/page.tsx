@@ -7,13 +7,13 @@ import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
 import { ALL_KINDS, behindTone, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
-import { addDays, ymd } from "@/shared/date";
+import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
 const dayMonth = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) =>
-  new Date(typeof d === "string" ? d + "T12:00:00" : d).toLocaleDateString("tr-TR", o);
+  fmtDay(typeof d === "string" ? d : ymd(d), o);
 
 /** Bugünün kokpiti: günün dersleri ve yoklaması, önümüzdeki hafta, dikkat isteyenler. */
 export default async function Page() {

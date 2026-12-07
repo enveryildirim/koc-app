@@ -1,3 +1,4 @@
+import { atNoon } from "@/shared/date";
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
@@ -178,7 +179,7 @@ export async function studentHomework(ownerId: string, studentId: string) {
  * Öğretmenin ders ekranı için.
  */
 export async function homeworkForLesson(ownerId: string, classroomId: string, subject: string, date: string) {
-  const d = new Date(date + "T12:00:00");
+  const d = atNoon(date);
   const from = new Date(d.getTime() - 14 * 86400000);
   const to = new Date(d.getTime() + 21 * 86400000);
   const list = await prisma.homework.findMany({

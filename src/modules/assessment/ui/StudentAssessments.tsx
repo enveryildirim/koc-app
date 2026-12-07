@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import { ASSESSMENT_TYPES, fmtPercent, percentTone } from "../index";
 
@@ -33,7 +34,7 @@ export default function StudentAssessments({ items, hrefBase }: { items: Item[];
             <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12.5px] text-lead">
               {r.last.map((x) => (
                 <Link key={x.id} href={`${hrefBase}/${x.id}`} className="hover:underline">
-                  {new Date(x.date + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" })} {ASSESSMENT_TYPES[x.type]?.short}:{" "}
+                  {fmtDay(x.date, { day: "numeric", month: "short" })} {ASSESSMENT_TYPES[x.type]?.short}:{" "}
                   <span className={`num ${percentTone(x.percent)}`}>{x.absent ? "gelmedi" : fmtPercent(x.percent)}</span>
                 </Link>
               ))}

@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/modules/identity/server";
@@ -13,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const sheet = await assessmentSheet(me.ownerId, (await params).id, { teacherId: me.role === "TEACHER" ? me.teacherId : undefined });
   if (!sheet) notFound();
   const { assessment: a, course, students } = sheet;
-  const dateLabel = new Date(a.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  const dateLabel = fmtDay(a.date, { weekday: "long", day: "numeric", month: "long" });
 
   return (
     <div className="space-y-3">

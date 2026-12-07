@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toInputDate } from "@/shared/date";
+import { addDays, ymd } from "@/shared/date";
 import { send } from "@/shared/ui/request";
 
 type Values = { classroomId: string; subject: string; title: string; description: string; dueDate: string };
@@ -26,8 +26,6 @@ export default function HomeworkForm({
   onDone?: () => void;
 }) {
   const router = useRouter();
-  const week = new Date();
-  week.setDate(week.getDate() + 7);
   /** Sınıfın dersleri; düzenlenen eski ödevin dersi listede yoksa o da seçenek olur. */
   const optionsFor = (classroomId: string) => {
     const list = subjectsByClass ? subjectsByClass[classroomId] ?? [] : subjects;
@@ -39,7 +37,7 @@ export default function HomeworkForm({
     subject: initial?.subject ?? optionsFor(firstClass)[0] ?? "",
     title: initial?.title ?? "",
     description: initial?.description ?? "",
-    dueDate: initial?.dueDate ?? toInputDate(week),
+    dueDate: initial?.dueDate ?? addDays(ymd(), 7),
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

@@ -8,7 +8,7 @@
  *  - Bütün ders hücreleri boş ya da "izin / tatil" yazan satır izin haftasıdır: takvime tatil olarak eklenir,
  *    plan dağıtımı tatil haftalarını zaten atladığı için sayılmaz.
  */
-import { addDays } from "@/shared/date";
+import { addDays, ymd } from "@/shared/date";
 import { mondayOf } from "./plan";
 
 const MONTHS = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
@@ -17,10 +17,8 @@ const IZIN = /(^|[\s(])(izin|izni|tatil)/i;
 
 /** "2025-09-08", "08.09.2025", "8/9/2025", "8 Eylül 2025" ya da Excel tarihi → YYYY-MM-DD; tanınmazsa null. */
 export function parseWeekDate(v: unknown): string | null {
-  if (v instanceof Date && !isNaN(v.getTime())) {
-    const p = (n: number) => String(n).padStart(2, "0");
-    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
-  }
+  // Excel hücresindeki tarih UTC gece yarısı olarak gelir; İstanbul günü aynıdır
+  if (v instanceof Date && !isNaN(v.getTime())) return ymd(v);
   const s = String(v ?? "").trim().toLocaleLowerCase("tr-TR");
   if (!s) return null;
   let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);

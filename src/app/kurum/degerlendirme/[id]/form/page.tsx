@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import { notFound } from "next/navigation";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { ASSESSMENT_TYPES, assessmentSheet } from "@/modules/assessment/server";
@@ -28,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <div>{ASSESSMENT_TYPES[a.type]?.label} · {course.name} · {course.classroom}{a.planTopic ? ` · ${a.planTopic}` : ""}</div>
           </div>
           <div className="text-right">
-            <div>Tarih: {new Date(a.date + "T12:00:00").toLocaleDateString("tr-TR")}</div>
+            <div>Tarih: {fmtDay(a.date)}</div>
             <div>Öğretmen: {course.teacher ?? "................"}</div>
           </div>
         </div>

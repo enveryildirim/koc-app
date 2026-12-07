@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addMonths, monthGrid, monthLabel } from "@/shared/date";
+import { addMonths, fmtDay, monthGrid, monthLabel } from "@/shared/date";
 import { ALL_KINDS, covers, EVENT_KINDS, schoolYearLabel, schoolYearMonths, schoolYearOf, type CalendarItem } from "../calendar";
 import EventForm, { type EventDraft } from "./EventForm";
 import { startNavProgress } from "@/shared/ui/NavProgress";
@@ -22,8 +22,6 @@ type Props = {
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
-const fmtDay = (d: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) =>
-  new Date(d + "T12:00:00").toLocaleDateString("tr-TR", opts);
 
 export default function CalendarView(p: Props) {
   const router = useRouter();
@@ -271,7 +269,7 @@ function ListView({ items, year, onItem }: Props & { onItem: (i: CalendarItem) =
               <tr key={x.key} className={x.eventId || x.href ? "cursor-pointer hover:bg-paper" : ""} onClick={() => onItem(x)}>
                 <td className="whitespace-nowrap px-4 py-2">
                   {fmtDay(x.start, { day: "numeric", month: "long", weekday: "short" })}
-                  {x.end !== x.start && ` – ${fmtDay(x.end)}`}
+                  {x.end !== x.start && ` – ${fmtDay(x.end, { day: "numeric", month: "long" })}`}
                 </td>
                 <td className="px-4 py-2"><span className={`badge ring-1 ring-inset ${k.cls}`}>{k.label}</span></td>
                 <td className="px-4 py-2 font-medium">

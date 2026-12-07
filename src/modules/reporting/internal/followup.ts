@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/db";
-import { addDays } from "@/shared/date";
+import { addDays, fmtDay, startOfDay } from "@/shared/date";
 import { lessonsBetween } from "@/modules/schedule/server";
 import { holidaysBetween, planOverview } from "@/modules/planning/server";
 import { schoolYearOf } from "@/modules/planning";
@@ -51,7 +51,7 @@ const groupBy = <T>(list: T[], key: (t: T) => string) => {
   for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
   return m;
 };
-const shortDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const shortDate = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 /** Kapsamdaki öğrenciler (ana sınıf ya da ek üyelik), kurum dışı hariç. */
 async function scopeStudents(ownerId: string, classIds: string[] | null) {
@@ -150,7 +150,7 @@ export async function attention(ownerId: string, today: string, classIds: string
   // Ödev: son 30 günde yapılmayanlar
   const hw = await prisma.homeworkStatus.groupBy({
     by: ["studentId"],
-    where: { studentId: { in: ids }, status: "NOT_DONE", homework: { dueDate: { gte: new Date(addDays(today, -R.homeworkDays) + "T00:00:00"), lt: new Date(today + "T00:00:00") } } },
+    where: { studentId: { in: ids }, status: "NOT_DONE", homework: { dueDate: { gte: startOfDay(addDays(today, -R.homeworkDays)), lt: startOfDay(today) } } },
     _count: true,
   });
   for (const h of hw) {
@@ -179,7 +179,7 @@ export async function attention(ownerId: string, today: string, classIds: string
     });
   }
   const examRows = await prisma.examResult.findMany({
-    where: { studentId: { in: ids }, exam: { ownerId, date: { gte: new Date(quietFrom + "T00:00:00") } } },
+    where: { studentId: { in: ids }, exam: { ownerId, date: { gte: startOfDay(quietFrom) } } },
     select: { id: true, studentId: true, totalNet: true, examId: true, exam: { select: { name: true } }, student: { select: { classroomId: true } } },
   });
   // Deneme: sınıf içinde (sınıfın kapsam dışı öğrencileri de karşılaştırmaya girer)
@@ -248,7 +248,7 @@ export async function classComparison(ownerId: string, today: string, classIds: 
       select: { status: true, session: { select: { classroomId: true } } },
     }),
     prisma.homeworkStatus.findMany({
-      where: { homework: { classroomId: { in: ids }, dueDate: { gte: new Date(from + "T00:00:00"), lt: new Date(today + "T00:00:00") } } },
+      where: { homework: { classroomId: { in: ids }, dueDate: { gte: startOfDay(from), lt: startOfDay(today) } } },
       select: { status: true, homework: { select: { classroomId: true } } },
     }),
     prisma.assessmentScore.findMany({

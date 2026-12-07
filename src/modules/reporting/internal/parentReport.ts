@@ -11,7 +11,7 @@ import { field, parse, z } from "@/shared/validation";
 import { parseSections, round2 } from "@/modules/exams";
 import { listStudents, type StudentFilter } from "@/modules/enrollment/server";
 import { classTopicsForPeriod, upcomingForStudent } from "@/modules/planning/server";
-import { ymd } from "@/shared/date";
+import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
 
 export const newParentToken = () => randomBytes(18).toString("base64url");
@@ -34,8 +34,8 @@ type Loaded = Awaited<ReturnType<typeof loadPeriod>>;
  */
 async function loadPeriod(ownerId: string, students: StudentWithClass[], from: string, to: string) {
   const ids = students.map((s) => s.id);
-  const start = new Date(from + "T00:00:00");
-  const end = new Date(to + "T23:59:59");
+  const start = startOfDay(from);
+  const end = endOfDay(to);
   const [institution, results, homeworks, attendance, assessScores, taken] = await Promise.all([
     prisma.institution.findUniqueOrThrow({ where: { id: ownerId }, select: { name: true } }),
     prisma.examResult.findMany({

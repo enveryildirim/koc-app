@@ -8,6 +8,7 @@ import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 import FilterBar from "@/modules/homework/ui/FilterBar";
 import NewHomework from "@/modules/homework/ui/NewHomework";
 import { ODEV_TABS } from "@/modules/homework/ui/tabs";
+import { addDays, dayOfWeek, startOfDay, ymd } from "@/shared/date";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +23,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const subjects = [...new Set(all.map((h) => h.subject))].sort((a, b) => a.localeCompare(b, "tr"));
   const list = all.filter((h) => (!classId || h.classroomId === classId) && (!subject || h.subject === subject));
 
-  const now = new Date();
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const monday = new Date(startToday);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const nextMonday = new Date(monday);
-  nextMonday.setDate(nextMonday.getDate() + 7);
+  const today = ymd();
+  const startToday = startOfDay(today);
+  const mondayDay = addDays(today, 1 - dayOfWeek(today));
+  const monday = startOfDay(mondayDay);
+  const nextMonday = startOfDay(addDays(mondayDay, 7));
 
   const active = list.filter((h) => h.dueDate >= startToday).length;
   const thisWeek = list.filter((h) => h.dueDate >= monday && h.dueDate < nextMonday).length;

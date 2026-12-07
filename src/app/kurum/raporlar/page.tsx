@@ -3,7 +3,7 @@ import { fullName } from "@/modules/enrollment";
 import { LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
 import { absenceByStudent, absentees, lessonsByStudent, teacherLessonCounts, type LessonRange } from "@/modules/reporting/server";
-import { ymd } from "@/shared/date";
+import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 import ExportButton from "@/shared/ui/ExportButton";
@@ -27,9 +27,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const report: Key = sp.report && sp.report in REPORTS ? (sp.report as Key) : "absence";
-  const monthAgo = new Date();
-  monthAgo.setDate(monthAgo.getDate() - 30);
-  const from = sp.from && DATE.test(sp.from) ? sp.from : ymd(monthAgo);
+  const from = sp.from && DATE.test(sp.from) ? sp.from : addDays(ymd(), -30);
   const to = sp.to && DATE.test(sp.to) ? sp.to : ymd();
   const classrooms = await classroomsOf(ownerId);
   const classId = classrooms.find((c) => c.id === sp.class)?.id ?? "";
@@ -273,6 +271,6 @@ function RateBar({ v }: { v: number }) {
 }
 
 function fmt(d: string) {
-  return new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return fmtDay(d, { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 const hours = (m: number) => (m / 60).toLocaleString("tr-TR", { maximumFractionDigits: 1 });

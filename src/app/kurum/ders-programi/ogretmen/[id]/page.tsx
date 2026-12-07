@@ -5,14 +5,14 @@ import { ALL_KINDS, behindTone, mondayOf } from "@/modules/planning";
 import { calendarFeed, plansForPairs } from "@/modules/planning/server";
 import { DAYS, LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { findTeacher, listSlots } from "@/modules/schedule/server";
-import { addDays, ymd } from "@/shared/date";
+import { addDays, fmtDay, ymd } from "@/shared/date";
 import { sameSubject } from "@/modules/catalog";
 import { Empty, Kpi, PageHeader, td, th } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
 
-const fmt = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", o);
+const fmt = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => fmtDay(d, o);
 
 /** Öğretmen görünümü: haftalık program, derslerinin yıllık plan durumu ve yaklaşan takvim. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {

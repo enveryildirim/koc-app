@@ -1,11 +1,10 @@
 /** Rapor dönemleri (YYYY-MM-DD) — istemci + sunucu güvenli. */
+import { addDays, ymd } from "@/shared/date";
 
 /** Varsayılan dönem: son 30 gün (YYYY-MM-DD). */
 export function defaultPeriod() {
-  const to = new Date();
-  const from = new Date(Date.now() - 30 * 86400000);
-  const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return { from: f(from), to: f(to) };
+  const to = ymd();
+  return { from: addDays(to, -30), to };
 }
 
 /** Geçersiz/eksik tarihleri varsayılana çeker; from > to ise yer değiştirir. */

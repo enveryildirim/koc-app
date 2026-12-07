@@ -1,4 +1,5 @@
 /** Veli karnesi paylaşımı için istemci yardımcıları. */
+import { fmtDay } from "@/shared/date";
 import { waPhone } from "@/shared/phone";
 import { send } from "@/shared/ui/request";
 
@@ -20,7 +21,7 @@ export function reportUrl(token: string, from: string, to: string) {
   return `${origin}/veli/${token}?from=${from}&to=${to}`;
 }
 
-const trDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+const trDate = (d: string) => fmtDay(d, { day: "numeric", month: "long" });
 
 export function shareMessage(s: ShareStudent, url: string, from: string, to: string, institution: string) {
   const hello = s.parentName ? `Sayın ${s.parentName},` : "Sayın Velimiz,";

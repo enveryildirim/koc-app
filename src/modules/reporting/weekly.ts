@@ -4,7 +4,7 @@
  * kurumun şablonu ve haftanın öğretmen notuyla birleştirilerek üretilir. Not yazılırken
  * önizleme tarayıcıda aynı fonksiyonla güncellenir.
  */
-import { addDays, dayOfWeek, ymd } from "@/shared/date";
+import { addDays, dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { fmtNet } from "@/modules/exams";
 
 export type WeeklyDigest = {
@@ -43,7 +43,7 @@ export const lastWeekStart = (today = ymd()) => addDays(mondayOf(today), -7);
 export const isWeekStart = (s: unknown): s is string =>
   typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && dayOfWeek(s) === 1;
 
-const dm = (d: string, month: "long" | "short" = "long") => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month });
+const dm = (d: string, month: "long" | "short" = "long") => fmtDay(d, { day: "numeric", month });
 
 /** "28 Ekim – 3 Kasım" */
 export function weekLabel(weekStart: string) {

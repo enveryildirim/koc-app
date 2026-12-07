@@ -6,7 +6,7 @@ import { listCourses } from "@/modules/schedule/server";
 import { PageHeader } from "@/shared/ui/kurum";
 import StatusEditor from "@/modules/homework/ui/StatusEditor";
 import HomeworkActions from "@/modules/homework/ui/HomeworkActions";
-import { toInputDate } from "@/shared/date";
+import { ymd } from "@/shared/date";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         }
         actions={
           <HomeworkActions
-            homework={{ id: hw.id, subject: hw.subject, title: hw.title, description: hw.description, dueDate: toInputDate(hw.dueDate) }}
+            homework={{ id: hw.id, subject: hw.subject, title: hw.title, description: hw.description, dueDate: ymd(hw.dueDate) }}
             subjects={subjects}
           />
         }

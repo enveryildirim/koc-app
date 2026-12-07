@@ -1,4 +1,5 @@
 "use client";
+import { ymd } from "@/shared/date";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
 import { useState } from "react";
@@ -11,7 +12,7 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
   const router = useRouter();
   const [name, setName] = useState("");
   const [type, setType] = useState("LGS");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => ymd());
   const [booklets, setBooklets] = useState(2);
   const [courseId, setCourseId] = useState("");
   const [readerFrom, setReaderFrom] = useState("");

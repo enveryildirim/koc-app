@@ -1,4 +1,5 @@
 "use client";
+import { addDays } from "@/shared/date";
 import { useRouter } from "next/navigation";
 import { startNavProgress } from "@/shared/ui/NavProgress";
 
@@ -9,12 +10,7 @@ export default function DateNav({ date, today, base }: { date: string; today: st
     startNavProgress();
     router.push(`${base}?date=${d}`);
   };
-  const shift = (n: number) => {
-    const d = new Date(date + "T12:00:00");
-    d.setDate(d.getDate() + n);
-    const p = (x: number) => String(x).padStart(2, "0");
-    go(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
-  };
+  const shift = (n: number) => go(addDays(date, n));
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button className="btn-secondary px-3" onClick={() => shift(-1)} aria-label="Önceki gün">←</button>

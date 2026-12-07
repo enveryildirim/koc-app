@@ -2,12 +2,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { addDays } from "@/shared/date";
+import { addDays, fmtDay } from "@/shared/date";
 import { isHolidayWeek, mondayOf, type Range } from "@/modules/planning";
 import type { TopicRow } from "../internal/topicTracking";
 import { send } from "@/shared/ui/request";
 
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const fmt = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 const STATE = {
   done: { label: "İşlendi", cls: "bg-emerald-50 text-emerald-700" },

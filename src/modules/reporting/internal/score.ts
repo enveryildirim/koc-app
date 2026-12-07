@@ -5,7 +5,7 @@
  * tekrarıdır; anlık görüntü tablosu tutulmaz.
  */
 import { prisma } from "@/shared/db";
-import { addDays, ymd } from "@/shared/date";
+import { addDays, endOfDay, startOfDay, ymd } from "@/shared/date";
 import { EXAM_TYPES } from "@/modules/exams";
 import { field, parse, z } from "@/shared/validation";
 import {
@@ -64,8 +64,8 @@ export async function saveScoreSettings(ownerId: string, input: unknown): Promis
 
 type Filter = { classroomId?: string; studentId?: string };
 
-const endOf = (d: string) => new Date(d + "T23:59:59");
-const startOf = (d: string) => new Date(d + "T00:00:00");
+const endOf = (d: string) => endOfDay(d);
+const startOf = (d: string) => startOfDay(d);
 
 /** Kurum içi, sınıfı olan öğrencilerin `asOf` (YYYY-MM-DD) itibarıyla ham ölçümleri. */
 export async function scoreSignals(ownerId: string, asOf: string, filter: Filter = {}) {

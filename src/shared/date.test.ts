@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, dayOfWeek, monthGrid, ymd } from "./date";
+import { addDays, addMonths, dayOfWeek, endOfDay, fmtDay, monthGrid, startOfDay, ymd } from "./date";
 
 describe("tarih yardımcıları", () => {
   it.each([
@@ -21,9 +21,20 @@ describe("tarih yardımcıları", () => {
     expect(dayOfWeek(d)).toBe(n);
   });
 
-  it("ymd yerel günü verir (gece yarısına yakın saatte kaymaz)", () => {
-    expect(ymd(new Date(2026, 11, 6, 23, 59))).toBe("2026-12-06");
-    expect(ymd(new Date(2026, 11, 7, 0, 1))).toBe("2026-12-07");
+  it("ymd İstanbul gününü verir (sürecin saat diliminden bağımsız; gece 00:00–03:00 arası dün olmaz)", () => {
+    expect(ymd(new Date("2026-12-06T20:59:00Z"))).toBe("2026-12-06"); // İstanbul 23:59
+    expect(ymd(new Date("2026-12-06T21:01:00Z"))).toBe("2026-12-07"); // İstanbul 00:01, UTC hâlâ 6 Aralık
+    expect(ymd("2026-12-01")).toBe("2026-12-01"); // UTC gece yarısı olarak saklanan tarih
+  });
+
+  it("startOfDay / endOfDay İstanbul gününün sınırları", () => {
+    expect(startOfDay("2026-12-07").toISOString()).toBe("2026-12-06T21:00:00.000Z");
+    expect(endOfDay("2026-12-07").toISOString()).toBe("2026-12-07T20:59:59.999Z");
+  });
+
+  it("fmtDay Türkçe gösterir", () => {
+    expect(fmtDay("2026-12-01", { day: "numeric", month: "long" })).toBe("1 Aralık");
+    expect(fmtDay("2026-12-07", { weekday: "long" })).toBe("Pazartesi");
   });
 
   it("addMonths yıl sınırını geçer", () => {

@@ -72,7 +72,12 @@ export const EXAM_TYPES: Record<
   },
 };
 
-/** Tahmini puan için varsayılan taban puan ve ders katsayıları (bölüm adına göre). Yaklaşık değerlerdir. */
+/**
+ * Tahmini puan için varsayılan taban puan ve ders katsayıları (bölüm adına göre). Yaklaşık değerlerdir.
+ * Resmî katsayı değildir ve kaynağı kayıtlı değildir: MEB/ÖSYM puanı her yıl o yılın dağılımına göre hesaplar.
+ * Kurum, sınavın puan ayarında kendi değerlerini girer (kayıtlı ayar varsa bunlar kullanılmaz).
+ * Bu değerleri güncellerken kaynağı ve yılı buraya yazın.
+ */
 const DEFAULT_SCORING: Record<string, { base: number; coefs: Record<string, number> }> = {
   LGS: {
     base: 194.752,

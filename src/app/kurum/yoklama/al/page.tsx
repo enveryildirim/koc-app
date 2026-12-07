@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import { notFound, redirect } from "next/navigation";
 import { fullName } from "@/modules/enrollment";
 import { LESSON_TYPES } from "@/modules/schedule";
@@ -29,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const { lesson: info, sessionId, extra, students, marks: initial } = sheet;
   const taken = Object.keys(initial).length > 0;
   const topics = await topicsForLesson(ownerId, info.classroomId, info.subject, info.date);
-  const dateLabel = new Date(info.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  const dateLabel = fmtDay(info.date, { weekday: "long", day: "numeric", month: "long" });
 
   return (
     <div>

@@ -25,9 +25,11 @@ function fallbackMessage(issue: { path?: PropertyKey[] }) {
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+/** "2026-02-30" gibi var olmayan günleri ayıklar (Date onları bir sonraki aya taşır). */
 const realDay = (s: string) => {
-  const d = new Date(`${s}T12:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  const [y, m, d] = s.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
 
 /** Ortak alan şemaları. */

@@ -1,7 +1,7 @@
 import { api, type Params } from "@/shared/http";
 import { invalid } from "@/shared/errors";
 import { ownerOrThrow } from "@/modules/identity/server";
-import { deleteClassroom, setClassroomMentor, updateClassroom } from "@/modules/enrollment/server";
+import { deleteClassroom, parseMentorInput, setClassroomMentor, updateClassroom } from "@/modules/enrollment/server";
 import { findTeacher, removeClassroomSlots, sessionCountForClassroom } from "@/modules/schedule/server";
 import { homeworkCountForClassroom } from "@/modules/homework/server";
 import { planCountForClassroom } from "@/modules/planning/server";
@@ -13,8 +13,8 @@ export const PATCH = api<Params<{ id: string }>>(async (req, ctx) => {
   const { id } = await ctx.params;
   const body = (await req.json()) as Record<string, unknown>;
   if (body.name !== undefined || body.level !== undefined) await updateClassroom(ownerId, id, body);
-  if (body.mentorId !== undefined) {
-    const mentorId = body.mentorId ? String(body.mentorId) : null;
+  const mentorId = parseMentorInput(body);
+  if (mentorId !== undefined) {
     if (mentorId) {
       const t = await findTeacher(ownerId, mentorId);
       if (!t) throw invalid("Öğretmen bulunamadı.");

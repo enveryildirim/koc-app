@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ymd, addDays } from "@/shared/date";
+import { addDays, fmtDay, ymd } from "@/shared/date";
 import { requireStaff } from "@/modules/identity/server";
 import { teacherAgenda, type AgendaLesson } from "@/modules/reporting/server";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) =>
-  new Date(d + "T12:00:00").toLocaleDateString("tr-TR", opts);
+  fmtDay(d, opts);
 
 function href(l: AgendaLesson) {
   return l.sessionId ? `/ogretmen/ders?session=${l.sessionId}` : `/ogretmen/ders?slot=${l.slotId}&date=${l.date}`;

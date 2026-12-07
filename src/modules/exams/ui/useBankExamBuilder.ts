@@ -1,0 +1,390 @@
+import { useMemo, useReducer, useState } from "react";
+import { useRouter } from "next/navigation";
+import { send } from "@/shared/ui/request";
+import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
+import { sameSubject } from "@/modules/catalog";
+import { ymd } from "@/shared/date";
+import { choicesFor, EXAM_TYPES, LETTERS } from "../domain";
+import { fold, gradeName, haystack, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
+import { initSections, sectionsReducer } from "./bankExamSections";
+
+export type BankExamBuilderProps = {
+  items: Item[];
+  similar?: SimilarMap;
+  /** "ders<TAB>konu" → müfredattaki sırası; konu süzgeci bu sırayla dizilir, müfredatta olmayanlar sonda (alfabetik) */
+  topicRank?: Record<string, number>;
+  /** Havuzdaki sınıf / seviye değerleri, sınıf sırasıyla */
+  grades?: string[];
+  /** Hazır seçim (ör. yanlışlara benzer sorular): ilk bölüme eklenir; worksheet ise çalışma kağıdı olarak açılır */
+  preset?: { items: string[]; name: string; worksheet: boolean };
+  courses?: CourseOpt[];
+  initialCourse?: string;
+  /** Var olan denemenin sorularını düzenleme: bilgileri ve bölümleriyle açılır, kaydedince deneme güncellenir */
+  edit?: { id: string; name: string; type: string; date: string; booklets: number; purpose: string; courseId: string; sections: { name: string; items: string[] }[] };
+};
+
+/** Havuzdan deneme kurucusunun bütün durumu, türetilmiş değerleri ve işlemleri. */
+export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {}, grades = [], courses = [], initialCourse = "", preset, edit }: BankExamBuilderProps) {
+  const router = useRouter();
+  const [items, setItems] = useState(initial);
+  const byId = useMemo(() => new Map(items.map((q) => [q.id, q])), [items]);
+  const subjects = useMemo(() => [...new Set(items.map((q) => q.subject))].sort((a, b) => a.localeCompare(b, "tr")), [items]);
+
+  const [meta, setMeta] = useState(
+    edit
+      ? { name: edit.name, type: edit.type, date: edit.date, booklets: edit.booklets, purpose: edit.purpose, courseId: edit.courseId }
+      : {
+          name: preset?.name ?? "",
+          type: "SERBEST",
+          date: ymd(),
+          booklets: preset?.worksheet ? 1 : 2,
+          purpose: preset?.worksheet ? "WORKSHEET" : "EXAM",
+          courseId: initialCourse,
+        },
+  );
+  const worksheet = meta.purpose === "WORKSHEET";
+  const [{ secs, active }, dispatch] = useReducer(sectionsReducer, { edit, preset }, initSections);
+  // Süzgecin ilk hâli: seçili dersin dersi ve sınıf düzeyi; yoksa açılan sorularınki (hepsi aynıysa); havuzda tek ders varsa o ders
+  const courseFilter = (c: CourseOpt | undefined) => ({
+    subject: c ? (subjects.find((x) => x === c.subject) ?? subjects.find((x) => sameSubject(c.subject, x)) ?? "") : "",
+    grade: c && grades.includes(c.level) ? c.level : "",
+  });
+  const [f, setF] = useState<Filter>(() => {
+    const fromCourse = courseFilter(courses.find((c) => c.id === (edit?.courseId ?? initialCourse)));
+    const opened = (edit ? edit.sections.flatMap((x) => x.items) : (preset?.items ?? [])).map((id) => byId.get(id)).filter((q) => !!q);
+    const only = (vals: string[]) => (vals.length && vals.every((v) => v === vals[0]) ? vals[0] : "");
+    return {
+      subject: fromCourse.subject || only(opened.map((q) => q.subject)) || (subjects.length === 1 ? subjects[0] : ""),
+      grade: fromCourse.grade || only(opened.map((q) => q.grade)),
+      topic: "",
+      difficulty: "",
+      q: "",
+      unused: false,
+      unseen: true,
+      hideAdded: false,
+    };
+  });
+  const filter = (patch: Partial<Filter>) => {
+    setF((x) => ({ ...x, ...patch }));
+    setShown(PAGE);
+  };
+  // Derse bağlı sınavda o sınıfın daha önce gördüğü sorular varsayılan olarak gizlenir
+  const course = courses.find((c) => c.id === meta.courseId);
+  const room = course?.classroomId ?? "";
+  const [shown, setShown] = useState(PAGE);
+  const [mix, setMix] = useState({ 1: 0, 2: 0, 3: 0 } as Record<number, number>);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+  /** Oluşturulan sınav: yönlendirme gecikirse (ör. geliştirme sunucusu sayfayı derlerken) bağlantı da gösterilir */
+  const [created, setCreated] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const sec = secs[active] ?? secs[0];
+  const chosen = useMemo(() => new Set(secs.flatMap((s) => s.items)), [secs]);
+  const allowed = LETTERS.slice(0, choicesFor(meta.type));
+  // Seçilen sorunun denemedeki yeri ("Matematik 3") ve aynı denemedeki aynı / benzer soruları
+  const where = useMemo(() => new Map(secs.flatMap((s) => s.items.map((id, i) => [id, `${s.name} ${i + 1}`] as const))), [secs]);
+  const clashes = (id: string) => (similar[id] ?? []).filter((h) => h.id !== id && chosen.has(h.id));
+  const nearChosen = (id: string) => {
+    const c = clashes(id);
+    return c.find((h) => h.kind === "same") ?? c[0];
+  };
+  // Çiftler bir kez sayılır
+  const pairs = useMemo(() => {
+    const seen = new Set<string>();
+    const out = { same: 0, sibling: 0 };
+    for (const id of chosen)
+      for (const h of similar[id] ?? []) {
+        const k = [id, h.id].sort().join("|");
+        if (h.id === id || !chosen.has(h.id) || seen.has(k)) continue;
+        seen.add(k);
+        out[h.kind]++;
+      }
+    return out;
+  }, [chosen, similar]);
+
+  // base: zorluk dışındaki süzgeçlere uyanlar (otomatik seçim zorluğu kendisi böler); pool: ekranda gösterilen (eklenenler işaretli kalır)
+  // anyTopic: konu dışındaki süzgeçlere uyanlar (konulara göre otomatik seçim konuyu kendisi böler)
+  const anyTopic = useMemo(() => {
+    const needle = fold(f.q.trim());
+    return items.filter(
+      (q) =>
+        (worksheet || isOptical(q.type)) &&
+        (!f.subject || q.subject === f.subject) &&
+        (!f.grade || q.grade === f.grade) &&
+        (!f.unused || q.uses === 0) &&
+        (!room || !f.unseen || !q.classIds.includes(room)) &&
+        (!needle || haystack(q).includes(needle)),
+    );
+  }, [items, f.subject, f.grade, f.unused, f.unseen, f.q, worksheet, room]);
+  const base = useMemo(() => (f.topic ? anyTopic.filter((q) => q.topic === f.topic) : anyTopic), [anyTopic, f.topic]);
+  const pool = useMemo(
+    () => base.filter((q) => (!f.difficulty || q.difficulty === Number(f.difficulty)) && (!f.hideAdded || !chosen.has(q.id))),
+    [base, f.difficulty, f.hideAdded, chosen],
+  );
+  const addedInPool = pool.filter((q) => chosen.has(q.id)).length;
+  // Otomatik seçimin adayları: süzgece uyan, henüz eklenmemiş sorular
+  const avail = useMemo(() => base.filter((q) => !chosen.has(q.id)), [base, chosen]);
+  const availBy = (d: number) => avail.filter((q) => q.difficulty === d).length;
+  const availSubjects = new Set(avail.map((q) => q.subject)).size;
+  // Otomatik seçim iki türlü: zorluğa göre (kolay / orta / zor sayısı) ya da konulara göre (her konudan kaç soru)
+  const [autoMode, setAutoMode] = useState<"difficulty" | "topic">("difficulty");
+  const [perTopic, setPerTopic] = useState<Record<string, number>>({});
+  const [everyTopic, setEveryTopic] = useState(2);
+  const availTopic = useMemo(() => anyTopic.filter((q) => !chosen.has(q.id)), [anyTopic, chosen]);
+  const want = autoMode === "topic" ? Object.values(perTopic).reduce((a, b) => a + b, 0) : (mix[1] || 0) + (mix[2] || 0) + (mix[3] || 0);
+  const scope = [
+    f.subject || "tüm dersler",
+    f.grade ? gradeName(f.grade) : "tüm sınıflar",
+    autoMode === "topic" ? "" : f.topic || "tüm konular",
+    f.unused && "hiç kullanılmamış",
+    room && f.unseen && `${course!.classroomName} görmedi`,
+    f.q.trim() && `“${f.q.trim()}” geçen`,
+  ].filter(Boolean);
+  const gradeChoices = grades.filter((g) => g === f.grade || items.some((q) => q.grade === g && (!f.subject || q.subject === f.subject)));
+  const seenByRoom = room ? items.filter((q) => !chosen.has(q.id) && q.classIds.includes(room)).length : 0;
+  // Sınavda optikle okunamayan sorular havuzda gösterilmez; kaç tane olduğu söylenir
+  const hiddenOpen = worksheet ? 0 : items.filter((q) => !isOptical(q.type)).length;
+  // Konular müfredat sırasıyla (ders seçili değilse ders ders); müfredatta olmayanlar dersin sonunda, alfabetik
+  const topicEntries = useMemo(() => {
+    const seen = new Map<string, { subject: string; rank: number }>();
+    for (const q of items) {
+      if (!q.topic || (f.subject && q.subject !== f.subject) || (f.grade && q.grade !== f.grade) || seen.has(q.topic)) continue;
+      seen.set(q.topic, { subject: q.subject, rank: topicRank[`${q.subject}\t${q.topic}`] ?? Infinity });
+    }
+    return [...seen.entries()].sort(([ta, a], [tb, b]) => a.subject.localeCompare(b.subject, "tr") || a.rank - b.rank || ta.localeCompare(tb, "tr"));
+  }, [items, f.subject, f.grade, topicRank]);
+  const topicChoices = useMemo(() => topicEntries.map(([t]) => t), [topicEntries]);
+  // Ders seçili değilken konu listesi ders başlıkları altında gruplanır (dersler birbirine karışmasın)
+  const topicGroups = useMemo(() => {
+    const g = new Map<string, string[]>();
+    for (const [t, { subject }] of topicEntries) (g.get(subject) ?? g.set(subject, []).get(subject)!).push(t);
+    return [...g.entries()];
+  }, [topicEntries]);
+  // Konulara göre seçimin satırları: süzgece uyan, henüz eklenmemiş soru sayısı ve denemeye eklenmiş olanlar
+  const topicRows = useMemo(
+    () =>
+      topicChoices
+        .map((t) => ({ topic: t, avail: availTopic.filter((q) => q.topic === t).length, added: [...chosen].filter((id) => byId.get(id)?.topic === t).length }))
+        .filter((r) => r.avail || r.added),
+    [topicChoices, availTopic, chosen, byId],
+  );
+
+  const add = (ids: string[]) => dispatch({ type: "add", ids });
+  /** Soruyu hangi bölümdeyse oradan çıkarır. */
+  const remove = (id: string) => dispatch({ type: "remove", id });
+  /** Bölüme geçiş: bölümün adı bir dersin adıysa (ör. LGS'de "Matematik") havuz o derse geçer. */
+  function selectSection(i: number) {
+    dispatch({ type: "select", index: i });
+    const match = subjects.find((x) => sameSubject(secs[i].name, x));
+    if (match && match !== f.subject) filter({ subject: match, topic: "" });
+  }
+  const move = (i: number, d: number) => dispatch({ type: "move", index: i, delta: d });
+  const renameSection = (name: string) => dispatch({ type: "rename", name });
+  const clearSection = () => dispatch({ type: "clear" });
+  const deleteSection = () => dispatch({ type: "deleteSection" });
+
+  /** Yeni bölüm: havuzda seçili ders varsa ve o adla bölüm yoksa dersin adı, yoksa "Bölüm N". */
+  function addSection() {
+    dispatch({ type: "addSection", subject: f.subject });
+  }
+
+  function changeType(type: string) {
+    if (chosen.size && !confirm("Sınav türü değişirse bölümler ve seçilen sorular sıfırlanır. Devam edilsin mi?")) return;
+    setMeta({ ...meta, type });
+    dispatch({ type: "changeType", examType: type });
+  }
+
+  function changeCourse(courseId: string) {
+    const c = courses.find((x) => x.id === courseId);
+    setMeta({ ...meta, courseId });
+    // Ders seçilince havuz o derse ve sınıfın düzeyine geçer
+    const cf = courseFilter(c);
+    if (cf.subject || cf.grade) filter({ subject: cf.subject || f.subject, grade: cf.grade || f.grade, topic: "" });
+  }
+
+  /** Zorluk dağılımıyla rastgele seçim; önce hiç kullanılmamış sorular. */
+  function randomFill() {
+    const { picked, short } = pickByDifficulty(avail, mix, similar, chosen);
+    if (!picked.length) return setMsg({ ok: false, text: "Süzgece uyan soru yok ya da soru sayısı yazılmadı." });
+    add(picked);
+    setMix({ 1: 0, 2: 0, 3: 0 });
+    setMsg(short.length ? { ok: false, text: `${picked.length} soru “${sec.name}” bölümüne eklendi; yetmeyen: ${short.join(", ")}.` } : { ok: true, text: `${picked.length} soru “${sec.name}” bölümüne eklendi.` });
+  }
+
+  /** Konulara göre seçim (bkz. pickByTopic). */
+  function topicFill() {
+    const { picked, short } = pickByTopic(topicRows, perTopic, availTopic, similar, chosen);
+    if (!picked.length) return setMsg({ ok: false, text: "Konulara soru sayısı yazılmadı ya da uyan soru yok." });
+    add(picked);
+    setPerTopic({});
+    setMsg(short.length ? { ok: false, text: `${picked.length} soru “${sec.name}” bölümüne eklendi; yetmeyen: ${short.join(", ")}.` } : { ok: true, text: `${picked.length} soru “${sec.name}” bölümüne eklendi.` });
+  }
+
+  /** Bu ekranda cevabı girilen sorular: yanlış seçim düzeltilebilsin diye seçim düğmeleri açık kalır. */
+  const [answeredHere, setAnsweredHere] = useState<Set<string>>(() => new Set());
+  /** Cevabı olmayan soruya cevap: soru havuzundaki soruya kaydedilir. */
+  async function setAnswer(id: string, answer: string) {
+    const r = await send("/api/org/question-bank/questions", "PATCH", { ids: [id], set: { answer } });
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    setItems((l) => l.map((q) => (q.id === id ? { ...q, answer } : q)));
+    setAnsweredHere((x) => new Set(x).add(id));
+    setMsg({ ok: true, text: `Cevap (${answer}) soru havuzundaki soruya da kaydedildi.` });
+  }
+
+  /** Sorunun sorunu (yoksa ""). Çalışma kağıdında cevap zorunlu değil; anahtar isteğe bağlı yazdırılır. */
+  const issueOf = (q: Item | undefined) => {
+    if (!q) return "";
+    if (worksheet) return "";
+    if (!isOptical(q.type)) return `${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type} optikle okunamaz`;
+    if ((q.content?.options?.length ?? 0) > allowed.length) return `${q.content!.options!.length} şık var, bu türde ${allowed.length}`;
+    const k = opticalLetter(q.type, q.answer);
+    if (!k) return "cevap yok";
+    if (!allowed.includes(k)) return `${k} şıkkı ${EXAM_TYPES[meta.type].label} türünde yok`;
+    return "";
+  };
+  const problems = secs.flatMap((s) =>
+    s.items.flatMap((id, i) => {
+      const p = issueOf(byId.get(id));
+      return p ? [`${s.name} ${i + 1}: ${p}`] : [];
+    }),
+  );
+  const total = chosen.size;
+
+  // Ad boş bırakılırsa kullanılacak öneri: "9-A · İlmihal sınavı · 26.11.2026"
+  const chosenSubjects = [...new Set([...chosen].map((id) => byId.get(id)?.subject).filter(Boolean))];
+  const who = course ? course.label : chosenSubjects.length === 1 ? chosenSubjects[0] : "Kurum";
+  const suggestedName = `${who} ${worksheet ? "çalışma kağıdı" : course || chosenSubjects.length === 1 ? "sınavı" : "denemesi"} · ${meta.date.split("-").reverse().join(".")}`;
+
+  // Etkin bölümün özeti: zorluk dağılımı ve konular (müfredat sırasıyla)
+  const rankOf = (q: Item | undefined) => (q ? (topicRank[`${q.subject}\t${q.topic}`] ?? Infinity) : Infinity);
+  const secQs = sec.items.map((id) => byId.get(id)).filter((q) => !!q);
+  const byDiff = [1, 2, 3].map((d) => secQs.filter((q) => q.difficulty === d).length);
+  const secTopics = [...secQs.reduce((m, q) => m.set(q.topic || "Konusuz", { n: (m.get(q.topic || "Konusuz")?.n ?? 0) + 1, rank: rankOf(q), subject: q.subject }), new Map<string, { n: number; rank: number; subject: string }>())]
+    .sort(([ta, a], [tb, b]) => a.subject.localeCompare(b.subject, "tr") || a.rank - b.rank || ta.localeCompare(tb, "tr"));
+  const [topicsOpen, setTopicsOpen] = useState(false);
+
+  /** Etkin bölümün sorularını sıralar: müfredat sırası (aynı konuda kolaydan zora), kolaydan zora ya da karışık. */
+  function sortSection(how: string) {
+    const d = (id: string) => byId.get(id)?.difficulty ?? 2;
+    dispatch({
+      type: "reorder",
+      reorder: (items) => {
+        const l = [...items];
+        if (how === "curriculum") l.sort((a, b) => byId.get(a)!.subject.localeCompare(byId.get(b)!.subject, "tr") || rankOf(byId.get(a)) - rankOf(byId.get(b)) || (byId.get(a)!.topic || "").localeCompare(byId.get(b)!.topic || "", "tr") || d(a) - d(b));
+        else if (how === "difficulty") l.sort((a, b) => d(a) - d(b));
+        else if (how === "shuffle") return shuffle(l);
+        return l;
+      },
+    });
+  }
+
+  async function create() {
+    const name = meta.name.trim() || suggestedName;
+    if (!total) return setMsg({ ok: false, text: "Bölümlere soru ekleyin." });
+    if (problems.length) return setMsg({ ok: false, text: `Önce şunları düzeltin: ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? "…" : ""}` });
+    if (pairs.same && !confirm(`Bu ${worksheet ? "çalışma kağıdında" : "denemede"} ${pairs.same} çift aynı soru var (işaretli sorular). Yine de ${edit ? "kaydedilsin" : "oluşturulsun"} mi?`)) return;
+    setBusy(true);
+    setMsg(null);
+    const r = await send<{ id: string }>(edit ? `/api/org/exams/${edit.id}/questions` : "/api/org/exams/from-bank", edit ? "PUT" : "POST", {
+      ...meta,
+      name,
+      courseId: meta.courseId || null,
+      sections: secs.map((s) => ({ name: s.name, items: s.items })),
+    });
+    if (!r.ok) {
+      setBusy(false);
+      return setMsg({ ok: false, text: r.error });
+    }
+    if (edit) {
+      setMsg({ ok: true, text: "Kaydedildi; deneme açılıyor…" });
+      return router.push(`/kurum/denemeler/${edit.id}`);
+    }
+    setCreated(r.data.id);
+    setMsg({ ok: true, text: worksheet ? "Çalışma kağıdı oluşturuldu; kitapçık açılıyor…" : "Sınav oluşturuldu; kitapçık açılıyor…" });
+    router.push(`/kurum/denemeler/${r.data.id}/kitapcik`);
+  }
+
+  return {
+    // Girdi
+    courses,
+    grades,
+    isEdit: !!edit,
+    // Deneme bilgileri
+    meta,
+    setMeta,
+    worksheet,
+    course,
+    room,
+    suggestedName,
+    changeType,
+    changeCourse,
+    // Bölümler
+    secs,
+    active,
+    sec,
+    total,
+    selectSection,
+    addSection,
+    renameSection,
+    clearSection,
+    deleteSection,
+    // Havuz ve süzgeç
+    byId,
+    subjects,
+    f,
+    filter,
+    pool,
+    addedInPool,
+    shown,
+    setShown,
+    gradeChoices,
+    topicChoices,
+    topicGroups,
+    seenByRoom,
+    hiddenOpen,
+    where,
+    nearChosen,
+    add,
+    remove,
+    move,
+    // Otomatik seçim
+    autoMode,
+    setAutoMode,
+    mix,
+    setMix,
+    availBy,
+    availSubjects,
+    perTopic,
+    setPerTopic,
+    everyTopic,
+    setEveryTopic,
+    topicRows,
+    want,
+    scope,
+    randomFill,
+    topicFill,
+    // Seçilen sorular
+    allowed,
+    answeredHere,
+    setAnswer,
+    issueOf,
+    secQs,
+    byDiff,
+    secTopics,
+    topicsOpen,
+    setTopicsOpen,
+    sortSection,
+    // Kaydetme
+    problems,
+    pairs,
+    busy,
+    created,
+    msg,
+    create,
+    preview,
+    setPreview,
+  };
+}
+
+export type BankExamBuilderState = ReturnType<typeof useBankExamBuilder>;

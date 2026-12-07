@@ -70,9 +70,25 @@ const boundaryRules = [
   }),
 ];
 
+/** Takvim günü her zaman shared/date üzerinden: `toISOString().slice(0, 10)` UTC günü verir (İstanbul'da gece 00:00–03:00 arası dün). */
+const dateRules = {
+  files: ["src/**/*.{ts,tsx}"],
+  ignores: ["src/shared/date.ts"],
+  rules: {
+    "no-restricted-syntax": [
+      "error",
+      {
+        selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.callee.property.name='toISOString']",
+        message: "toISOString() UTC günü verir; takvim günü için shared/date > ymd() kullanın.",
+      },
+    ],
+  },
+};
+
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   ...boundaryRules,
+  dateRules,
   {
     ignores: [
       "node_modules/**",

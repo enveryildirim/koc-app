@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import type { SectionCoverage, TopicCoverage } from "../internal/coverage";
 
@@ -9,7 +10,7 @@ type ClassCoverage = {
   summary: { done: number; late: number; notYet: number; unplanned: number };
 };
 
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const fmt = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 const STATUS: Record<TopicCoverage["status"], { label: string; cls: string }> = {
   done: { label: "İşlenmişti", cls: "bg-emerald-50 text-emerald-700" },

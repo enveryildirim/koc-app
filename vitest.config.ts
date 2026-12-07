@@ -3,9 +3,9 @@ import { defineConfig } from "vitest/config";
 
 /**
  * Birim testleri: saf fonksiyonlar (puanlama, optik okuma, tarih, istatistik). Veritabanı ve Next.js gerekmez.
- * Saat dilimi uygulamanınkiyle aynı tutulur (tarih yardımcıları yerel saate göre çalışır).
+ * Saat dilimi bilerek İstanbul'dan farklı tutulur: tarih yardımcıları `TZ`'ye güvenmemeli (shared/date), testler bunu yakalar.
  */
-process.env.TZ = "Europe/Istanbul";
+process.env.TZ = "America/New_York";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },

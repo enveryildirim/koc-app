@@ -1,3 +1,4 @@
+import { fmtDay } from "@/shared/date";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { fullName } from "@/modules/enrollment";
@@ -39,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const here = sp.session ? `/ogretmen/ders?session=${sp.session}` : `/ogretmen/ders?slot=${sp.slot}&date=${sp.date}`;
   const todays = course ? (await listAssessments(me.ownerId, { courseIds: [course.id], from: lesson.date })).filter((a) => a.date === lesson.date) : [];
   const taken = Object.keys(marks).length > 0;
-  const dateLabel = new Date(lesson.date + "T12:00:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  const dateLabel = fmtDay(lesson.date, { weekday: "long", day: "numeric", month: "long" });
   const back = `/ogretmen?date=${lesson.date}`;
 
   return (

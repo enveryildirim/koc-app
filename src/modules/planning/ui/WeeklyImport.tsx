@@ -1,4 +1,5 @@
 "use client";
+import { fmtDay } from "@/shared/date";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
@@ -15,7 +16,7 @@ const SAMPLE = [
   ["21 Eylül 2026", "Âl-i İmrân s. 53-54", "Kıraat imamı ve râvîsi", "İslam'dan namazın rükünlerine kadar", "Kitâbet deneme imtihanı 1"],
 ];
 
-const dm = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+const dm = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 /**
  * Haftalık plan içe aktarma: satırlar haftalar, sütunlar dersler. Her ders sütunu seçilen sınıflar için bir yıllık
