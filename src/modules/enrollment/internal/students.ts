@@ -32,7 +32,7 @@ const ORDER: Record<StudentOrder, Prisma.StudentOrderByWithRelationInput[]> = {
 };
 
 /** Kurumun öğrencileri (sınıfıyla birlikte), filtre ve sıralamayla. Sınıf öğrencileri için `{ classroomId }`. */
-export async function listStudents(ownerId: string, f: StudentFilter = {}, order: StudentOrder = "class") {
+export async function listStudents(ownerId: string, f: StudentFilter = {}, order: StudentOrder = "class", db: Pick<Prisma.TransactionClient, "student"> = prisma) {
   const where: Prisma.StudentWhereInput = { ownerId };
   if (f.classroomId !== undefined) where.classroomId = Array.isArray(f.classroomId) ? { in: f.classroomId } : f.classroomId;
   else if (f.hasClassroom !== undefined) where.classroomId = f.hasClassroom ? { not: null } : null;
@@ -42,7 +42,7 @@ export async function listStudents(ownerId: string, f: StudentFilter = {}, order
   if (f.q) and.push({ OR: [{ firstName: { contains: f.q } }, { lastName: { contains: f.q } }, { studentNo: { contains: f.q } }] });
   if (f.inClass) and.push({ OR: [{ classroomId: f.inClass }, { memberships: { some: { classroomId: f.inClass } } }] });
   if (and.length) where.AND = and;
-  return prisma.student.findMany({ where, include: { classroom: true }, orderBy: ORDER[order] });
+  return db.student.findMany({ where, include: { classroom: true }, orderBy: ORDER[order] });
 }
 
 /** Kurumun öğrencisi (sınıfıyla); yoksa / başka kurumunsa null. */

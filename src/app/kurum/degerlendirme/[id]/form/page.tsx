@@ -1,25 +1,31 @@
 import { fmtDay } from "@/shared/date";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { ASSESSMENT_TYPES, assessmentSheet } from "@/modules/assessment/server";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
+import AssessmentScanPrintScreen from "@/modules/assessment/ui/AssessmentScanPrintScreen";
 
 export const dynamic = "force-dynamic";
 
 /** Kâğıt puan cetveli: sınıf listesi × kriterler, boş kutular. Derste doldurulup sonra sisteme girilir. */
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ okut?: string }> }) {
   const ownerId = await requireOwner();
   const id = (await params).id;
   const [sheet, org] = await Promise.all([assessmentSheet(ownerId, id), institutionName(ownerId)]);
   if (!sheet) notFound();
+  if ((await searchParams).okut === "1") return <AssessmentScanPrintScreen sheet={sheet} institution={org} backHref={`/kurum/degerlendirme/${id}/okut`} />;
   const { assessment: a, course, students } = sheet;
   const cell = "border border-graphite/60 px-2 py-1.5";
 
   return (
     <div>
       <div className="no-print">
-        <PageHeader title="Kâğıt puan cetveli" back={{ href: `/kurum/degerlendirme/${a.id}`, label: a.title }} actions={<PrintButton label="Yazdır" />} />
+        <PageHeader title="Kâğıt puan cetveli" back={{ href: `/kurum/degerlendirme/${a.id}`, label: a.title }} actions={<>
+          <Link href={`/kurum/degerlendirme/${a.id}/form?okut=1`} className="btn-secondary">Okutulabilir cetvel</Link>
+          <PrintButton label="Yazdır" />
+        </>} />
       </div>
       <div className="paper mx-auto max-w-[190mm] bg-white p-2 text-[12px] text-black">
         <div className="mb-2 flex items-end justify-between border-b-2 border-black pb-1">

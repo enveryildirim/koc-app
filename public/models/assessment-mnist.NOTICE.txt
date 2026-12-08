@@ -1,0 +1,8 @@
+The weights in assessment-mnist.f32 come from the ONNX Model Zoo MNIST-8 model.
+https://github.com/onnx/models/tree/main/validated/vision/classification/mnist
+https://huggingface.co/onnxmodelzoo/mnist-8
+Original ONNX SHA-256: 2f06e72de813a8635c9bc0397ac447a601bdbfa7df4bebc278723b958831c9bf
+
+The original float32 tensors are stored in little-endian order, without the ONNX
+container: Parameter5, Parameter6, Parameter87, Parameter88, Parameter193,
+Parameter194. No weights were changed. See assessment-mnist.LICENSE.txt.

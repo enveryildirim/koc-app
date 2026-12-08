@@ -10,7 +10,7 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
   const org = await institutionName(me.ownerId);
   return (
     <div className="min-h-screen bg-surface">
-      <header className="sticky top-0 z-10 border-b border-rule bg-surface">
+      <header className="no-print sticky top-0 z-10 border-b border-rule bg-surface">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-2.5">
           <Link href="/ogretmen" className="flex items-center gap-2 text-graphite">
             <AnswerRow size={8} className="text-brand-600" />
@@ -28,8 +28,8 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
           </form>
         </div>
       </header>
-      <TeacherNav />
-      <main className="nav-dim mx-auto max-w-2xl px-3 py-3 sm:px-4">{children}</main>
+      <div className="no-print"><TeacherNav /></div>
+      <main className="nav-dim mx-auto max-w-2xl px-3 py-3 sm:px-4 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

@@ -26,6 +26,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </p>
         <p className="text-[13px] text-lead">{a.rubricName}: {a.criteria.map((c) => `${c.name} ${c.max}`).join(" · ")}</p>
       </div>
+      <Link href={`/ogretmen/degerlendirme/${a.id}/okut`} className="btn-secondary">Formu okut</Link>
       <ScoreEntry assessmentId={a.id} criteria={a.criteria} maxTotal={a.maxTotal} students={students.map((s) => ({ id: s.id, no: s.no, name: s.name, guest: s.guest, score: s.score }))} />
       <div className="text-right"><DeleteAssessment id={a.id} backHref="/ogretmen/degerlendirme" /></div>
     </div>

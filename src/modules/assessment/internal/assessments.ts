@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { splitOutliers } from "@/shared/stats";
 import { prisma } from "@/shared/db";
-import { AppError, invalid, notFound } from "@/shared/errors";
+import { AppError, conflict, invalid, notFound } from "@/shared/errors";
 import { ymd } from "@/shared/date";
 import { field, parse, z } from "@/shared/validation";
 import { listStudents } from "@/modules/enrollment/server";
@@ -55,6 +55,14 @@ const ScoreInput = z.object({
   scores: z.array(z.coerce.number("Her kriter için puan girin."), "Her kriter için puan girin.").nullish(),
   note: field.optText(300),
   absent: z.boolean().nullish(),
+});
+
+const ScanScoresInput = z.object({
+  rows: z.array(z.object({
+    studentId: field.id("Öğrenci seçin."),
+    scores: z.array(z.number().int().nonnegative()).max(8),
+    absent: z.boolean(),
+  })).min(1).max(1000),
 });
 
 /**
@@ -161,7 +169,7 @@ export async function assessmentSheet(ownerId: string, id: string, opts: Opts = 
 export async function saveScore(ownerId: string, id: string, input: unknown, opts: Opts = {}) {
   const b = parse(ScoreInput, input);
   const a = await ownedAssessment(ownerId, id, opts);
-  const { studentId, note } = b;
+  const { studentId } = b;
   const course = await findCourse(ownerId, a.courseId);
   if (!course) throw notFound("Ders bulunamadı.");
   const ok = await listStudents(ownerId, { ids: [studentId], inClass: course.classroomId });
@@ -170,8 +178,17 @@ export async function saveScore(ownerId: string, id: string, input: unknown, opt
     await prisma.assessmentScore.deleteMany({ where: { assessmentId: a.id, studentId } });
     return { ok: true };
   }
+  const data = scoreData(parseCriteria(a.criteria), a.maxTotal, b);
+  await prisma.assessmentScore.upsert({
+    where: { assessmentId_studentId: { assessmentId: a.id, studentId } },
+    update: data,
+    create: { assessmentId: a.id, studentId, ...data },
+  });
+  return { ok: true, total: data.total, percent: data.percent };
+}
+
+function scoreData(criteria: ReturnType<typeof parseCriteria>, maxTotal: number, b: Pick<z.output<typeof ScoreInput>, "absent" | "scores" | "note">) {
   const absent = !!b.absent;
-  const criteria = parseCriteria(a.criteria);
   let scores: number[] = [];
   let total: number | null = null;
   let percent: number | null = null;
@@ -182,15 +199,37 @@ export async function saveScore(ownerId: string, id: string, input: unknown, opt
       if (v < 0 || v > criteria[i].max) throw invalid(`“${criteria[i].name}” 0–${criteria[i].max} arasında olmalı.`);
     });
     total = scores.reduce((s, x) => s + x, 0);
-    percent = Math.round((total * 1000) / a.maxTotal) / 10;
+    percent = Math.round((total * 1000) / maxTotal) / 10;
   }
-  const data = { scores: JSON.stringify(scores), total, percent, note, absent };
-  await prisma.assessmentScore.upsert({
-    where: { assessmentId_studentId: { assessmentId: a.id, studentId } },
-    update: data,
-    create: { assessmentId: a.id, studentId, ...data },
+  return { scores: JSON.stringify(scores), total, percent, note: b.note, absent };
+}
+
+/** Fotoğraftan onaylanan satırlar birlikte kaydedilir. Önceki puanlar korunur. */
+export async function importAssessmentScores(ownerId: string, id: string, input: unknown, opts: Opts = {}) {
+  const { rows } = parse(ScanScoresInput, input);
+  const assessment = await ownedAssessment(ownerId, id, opts);
+  const ids = rows.map(({ studentId }) => studentId);
+  if (new Set(ids).size !== ids.length) throw invalid("Bir öğrenci birden fazla kez seçildi.");
+  const criteria = parseCriteria(assessment.criteria);
+  const data = rows.map((row) => ({ assessmentId: id, studentId: row.studentId, ...scoreData(criteria, assessment.maxTotal, { ...row, note: "" }) }));
+  return prisma.$transaction(async (tx) => {
+    const course = await tx.course.findFirst({ where: { id: assessment.courseId, ownerId }, select: { classroomId: true } });
+    if (!course) throw notFound("Ders bulunamadı.");
+    const enrolled = await listStudents(ownerId, { ids, inClass: course.classroomId }, "class", tx);
+    if (enrolled.length !== ids.length) throw invalid("Seçilen öğrencilerden biri artık bu sınıfta değil. Cetveli ve öğrenci listesini kontrol edin.");
+    const recorded = await tx.assessmentScore.findMany({ where: { assessmentId: id, studentId: { in: ids } } });
+    const byStudent = new Map(recorded.map((row) => [row.studentId, row]));
+    const fresh = data.filter((row) => {
+      const old = byStudent.get(row.studentId);
+      if (!old) return true;
+      if (old.scores !== row.scores || old.absent !== row.absent) {
+        throw conflict("Seçilen bir öğrencinin puanı zaten kayıtlı. Mevcut puanlar korundu. Sayfayı yenileyip tekrar deneyin.");
+      }
+      return false;
+    });
+    if (fresh.length) await tx.assessmentScore.createMany({ data: fresh });
+    return { saved: fresh.length, unchanged: data.length - fresh.length };
   });
-  return { ok: true, total, percent };
 }
 
 /** Öğrencinin değerlendirmeleri (yeniden eskiye), ders ve tarihle. Öğrenci profili ve veli görünümü için. */
