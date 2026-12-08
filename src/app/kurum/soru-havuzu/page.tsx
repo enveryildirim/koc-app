@@ -13,6 +13,7 @@ import BankActions from "@/modules/question-bank/ui/BankActions";
 import BankFilters, { type AdvancedBankFilter } from "@/modules/question-bank/ui/BankFilters";
 import SharedQuestionViews from "@/modules/question-bank/ui/SharedQuestionViews";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
@@ -141,11 +142,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <QuestionBankTabs active="org" managed personal={!!session?.account} pending={shareRequests} />
 
       {(!status && summary.total === 0 && !summary.archived && !summary.pending) ? (
-        <Empty>
-          Havuz boş. <Link href="/kurum/soru-havuzu/yaz" className="font-semibold text-graphite underline">Soru yazın</Link>,{" "}
-          <Link href="/kurum/soru-havuzu/yaz?mode=paste" className="font-semibold text-graphite underline">Word&apos;deki soruları yapıştırın</Link> ya da{" "}
-          <Link href="/kurum/soru-havuzu/kaynaklar" className="font-semibold text-graphite underline">bir PDF / sayfa fotoğrafı yükleyin</Link>, sorular otomatik bulunsun.
-        </Empty>
+        <FirstUse
+          title="Soru havuzunu doldurun"
+          actions={
+            <>
+              <Link href="/kurum/soru-havuzu/kaynaklar" className="btn-primary">PDF / fotoğraf yükle</Link>
+              <Link href="/kurum/soru-havuzu/yaz?mode=paste" className="btn-secondary">Word&apos;den yapıştır</Link>
+              <Link href="/kurum/soru-havuzu/yaz" className="btn-secondary">Soru yaz</Link>
+            </>
+          }
+        >
+          Havuzdaki sorulardan deneme ve yazılı kâğıdı hazırlanır; sorular ders, düzey ve kazanımla etiketlenir. Kitap PDF&apos;i ya da sayfa
+          fotoğrafı yüklerseniz sorular otomatik bulunur, siz düzeltip havuza eklersiniz.
+        </FirstUse>
       ) : (
         <>
           <nav className="no-print mb-3 flex flex-wrap gap-1" aria-label="Soru durumu">

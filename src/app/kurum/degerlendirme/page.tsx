@@ -6,6 +6,7 @@ import { requireOwner } from "@/modules/identity/server";
 import { listAssessments, listRubrics } from "@/modules/assessment/server";
 import { listCourses } from "@/modules/schedule/server";
 import { PageHeader } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 import AssessmentList from "@/modules/assessment/ui/AssessmentList";
 import { OutlierToggle, withOutliers } from "@/shared/ui/Outliers";
 import { outliersOn } from "@/shared/stats";
@@ -64,15 +65,22 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             />
           </div>
         ) : (
-          <section aria-labelledby="assessment-start" className="rounded-xl border border-rule border-l-[3px] border-l-ink bg-paper px-5 py-7 sm:px-8 sm:py-9">
-            <h2 id="assessment-start" className="text-[1.65rem] leading-tight font-semibold sm:text-[1.85rem]">
-              {creating ? start?.title : "Henüz değerlendirme yok"}
-            </h2>
-            <p className="mt-2 max-w-[52ch] text-sm text-lead sm:text-[15px]">
-              {start?.description ?? "Sözlü, yazılı veya uygulama için bir ders ve puan cetveli seçin. Ardından öğrenci puanlarını girin."}
-            </p>
-            <div className="mt-5">{start?.action ?? newLink}</div>
-          </section>
+          <FirstUse
+            title={creating ? (start?.title ?? "") : "Sözlü ve yazılı notlarına başlayın"}
+            steps={creating ? undefined : [
+              "Puan cetveli seçin.",
+              "Ders ve tarih seçip değerlendirmeyi açın.",
+              "Öğrenci puanlarını girin.",
+            ]}
+            actions={start?.action ?? newLink}
+          >
+            {creating ? start?.description : (
+              <>
+                Sözlü, yazılı veya uygulama notlarını puan cetveliyle verin. Öğretmenler kendi derslerinin notunu telefondan da girer.
+                {start && <> <b className="font-semibold text-graphite">{start.title}:</b> {start.description}</>}
+              </>
+            )}
+          </FirstUse>
         )}
       </>
     );

@@ -5,7 +5,8 @@ import { behindTone, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { planOverview } from "@/modules/planning/server";
 import { PLANNING_TABS } from "@/modules/planning/ui/tabs";
 import { ymd } from "@/shared/date";
-import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import { Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       </div>
 
       {rows.length === 0 ? (
-        <Empty>Ders programında ders yok. Önce ders programını oluşturun veya &quot;+ Yeni plan&quot; ile başlayın.</Empty>
+        <FirstUse
+          title="Yıllık planlar ders programından gelir"
+          steps={["Ders programını girin; her sınıf-ders çifti burada bir satır olur.", "Satırdan plan oluşturun: konular müfredattan gelir, haftalara tatillere göre dağıtılır.", "İşlenen konuları işaretleyin; geride kalan planlar Özet'te görünür."]}
+          actions={
+            <>
+              <Link href="/kurum/ders-programi" className="btn-primary">Ders programına git</Link>
+              <Link href={`/kurum/takvim/plan/yeni?year=${year}${classroomId ? `&class=${classroomId}` : ""}`} className="btn-secondary">Yeni plan</Link>
+            </>
+          }
+        >
+          Henüz ders programında ders yok.
+        </FirstUse>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">

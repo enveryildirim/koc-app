@@ -3,9 +3,10 @@ import { classroomsOf } from "@/modules/enrollment/server";
 import { dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { DAYS } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
-import { lessonsOn, listCourses, listTeachers } from "@/modules/schedule/server";
+import { lessonsOn, listCourses, listSlots, listTeachers } from "@/modules/schedule/server";
 import { holidaysOn } from "@/modules/planning/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 import DateNav from "@/modules/schedule/ui/DateNav";
 import ExtraLessonForm from "@/modules/schedule/ui/ExtraLessonForm";
 import LessonDay from "@/modules/schedule/ui/LessonDay";
@@ -86,7 +87,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       )}
 
       {rows.length === 0 ? (
-        <Empty>Bu gün için programda ders yok. Etüt veya özel ders için &quot;Ek ders ekle&quot; ile yoklama alabilirsiniz.</Empty>
+        (await listSlots(ownerId)).length === 0 ? (
+          <FirstUse
+            title="Yoklama ders programından gelir"
+            steps={["Ders programını girin; her gün o günün dersleri burada listelenir.", "Derse tıklayıp gelmeyenleri işaretleyin.", "Öğretmenler kendi derslerinin yoklamasını telefondan da alır."]}
+            actions={<Link href="/kurum/ders-programi" className="btn-primary">Ders programına git</Link>}
+          >
+            Programda henüz ders yok. Etüt veya özel ders için &quot;Ek ders ekle&quot; ile programsız da yoklama alabilirsiniz.
+          </FirstUse>
+        ) : (
+          <Empty>Bu gün için programda ders yok. Etüt veya özel ders için &quot;Ek ders ekle&quot; ile yoklama alabilirsiniz.</Empty>
+        )
       ) : (
         <LessonDay lessons={rows} />
       )}

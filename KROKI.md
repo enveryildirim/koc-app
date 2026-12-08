@@ -229,6 +229,8 @@ Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
 Özet'teki kurulum rehberi (`reporting > setupSteps`, `reporting/ui/SetupGuide`) bir kontrol listesidir: eğitim yılı, sınıflar, personel, öğrenciler, dersler, ders programı, takvim ve öğretmenlere giriş linki sırasını izler. Eksik adım ne işe yaradığını anlatan bir satırla, tamamlanan adım sayısıyla gösterilir; sıradaki adımın eylemi birincil düğmedir. Eğitim yılı adımı yıl etkinleştirildiğinde, takvim adımı aktif yılın tarih aralığına denk gelen en az bir kurum geneli tatil kaydı olduğunda, link adımı en az bir öğretmene kişisel giriş linki oluşturulduğunda tamamlanır. Personel, program, takvim ve link adımları kurum kullanmıyorsa atlanabilir (`Setting > setup.skipped`, `PUT /api/org/settings/setup`); bütün adımlar tamamlanınca ya da kalanlar atlanınca liste gösterilmez.
 
+Boş ekranlar iki türlüdür. Sayfada henüz hiç kayıt yoksa `shared/ui/FirstUse` gösterilir: sayfanın ne işe yaradığı, en çok üç adımda nasıl başlanacağı ve ilk eylem (sınıflar, personel, dersler, yoklama, sözlü ve yazılı, ödevler, denemeler, soru havuzu, müfredat, yıllık plan). Süzgeç ya da seçili yıl sonucu boşsa kısa `Empty` kutusu kalır.
+
 ### Öğretmen ekranı `/ogretmen` (öğretmen, etüt mesulü; telefon öncelikli)
 
 ```

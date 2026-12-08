@@ -7,6 +7,7 @@ import { send, type Method } from "@/shared/ui/request";
 import { TeacherRow } from "../types";
 import { TEACHER_ROLES, TEACHER_ROLE_KEYS } from "../labels";
 import AccessLinkPanel from "./AccessLinkPanel";
+import FirstUse from "@/shared/ui/FirstUse";
 
 type Role = "TEACHER" | "MENTOR";
 type ClassOpt = { id: string; name: string; mentorId: string | null; mentorName: string | null };
@@ -33,7 +34,6 @@ export default function PersonnelManager({ role, people, classes, open, canManag
   const isMentor = role === "MENTOR";
   /** Ekleme paneli adresi: sekme (rol) korunur */
   const addHref = `?${new URLSearchParams({ ...Object.fromEntries(params), new: "1" })}`;
-  const noun = isMentor ? "etüt mesulü" : "öğretmen";
 
   async function call(url: string, method: Method, body?: unknown) {
     const r = await send<{ id?: string; archived?: boolean }>(url, method, body);
@@ -179,10 +179,25 @@ export default function PersonnelManager({ role, people, classes, open, canManag
   const sub = (t: TeacherRow) =>
     isMentor ? ((t.classes ?? []).map((c) => c.name).join(", ") || "Sınıf atanmadı") : t.branch || "—";
 
+  const firstUse = isMentor ? (
+    <FirstUse title="Etüt mesullerini ekleyin" actions={<Link href={addHref} scroll={false} className="btn-primary">Etüt mesulü ekle</Link>}>
+      Etüt mesulü sorumlu olduğu sınıfları takip eder; yönetici yetkisiyle öğretmenin yaptığı her şeyi yapabilir. Hesap açması gerekmez, kişisel giriş linkiyle girer.
+    </FirstUse>
+  ) : (
+    <FirstUse
+      title="Öğretmenlerinizi ekleyin"
+      steps={["Ad soyad ve branşla ekleyin.", "Dersler sayfasında her dersin öğretmenini seçin.", "Listeden öğretmenin giriş linkini oluşturup ona gönderin."]}
+      actions={<Link href={addHref} scroll={false} className="btn-primary">Öğretmen ekle</Link>}
+    >
+      Öğretmen telefondan kendi derslerinin yoklamasını, konusunu, sözlü / yazılısını ve ödevini girer. Hesap açması gerekmez: kişisel giriş linkiyle girer.
+    </FirstUse>
+  );
+
   return (
     <>
+      {people.length === 0 && firstUse}
       {/* Telefon: iki satırlık liste; giriş linki ve işlemler satırın içinde */}
-      <ul className="card divide-y divide-rule/70 sm:hidden">
+      <ul className={`card divide-y divide-rule/70 sm:hidden ${people.length ? "" : "hidden"}`}>
         {people.map((t) => (
           <li key={t.id} className={`space-y-2 px-3.5 py-3 ${isNew(t.id) ? "bg-emerald-50" : ""}`}>
             <div className="flex items-baseline justify-between gap-3">
@@ -194,14 +209,9 @@ export default function PersonnelManager({ role, people, classes, open, canManag
             <button className="text-sm text-lead hover:text-brand-600" onClick={() => startEdit(t)}>Düzenle</button>
           </li>
         ))}
-        {people.length === 0 && (
-          <li className="px-3.5 py-6 text-center text-lead">
-            Henüz {noun} yok. <Link href={addHref} scroll={false} className="font-semibold text-brand-600">Ekleyin</Link>.
-          </li>
-        )}
       </ul>
 
-      <div className="card hidden overflow-x-auto sm:block">
+      <div className={`card hidden overflow-x-auto ${people.length ? "sm:block" : ""}`}>
         <table className="w-full text-sm">
           <thead className="bg-paper text-left text-xs text-lead">
             <tr>
@@ -229,13 +239,6 @@ export default function PersonnelManager({ role, people, classes, open, canManag
                 </td>
               </tr>
             ))}
-            {people.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-lead">
-                  Henüz {noun} yok. <Link href={addHref} scroll={false} className="font-semibold text-brand-600">Ekleyin</Link>.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>

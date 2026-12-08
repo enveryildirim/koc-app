@@ -5,6 +5,7 @@ import { countStatuses, doneRate } from "@/modules/homework";
 import { listHomework } from "@/modules/homework/server";
 import { listCourses } from "@/modules/schedule/server";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 import FilterBar from "@/modules/homework/ui/FilterBar";
 import NewHomework from "@/modules/homework/ui/NewHomework";
 import { ODEV_TABS } from "@/modules/homework/ui/tabs";
@@ -38,19 +39,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       <PageHeader title="Ödev takibi" sub="Sınıflara ödev verin, öğrenci bazında yapılma durumunu izleyin." />
       <Tabs tabs={ODEV_TABS} active="list" />
 
+      {all.length === 0 && (
+        <div className="mb-4">
+          <FirstUse
+            title="Ödev takibine başlayın"
+            steps={["Sınıfa ve derse ödev verin, teslim tarihini seçin.", "Teslim günü öğrenci öğrenci yapıldı / yapılmadı işaretleyin.", "Yapma oranını Özet'te ve raporlarda izleyin."]}
+            actions={classrooms.length
+              ? <Link href="/kurum/odevler?new=1" scroll={false} className="btn-primary">İlk ödevi ver</Link>
+              : <Link href="/kurum/siniflar?new=1" className="btn-primary">Önce sınıf ekle</Link>}
+          >
+            Öğretmenler kendi derslerinin ödevini telefondan da girebilir.
+          </FirstUse>
+        </div>
+      )}
+
+      {all.length > 0 && (
       <div className="mb-4 grid grid-cols-3 gap-2">
         <Kpi label="Aktif ödev" value={active} hint="Teslim tarihi geçmemiş" />
         <Kpi label="Ortalama yapma oranı" value={rate === null ? "–" : `%${rate}`} hint="Değerlendirilen öğrenci durumları" />
         <Kpi label="Bu hafta teslim" value={thisWeek} />
       </div>
+      )}
 
-      <NewHomework
+      {classrooms.length > 0 && <NewHomework
+        key={adding ?? ""}
         classrooms={classrooms.map((c) => ({ id: c.id, name: c.name }))}
         defaultOpen={adding === "1"}
         subjects={subjects}
         subjectsByClass={courses.reduce<Record<string, string[]>>((m, c) => ({ ...m, [c.classroomId]: [...(m[c.classroomId] ?? []), c.name] }), {})}
-      />
+      />}
 
+      {all.length > 0 && (<>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="card-title">Ödevler <span className="font-normal text-lead">({list.length})</span></h2>
         <FilterBar
@@ -130,6 +149,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         </div>
         </>
       )}
+      </>)}
     </div>
   );
 }

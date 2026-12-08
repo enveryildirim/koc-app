@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import { send } from "@/shared/ui/request";
+import FirstUse from "@/shared/ui/FirstUse";
 
 export type ClassRow = { id: string; name: string; level: string; students: number; members: number; courses: number; mentor: string | null };
 
@@ -58,10 +59,13 @@ export default function ClassManager({ classes, open, levels = [], academicYearI
   return (
     <>
       {classes.length === 0 ? (
-        <div className="card p-6 text-sm text-lead">
-          Henüz sınıf yok. Sınıflar öğrenci, ders ve ders programının temelidir.{" "}
-          <Link href={openHref} scroll={false} className="font-semibold text-brand-600">İlk sınıfı ekleyin</Link>.
-        </div>
+        <FirstUse
+          title="Sınıflarla başlayın"
+          steps={["Sınıfları ekleyin (ör. 9-A, 10-B).", "Öğrencileri sınıflara yerleştirin.", "Her sınıfta okutulan dersleri tanımlayın; ders programı ve yoklama bu derslerden kurulur."]}
+          actions={<Link href={openHref} scroll={false} className="btn-primary">İlk sınıfı ekle</Link>}
+        >
+          Sınıflar öğrenci, ders ve ders programının temelidir. Her sınıf etkin eğitim yılına aittir.
+        </FirstUse>
       ) : (
         <>
           {/* Telefon: iki satırlık liste */}

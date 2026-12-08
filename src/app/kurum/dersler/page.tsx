@@ -6,7 +6,8 @@ import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/serve
 import ArchiveList from "@/shared/ui/ArchiveList";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
 import { catalogOverview } from "@/modules/catalog/server";
-import { Empty, PageHeader, Tabs } from "@/shared/ui/kurum";
+import { PageHeader, Tabs } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 import CourseAdmin from "@/modules/schedule/ui/CourseAdmin";
 import CatalogAdmin from "@/modules/catalog/ui/CatalogAdmin";
 
@@ -61,7 +62,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     return (
       <>
         {header}
-        <Empty>Önce <Link href="/kurum/siniflar?new=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
+        <FirstUse title="Dersler sınıflara bağlıdır" actions={<Link href="/kurum/siniflar?new=1" className="btn-primary">Sınıf ekle</Link>}>
+          Her sınıfta okutulan dersleri burada tanımlarsınız. Bu eğitim yılında henüz sınıf yok; önce Sınıflar sayfasından sınıf ekleyin.
+        </FirstUse>
       </>
     );
   }

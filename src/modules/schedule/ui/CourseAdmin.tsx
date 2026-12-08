@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
+import FirstUse from "@/shared/ui/FirstUse";
 import { subjectKey } from "@/modules/catalog";
 import { COURSE_KINDS, COURSE_KIND_KEYS, guessCourseKind, staffLabel } from "../labels";
 import type { CourseRow } from "../types";
@@ -43,6 +44,8 @@ export default function CourseAdmin({
   const router = useRouter();
   const path = usePathname();
   const filters = { ...(academicYearId ? { year: academicYearId } : {}), ...(classroomId ? { class: classroomId } : {}) };
+  const search = useSearchParams();
+  const addHref = `?${new URLSearchParams({ ...Object.fromEntries(search), new: "1" })}`;
   const empty = (): Draft => ({ name: "", kind: "SCHOOL", teacherId: "", external: false, classroomIds: classroomId ? [classroomId] : [] });
   const [draft, setDraft] = useState<Draft>(empty);
   const [kindTouched, setKindTouched] = useState(false);
@@ -217,9 +220,21 @@ export default function CourseAdmin({
 
   return (
     <>
-      {courses.length === 0 ? (
+      {courses.length === 0 && !classroomId ? (
+        <FirstUse
+          title="Sınıfların derslerini tanımlayın"
+          steps={[
+            "Dersin adını katalogdan seçin; aynı dersi birkaç sınıfa birden ekleyebilirsiniz.",
+            "Öğretmenini seçin (sonra da atanabilir).",
+            "Ders programını bu derslerle kurun.",
+          ]}
+          actions={<Link href={addHref} scroll={false} className="btn-primary">İlk dersi ekle</Link>}
+        >
+          Dersler sınıfa bağlıdır; ders programı, yoklama, sözlü / yazılı, ödev ve yıllık plan bu derslerden seçilir.
+        </FirstUse>
+      ) : courses.length === 0 ? (
         <div className="card p-6 text-sm text-lead">
-          {classroomId ? "Bu sınıfın dersi yok." : "Henüz ders yok."} Dersler sınıfa bağlıdır; ders programı, yoklama, sözlü / yazılı, ödev ve yıllık plan bu derslerden seçilir.
+          Bu sınıfın dersi yok. <Link href={addHref} scroll={false} className="font-semibold text-brand-600">Ders ekleyin</Link>.
         </div>
       ) : (
         <>

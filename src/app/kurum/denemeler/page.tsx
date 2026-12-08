@@ -5,6 +5,7 @@ import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { listExams } from "@/modules/exams/server";
 import { EXAM_TYPES, fmtDate, fmtNet, totalQuestions } from "@/modules/exams";
 import { Empty, PageHeader, th, td } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 import { listCourses } from "@/modules/schedule/server";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     listExams(ownerId, "desc", selected),
     listCourses(ownerId, { academicYearId: selected?.id }),
   ]);
+  // Hiç deneme yoksa (bütün yıllarda) ilk kullanım ekranı; seçili yılda yoksa kısa not
+  const firstTime = exams.length === 0 && (!selected || (await listExams(ownerId, "desc", null)).length === 0);
   // Birleştirilmiş karne aynı türde sonucu girilmiş en az iki deneme varsa gösterilir.
   const withResults = exams.filter((e) => !e.targetStudentId && e.resultCount > 0).map((e) => e.type);
   const combinedType = withResults.find((t) => withResults.filter((x) => x === t).length >= 2);
@@ -29,7 +32,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
       />
       <AcademicYearLinks years={years} selected={selected?.id} href={(id) => `?year=${id}`} all />
       {exams.length === 0 ? (
-        <Empty>Henüz deneme yok.</Empty>
+        firstTime ? (
+          <FirstUse
+            title="Denemelerle başlayın"
+            steps={[
+              "Elinizdeki denemeyi kaydedip cevap anahtarını girin ya da soru havuzundan deneme hazırlayın (kitapçık ve anahtar hazır gelir).",
+              "Sonuçları optik okuyucu dosyasından yükleyin.",
+              "Öğrenci karnelerini ve konu analizini inceleyin.",
+            ]}
+            actions={<Link href="/kurum/denemeler/yeni" className="btn-primary">İlk denemeyi ekle</Link>}
+          >
+            Deneme sonuçlarından öğrenci karnesi, sınıf ve konu analizi, veli raporu oluşur.
+          </FirstUse>
+        ) : (
+          <Empty>Bu eğitim yılında deneme yok.</Empty>
+        )
       ) : (
         <div className="min-w-0 space-y-2">
           {combinedType && (

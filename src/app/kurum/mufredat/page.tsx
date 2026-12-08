@@ -11,7 +11,8 @@ import { curriculumTracking } from "@/modules/reporting/server";
 import CurriculumEditor from "@/modules/curriculum/ui/CurriculumEditor";
 import CurriculumImport from "@/modules/curriculum/ui/CurriculumImport";
 import ExportButton from "@/shared/ui/ExportButton";
-import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import { Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
@@ -93,11 +94,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return (
       <div>
         {header}
+        <div className="mb-4">
+          <FirstUse title="Müfredatı ekleyin" actions={<Link href={q({ new: "1" })} className="btn-secondary">Elle gir</Link>}>
+            Müfredat derslerin ünite, konu ve kazanım listesidir. Yıllık plan konuları buradan alır; soru havuzundaki sorular kazanımlarla
+            eşleşir. Aşağıdan Excel dosyası ya da örnek müfredat yükleyebilir veya elle girebilirsiniz.
+          </FirstUse>
+        </div>
         <CurriculumImport hasData={false} courseNames={subjectNames} grades={grades} existing={sets} />
         {missingNote}
-        <Empty>
-          Henüz müfredat yok. Excel dosyası yükleyin, örnek müfredatı yükleyin ya da <Link href={q({ new: "1" })} className="font-semibold text-graphite underline">elle girin</Link>.
-        </Empty>
       </div>
     );
   }
