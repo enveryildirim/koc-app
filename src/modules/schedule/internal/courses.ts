@@ -1,7 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { AppError, conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { getClassroom } from "@/modules/enrollment/server";
+import { activeAcademicYear, getClassroom } from "@/modules/enrollment/server";
 import { catalogResolver } from "@/modules/catalog/server";
 import { COURSE_KIND_KEYS, guessCourseKind } from "../labels";
 import type { CourseRow } from "../types";
@@ -31,8 +32,8 @@ export async function courseIdFor(ownerId: string, s: { classroomId: string; sub
 }
 
 /** Sınıfta aynı derse (katalog dersi ya da ad) karşılık gelen başka ders (arşivdekiler dahil); yoksa null. */
-function sameCourse(classroomId: string, subject: { id: string; name: string }, exceptId?: string) {
-  return prisma.course.findFirst({
+function sameCourse(classroomId: string, subject: { id: string; name: string }, exceptId?: string, db: Prisma.TransactionClient = prisma) {
+  return db.course.findFirst({
     where: { classroomId, OR: [{ subjectId: subject.id }, { name: subject.name }], ...(exceptId ? { id: { not: exceptId } } : {}) },
     select: { id: true, archivedAt: true },
   });
@@ -59,14 +60,15 @@ function minutes(a: string, b: string) {
 }
 
 /** `archived`: yalnızca arşivdeki dersler (varsayılan: arşivdekiler hariç). */
-export type CourseFilter = { classroomId?: string; teacherId?: string; archived?: boolean };
+export type CourseFilter = { classroomId?: string; teacherId?: string; archived?: boolean; academicYearId?: string | null };
 
 /** Dersler (sınıf ve ders adına göre, Türkçe sıralı), sorumlusu ve programdaki haftalık yüküyle. */
 export async function listCourses(ownerId: string, f: CourseFilter = {}): Promise<(CourseRow & { classroomName: string })[]> {
-  const { archived, ...where } = f;
+  const { archived, academicYearId, ...where } = f;
+  const yearId = academicYearId === undefined && !f.classroomId ? (await activeAcademicYear(ownerId))?.id ?? null : academicYearId;
   const list = await prisma.course.findMany({
     // Arşivdeki sınıfın dersleri tek tek arşivlenmez; sınıfla birlikte gizlenir
-    where: { ownerId, ...where, archivedAt: archived ? { not: null } : null, classroom: { archivedAt: null } },
+    where: { ownerId, ...where, archivedAt: archived ? { not: null } : null, classroom: { archivedAt: null, academicYearId: yearId } },
     include: { teacher: { select: { name: true, role: true } }, classroom: { select: { name: true } }, slots: { select: { startTime: true, endTime: true } } },
   });
   // Türkçe sıralama (SQLite "İ", "Ş" gibi harfleri sona atar)
@@ -88,15 +90,15 @@ export async function listCourses(ownerId: string, f: CourseFilter = {}): Promis
   }));
 }
 
-async function ownedCourse(ownerId: string, id: string) {
-  const c = await prisma.course.findFirst({ where: { id, ownerId } });
+async function ownedCourse(ownerId: string, id: string, db: Prisma.TransactionClient = prisma) {
+  const c = await db.course.findFirst({ where: { id, ownerId } });
   if (!c) throw notFound("Ders bulunamadı.");
   return c;
 }
 
-async function checkTeacher(ownerId: string, teacherId: string | null) {
+async function checkTeacher(ownerId: string, teacherId: string | null, db: Prisma.TransactionClient = prisma) {
   if (!teacherId) return;
-  const t = await prisma.teacher.findFirst({ where: { id: teacherId, ownerId, archivedAt: null }, select: { id: true } });
+  const t = await db.teacher.findFirst({ where: { id: teacherId, ownerId, archivedAt: null }, select: { id: true } });
   if (!t) throw invalid("Öğretmen bulunamadı.");
 }
 
@@ -158,28 +160,26 @@ export async function createCourse(ownerId: string, input: unknown) {
  * Geçiş olduysa `switched` döner: çağıran, sınıfın o dersteki ödev ve planlarını da taşıtır (homework, planning).
  * Dersin adının yazılışını her yerde düzeltmek katalogdan yapılır.
  */
-export async function updateCourse(ownerId: string, id: string, input: unknown) {
-  const c = await ownedCourse(ownerId, id);
+export async function updateCourse(ownerId: string, id: string, input: unknown, tx: Prisma.TransactionClient) {
+  const c = await ownedCourse(ownerId, id, tx);
   const f = parse(CourseUpdateInput, input);
-  if (f.teacherId !== undefined) await checkTeacher(ownerId, f.teacherId);
+  if (f.teacherId !== undefined) await checkTeacher(ownerId, f.teacherId, tx);
   const { name, ...rest } = f;
   const data: typeof rest & { name?: string; subjectId?: string } = rest;
   if (name && name !== c.name) {
-    const catalog = await catalogResolver(ownerId);
+    const catalog = await catalogResolver(ownerId, tx);
     const subject = catalog.subject(name, f.kind ?? c.kind);
     if (!subject) throw invalid("Ders adı gerekli.");
     if (subject.id !== c.subjectId || subject.name !== c.name) {
-      const same = await sameCourse(c.classroomId, subject, c.id);
+      const same = await sameCourse(c.classroomId, subject, c.id, tx);
       if (same) throw conflict(same.archivedAt ? `Bu sınıfta arşivde bir ${subject.name} dersi var. Dersi yeniden ekleyerek onu geri alın.` : `Bu sınıfta ${subject.name} dersi zaten var.`);
       await catalog.flush();
       data.name = subject.name;
       data.subjectId = subject.id;
     }
   }
-  await prisma.$transaction([
-    prisma.course.update({ where: { id: c.id }, data }),
-    ...(data.name ? [prisma.scheduleSlot.updateMany({ where: { courseId: c.id }, data: { subject: data.name } })] : []),
-  ]);
+  await tx.course.update({ where: { id: c.id }, data });
+  if (data.name) await tx.scheduleSlot.updateMany({ where: { courseId: c.id }, data: { subject: data.name } });
   const switched =
     data.subjectId && data.name ? { classroomId: c.classroomId, from: { id: c.subjectId, name: c.name }, to: { id: data.subjectId, name: data.name } } : null;
   return { switched };
@@ -189,12 +189,12 @@ export async function updateCourse(ownerId: string, id: string, input: unknown) 
  * Dersi kaldırır. Programda satırı olan ders kaldırılamaz (önce programdan çıkarılmalı).
  * `keepHistory`: dersin değerlendirmeleri var (assessment modülü sayar, çağıran route bildirir); ders silinmez, arşivlenir.
  */
-export async function deleteCourse(ownerId: string, id: string, opts: { keepHistory?: boolean } = {}) {
-  const c = await ownedCourse(ownerId, id);
-  const n = await prisma.scheduleSlot.count({ where: { courseId: c.id } });
+export async function deleteCourse(ownerId: string, id: string, opts: { keepHistory?: boolean } = {}, tx: Prisma.TransactionClient = prisma) {
+  const c = await ownedCourse(ownerId, id, tx);
+  const n = await tx.scheduleSlot.count({ where: { courseId: c.id } });
   if (n > 0) throw conflict(`Bu dersin programda ${n} saati var. Önce programdan kaldırın.`);
-  if (opts.keepHistory) await prisma.course.update({ where: { id: c.id }, data: { archivedAt: new Date() } });
-  else await prisma.course.delete({ where: { id: c.id } });
+  if (opts.keepHistory) await tx.course.update({ where: { id: c.id }, data: { archivedAt: new Date() } });
+  else await tx.course.delete({ where: { id: c.id } });
   return { archived: !!opts.keepHistory };
 }
 
@@ -205,8 +205,8 @@ export async function restoreCourse(ownerId: string, id: string) {
 }
 
 /** Arşivlenen sınıfın programdaki saatleri silinir (geçmiş oturumlar kalır; oturumun program bağı boşalır). */
-export async function removeClassroomSlots(ownerId: string, classroomId: string) {
-  await prisma.scheduleSlot.deleteMany({ where: { ownerId, classroomId } });
+export async function removeClassroomSlots(ownerId: string, classroomId: string, tx: Prisma.TransactionClient = prisma) {
+  await tx.scheduleSlot.deleteMany({ where: { ownerId, classroomId } });
 }
 
 /** Ders (sınıf adı ve sorumlusuyla); yoksa / başka kurumunsa null. */

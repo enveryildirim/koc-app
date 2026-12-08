@@ -14,13 +14,13 @@ import { LinkPending } from "./LinkPending";
  */
 export const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: "Bugün", links: [["/kurum", "Özet"]] },
-  { title: "Veri girişi", links: [["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"], ["/kurum/denemeler", "Denemeler ve optik"]] },
+  { title: "Veri girişi", links: [["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Değerlendirme"], ["/kurum/odevler", "Ödevler"], ["/kurum/denemeler", "Denemeler ve optik"]] },
   { title: "Takibat", links: [["/kurum/takip", "Takip"], ["/kurum/analiz", "Analiz"], ["/kurum/veli-karnesi", "Veli karnesi"], ["/kurum/veli-bulteni", "Haftalık veli raporu"]] },
   { title: "Araçlar", links: [["/kurum/soru-havuzu", "Soru havuzu"]] },
   {
     title: "Yönetim",
     links: [
-      ["/kurum/ogrenciler", "Öğrenciler"], ["/kurum/personel", "Personel"], ["/kurum/siniflar", "Sınıflar"], ["/kurum/dersler", "Dersler"], ["/kurum/ders-programi", "Ders programı"],
+      ["/kurum/egitim-yillari", "Eğitim yılları"], ["/kurum/ogrenciler", "Öğrenciler"], ["/kurum/personel", "Personel"], ["/kurum/siniflar", "Sınıflar"], ["/kurum/dersler", "Dersler"], ["/kurum/ders-programi", "Ders programı"],
       ["/kurum/takvim", "Takvim ve planlar"], ["/kurum/mufredat", "Müfredat"], ["/kurum/puan-cetvelleri", "Puan cetvelleri"],
     ],
   },
@@ -88,11 +88,16 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const desktop = window.matchMedia("(min-width: 80rem)");
+    const onResize = () => { if (desktop.matches) setOpen(false); };
+    const overflow = document.body.style.overflow;
     document.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onResize);
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      desktop.removeEventListener("change", onResize);
+      document.body.style.overflow = overflow;
     };
   }, [open]);
   const current = GROUPS.flatMap((g) => g.links).find(([href]) => isActive(href))?.[1];

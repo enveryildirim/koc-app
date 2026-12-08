@@ -29,6 +29,7 @@ export default function QuestionGrid({
   archive = false,
   review = false,
   reviewAll,
+  resultCount,
 }: {
   items: GridItem[];
   institutionId: string;
@@ -48,6 +49,7 @@ export default function QuestionGrid({
   review?: boolean;
   /** Onay görünümünde süzgece (ve seçili gruba) uyan bütün soruların kimlikleri (sayfasız): "tümünü onayla / sil" */
   reviewAll?: { ids: string[]; group: string | null };
+  resultCount: number;
 }) {
   const router = useRouter();
   // Panelde açık soru: listeden düşse de (ör. tekrar süzgecinde son tekrarı silinince) kullanıcı kapatana kadar açık kalır
@@ -143,6 +145,7 @@ export default function QuestionGrid({
         archive={archive}
         review={review}
         reviewAll={reviewAll}
+        resultCount={resultCount}
         onToggleAll={() => setSel(allSelected ? new Set() : new Set(items.map((i) => i.id)))}
         onApprove={() => approve([...sel])}
         onEdit={() => setEditing(true)}
@@ -194,7 +197,7 @@ export default function QuestionGrid({
         ))}
       </ul>
 
-      <Drawer open={!!shown} title="Soru ayrıntısı" onClose={() => setOpened(null)}>
+      <Drawer open={!!shown} title="Soru ayrıntısı" size="wide" initialFocus="close" onClose={() => setOpened(null)}>
         {shown && (
           <UsageDetail
             key={shown.id}

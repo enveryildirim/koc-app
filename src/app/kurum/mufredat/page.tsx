@@ -168,7 +168,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
         {subject} <span className="font-normal text-lead">· {gradeLabel(grade)}</span>
       </h2>
       <Link
-        href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ subject, ...(users[0] ? { class: users[0].id } : {}) })}`}
+        href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ subject, grade, ...(users[0] ? { class: users[0].id } : {}) })}`}
         className="text-[13px] text-lead hover:text-graphite"
       >
         Bu müfredattan yıllık plan oluştur ›
@@ -274,17 +274,20 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                   </td>
                 </tr>
               ))}
-              {noPlan.map((c) => (
-                <tr key={c.id}>
-                  <td className={`${td} font-medium`}>{c.name}</td>
-                  <td className={`${td} text-lead`} colSpan={2}>Yıllık plan yok; işlenen konular takip edilemez.</td>
-                  <td className={`${td} text-right`}>
-                    <Link href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ class: c.id, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`} className="text-brand-700 hover:underline">
-                      Plan oluştur ›
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {noPlan.map((c) => {
+                const other = t.otherPlans.find((p) => p.classroomId === c.id);
+                const href = other ? `/kurum/takvim/plan/${other.id}?edit=1`
+                  : `/kurum/takvim/plan/yeni?${new URLSearchParams({ class: c.id, grade, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`;
+                return (
+                  <tr key={c.id}>
+                    <td className={`${td} font-medium`}>{c.name}</td>
+                    <td className={`${td} text-lead`} colSpan={2}>{other ? "Plan başka bir müfredat setine bağlı." : "Yıllık plan yok."}</td>
+                    <td className={`${td} text-right`}>
+                      <Link href={href} className="text-brand-700 hover:underline">{other ? "Planı düzenle ›" : "Plan oluştur ›"}</Link>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

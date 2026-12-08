@@ -12,7 +12,7 @@ const norm = (s: string) => s.toLocaleLowerCase("tr-TR");
  * Sınıfın öğrencileri: ana sınıfı burası olanlar ve ek üyeler. Ek üye eklenip çıkarılabilir;
  * öğrencinin ana sınıfı öğrenci profilinden değiştirilir.
  */
-export default function ClassMembers({ classroomId, own, members, candidates }: { classroomId: string; own: Row[]; members: Row[]; candidates: Row[] }) {
+export default function ClassMembers({ classroomId, own, members, candidates, readOnly = false }: { readOnly?: boolean; classroomId: string; own: Row[]; members: Row[]; candidates: Row[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
         <span className="num ml-2 text-[13px] text-lead">{s.studentNo}</span>
         {member && <span className="block text-[13px] text-lead">Ana sınıfı: {s.homeClass ?? "yok"}</span>}
       </Link>
-      {member && (
+      {member && !readOnly && (
         <button
           className="link-danger shrink-0"
           disabled={busy}
@@ -63,7 +63,7 @@ export default function ClassMembers({ classroomId, own, members, candidates }: 
         <h2 className="card-title">
           Öğrenciler <span className="font-normal text-lead">({own.length + members.length})</span>
         </h2>
-        {!open && <button className="text-sm font-medium text-brand-600" onClick={() => setOpen(true)}>+ Başka sınıftan ekle</button>}
+        {!readOnly && !open && <button className="text-sm font-medium text-brand-600" onClick={() => setOpen(true)}>+ Başka sınıftan ekle</button>}
       </div>
 
       {open && (

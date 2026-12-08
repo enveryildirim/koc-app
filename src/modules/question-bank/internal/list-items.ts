@@ -115,30 +115,38 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
  * grades: havuzdaki bütün soruların (onay bekleyen ve arşivdekiler dahil) sınıf / seviyeleri; seçim listeleri bunu da içerir ki kayıtlı değer kaybolmasın.
  * used verilirse (kullanılmış soru kimlikleri, exams > bankUsage) hiç kullanılmamış soru sayısı da döner.
  */
-export async function bankSummary(ownerId: string, used?: string[]) {
-  const active = { ownerId, archivedAt: null, needsReview: false };
-  const [total, noAnswer, archived, pendingGroups, unused, groups, types, gradeRows] = await Promise.all([
+export async function bankSummary(ownerId: string, used?: string[], filterScope?: { archived: boolean; review: boolean }) {
+  const active = whereOf(ownerId, {});
+  const [total, noAnswer, archived, pendingGroups, unused, groups, types, gradeRows, scopeGroups] = await Promise.all([
     prisma.questionItem.count({ where: active }),
     prisma.questionItem.count({ where: { ...active, ...NO_ANSWER } }),
     prisma.questionItem.count({ where: { ownerId, archivedAt: { not: null }, withdrawnByAuthorAt: null } }),
-    prisma.questionItem.groupBy({ by: ["subject"], where: { ownerId, archivedAt: null, needsReview: true }, _count: { _all: true } }),
+    prisma.questionItem.groupBy({ by: ["subject"], where: whereOf(ownerId, { review: true }), _count: { _all: true } }),
     used ? prisma.questionItem.count({ where: { ...active, id: { notIn: used } } }) : Promise.resolve(null),
     prisma.questionItem.groupBy({ by: ["subject", "topic"], where: active, _count: { _all: true } }),
     prisma.questionItem.groupBy({ by: ["type"], where: active, _count: { _all: true } }),
     prisma.questionItem.groupBy({ by: ["grade"], where: { ownerId } }),
+    filterScope?.archived || filterScope?.review
+      ? prisma.questionItem.groupBy({ by: ["subject", "topic"], where: whereOf(ownerId, filterScope) })
+      : null,
   ]);
-  const topics: Record<string, string[]> = {};
-  for (const g of groups) {
-    (topics[g.subject] ??= []);
-    if (g.topic) topics[g.subject].push(g.topic);
+  function topicsOf(rows: { subject: string; topic: string }[]) {
+    const topics: Record<string, string[]> = {};
+    for (const { subject, topic } of rows) {
+      const list = (topics[subject] ??= []);
+      if (topic) list.push(topic);
+    }
+    for (const list of Object.values(topics)) list.sort((a, b) => a.localeCompare(b, "tr"));
+    return topics;
   }
-  for (const s of Object.keys(topics)) topics[s].sort((a, b) => a.localeCompare(b, "tr"));
+  const topics = topicsOf(groups);
+  const filterTopics = scopeGroups ? topicsOf(scopeGroups) : topics;
   const subjects = Object.keys(topics).sort((a, b) => a.localeCompare(b, "tr"));
   const pending = pendingGroups.reduce((sum, g) => sum + g._count._all, 0);
   const pendingSubjects = pendingGroups.map((g) => g.subject).sort((a, b) => a.localeCompare(b, "tr"));
   const byType = Object.fromEntries(types.map((t) => [t.type, t._count._all])) as Partial<Record<QuestionType, number>>;
   const grades = gradeRows.map((g) => g.grade).filter(Boolean);
-  return { total, noAnswer, archived, pending, pendingSubjects, unused, subjects, topics, byType, grades };
+  return { total, noAnswer, archived, pending, pendingSubjects, unused, subjects, topics, byType, grades, filterTopics };
 }
 
 /**

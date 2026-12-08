@@ -6,6 +6,7 @@ export default function SelectionBar({
   archive,
   review,
   reviewAll,
+  resultCount,
   onToggleAll,
   onApprove,
   onEdit,
@@ -21,6 +22,7 @@ export default function SelectionBar({
   archive: boolean;
   review: boolean;
   reviewAll?: { ids: string[]; group: string | null };
+  resultCount: number;
   onToggleAll: () => void;
   onApprove: () => void;
   onEdit: () => void;
@@ -66,7 +68,7 @@ export default function SelectionBar({
         review &&
         reviewAll &&
         reviewAll.ids.length > 0 && (
-          <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             <button type="button" className={reviewAll.group === "temiz" ? "btn-primary py-1" : "btn-secondary py-1"} disabled={busy} onClick={() => onAllInList("approve")}>
               Listedeki {reviewAll.ids.length} sorunun tümünü onayla
             </button>
@@ -76,6 +78,7 @@ export default function SelectionBar({
           </span>
         )
       )}
+      {count === 0 && <span className="num ml-auto text-lead">{resultCount.toLocaleString("tr-TR")} soru</span>}
     </div>
   );
 }

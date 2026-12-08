@@ -1,16 +1,5 @@
 import { api } from "@/shared/http";
 import { ownerOrThrow } from "@/modules/identity/server";
-import { relinkPlans } from "@/modules/planning/server";
-import { tidyBank } from "@/modules/question-bank/server";
-import { importCurriculum } from "@/modules/curriculum/server";
+import { uploadCurriculum } from "@/modules/school-administration/server";
 
-/** Excel'den okunmuş satırlar: { rows: CurriculumRow[], mode: "replace" | "append" } */
-export const POST = api(async (req) => {
-  const ownerId = await ownerOrThrow();
-  const r = await importCurriculum(ownerId, await req.json());
-  // Yıllık plan satırlarının müfredat bağları yeni / adı değişen konulara göre tazelenir
-  for (const s of r.subjects) await relinkPlans(ownerId, s);
-  // Soruların kazanım bağları da yeni konulara göre tazelenir
-  await tidyBank(ownerId);
-  return r;
-});
+export const POST = api(async (req) => uploadCurriculum(await ownerOrThrow(), await req.json()));

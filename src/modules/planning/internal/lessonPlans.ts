@@ -1,18 +1,25 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { classroomsOf, getClassroom } from "@/modules/enrollment/server";
-import { listCourses, listSlots, teachesSubject } from "@/modules/schedule/server";
+import { academicYearByNumber, academicYearForDate, activeAcademicYear, classroomsOf, getClassroom } from "@/modules/enrollment/server";
+import { listCourses, listSlots, prepareClassProgramme, teachesSubject, writeClassProgramme } from "@/modules/schedule/server";
 import { topicKey } from "@/modules/curriculum";
 import { curriculumForClass } from "@/modules/curriculum/server";
 import { resolveSubject } from "@/modules/catalog/server";
+import { sameSubject } from "@/modules/catalog";
 import { schoolYearOf, schoolYearRange } from "../calendar";
 import { byWeek, itemState, layoutPlan, mondayOf, parsePlan, planProgress, type PlanSlot, type Range } from "../plan";
 
 /** Planın dağıtımında atlanacak tatiller: kurum geneli + o sınıfa ait tatil etkinlikleri. */
-export async function holidayRanges(ownerId: string, classroomId: string, year: number): Promise<Range[]> {
-  const { from, to } = schoolYearRange(year);
-  const list = await prisma.calendarEvent.findMany({
+export async function planningYearRange(ownerId: string, year: number, db: Prisma.TransactionClient = prisma) {
+  const configured = await academicYearByNumber(ownerId, year, db);
+  return configured ? { from: configured.startsOn, to: configured.endsOn } : schoolYearRange(year);
+}
+
+export async function holidayRanges(ownerId: string, classroomId: string, year: number, db: Prisma.TransactionClient = prisma): Promise<Range[]> {
+  const { from, to } = await planningYearRange(ownerId, year, db);
+  const list = await db.calendarEvent.findMany({
     where: { ownerId, kind: "HOLIDAY", startDate: { lte: to }, endDate: { gte: from }, OR: [{ classroomId: null }, { classroomId }] },
     select: { startDate: true, endDate: true },
   });
@@ -31,8 +38,8 @@ const START_MSG = "Başlangıç tarihi seçilen eğitim yılı içinde olmalı."
 const startDateField = field.ymd(START_MSG);
 
 /** Başlangıç tarihi (`YYYY-MM-DD`) o eğitim yılının içinde mi? */
-function startInYear(startDate: string, year: number) {
-  const { from, to } = schoolYearRange(year);
+async function startInYear(ownerId: string, startDate: string, year: number, db: Prisma.TransactionClient) {
+  const { from, to } = await planningYearRange(ownerId, year, db);
   return startDate >= from && startDate <= to;
 }
 
@@ -41,13 +48,14 @@ const PlanCreateInput = z
     subject: field.text(200, "Ders adı gerekli."),
     year: field.int(2000, 2100, "Geçersiz eğitim yılı."),
     classroomId: field.id("Sınıf bulunamadı."),
+    curriculumLevelId: field.optId(),
     startDate: startDateField,
     source: z.string().default(""),
-  })
-  .refine((p) => startInYear(p.startDate, p.year), START_MSG);
+  });
 
 /** Düzenleme: gönderilmeyen alan planın kayıtlı değerinde kalır. */
 const PlanUpdateInput = z.object({
+  curriculumLevelId: field.optId().optional(),
   startDate: startDateField.nullish(),
   source: z.string().nullish(),
 });
@@ -70,29 +78,49 @@ type Slot = PlanSlot & { curriculumTopicId: string | null };
  * Plan satırlarını sınıfın müfredat setine bağlar: önce aynı ünite + konu adı, sonra yalnızca konu adı
  * (büyük-küçük harf / şapka farkı gözetilmez). Müfredattaki her konu en fazla bir satıra bağlanır.
  */
-async function linkSlots(ownerId: string, classroomId: string, subject: string, slots: PlanSlot[]): Promise<Slot[]> {
-  const level = (await prisma.classroom.findFirst({ where: { id: classroomId, ownerId }, select: { level: true } }))?.level ?? "";
-  const topics = await curriculumForClass(ownerId, subject, level);
-  const used = new Set<string>();
+async function linkSlots(
+  ownerId: string, classroomId: string, subject: string,
+  slots: (PlanSlot & { curriculumTopicId?: string | null })[],
+  curriculumLevelId: string | null, db: Prisma.TransactionClient = prisma,
+): Promise<Slot[]> {
+  const level = (await db.classroom.findFirst({ where: { id: classroomId, ownerId }, select: { level: true } }))?.level ?? "";
+  const topics = await curriculumForClass(ownerId, subject, level, curriculumLevelId, db);
+  const available = new Set(topics.map((t) => t.id));
+  const existing = slots.map((slot) => slot.curriculumTopicId && available.delete(slot.curriculumTopicId) ? slot.curriculumTopicId : null);
   const pick = (test: (t: (typeof topics)[number]) => boolean) => {
-    const t = topics.find((x) => !used.has(x.id) && test(x));
-    if (t) used.add(t.id);
-    return t?.id ?? null;
+    const match = topics.filter(test);
+    if (match.length !== 1) return null;
+    return available.delete(match[0].id) ? match[0].id : null;
   };
-  return slots.map((s) => {
-    const k = topicKey(s.topic);
-    const u = topicKey(s.unit);
-    return { ...s, curriculumTopicId: pick((t) => topicKey(t.topic) === k && topicKey(t.unit) === u) ?? pick((t) => topicKey(t.topic) === k) };
+  const exact = slots.map((slot, index) => {
+    const name = topicKey(slot.topic);
+    const unit = topicKey(slot.unit);
+    return existing[index] ?? pick((t) => topicKey(t.topic) === name && topicKey(t.unit) === unit);
   });
+  return slots.map((slot, index) => ({
+    ...slot, curriculumTopicId: exact[index] ?? pick((t) => topicKey(t.topic) === topicKey(slot.topic)),
+  }));
 }
 
 const newRows = (planId: string, slots: Slot[]) =>
   slots.map((s) => ({ planId, order: s.order, topic: s.topic, unit: s.unit, week: s.week, endWeek: s.endWeek, curriculumTopicId: s.curriculumTopicId }));
 
 /** Metin + başlangıç → bağlı satırlar. */
-async function buildSlots(ownerId: string, classroomId: string, subject: string, year: number, source: string, startDate: string) {
-  const slots = layoutPlan(parseSource(source), startDate, await holidayRanges(ownerId, classroomId, year));
-  return linkSlots(ownerId, classroomId, subject, slots);
+async function buildSlots(ownerId: string, classroomId: string, subject: string, year: number, source: string, startDate: string,
+  curriculumLevelId: string | null = null, previous: { topic: string; unit: string; curriculumTopicId: string | null }[] = [],
+  db: Prisma.TransactionClient = prisma,
+) {
+  const slots = layoutPlan(parseSource(source), startDate, await holidayRanges(ownerId, classroomId, year, db));
+  const known = new Map(previous.map((item) => [`${topicKey(item.unit)}|${topicKey(item.topic)}`, item.curriculumTopicId]));
+  return linkSlots(ownerId, classroomId, subject, slots.map((s) => ({
+    ...s, curriculumTopicId: known.get(`${topicKey(s.unit)}|${topicKey(s.topic)}`),
+  })), curriculumLevelId, db);
+}
+
+async function checkCurriculumSelection(ownerId: string, subject: string, levelId: string | null, db: Prisma.TransactionClient) {
+  if (levelId && !(await curriculumForClass(ownerId, subject, "", levelId, db)).length) {
+    throw invalid("Seçilen müfredat seti bu derse ait değil ya da kaldırılmış.");
+  }
 }
 
 /**
@@ -100,8 +128,9 @@ async function buildSlots(ownerId: string, classroomId: string, subject: string,
  * oluşturulmuş planlar, ilerlemeleriyle. `classroomId` verilirse yalnızca o sınıf.
  */
 export async function planOverview(ownerId: string, year: number, today: string, classroomId?: string) {
+  const configured = await academicYearByNumber(ownerId, year);
   const [slots, plans] = await Promise.all([
-    listSlots(ownerId, classroomId ? { classroomId } : {}),
+    listSlots(ownerId, { classroomId, academicYearId: configured?.id ?? null }),
     prisma.lessonPlan.findMany({
       where: { ownerId, year, ...(classroomId ? { classroomId } : {}) },
       include: { classroom: { select: { name: true } }, items: { select: { week: true, endWeek: true, doneDate: true } } },
@@ -129,34 +158,36 @@ export async function planOverview(ownerId: string, year: number, today: string,
 export async function findPlan(ownerId: string, id: string) {
   const plan = await prisma.lessonPlan.findFirst({
     where: { id, ownerId },
-    include: { classroom: { select: { id: true, name: true } }, items: { orderBy: { order: "asc" } } },
+    include: {
+      classroom: { select: { id: true, name: true, level: true } },
+      curriculumLevel: { select: { name: true } },
+      items: { orderBy: { order: "asc" } },
+    },
   });
   if (!plan) return null;
   return { ...plan, holidays: await holidayRanges(ownerId, plan.classroomId, plan.year) };
 }
 
-async function ownedPlan(ownerId: string, id: string) {
-  const p = await prisma.lessonPlan.findFirst({ where: { id, ownerId }, include: { items: true } });
+async function ownedPlan(ownerId: string, id: string, db: Prisma.TransactionClient = prisma) {
+  const p = await db.lessonPlan.findFirst({ where: { id, ownerId }, include: { items: true } });
   if (!p) throw notFound("Plan bulunamadı.");
   return p;
 }
 
 export async function createPlan(ownerId: string, input: unknown) {
-  const { classroomId, subject: typed, year, startDate, source } = parse(PlanCreateInput, input);
-  try {
-    await getClassroom(ownerId, classroomId);
-  } catch {
-    throw invalid("Sınıf bulunamadı.");
-  }
-  // Ders kataloğa bağlanır; ad katalogdaki yazılış olur
-  const { name: subject, id: subjectId } = await resolveSubject(ownerId, typed);
-  const slots = await buildSlots(ownerId, classroomId, subject, year, source, startDate);
-  if (await prisma.lessonPlan.findFirst({ where: { ownerId, classroomId, year, OR: [{ subject }, { subjectId }] }, select: { id: true } })) {
-    throw conflict("Bu sınıfın bu ders için bu yıla ait planı zaten var.");
-  }
-  // Plan ve satırları birlikte yazılır: satırlar yazılamazsa satırsız plan kalmaz
+  const { classroomId, subject: typed, year, startDate, source, curriculumLevelId } = parse(PlanCreateInput, input);
   return prisma.$transaction(async (tx) => {
-    const plan = await tx.lessonPlan.create({ data: { ownerId, classroomId, subject, subjectId, year, startDate, source } });
+    const classroom = await getClassroom(ownerId, classroomId, tx);
+    if (!(await startInYear(ownerId, startDate, year, tx))) throw invalid(START_MSG);
+    const configured = await academicYearByNumber(ownerId, year, tx);
+    if (classroom.academicYearId && classroom.academicYearId !== configured?.id) throw invalid("Sınıf seçilen eğitim yılına ait değil.");
+    const { name: subject, id: subjectId } = await resolveSubject(ownerId, typed, undefined, tx);
+    await checkCurriculumSelection(ownerId, subject, curriculumLevelId, tx);
+    const slots = await buildSlots(ownerId, classroomId, subject, year, source, startDate, curriculumLevelId, [], tx);
+    if (await tx.lessonPlan.findFirst({ where: { ownerId, classroomId, year, OR: [{ subject }, { subjectId }] }, select: { id: true } })) {
+      throw conflict("Bu sınıfın bu ders için bu yıla ait planı zaten var.");
+    }
+    const plan = await tx.lessonPlan.create({ data: { ownerId, classroomId, subject, subjectId, year, startDate, source, curriculumLevelId } });
     await tx.planItem.createMany({ data: newRows(plan.id, slots) });
     return plan;
   });
@@ -169,45 +200,49 @@ export async function createPlan(ownerId: string, input: unknown) {
  */
 export async function updatePlan(ownerId: string, id: string, input: unknown) {
   const b = parse(PlanUpdateInput, input);
-  const plan = await ownedPlan(ownerId, id);
-  const startDate = b.startDate ?? plan.startDate;
-  const source = b.source ?? plan.source;
-  if (!startInYear(startDate, plan.year)) throw invalid(START_MSG);
-  const slots = await buildSlots(ownerId, plan.classroomId, plan.subject, plan.year, source, startDate);
+  await prisma.$transaction(async (tx) => {
+    const plan = await ownedPlan(ownerId, id, tx);
+    const startDate = b.startDate ?? plan.startDate;
+    const source = b.source ?? plan.source;
+    if (!(await startInYear(ownerId, startDate, plan.year, tx))) throw invalid(START_MSG);
+    const curriculumLevelId = b.curriculumLevelId === undefined ? plan.curriculumLevelId : b.curriculumLevelId;
+    if (curriculumLevelId !== plan.curriculumLevelId) await checkCurriculumSelection(ownerId, plan.subject, curriculumLevelId, tx);
+    const previous = curriculumLevelId === plan.curriculumLevelId ? plan.items : [];
+    const slots = await buildSlots(ownerId, plan.classroomId, plan.subject, plan.year, source, startDate, curriculumLevelId, previous, tx);
 
-  const left = [...plan.items].sort((a, b) => a.order - b.order);
-  const take = (test: (i: (typeof left)[number]) => boolean) => {
-    const at = left.findIndex(test);
-    return at < 0 ? null : left.splice(at, 1)[0];
-  };
-  const matched = slots.map((s) => s.curriculumTopicId ? take((i) => i.curriculumTopicId === s.curriculumTopicId) : null);
-  slots.forEach((s, n) => {
-    matched[n] ??= take((i) => topicKey(i.topic) === topicKey(s.topic) && topicKey(i.unit) === topicKey(s.unit)) ?? take((i) => topicKey(i.topic) === topicKey(s.topic));
-  });
-  const fresh = slots.filter((_, n) => !matched[n]);
-  await prisma.$transaction([
-    ...slots.flatMap((s, n) => {
+    const left = [...plan.items].sort((a, b) => a.order - b.order);
+    const take = (test: (i: (typeof left)[number]) => boolean) => {
+      const at = left.findIndex(test);
+      return at < 0 ? null : left.splice(at, 1)[0];
+    };
+    const matched = slots.map((s) => s.curriculumTopicId ? take((i) => i.curriculumTopicId === s.curriculumTopicId) : null);
+    slots.forEach((s, n) => {
+      matched[n] ??= take((i) => topicKey(i.topic) === topicKey(s.topic) && topicKey(i.unit) === topicKey(s.unit)) ?? take((i) => topicKey(i.topic) === topicKey(s.topic));
+    });
+    const fresh = slots.filter((_, n) => !matched[n]);
+    for (const [n, slot] of slots.entries()) {
       const item = matched[n];
-      return item
-        ? [prisma.planItem.update({ where: { id: item.id }, data: { order: s.order, topic: s.topic, unit: s.unit, week: s.week, endWeek: s.endWeek, curriculumTopicId: s.curriculumTopicId } })]
-        : [];
-    }),
-    prisma.planItem.deleteMany({ where: { id: { in: left.map((i) => i.id) } } }),
-    prisma.planItem.createMany({ data: newRows(plan.id, fresh) }),
-    prisma.lessonPlan.update({ where: { id: plan.id }, data: { startDate, source } }),
-  ]);
+      if (item) {
+        const { order, topic, unit, week, endWeek, curriculumTopicId } = slot;
+        await tx.planItem.update({ where: { id: item.id }, data: { order, topic, unit, week, endWeek, curriculumTopicId } });
+      }
+    }
+    await tx.planItem.deleteMany({ where: { id: { in: left.map((i) => i.id) } } });
+    await tx.planItem.createMany({ data: newRows(plan.id, fresh) });
+    await tx.lessonPlan.update({ where: { id: plan.id }, data: { startDate, source, curriculumLevelId } });
+  }, { timeout: 30_000 });
 }
 
 /** Müfredat kaydedilince (konu eklendi / adı değişti) o dersin planlarındaki bağları tazeler; dağıtıma dokunmaz. */
-export async function relinkPlans(ownerId: string, subject: string) {
-  const plans = await prisma.lessonPlan.findMany({ where: { ownerId }, include: { items: true } });
-  for (const p of plans.filter((x) => x.subject === subject || topicKey(x.subject) === topicKey(subject))) {
-    const items = [...p.items].sort((a, b) => a.order - b.order);
-    const linked = await linkSlots(ownerId, p.classroomId, p.subject, items);
-    const updates = items.flatMap((it, n) =>
-      linked[n].curriculumTopicId !== it.curriculumTopicId ? [prisma.planItem.update({ where: { id: it.id }, data: { curriculumTopicId: linked[n].curriculumTopicId } })] : [],
-    );
-    if (updates.length) await prisma.$transaction(updates);
+export async function relinkPlans(ownerId: string, subject: string, tx: Prisma.TransactionClient, classroomId?: string) {
+  const plans = await tx.lessonPlan.findMany({ where: { ownerId, classroomId }, include: { items: true } });
+  for (const plan of plans.filter((p) => sameSubject(p.subject, subject))) {
+    const items = [...plan.items].sort((a, b) => a.order - b.order);
+    const linked = await linkSlots(ownerId, plan.classroomId, plan.subject, items, plan.curriculumLevelId, tx);
+    for (const [i, item] of items.entries()) {
+      const { curriculumTopicId } = linked[i];
+      if (curriculumTopicId !== item.curriculumTopicId) await tx.planItem.update({ where: { id: item.id }, data: { curriculumTopicId } });
+    }
   }
 }
 
@@ -219,28 +254,29 @@ export async function deletePlan(ownerId: string, id: string) {
 /** Planı başka sınıflara kopyalar (aynı ders ve yıl). O sınıfta zaten plan varsa atlanır. */
 export async function copyPlan(ownerId: string, id: string, input: unknown) {
   const { classroomIds } = parse(PlanCopyInput, input);
-  const plan = await ownedPlan(ownerId, id);
-  const classes = new Map((await classroomsOf(ownerId)).map((c) => [c.id, c.name]));
-  const created: string[] = [];
-  const skipped: string[] = [];
-  for (const cid of classroomIds) {
-    const name = classes.get(cid);
-    if (!name || cid === plan.classroomId) continue;
-    const exists = await prisma.lessonPlan.findUnique({
-      where: { ownerId_classroomId_subject_year: { ownerId, classroomId: cid, subject: plan.subject, year: plan.year } },
-    });
-    if (exists) {
-      skipped.push(name);
-      continue;
+  return prisma.$transaction(async (tx) => {
+    const { classroomId, subject, subjectId, year, source, startDate, curriculumLevelId, items } = await ownedPlan(ownerId, id, tx);
+    const configured = await academicYearByNumber(ownerId, year, tx);
+    const classes = new Map((await classroomsOf(ownerId, { academicYearId: configured?.id ?? null }, tx)).map((c) => [c.id, c.name]));
+    const created: string[] = [];
+    const skipped: string[] = [];
+    for (const cid of classroomIds) {
+      const name = classes.get(cid);
+      if (!name || cid === classroomId) continue;
+      const exists = await tx.lessonPlan.findFirst({ where: { ownerId, classroomId: cid, year, OR: [{ subject }, ...(subjectId ? [{ subjectId }] : [])] } });
+      if (exists) {
+        skipped.push(name);
+        continue;
+      }
+      const slots = await buildSlots(ownerId, cid, subject, year, source, startDate, curriculumLevelId, items, tx);
+      const copy = await tx.lessonPlan.create({
+        data: { ownerId, classroomId: cid, subject, subjectId, year, startDate, source, curriculumLevelId },
+      });
+      await tx.planItem.createMany({ data: newRows(copy.id, slots) });
+      created.push(name);
     }
-    const slots = await buildSlots(ownerId, cid, plan.subject, plan.year, plan.source, plan.startDate);
-    const copy = await prisma.lessonPlan.create({
-      data: { ownerId, classroomId: cid, subject: plan.subject, subjectId: plan.subjectId, year: plan.year, startDate: plan.startDate, source: plan.source },
-    });
-    await prisma.planItem.createMany({ data: newRows(copy.id, slots) });
-    created.push(name);
-  }
-  return { created, skipped };
+    return { created, skipped };
+  }, { timeout: 30_000 });
 }
 
 /** Konuyu işlendi / işlenmedi olarak işaretler. */
@@ -262,7 +298,7 @@ export async function setTopicDone(ownerId: string, itemId: string, input: unkno
  */
 export async function topicsForLesson(ownerId: string, classroomId: string, subject: string, date: string, limit = 5) {
   const plan = await prisma.lessonPlan.findFirst({
-    where: { ownerId, classroomId, subject, year: schoolYearOf(date) },
+    where: { ownerId, classroomId, subject, year: (await academicYearForDate(ownerId, date))?.year ?? schoolYearOf(date) },
     include: { items: { orderBy: { order: "asc" } } },
   });
   if (!plan) return null;
@@ -290,9 +326,10 @@ export type ClassTopics = {
  * öğrencinin o konuyu öğrenip öğrenmediğini söylemez. Planı olmayan ya da gösterecek konusu olmayan ders listede yer almaz.
  */
 export async function classTopicsForPeriod(ownerId: string, classroomId: string, from: string, to: string): Promise<ClassTopics[]> {
-  const lastYear = schoolYearOf(to);
+  const [first, last] = await Promise.all([academicYearForDate(ownerId, from), academicYearForDate(ownerId, to)]);
+  const lastYear = last?.year ?? schoolYearOf(to);
   const plans = await prisma.lessonPlan.findMany({
-    where: { ownerId, classroomId, year: { in: [...new Set([schoolYearOf(from), lastYear])] } },
+    where: { ownerId, classroomId, year: { in: [...new Set([first?.year ?? schoolYearOf(from), lastYear])] } },
     include: { items: { orderBy: { order: "asc" }, include: { curriculumTopic: { select: { outcome: true } } } } },
   });
   const bySubject = new Map<string, ClassTopics>();
@@ -316,10 +353,12 @@ export async function classTopicsForPeriod(ownerId: string, classroomId: string,
 
 /** Plan editörü için: sınıflar, sınıf başına ders adları (Yönetim → Dersler) ve yılın tatilleri. */
 export async function planEditorData(ownerId: string, year: number) {
-  const { from, to } = schoolYearRange(year);
+  const configured = await academicYearByNumber(ownerId, year);
+  const range = configured ? { from: configured.startsOn, to: configured.endsOn } : schoolYearRange(year);
+  const { from, to } = range;
   const [classrooms, courses, holidays] = await Promise.all([
-    classroomsOf(ownerId),
-    listCourses(ownerId),
+    classroomsOf(ownerId, { academicYearId: configured?.id ?? null }),
+    listCourses(ownerId, { academicYearId: configured?.id ?? null }),
     prisma.calendarEvent.findMany({
       where: { ownerId, kind: "HOLIDAY", startDate: { lte: to }, endDate: { gte: from } },
       select: { startDate: true, endDate: true, classroomId: true },
@@ -330,6 +369,7 @@ export async function planEditorData(ownerId: string, year: number) {
   return {
     classrooms: classrooms.map((c) => ({ id: c.id, name: c.name, level: c.level })),
     subjectsByClass,
+    range,
     holidays: holidays.map((h) => ({ start: h.startDate, end: h.endDate, classroomId: h.classroomId })),
   };
 }
@@ -340,8 +380,9 @@ export async function planEditorData(ownerId: string, year: number) {
  */
 export async function plansForPairs<T extends { classroomId: string; subject: string }>(ownerId: string, pairs: T[], today: string) {
   const thisWeek = mondayOf(today);
+  const year = (await academicYearForDate(ownerId, today))?.year ?? schoolYearOf(today);
   const plans = await prisma.lessonPlan.findMany({
-    where: { ownerId, year: schoolYearOf(today), classroomId: { in: [...new Set(pairs.map((p) => p.classroomId))] } },
+    where: { ownerId, year, classroomId: { in: [...new Set(pairs.map((p) => p.classroomId))] } },
     include: { items: { orderBy: { order: "asc" } } },
   });
   return pairs.map((pair) => {
@@ -368,6 +409,45 @@ export async function findPlanItem(ownerId: string, itemId: string) {
 }
 
 /** Sınıfın yıllık plan sayısı (arşivleme kararı için: planı olan sınıf silinmez). */
-export async function planCountForClassroom(ownerId: string, classroomId: string) {
-  return prisma.lessonPlan.count({ where: { ownerId, classroomId } });
+export async function planCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
+  return db.lessonPlan.count({ where: { ownerId, classroomId } });
+}
+
+const YearTemplateInput = z.object({ source: field.id("Kaynak sınıfı seçin."), target: field.id("Hedef sınıfı seçin.") });
+
+/** Yeni yıla program ve konu listesi kopyalar. Plandaki ilerleme ve oturumlar kaynakta kalır. */
+export async function copyAcademicYearTemplates(ownerId: string, yearId: string, input: unknown) {
+  const { source, target } = parse(YearTemplateInput, input);
+  const [active, year, sourceClass, targetClass] = await Promise.all([
+    activeAcademicYear(ownerId),
+    prisma.academicYear.findFirst({ where: { ownerId, id: yearId } }),
+    getClassroom(ownerId, source),
+    getClassroom(ownerId, target),
+  ]);
+  if (!active || !year || year.startsOn <= active.endsOn || sourceClass.academicYearId !== active.id ||
+      targetClass.academicYearId !== year.id || sourceClass.archivedAt || targetClass.archivedAt) {
+    throw invalid("Şablonlar aktif yıldan sonraki bir yılın sınıfına kopyalanabilir.");
+  }
+  const [programme, plans] = await Promise.all([
+    prepareClassProgramme(ownerId, source, target),
+    prisma.lessonPlan.findMany({
+      where: { ownerId, classroomId: source, year: active.year },
+      select: {
+        subject: true, subjectId: true, source: true, curriculumLevelId: true,
+        items: { select: { topic: true, unit: true, curriculumTopicId: true } },
+      },
+    }),
+  ]);
+  return prisma.$transaction(async (tx) => {
+    const current = await activeAcademicYear(ownerId, tx);
+    if (current?.id !== active.id) throw conflict("Aktif yıl değişti. Şablonları yeniden seçin.");
+    await writeClassProgramme(tx, ownerId, target, programme);
+    const existing = await tx.lessonPlan.findMany({ where: { ownerId, classroomId: target, year: year.year }, select: { subject: true, subjectId: true } });
+    for (const { items, ...plan } of plans) {
+      if (existing.some((p) => p.subject === plan.subject || (plan.subjectId && p.subjectId === plan.subjectId))) continue;
+      const slots = await buildSlots(ownerId, target, plan.subject, year.year, plan.source, year.startsOn, plan.curriculumLevelId, items, tx);
+      const copy = await tx.lessonPlan.create({ data: { ...plan, ownerId, classroomId: target, year: year.year, startDate: year.startsOn } });
+      await tx.planItem.createMany({ data: newRows(copy.id, slots) });
+    }
+  }, { timeout: 25_000 });
 }

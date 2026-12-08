@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { getFile } from "@/shared/storage";
 import { imageHash } from "./image-hash";
@@ -8,10 +9,14 @@ import { searchOf } from "./item-fields";
  * Havuzu toparlar (müfredat ya da katalog değişince ve sunucu açılışında çağrılır; sayfa açılışında değil): ders ve konu yazılışlarını birleştirir, kazanım bağını yeniler (müfredat sonradan
  * yüklendiyse bağlanır, satırı silinirse boşalır), arama anahtarını günceller. Yalnızca değişen sorular yazılır; sayısını döndürür.
  */
-export async function tidyBank(ownerId: string) {
+export function tidyBank(ownerId: string, tx?: Prisma.TransactionClient) {
+  return tx ? tidyBankRows(ownerId, tx) : prisma.$transaction((db) => tidyBankRows(ownerId, db), { timeout: 30_000 });
+}
+
+async function tidyBankRows(ownerId: string, tx: Prisma.TransactionClient) {
   const [canon, items] = await Promise.all([
-    canonizer(ownerId),
-    prisma.questionItem.findMany({ where: { ownerId }, select: { id: true, subject: true, subjectId: true, grade: true, levelId: true, topic: true, text: true, sourceNote: true, curriculumTopicId: true, searchText: true } }),
+    canonizer(ownerId, tx),
+    tx.questionItem.findMany({ where: { ownerId }, select: { id: true, subject: true, subjectId: true, grade: true, levelId: true, topic: true, text: true, sourceNote: true, curriculumTopicId: true, searchText: true } }),
   ]);
   const updates = items.flatMap((it) => {
     // Kataloğa bağlı soruda ad katalogdan gelir (ders ya da düzey katalogda yeniden adlandırılmış olabilir)
@@ -23,7 +28,7 @@ export async function tidyBank(ownerId: string) {
     return same ? [] : [{ id: it.id, data: { ...c, searchText } }];
   });
   await canon.flush();
-  if (updates.length) await prisma.$transaction(updates.map((u) => prisma.questionItem.update({ where: { id: u.id }, data: u.data })));
+  for (const update of updates) await tx.questionItem.update({ where: { id: update.id }, data: update.data });
   return updates.length;
 }
 

@@ -26,6 +26,7 @@ const MODULES = {
   schedule: ["identity", "catalog", "enrollment"],
   planning: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "curriculum"],
   assessment: ["identity", "enrollment", "schedule", "planning"],
+  "school-administration": ["catalog", "enrollment", "schedule", "homework", "planning", "assessment", "curriculum", "question-bank"],
   reporting: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
 };
 const DB_IN_APP = "error";

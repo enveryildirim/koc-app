@@ -3,13 +3,16 @@ import { invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { parseSlot } from "./validate";
 import { assertNoClash } from "./clashes";
+import { activeAcademicYear } from "@/modules/enrollment/server";
 
-export type SlotFilter = { classroomId?: string; teacherId?: string; dayOfWeek?: number };
+export type SlotFilter = { classroomId?: string; teacherId?: string; dayOfWeek?: number; academicYearId?: string | null };
 
 /** Programdaki haftalık dersler (sınıf ve öğretmeniyle), gün ve saate göre. */
 export async function listSlots(ownerId: string, f: SlotFilter = {}) {
+  const { academicYearId, ...filters } = f;
+  const yearId = academicYearId === undefined && !f.classroomId ? (await activeAcademicYear(ownerId))?.id ?? null : academicYearId;
   return prisma.scheduleSlot.findMany({
-    where: { ownerId, ...f },
+    where: { ownerId, ...filters, classroom: { academicYearId: yearId, archivedAt: null } },
     include: { classroom: true, teacher: true },
     orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
   });

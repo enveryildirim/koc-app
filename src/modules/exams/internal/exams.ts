@@ -1,7 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
+import { endOfDay, startOfDay } from "@/shared/date";
 import { normalizeLevel } from "@/shared/cognitive";
-import { invalid, notFound } from "@/shared/errors";
-import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, parseSections, resolveScoring, setBooklet, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
+import { conflict, invalid, notFound } from "@/shared/errors";
+import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, mappedKey, orderFor, parseSections, resolveScoring, setBooklet, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
 import { readerFormatError } from "../reader";
 import { findCourse } from "@/modules/schedule/server";
 import { parse } from "@/shared/validation";
@@ -11,8 +13,8 @@ import { bookletCountOf, ExamCourseInput, ExamInput, ExamUpdateInput, FormSettin
 export const bookletFields = (n: number) => ({ bookletB: n > 1, booklets: Math.max(2, n) });
 
 /** Kurumun denemesi (bölümler ayrıştırılmış, puanlama çözülmüş, sonuç sayısıyla); yoksa / başka kurumunsa null. */
-export async function findExam(ownerId: string, id: string) {
-  const exam = await prisma.exam.findFirst({ where: { id, ownerId }, include: { _count: { select: { results: true } } } });
+export async function findExam(ownerId: string, id: string, db: Pick<Prisma.TransactionClient, "exam"> = prisma) {
+  const exam = await db.exam.findFirst({ where: { id, ownerId }, include: { _count: { select: { results: true } } } });
   if (!exam) return null;
   const { _count, ...rest } = exam;
   const secs = parseSections(rest.sections);
@@ -21,17 +23,18 @@ export async function findExam(ownerId: string, id: string) {
 }
 
 /** Kurumun denemesi; yoksa / başka kurumunsa notFound("Bulunamadı."). */
-export async function getExam(ownerId: string, id: string) {
-  const exam = await findExam(ownerId, id);
+export async function getExam(ownerId: string, id: string, db: Pick<Prisma.TransactionClient, "exam"> = prisma) {
+  const exam = await findExam(ownerId, id, db);
   if (!exam) throw notFound();
   return exam;
 }
 
 /** Kurumun denemeleri tarihe göre (varsayılan yeniden eskiye), her biri katılım sayısı ve ortalama toplam netiyle. */
-export async function listExams(ownerId: string, order: "asc" | "desc" = "desc") {
+export async function listExams(ownerId: string, order: "asc" | "desc" = "desc", year?: { startsOn: string; endsOn: string } | null) {
+  const where = { ownerId, date: year ? { gte: startOfDay(year.startsOn), lte: endOfDay(year.endsOn) } : undefined };
   const [exams, stats] = await Promise.all([
-    prisma.exam.findMany({ where: { ownerId }, orderBy: { date: order } }),
-    prisma.examResult.groupBy({ by: ["examId"], where: { exam: { ownerId } }, _count: true, _avg: { totalNet: true } }),
+    prisma.exam.findMany({ where, orderBy: { date: order } }),
+    prisma.examResult.groupBy({ by: ["examId"], where: { exam: where }, _count: true, _avg: { totalNet: true } }),
   ]);
   const byExam = new Map(stats.map((s) => [s.examId, s]));
   return exams.map((e) => {
@@ -117,24 +120,23 @@ export async function setReaderFormat(ownerId: string, id: string, input: unknow
  */
 export async function updateExam(ownerId: string, id: string, input: unknown) {
   const body = parse(ExamUpdateInput, input);
-  const exam = await getExam(ownerId, id);
+  await prisma.$transaction(async (tx) => {
+    const exam = await getExam(ownerId, id, tx);
+    await writeExamUpdate(tx, exam, body);
+  }, { timeout: 30_000 });
+}
+
+async function writeExamUpdate(tx: Prisma.TransactionClient, exam: Awaited<ReturnType<typeof getExam>>, body: ReturnType<typeof ExamUpdateInput.parse>) {
   const allowed = LETTERS.slice(0, choicesFor(exam.type));
   const clean = (k: string | null | undefined, n: number) =>
     (k ?? "")
       .toUpperCase()
-      .replace(/[^A-E]/g, "")
+      .replace(/[^A-E? ]/g, "")
       .slice(0, n);
 
   const n = bookletCountOf(body, bookletCount(exam));
   const letters = bookletLetters(n);
   const alts = letters.filter((b): b is AltBooklet => b !== "A");
-
-  // Kitapçık sayısı azalıyorsa, kaldırılan kitapçıkla kaydedilmiş sonuç olmamalı (yoksa A anahtarıyla puanlanırdı).
-  const orphan = await prisma.examResult.groupBy({ by: ["booklet"], where: { examId: id, booklet: { notIn: letters } }, _count: true });
-  if (orphan.length) {
-    const list = orphan.map((o) => `${o.booklet} kitapçıklı ${o._count} sonuç`).join(", ");
-    throw invalid(`Bu denemede ${list} var. Kitapçık sayısını azaltmadan önce bu sonuçları silin.`);
-  }
 
   const orderOf = (o: number[] | null | undefined, count: number, name: string, b: string) => {
     if (!o?.length) return undefined;
@@ -146,49 +148,67 @@ export async function updateExam(ownerId: string, id: string, input: unknown) {
   const sections = body.sections.map((s, si) => {
     const { count, name } = s;
     // Havuz soruları yalnızca soru sayısı değişmediyse korunur (gönderilmediyse kayıttakiler).
-    const rawItems = s.items ?? exam.secs[si]?.items;
+    const old = exam.secs[si];
+    const rawItems = s.items ?? old?.items;
     const items = rawItems && rawItems.length === count ? rawItems.map((x) => x.slice(0, 40)) : undefined;
-    const rawTopics = s.topics;
-    const rawLevels = s.levels;
+    const outcomeIds = items?.every((item, i) => item === old?.items?.[i]) && old?.outcomeIds?.length === count ? old.outcomeIds : undefined;
+    const rawTopics = s.topics === undefined ? old?.topics : s.topics;
+    const rawLevels = s.levels === undefined ? old?.levels : s.levels;
     const topics = rawTopics ? Array.from({ length: count }, (_, i) => (rawTopics[i] ?? "").trim().slice(0, 80)) : undefined;
     const levels = rawLevels ? Array.from({ length: count }, (_, i) => normalizeLevel(rawLevels[i])) : undefined;
     let sec: ExamSection = {
       name,
       count,
-      keyA: clean(s.keyA, count),
+      keyA: clean(s.keyA === undefined ? old?.keyA : s.keyA, count),
       keyB: "",
       ...(topics?.some(Boolean) ? { topics } : {}),
       ...(levels?.some(Boolean) ? { levels } : {}),
       ...(items ? { items } : {}),
+      ...(outcomeIds ? { outcomeIds } : {}),
     };
-    const raw = { B: [s.keyB, s.bOrder], C: [s.keyC, s.cOrder], D: [s.keyD, s.dOrder] } as const;
+    const raw = { B: [s.keyB, s.bOrder, old?.keyB], C: [s.keyC, s.cOrder, old?.keyC], D: [s.keyD, s.dOrder, old?.keyD] } as const;
     for (const b of alts) {
-      const [k, o] = raw[b];
-      sec = setBooklet(sec, b, clean(k, count), orderOf(o, count, name, b));
+      const [k, o, savedKey] = raw[b];
+      const savedOrder = old && exam.resultCount ? orderFor(old, b) : undefined;
+      const order = orderOf(o === undefined ? savedOrder : o, count, name, b);
+      const key = order && sec.keyA ? mappedKey(sec.keyA, order) : clean(k === undefined ? savedKey : k, count);
+      sec = setBooklet(sec, b, key, order);
     }
     return trimBooklets(sec, n);
   });
   for (const s of sections) {
     const keys = [s.keyA, s.keyB, s.keyC ?? "", s.keyD ?? ""].join("");
     for (const ch of keys) {
-      if (!allowed.includes(ch)) throw invalid(`${s.name}: '${ch}' bu sınav türünde geçerli bir şık değil (${allowed}).`);
+      if (ch !== '?' && ch !== ' ' && !allowed.includes(ch)) throw invalid(`${s.name}: '${ch}' bu sınav türünde geçerli bir şık değil (${allowed}).`);
     }
   }
   const total = sections.reduce((a, s) => a + s.count, 0);
   if (total > 180) throw invalid("Toplam soru sayısı en fazla 180 olabilir.");
 
-  await prisma.exam.update({
-    where: { id },
+  assertExamLayout(exam, n, sections);
+  await tx.exam.update({
+    where: { id: exam.id },
     data: {
       name: body.name || exam.name,
       date: body.date ?? exam.date,
       ...bookletFields(n),
       wrongPer: Math.max(0, Math.min(10, body.wrongPer ?? exam.wrongPer)),
       sections: JSON.stringify(sections),
-      scoring: scoringJson(body.scoring, sections.length),
+      scoring: body.scoring === undefined && sections.length === exam.secs.length ? exam.scoring : scoringJson(body.scoring, sections.length),
     },
   });
-  await regrade(id);
+  await regrade(tx, exam.id);
+}
+
+/** Her kayıtlı cevap, alındığı bölüm ve kitapçık konumuna bağlıdır. */
+export function assertExamLayout(exam: Pick<Awaited<ReturnType<typeof getExam>>, "secs" | "letters" | "resultCount">, n: number, sections: ExamSection[]) {
+  if (!exam.resultCount) return;
+  const same = n === exam.letters.length && exam.secs.length === sections.length && exam.secs.every((before, i) => {
+    const next = sections[i];
+    return before.name === next.name && before.count === next.count && JSON.stringify(before.items ?? []) === JSON.stringify(next.items ?? []) &&
+      exam.letters.every((booklet) => (orderFor(before, booklet) ?? []).join(",") === (orderFor(next, booklet) ?? []).join(","));
+  });
+  if (!same) throw conflict("Sonucu olan denemenin bölüm, soru veya kitapçık düzeni değiştirilemez. Cevap anahtarını düzeltebilir veya yeni bir deneme oluşturabilirsiniz.");
 }
 
 /** Denemeyi (ve sonuçlarını) siler. */
@@ -198,13 +218,13 @@ export async function deleteExam(ownerId: string, id: string) {
 }
 
 /** Cevap anahtarı / puanlama değişince tüm sonuçları yeniden hesaplar. */
-export async function regrade(examId: string) {
-  const exam = await prisma.exam.findUniqueOrThrow({ where: { id: examId }, include: { results: true } });
+export async function regrade(tx: Prisma.TransactionClient, examId: string) {
+  const exam = await tx.exam.findUniqueOrThrow({ where: { id: examId }, include: { results: true } });
   const secs = parseSections(exam.sections);
   const scoring = resolveScoring(exam.type, secs, exam.scoring);
   for (const r of exam.results) {
     const g = gradeExam(secs, r.answers, r.booklet, exam.wrongPer, scoring);
-    await prisma.examResult.update({ where: { id: r.id }, data: { stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score } });
+    await tx.examResult.update({ where: { id: r.id }, data: { stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score } });
   }
 }
 

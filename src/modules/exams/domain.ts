@@ -20,6 +20,8 @@ export type ExamSection = {
   dOrder?: number[];
   /** Soru havuzundan kurulduysa A kitapçığı sırasıyla soru kimlikleri (QuestionItem.id) */
   items?: string[];
+  /** Sınav kurulurken kaydedilen kazanım kimlikleri, A kitapçığı sırasında. */
+  outcomeIds?: (string | null)[];
 };
 
 export type Scoring = { base: number; coefs: number[] };
@@ -133,20 +135,34 @@ export function totalQuestions(sections: ExamSection[]) {
   return sections.reduce((s, x) => s + x.count, 0);
 }
 
+/** Bir soru konumunda puanlanabilir cevap, iptal veya boş anahtar. */
+export function answerStatus(key: string, answer: string) {
+  if (!key || key === " " || key === "?") return "unscored";
+  if (!answer || answer === " ") return "blank";
+  return answer === key ? "correct" : "wrong";
+}
+
+export function sectionResponses(section: ExamSection, booklet: string, answers: string, offset: number) {
+  const key = keyFor(section, booklet);
+  const order = orderFor(section, booklet);
+  return Array.from({ length: section.count }, (_, index) => {
+    const expected = (key[index] ?? "").toUpperCase();
+    const answer = (answers[offset + index] ?? " ").toUpperCase();
+    return { expected, answer, canonicalIndex: order?.[index], status: answerStatus(expected, answer) };
+  });
+}
+
 /** Cevap dizisini bölümlere göre puanlar. answers: harf | " " (boş) | "*" (çift işaret = yanlış). */
 export function gradeExam(sections: ExamSection[], answers: string, booklet: string, wrongPer: number, scoring?: Scoring) {
   let offset = 0;
   const stats: SectionStat[] = sections.map((s) => {
-    const key = keyFor(s, booklet).toUpperCase();
     let d = 0;
     let y = 0;
     let b = 0;
-    for (let i = 0; i < s.count; i++) {
-      const a = (answers[offset + i] ?? " ").toUpperCase();
-      const k = key[i] ?? "";
-      if (a === " " || a === "") b++;
-      else if (a === k) d++;
-      else y++;
+    for (const { status } of sectionResponses(s, booklet, answers, offset)) {
+      if (status === "blank") b++;
+      else if (status === "correct") d++;
+      else if (status === "wrong") y++;
     }
     offset += s.count;
     const net = round2(wrongPer > 0 ? d - y / wrongPer : d);
@@ -203,10 +219,15 @@ export function bookletLetters(n: number): Booklet[] {
   return BOOKLETS.slice(0, Math.min(4, Math.max(1, n)));
 }
 
-/** Kitapçığın cevap anahtarı. Girilmemişse A anahtarı (deneme "anahtarı eksik" sayılır). */
+export function mappedKey(keyA: string, order: number[]) {
+  return order.map((i) => keyA[i] ?? " ").join("").trimEnd();
+}
+
+/** Kayıtlı anahtar öncelikli. Eski eksik kayıtta varsa soru eşlemesiyle A'dan türetilir. */
 export function keyFor(s: ExamSection, booklet: string): string {
   if (booklet === "A" || !isBooklet(booklet)) return s.keyA;
-  return s[KEY_FIELD[booklet as AltBooklet]] || s.keyA;
+  const order = orderFor(s, booklet);
+  return s[KEY_FIELD[booklet as AltBooklet]] || (order ? mappedKey(s.keyA, order) : s.keyA);
 }
 
 /** Kitapçığın A'ya eşlemesi (order[j] = j. sorunun A'daki indeksi). A için birim sıra; girilmemişse undefined. */
@@ -301,40 +322,36 @@ export function formatTopicSpec(topics: string[] = []) {
   return lines.join("\n");
 }
 
-export type TopicStat = { section: string; topic: string; questions: number; correct: number; total: number; rate: number };
+export type TopicStat = { section: string; topic: string; outcomeId?: string; questions: number; correct: number; total: number; rate: number };
 
 /**
  * Bir veya daha çok sonuç için konu bazında doğru oranları.
  * A dışındaki kitapçıkta eşleme (bOrder / cOrder / dOrder) yoksa o bölümün o kitapçıklı cevapları hesaba katılmaz.
  */
-export function topicStats(sections: ExamSection[], results: { answers: string; booklet: string }[]): TopicStat[] {
+export function topicStats(sections: ExamSection[], results: { answers: string; booklet: string }[], byOutcome = false): TopicStat[] {
   const map = new Map<string, TopicStat>();
   let offset = 0;
   for (const s of sections) {
     const start = offset;
     offset += s.count;
-    if (!s.topics?.some(Boolean)) continue;
-    // konu başına soru sayısı (A sırası)
-    s.topics.forEach((t) => {
-      if (!t) return;
-      const k = s.name + "|" + t;
+    const stats = Array.from({ length: s.count }, (_, index) => {
+      const topic = s.topics?.[index] ?? "";
+      const outcomeId = byOutcome ? s.outcomeIds?.[index] : null;
+      if (!topic && !outcomeId) return null;
+      const k = JSON.stringify([s.name, outcomeId ?? null, outcomeId ? "" : topic]);
       let st = map.get(k);
-      if (!st) map.set(k, (st = { section: s.name, topic: t, questions: 0, correct: 0, total: 0, rate: 0 }));
+      if (!st) map.set(k, (st = { section: s.name, topic, ...(outcomeId ? { outcomeId } : {}), questions: 0, correct: 0, total: 0, rate: 0 }));
       st.questions++;
+      return st;
     });
+    if (!stats.some(Boolean)) continue;
     for (const r of results) {
-      const order = orderFor(s, r.booklet || "A");
-      if (!order) continue;
-      const key = keyFor(s, r.booklet || "A");
-      for (let j = 0; j < s.count; j++) {
-        const aIdx = order[j];
-        const t = s.topics[aIdx];
-        if (!t) continue;
-        // Konu yukarıda sayıldığı için kayıt hep vardır
-        const st = map.get(s.name + "|" + t);
+      for (const answer of sectionResponses(s, r.booklet || "A", r.answers, start)) {
+        if (answer.canonicalIndex === undefined || answer.status === "unscored") continue;
+        const st = stats[answer.canonicalIndex];
         if (!st) continue;
         st.total++;
-        if ((r.answers[start + j] ?? " ") === key[j]) st.correct++;
+        if (answer.status === "correct") st.correct++;
       }
     }
   }
@@ -369,14 +386,12 @@ export function levelStats(sections: ExamSection[], results: { answers: string; 
       if (st) st.questions++;
     });
     for (const r of results) {
-      const order = orderFor(s, r.booklet || "A");
-      if (!order) continue;
-      const key = keyFor(s, r.booklet || "A");
-      for (let j = 0; j < s.count; j++) {
-        const st = map.get(s.levels[order[j]] ?? "");
+      for (const answer of sectionResponses(s, r.booklet || "A", r.answers, start)) {
+        if (answer.canonicalIndex === undefined || answer.status === "unscored") continue;
+        const st = map.get(s.levels[answer.canonicalIndex] ?? "");
         if (!st) continue;
         st.total++;
-        if ((r.answers[start + j] ?? " ") === key[j]) st.correct++;
+        if (answer.status === "correct") st.correct++;
       }
     }
   }

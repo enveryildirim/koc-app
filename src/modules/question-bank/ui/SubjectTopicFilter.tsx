@@ -34,14 +34,16 @@ export default function SubjectTopicFilter({
           setSubject(next);
           if (topic && next && !(topics[next] ?? []).includes(topic)) setTopic("");
         }}
-        className="input w-auto"
+        className="input min-w-0"
         aria-label="Ders"
       >
         <option value="">Tüm dersler</option>
+        {subject && !subjects.includes(subject) && <option value={subject}>{subject}</option>}
         {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
-      <select name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className="input w-auto max-w-56" aria-label="Konu">
+      <select name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className="input min-w-0" aria-label="Konu">
         <option value="">{subject ? `Tüm konular (${choices.length})` : "Tüm konular"}</option>
+        {topic && !choices.includes(topic) && <option value={topic}>{topic}</option>}
         {choices.map((t) => <option key={t} value={t}>{t}</option>)}
       </select>
     </>

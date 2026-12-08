@@ -1,3 +1,4 @@
+import { activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { addDays, fmtDay, startOfDay } from "@/shared/date";
 import { lessonsBetween } from "@/modules/schedule/server";
@@ -88,6 +89,8 @@ async function missingEntries(ownerId: string, today: string, days: number, clas
 
 /** Dikkat isteyenler: öğrenciler (devam, not, ödev), sessiz dersler, geride planlar, eksik girişler. */
 export async function attention(ownerId: string, today: string, classIds: string[] | null) {
+  const active = await activeAcademicYear(ownerId);
+  const academicYearId = active?.id ?? null;
   const R = FOLLOW_RULES;
   const students = await scopeStudents(ownerId, classIds);
   const ids = students.map((s) => s.id);
@@ -210,7 +213,7 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Sessiz dersler: son 30 günde hiç sözlü / yazılı yapılmamış (etüt ve deneme ile ölçülen hazırlık dersleri hariç)
   const courses = await prisma.course.findMany({
-    where: { ownerId, archivedAt: null, classroom: { archivedAt: null }, kind: { notIn: ["STUDY", "PREP"] }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
+    where: { ownerId, archivedAt: null, classroom: { archivedAt: null, academicYearId }, kind: { notIn: ["STUDY", "PREP"] }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
     include: { classroom: { select: { name: true } }, teacher: { select: { name: true } }, assessments: { select: { date: true }, orderBy: { date: "desc" }, take: 1 } },
   });
   const quiet = courses
@@ -219,7 +222,7 @@ export async function attention(ownerId: string, today: string, classIds: string
     .sort((a, b) => a.classroom.localeCompare(b.classroom, "tr", { numeric: true }) || a.course.localeCompare(b.course, "tr"));
 
   // Plana göre geride kalan dersler
-  const plans = (await planOverview(ownerId, schoolYearOf(today), today))
+  const plans = (await planOverview(ownerId, active?.year ?? schoolYearOf(today), today))
     .flatMap(({ plan, ...p }) =>
       plan && plan.progress.behindWeeks > 0 && (!classIds || classIds.includes(p.classroomId))
         ? [{ planId: plan.id, classroom: p.classroom, subject: p.subject, teachers: p.teachers, behindWeeks: plan.progress.behindWeeks, late: plan.progress.late }]
@@ -248,15 +251,17 @@ export async function attention(ownerId: string, today: string, classIds: string
  * `trim`: sözlü / yazılı ortalamasında uç değerler her değerlendirmenin kendi içinde ayrılır.
  */
 export async function classComparison(ownerId: string, today: string, classIds: string[] | null, trim = false) {
+  const active = await activeAcademicYear(ownerId);
+  const academicYearId = active?.id ?? null;
   const from = addDays(today, -30);
   const classes = await prisma.classroom.findMany({
-    where: { ownerId, archivedAt: null, ...(classIds ? { id: { in: classIds } } : {}) },
+    where: { ownerId, archivedAt: null, academicYearId, ...(classIds ? { id: { in: classIds } } : {}) },
     include: { mentor: { select: { name: true } }, _count: { select: { students: true, members: true } } },
   });
   const ids = classes.map((c) => c.id);
   // Sınıf başına üç sorgu yerine üç toplu sorgu; sınıfa göre bellekte ayrılır
   const [plans, attRows, hwRows, scRows] = await Promise.all([
-    planOverview(ownerId, schoolYearOf(today), today),
+    planOverview(ownerId, active?.year ?? schoolYearOf(today), today),
     prisma.attendance.findMany({
       where: { session: { classroomId: { in: ids }, date: { gte: from, lt: today } } },
       select: { status: true, session: { select: { classroomId: true } } },
@@ -318,17 +323,19 @@ export async function classComparison(ownerId: string, today: string, classIds: 
  * birleştirilir; en zayıf kriter öne çıkar. Plan ilerlemesi de yanında.
  */
 export async function courseAnalysis(ownerId: string, today: string, classIds: string[] | null, trim = false) {
+  const active = await activeAcademicYear(ownerId);
+  const academicYearId = active?.id ?? null;
   const from = addDays(today, -60);
   const [courses, plans] = await Promise.all([
     prisma.course.findMany({
-      where: { ownerId, archivedAt: null, classroom: { archivedAt: null }, kind: { not: "STUDY" }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
+      where: { ownerId, archivedAt: null, classroom: { archivedAt: null, academicYearId }, kind: { not: "STUDY" }, ...(classIds ? { classroomId: { in: classIds } } : {}) },
       include: {
         classroom: { select: { name: true } },
         teacher: { select: { name: true } },
         assessments: { where: { date: { gte: from } }, include: { scores: { where: { absent: false }, select: { id: true, scores: true, percent: true } } } },
       },
     }),
-    planOverview(ownerId, schoolYearOf(today), today),
+    planOverview(ownerId, active?.year ?? schoolYearOf(today), today),
   ]);
   type Row = {
     courseId: string; classroomId: string; classroom: string; teacher: string | null; external: boolean; count: number; avg: number | null; removed: number;
@@ -384,6 +391,8 @@ export async function courseAnalysis(ownerId: string, today: string, classIds: s
  * son giriş. Sıralama değil, etkinlik takibi: ada göre sıralıdır.
  */
 export async function teacherActivity(ownerId: string, today: string) {
+  const active = await activeAcademicYear(ownerId);
+  const academicYearId = active?.id ?? null;
   const days = 14;
   const from = addDays(today, -days);
   const teachers = await prisma.teacher.findMany({ where: { ownerId, archivedAt: null }, select: { id: true, name: true, role: true } });
@@ -402,8 +411,8 @@ export async function teacherActivity(ownerId: string, today: string) {
   const [assess, sessions, slots, plans] = await Promise.all([
     prisma.assessment.groupBy({ by: ["teacherId"], where: { ownerId, date: { gte: from } }, _count: true, _max: { date: true } }),
     prisma.lessonSession.groupBy({ by: ["teacherId"], where: { ownerId, date: { gte: from, lt: today }, attendances: { some: {} } }, _max: { date: true } }),
-    prisma.scheduleSlot.findMany({ where: { ownerId }, select: { teacherId: true, classroomId: true, subject: true } }),
-    prisma.lessonPlan.findMany({ where: { ownerId, year: schoolYearOf(today) }, select: { classroomId: true, subject: true, items: { select: { doneDate: true } } } }),
+    prisma.scheduleSlot.findMany({ where: { ownerId, classroom: { academicYearId, archivedAt: null } }, select: { teacherId: true, classroomId: true, subject: true } }),
+    prisma.lessonPlan.findMany({ where: { ownerId, year: active?.year ?? schoolYearOf(today) }, select: { classroomId: true, subject: true, items: { select: { doneDate: true } } } }),
   ]);
   return teachers
     .map((t) => {

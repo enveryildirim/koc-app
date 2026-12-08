@@ -61,7 +61,7 @@ export default function ExamPlanCoverage({ classes, examDate }: { classes: Class
                     s.topics.map((t, i) => {
                       const st = STATUS[t.status];
                       return (
-                        <tr key={s.section + t.topic}>
+                        <tr key={`${s.section}-${i}`}>
                           <td className="w-40 px-4 py-2 align-top font-medium">
                             {i === 0 && (
                               <Link href={`/kurum/takvim/plan/${plan.id}`} className="hover:text-brand-700">

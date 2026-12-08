@@ -40,11 +40,11 @@ export function curriculumGradeOptions(classLevels: string[], existing: string[]
 export function gradeScope(grade: string) {
   const map: Record<string, { levels: string[]; examTypes: string[]; grades: string[] }> = {
     "8": { levels: ["8"], examTypes: ["LGS"], grades: ["8", "LGS"] },
-    LGS: { levels: ["8"], examTypes: ["LGS"], grades: ["8", "LGS"] },
+    LGS: { levels: ["8", "LGS"], examTypes: ["LGS"], grades: ["8", "LGS"] },
     "11": { levels: ["11"], examTypes: ["TYT", "AYT"], grades: ["11"] },
     "12": { levels: ["12"], examTypes: ["TYT", "AYT"], grades: ["12", "TYT", "AYT"] },
-    TYT: { levels: ["11", "12"], examTypes: ["TYT"], grades: ["TYT", "11", "12"] },
-    AYT: { levels: ["11", "12"], examTypes: ["AYT"], grades: ["AYT", "11", "12"] },
+    TYT: { levels: ["11", "12", "TYT"], examTypes: ["TYT"], grades: ["TYT", "11", "12"] },
+    AYT: { levels: ["11", "12", "AYT"], examTypes: ["AYT"], grades: ["AYT", "11", "12"] },
   };
   return map[grade] ?? { levels: [grade], examTypes: [], grades: [grade] };
 }
@@ -91,8 +91,8 @@ export function matchOutcome(rows: OutcomeRow[], q: { subject: string; grade: st
   const t = topicKey(q.topic);
   const same = rows.filter((r) => subjectKey(r.subject) === s && topicKey(r.topic) === t);
   if (!same.length) return null;
-  if (q.grade) return same.find((r) => r.grade === normGrade(q.grade)) ?? null;
-  return new Set(same.map((r) => r.grade)).size === 1 ? same[0] : null;
+  const candidates = q.grade ? same.filter((r) => r.grade === normGrade(q.grade)) : same;
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 /* ------------------------------- Excel ------------------------------- */

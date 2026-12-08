@@ -1,11 +1,13 @@
 import { useState } from "react";
 import Link from "next/link";
-import { stripEmphasis, DIFFICULTY, type BankUsage } from "../index";
+import { answerLabel, DIFFICULTY, QUESTION_TYPES, type BankUsage, type QuestionType } from "../index";
 import { PublishControls } from "./ShareControls";
 import AgentNote from "./AgentNote";
 import SimilarList from "./SimilarList";
 import TranscriptEditor from "./TranscriptEditor";
-import { fmtDay, type GridItem } from "./gridShared";
+import QuestionView from "./QuestionView";
+import CutImage from "./CutImage";
+import { API, fmtDay, gradeLabel, type GridItem } from "./gridShared";
 
 /** Yan panel: her kullanım (sınav / çalışma kağıdı, tarih, gören sınıflar, sonuç) ve ölçülen zorluk. */
 export default function UsageDetail({
@@ -26,13 +28,50 @@ export default function UsageDetail({
   onNotes: (set: { explanation: string; sourceNote: string }) => void;
 }) {
   const measured = u?.measured;
-  const title = stripEmphasis((q.content ?? q.transcript)?.stem.split("\n")[0] ?? "") || `${q.subject}${q.topic ? ` · ${q.topic}` : ""}`;
+  const title = [q.subject, q.grade && gradeLabel(q.grade), q.topic].filter(Boolean).join(" · ");
+  const imageSrc = q.hasImage ? `${API}/${q.id}/image` : null;
+  const content = q.content ?? (imageSrc ? null : q.transcript);
+  const [zoom, setZoom] = useState(100);
   const [explanation, setExplanation] = useState(q.explanation);
   const [sourceNote, setSourceNote] = useState(q.sourceNote);
   const dirty = explanation.trim() !== q.explanation || sourceNote.trim() !== q.sourceNote;
   return (
     <div className="space-y-4 text-sm">
-      <p dir="auto" className="line-clamp-3 text-lead">{title}</p>
+      <section className="overflow-hidden rounded-lg border border-rule">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule bg-paper px-4 py-3">
+          <div className="min-w-0">
+            <h3 dir="auto" className="text-base font-semibold wrap-break-word">{title}</h3>
+            <p className="text-xs text-lead">{QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type} · {DIFFICULTY[q.difficulty]}</p>
+          </div>
+          {(content || imageSrc) && (
+            <div className="flex items-center rounded-md border border-rule bg-surface" role="group" aria-label="Soru ölçeği">
+              <button type="button" aria-label="Küçült" disabled={zoom === 75} onClick={() => setZoom(zoom - 25)} className="size-9 rounded-l-md text-lg hover:bg-mist disabled:opacity-40">−</button>
+              <output className="num min-w-12 text-center text-xs">{zoom}%</output>
+              <button type="button" aria-label="Büyüt" disabled={zoom === 175} onClick={() => setZoom(zoom + 25)} className="size-9 rounded-r-md text-lg hover:bg-mist disabled:opacity-40">+</button>
+            </div>
+          )}
+        </div>
+        {content ? (
+          <div className="px-4 py-4 sm:px-5">
+            <QuestionView type={q.type} content={content} imageSrc={imageSrc} answer={q.answer} detailZoom={zoom} />
+          </div>
+        ) : imageSrc ? (
+          <div className="overflow-x-auto">
+            <CutImage src={imageSrc} alt={`${q.subject} sorusu`} zoom={zoom} />
+          </div>
+        ) : <p className="px-4 py-4 text-lead">Soru metni veya görseli bulunamadı.</p>}
+        <p className="border-t border-rule px-4 py-2 text-[13px]">
+          <span className="text-lead">Cevap </span>
+          <b dir="auto" className="wrap-break-word">{answerLabel(q.type, q.answer) || "Girilmemiş"}</b>
+        </p>
+      </section>
+      {q.outcome && (q.outcome.code || q.outcome.text) && (
+        <p className="text-[13px]">
+          <span className="text-lead">Kazanım </span>
+          {q.outcome.code && <b>{q.outcome.code} </b>}
+          {q.outcome.text}
+        </p>
+      )}
       {q.agentNote && <AgentNote note={q.agentNote} className="rounded-md px-3 py-2" />}
       {(q.generalPublished || (!q.archived && !q.needsReview && !q.fromPersonal)) && (
         <section className="space-y-2 rounded-md px-3 py-2.5 ring-1 ring-rule">
@@ -54,13 +93,6 @@ export default function UsageDetail({
       {!q.content && <TranscriptEditor key={`${q.id}-${q.transcriptBy}`} q={q} />}
       <SimilarList id={q.id} />
       <h3 className="text-[13px] font-semibold">Kullanım geçmişi</h3>
-      {q.outcome && (q.outcome.code || q.outcome.text) && (
-        <p className="text-[13px]">
-          <span className="text-lead">Kazanım: </span>
-          {q.outcome.code && <b>{q.outcome.code} </b>}
-          {q.outcome.text}
-        </p>
-      )}
       {!u ? (
         <p>Bu soru henüz hiçbir sınavda ya da çalışma kağıdında kullanılmadı.</p>
       ) : (

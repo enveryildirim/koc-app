@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { classroomsOf, listAcademicYears } from "@/modules/enrollment/server";
+import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { requireOwner } from "@/modules/identity/server";
 import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/server";
 import ArchiveList from "@/shared/ui/ArchiveList";
@@ -17,14 +18,17 @@ export const dynamic = "force-dynamic";
  *   `?course=<id>` düzenleme paneli. Ders programı, ek ders, ödev ve yıllık plan dersi buradan açılmış derslerden seçer.
  * - `?view=catalog`: ders kataloğu ve düzey listesi. Ad ve kod orada değişir, her yere yansır.
  */
-export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; new?: string; course?: string; view?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; new?: string; course?: string; view?: string; year?: string }> }) {
   const ownerId = await requireOwner();
-  const { class: classId = "", new: adding, course: courseId, view } = await searchParams;
+  const [{ class: classId = "", new: adding, course: courseId, view, year }, years] = await Promise.all([searchParams, listAcademicYears(ownerId)]);
+  const selected = years.find((y) => y.id === year) ?? years.find((y) => y.active);
+  const academicYearId = selected?.id;
+  const href = (params: Record<string, string> = {}) => `/kurum/dersler?${new URLSearchParams({ ...(academicYearId ? { year: academicYearId } : {}), ...params })}`;
   const tabs = (catalog: boolean) => (
     <Tabs
       active={catalog ? "catalog" : "classes"}
       tabs={[
-        { key: "classes", label: "Sınıf dersleri", href: "/kurum/dersler" },
+        { key: "classes", label: "Sınıf dersleri", href: href() },
         { key: "catalog", label: "Ders kataloğu", href: "/kurum/dersler?view=catalog" },
       ]}
     />
@@ -40,16 +44,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     );
   }
   await syncCourses(ownerId);
-  const [classes, all, teachers, cat, archived] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), listTeachers(ownerId), catalogOverview(ownerId), listCourses(ownerId, { archived: true })]);
+  const [classes, all, teachers, cat, archived] = await Promise.all([classroomsOf(ownerId, { academicYearId }), listCourses(ownerId, { academicYearId }), listTeachers(ownerId), catalogOverview(ownerId), listCourses(ownerId, { academicYearId, archived: true })]);
   const sel = classes.find((c) => c.id === classId);
   const header = (
     <>
       <PageHeader
         title="Dersler"
         sub="Sınıfların dersleri; program, yoklama, ödev ve plan buradan seçer"
-        actions={classes.length ? <Link href={`?${new URLSearchParams({ ...(sel ? { class: sel.id } : {}), new: "1" })}`} scroll={false} className="btn-primary">+ Ders ekle</Link> : undefined}
+        actions={classes.length ? <Link href={href({ ...(sel ? { class: sel.id } : {}), new: "1" })} scroll={false} className="btn-primary">+ Ders ekle</Link> : undefined}
       />
       {tabs(false)}
+      <AcademicYearLinks years={years} selected={academicYearId} href={(id) => href({ year: id })} />
     </>
   );
   if (!classes.length) {
@@ -67,11 +72,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     <>
       {header}
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        <Link href="/kurum/dersler" className={chip(!sel)}>
+        <Link href={href()} className={chip(!sel)}>
           Tümü <span className={!sel ? "text-surface/70" : "text-lead"}>{all.length}</span>
         </Link>
         {classes.map((c) => (
-          <Link key={c.id} href={`/kurum/dersler?class=${c.id}`} className={chip(c.id === sel?.id)}>
+          <Link key={c.id} href={href({ class: c.id })} className={chip(c.id === sel?.id)}>
             {c.name} <span className={c.id === sel?.id ? "text-surface/70" : "text-lead"}>{count(c.id)}</span>
           </Link>
         ))}
@@ -90,6 +95,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         classroomId={sel?.id ?? ""}
         open={adding === "1"}
         editId={courseId}
+        academicYearId={academicYearId}
       />
       <ArchiveList
         restoreBase="/api/org/courses"

@@ -24,6 +24,8 @@ export default function Drawer({
   onClose,
   children,
   footer,
+  size = "default",
+  initialFocus = "field",
 }: {
   open: boolean;
   title: string;
@@ -31,24 +33,30 @@ export default function Drawer({
   children: React.ReactNode;
   /** Altta sabit düğmeler (Kaydet, Kaydet ve yenisini ekle, Vazgeç) */
   footer?: React.ReactNode;
+  size?: "default" | "wide";
+  initialFocus?: "field" | "close";
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   // onClose her çizimde yeni olabilir; etki yalnızca açılıp kapanınca çalışsın (odak her tuşta başa dönmesin)
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);
-    panel.current?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+    const field = initialFocus === "field" ? panel.current?.querySelector<HTMLElement>("input, select, textarea") : null;
+    (field ?? closeButton.current)?.focus();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, initialFocus]);
 
   if (!open) return null;
   return (
@@ -58,12 +66,12 @@ export default function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex h-full w-full flex-col bg-surface shadow-xl sm:max-w-[420px]"
+        className={`flex h-full w-full flex-col bg-surface shadow-xl ${size === "wide" ? "sm:max-w-[42rem]" : "sm:max-w-[420px]"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-rule px-5 py-3">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="rounded p-1 text-lead hover:bg-paper hover:text-graphite" onClick={onClose} aria-label="Kapat">
+          <button ref={closeButton} type="button" className="rounded p-1 text-lead hover:bg-paper hover:text-graphite" onClick={onClose} aria-label="Kapat">
             <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>

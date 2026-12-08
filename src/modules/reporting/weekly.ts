@@ -8,7 +8,7 @@ import { addDays, dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { fmtNet } from "@/modules/exams";
 
 export type WeeklyDigest = {
-  exams: { name: string; totalNet: number; classAvg: number; score: number }[];
+  exams: { name: string; totalNet: number; classAvg: number | null; score: number }[];
   /** Sözlü / yazılı / uygulama notları (yüzde; gelmediyse null). Eski kayıtlarda olmayabilir. */
   assessments?: { course: string; title: string; percent: number | null }[];
   homework: { done: number; partial: number; notDone: number };
@@ -54,7 +54,7 @@ export function weekLabel(weekStart: string) {
 export function weeklyLines(d: WeeklyDigest): string[] {
   const lines: string[] = [];
   for (const e of d.exams) {
-    lines.push(`• ${e.name}: ${fmtNet(e.totalNet)} net (sınıf ortalaması ${fmtNet(e.classAvg)})${e.score > 0 ? `, tahmini puan ${fmtNet(e.score)}` : ""}`);
+    lines.push(`• ${e.name}: ${fmtNet(e.totalNet)} net${e.classAvg === null ? "" : ` (sınıf ortalaması ${fmtNet(e.classAvg)})`}${e.score > 0 ? `, tahmini puan ${fmtNet(e.score)}` : ""}`);
   }
   for (const a of d.assessments ?? []) {
     lines.push(`• ${a.course} (${a.title}): ${a.percent === null ? "gelmedi" : `%${Math.round(a.percent)}`}`);

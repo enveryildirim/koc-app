@@ -1,9 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { bankItemsByIds } from "@/modules/question-bank/server";
 import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
-import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, LETTERS, makeBooklet, orderFor, parseSections, setBooklet, type AltBooklet, type ExamSection } from "../domain";
-import { bookletFields, regrade } from "./exams";
+import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, LETTERS, makeBooklet, mappedKey, orderFor, parseSections, setBooklet, type AltBooklet, type ExamSection } from "../domain";
+import { assertExamLayout, bookletFields, regrade } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
 import { parse, type z } from "@/shared/validation";
 import { BankExamInput, bookletCountOf } from "./schemas";
@@ -27,7 +28,7 @@ async function metaOf(ownerId: string, b: BankExam): Promise<Meta> {
  * bölüm içinde karıştırılır. `prev` (düzenleme): soruları ve sırası aynı kalan bölümün kitapçık eşlemeleri korunur, önceden
  * denemede olan arşivlenmiş / onay bekleyen sorular kalabilir.
  */
-async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[] = []) {
+async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[] = [], db: Pick<Prisma.TransactionClient, "questionItem"> = prisma) {
   const alts = bookletLetters(m.booklets).filter((b): b is AltBooklet => b !== "A");
   const input = body.sections.map((s) => ({ name: s.name, ids: s.items }));
   const filled = input.filter((s) => s.ids.length);
@@ -38,7 +39,7 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
   if (filled.some((s) => s.ids.length > 120)) throw invalid("Bir bölümde en fazla 120 soru olabilir.");
 
   const before = new Set(prev.flatMap((s) => s.items ?? []));
-  const found = new Map((await bankItemsByIds(ownerId, all)).map((q) => [q.id, q]));
+  const found = new Map((await bankItemsByIds(ownerId, all, db)).map((q) => [q.id, q]));
   if (found.size !== all.length) throw invalid("Seçilen sorulardan bazıları havuzda bulunamadı. Sayfayı yenileyin.");
   const fresh = [...found.values()].filter((q) => !before.has(q.id));
   if (fresh.some((q) => q.archived)) throw invalid("Seçilen sorulardan bazıları arşive kaldırılmış. Sayfayı yenileyin.");
@@ -76,12 +77,13 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
       ...(topics.some(Boolean) ? { topics } : {}),
       ...(levels.some(Boolean) ? { levels } : {}),
       items: s.ids,
+      outcomeIds: qs.map((q) => q.curriculumTopicId),
     };
     const same = prev.find((p) => p.items?.length === s.ids.length && p.items.every((id, i) => id === s.ids[i]));
     for (const b of alts) {
       const kept = same && orderFor(same, b);
       const order = kept || makeBooklet(keyA, Math.floor(Math.random() * 233280)).order;
-      sec = setBooklet(sec, b, order.map((i) => keyA[i]).join(""), order);
+      sec = setBooklet(sec, b, mappedKey(keyA, order), order);
     }
     return sec;
   });
@@ -121,41 +123,46 @@ export async function createExamFromBank(ownerId: string, input: unknown) {
  */
 export async function updateExamFromBank(ownerId: string, examId: string, input: unknown) {
   const body = parse(BankExamInput, input);
-  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId }, include: { _count: { select: { results: true } } } });
-  if (!exam) throw notFound("Deneme bulunamadı.");
-  const prev = parseSections(exam.sections);
-  if (!prev.some((s) => s.items?.length)) throw invalid("Bu deneme soru havuzundan kurulmadığı için soruları buradan değiştirilemez.");
-  if (exam._count.results) throw invalid(`Bu denemenin ${exam._count.results} sonucu var; sorular değişirse öğrencilerin cevapları başka sorulara denk gelir. Önce sonuçları silin ya da yeni bir deneme kurun.`);
   const m = await metaOf(ownerId, body);
-  const sections = await bankSections(ownerId, body, m, prev);
-  const shape = (l: ExamSection[]) => l.map((s) => s.count).join(",");
-  const reshaped = shape(prev) !== shape(sections);
-  await prisma.exam.update({
-    where: { id: examId },
-    data: {
-      name: m.name,
-      type: m.type,
-      date: m.date,
-      sections: JSON.stringify(sections),
-      ...bookletFields(m.booklets),
-      purpose: m.purpose,
-      courseId: m.courseId,
-      ...(m.type !== exam.type ? { wrongPer: EXAM_TYPES[m.type].wrongPer, scoring: "" } : {}),
-      ...(reshaped ? { scoring: "", readerFormat: "" } : {}),
-    },
-  });
-  return { id: examId };
+  return prisma.$transaction(async (tx) => {
+    const exam = await tx.exam.findFirst({ where: { id: examId, ownerId }, include: { _count: { select: { results: true } } } });
+    if (!exam) throw notFound("Deneme bulunamadı.");
+    const prev = parseSections(exam.sections);
+    if (!prev.some((s) => s.items?.length)) throw invalid("Bu deneme soru havuzundan kurulmadığı için soruları buradan değiştirilemez.");
+    const sections = await bankSections(ownerId, body, m, prev, tx);
+    assertExamLayout({ secs: prev, letters: bookletLetters(bookletCount(exam)), resultCount: exam._count.results }, m.booklets, sections);
+    if (exam._count.results && (m.type !== exam.type || m.purpose !== exam.purpose)) {
+      throw invalid("Sonucu olan denemenin türü veya amacı değiştirilemez.");
+    }
+    const shape = (l: ExamSection[]) => l.map((s) => s.count).join(",");
+    const reshaped = shape(prev) !== shape(sections);
+    await tx.exam.update({
+      where: { id: examId },
+      data: {
+        name: m.name,
+        type: m.type,
+        date: body.date ?? exam.date,
+        sections: JSON.stringify(exam._count.results ? prev : sections),
+        ...bookletFields(m.booklets),
+        purpose: m.purpose,
+        courseId: m.courseId,
+        ...(m.type !== exam.type ? { wrongPer: EXAM_TYPES[m.type].wrongPer, scoring: "" } : {}),
+        ...(reshaped ? { scoring: "", readerFormat: "" } : {}),
+      },
+    });
+    return { id: examId };
+  }, { timeout: 30_000 });
 }
 
 /**
  * Anahtardaki cevabı havuzdakinden farklı sorular (havuzda cevap sonradan düzeltildiyse). A kitapçığı numarasıyla.
  * Silinmiş, cevapsız ya da anahtarda iptal edilmiş ("?") sorular sayılmaz.
  */
-export async function examKeyDrift(ownerId: string, examId: string) {
-  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId }, select: { sections: true } });
+export async function examKeyDrift(ownerId: string, examId: string, db: Pick<Prisma.TransactionClient, "exam" | "questionItem"> = prisma) {
+  const exam = await db.exam.findFirst({ where: { id: examId, ownerId }, select: { sections: true } });
   if (!exam) return [];
   const secs = parseSections(exam.sections);
-  const found = new Map((await bankItemsByIds(ownerId, secs.flatMap((s) => s.items ?? []))).map((q) => [q.id, q]));
+  const found = new Map((await bankItemsByIds(ownerId, secs.flatMap((s) => s.items ?? []), db)).map((q) => [q.id, q]));
   const out: { section: string; si: number; j: number; no: number; was: string; now: string }[] = [];
   let no = 0;
   secs.forEach((s, si) => {
@@ -175,27 +182,29 @@ export async function examKeyDrift(ownerId: string, examId: string) {
 
 /** Anahtarı havuzdaki cevaplarla eşitler (diğer kitapçıklar eşlemeden), sonuçları yeniden puanlar. Değişen soru sayısını döndürür. */
 export async function syncExamKey(ownerId: string, examId: string) {
-  const drift = await examKeyDrift(ownerId, examId);
-  if (!drift.length) return { changed: 0 };
-  const exam = await prisma.exam.findFirstOrThrow({ where: { id: examId, ownerId } });
-  const n = bookletCount(exam);
-  const alts = bookletLetters(n).filter((b): b is AltBooklet => b !== "A");
-  const sections = parseSections(exam.sections).map((s, si) => {
-    const mine = drift.filter((d) => d.si === si);
-    if (!mine.length) return s;
-    const a = s.keyA.padEnd(s.count, " ").split("");
-    for (const d of mine) a[d.j] = d.now;
-    const keyA = a.join("");
-    let sec: ExamSection = { ...s, keyA };
-    for (const b of alts) {
-      const o = orderFor(s, b);
-      if (o) sec = setBooklet(sec, b, o.map((i) => keyA[i]).join(""), o);
-    }
-    return sec;
-  });
-  await prisma.exam.update({ where: { id: examId }, data: { sections: JSON.stringify(sections) } });
-  await regrade(examId);
-  return { changed: drift.length };
+  return prisma.$transaction(async (tx) => {
+    const drift = await examKeyDrift(ownerId, examId, tx);
+    if (!drift.length) return { changed: 0 };
+    const exam = await tx.exam.findFirstOrThrow({ where: { id: examId, ownerId } });
+    const n = bookletCount(exam);
+    const alts = bookletLetters(n).filter((b): b is AltBooklet => b !== "A");
+    const sections = parseSections(exam.sections).map((s, si) => {
+      const mine = drift.filter((d) => d.si === si);
+      if (!mine.length) return s;
+      const a = s.keyA.padEnd(s.count, " ").split("");
+      for (const d of mine) a[d.j] = d.now;
+      const keyA = a.join("");
+      let sec: ExamSection = { ...s, keyA };
+      for (const b of alts) {
+        const o = orderFor(s, b);
+        if (o) sec = setBooklet(sec, b, mappedKey(keyA, o), o);
+      }
+      return sec;
+    });
+    await tx.exam.update({ where: { id: examId }, data: { sections: JSON.stringify(sections) } });
+    await regrade(tx, examId);
+    return { changed: drift.length };
+  }, { timeout: 30_000 });
 }
 
 /** Kaynak sayfa genişliği varsayımı (A4); kesim oranından basılı genişlik hesaplanır. */

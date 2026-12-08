@@ -94,8 +94,8 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                     Net <b className="text-base text-brand-700">{fmtNet(e.totalNet)}</b>
                     <span className="text-lead"> / {e.maxNet}</span>
                     <span className="ml-3">Tahmini puan <b>{fmtNet(e.score)}</b></span>
-                    <span className="ml-3 text-lead">Sınıf ort. {fmtNet(e.classAvg)}</span>
-                    <span className="ml-3 font-semibold">Sınıf sırası {e.rank}/{e.peers}</span>
+                    <span className="ml-3 text-lead">{e.classAvg === null ? "Sınıf ortalaması yok" : `Sınıf ort. ${fmtNet(e.classAvg)}`}</span>
+                    {e.rank !== null && <span className="ml-3 font-semibold">Sınıf sırası {e.rank}/{e.peers}</span>}
                   </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -119,11 +119,11 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                           <td className="px-2 py-1.5 text-right text-red-700">{s.y}</td>
                           <td className="px-2 py-1.5 text-right text-lead">{s.b}</td>
                           <td className="px-2 py-1.5 text-right font-bold">{fmtNet(s.net)}</td>
-                          <td className="px-2 py-1.5 text-right text-lead">{fmtNet(s.classAvg)}</td>
+                          <td className="px-2 py-1.5 text-right text-lead">{s.classAvg === null ? "—" : fmtNet(s.classAvg)}</td>
                           <td className="px-3 py-1.5">
                             <div className="relative h-2 rounded bg-mist">
-                              <div className={`h-full rounded ${s.net >= s.classAvg ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${Math.max(0, (s.net / s.count) * 100)}%` }} />
-                              <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${Math.max(0, (s.classAvg / s.count) * 100)}%` }} title="Sınıf ortalaması" />
+                              <div className={`h-full rounded ${s.classAvg === null || s.net >= s.classAvg ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${Math.max(0, (s.net / s.count) * 100)}%` }} />
+                              {s.classAvg !== null && <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${Math.max(0, (s.classAvg / s.count) * 100)}%` }} title="Sınıf ortalaması" />}
                             </div>
                           </td>
                         </tr>

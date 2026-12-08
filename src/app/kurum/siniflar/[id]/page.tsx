@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findClassroom, listStudents } from "@/modules/enrollment/server";
+import { classRosterOn, findClassroom, listStudents, mainClassroomsByDate } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
 import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/server";
+import { ymd } from "@/shared/date";
+import { academicYearLabel } from "@/modules/enrollment/academicYear";
 import { PageHeader } from "@/shared/ui/kurum";
 import { classAssessmentSummary, fmtPercent } from "@/modules/assessment/server";
 import ClassMentor from "@/modules/enrollment/ui/ClassMentor";
@@ -20,23 +22,31 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const cls = await findClassroom(ownerId, id);
   if (!cls) notFound();
 
+  const year = cls.academicYear;
+  const readOnly = !!year && !year.active;
+  const today = ymd();
+  const day = year ? [year.startsOn, today, year.endsOn].sort()[1] : today;
+  const yearSuffix = year ? `&year=${year.id}` : "";
   await syncCourses(ownerId); // programdan gelen ama derse bağlanmamış satırlar (eski veri)
   const [courses, teachers, inClass, all, summary] = await Promise.all([
     listCourses(ownerId, { classroomId: cls.id }),
     listTeachers(ownerId),
-    listStudents(ownerId, { inClass: cls.id }, "name"),
-    listStudents(ownerId, { external: false }, "name"),
+    readOnly ? classRosterOn(ownerId, [cls.id], day) : listStudents(ownerId, { inClass: cls.id }, "name"),
+    readOnly ? [] : listStudents(ownerId, { external: false }, "name"),
     classAssessmentSummary(ownerId, cls.id),
   ]);
 
-  const row = (s: (typeof all)[number]) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, studentNo: s.studentNo, homeClass: s.classroom?.name ?? null });
+  const classOn = readOnly ? await mainClassroomsByDate(ownerId, inClass.map((s) => s.id), [day]) : null;
+  const homeId = (s: (typeof inClass)[number]) => classOn ? classOn(s.id, day)?.id : s.classroomId;
+  const row = (s: (typeof inClass)[number]) => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, studentNo: s.studentNo, homeClass: (classOn ? classOn(s.id, day)?.name : s.classroom?.name) ?? null });
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "tr");
-  const own = inClass.filter((s) => s.classroomId === cls.id).map(row).sort(byName);
-  const members = inClass.filter((s) => s.classroomId !== cls.id).map(row).sort(byName);
+  const own = inClass.filter((s) => homeId(s) === cls.id).map(row).sort(byName);
+  const members = inClass.filter((s) => homeId(s) !== cls.id).map(row).sort(byName);
   const inIds = new Set(inClass.map((s) => s.id));
   const candidates = all.filter((s) => !inIds.has(s.id)).map(row);
 
   const sub = [
+    year ? academicYearLabel(year.year) : null,
     cls.level ? `Düzey ${cls.level}` : null,
     `${own.length} öğrenci`,
     members.length ? `${members.length} ek üye` : null,
@@ -48,8 +58,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <PageHeader
         title={cls.name}
         sub={sub}
-        back={{ href: "/kurum/siniflar", label: "Sınıflar" }}
-        actions={<Link href={`/kurum/ders-programi?class=${cls.id}`} className="btn-secondary">Ders programı</Link>}
+        back={{ href: year ? `/kurum/siniflar?year=${year.id}` : "/kurum/siniflar", label: "Sınıflar" }}
+        actions={<Link href={`/kurum/ders-programi?class=${cls.id}${yearSuffix}`} className="btn-secondary">Ders programı</Link>}
       />
       <div className="card max-w-md p-3.5">
         <ClassMentor
@@ -62,6 +72,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <CourseList
           classroomId={cls.id}
           courses={courses}
+          yearSuffix={yearSuffix}
           notes={Object.fromEntries(
             courses.filter((c) => c.kind !== "STUDY" && c.kind !== "PREP").map((c) => {  // hazırlık dersleri denemeyle ölçülür
               const s = summary.get(c.id);
@@ -74,7 +85,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             }),
           )}
         />
-        <ClassMembers classroomId={cls.id} own={own} members={members} candidates={candidates} />
+        <ClassMembers classroomId={cls.id} own={own} members={members} candidates={candidates} readOnly={readOnly} />
       </div>
     </div>
   );
@@ -85,17 +96,17 @@ const isNew = (c: CourseRow) => Date.now() - new Date(c.createdAt).getTime() < 3
 const hours = (min: number) => (min / 60).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 
 /** Sınıfın dersleri (salt okunur). Her ders Dersler sayfasında düzenleme panelini açar. */
-function CourseList({ classroomId, courses, notes }: { classroomId: string; courses: CourseRow[]; notes: Record<string, { text: string; warn?: boolean }> }) {
+function CourseList({ classroomId, courses, notes, yearSuffix }: { yearSuffix: string; classroomId: string; courses: CourseRow[]; notes: Record<string, { text: string; warn?: boolean }> }) {
   return (
     <section className="card">
       <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
         <h2 className="card-title">Dersler <span className="font-normal text-lead">({courses.length})</span></h2>
-        <Link href={`/kurum/dersler?class=${classroomId}`} className="text-sm font-medium text-brand-600 hover:underline">Dersleri düzenle</Link>
+        <Link href={`/kurum/dersler?class=${classroomId}${yearSuffix}`} className="text-sm font-medium text-brand-600 hover:underline">Dersleri düzenle</Link>
       </div>
       <ul className="divide-y divide-rule/70">
         {courses.map((c) => (
           <li key={c.id}>
-            <Link href={`/kurum/dersler?class=${classroomId}&course=${c.id}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-paper active:bg-paper">
+            <Link href={`/kurum/dersler?class=${classroomId}&course=${c.id}${yearSuffix}`} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-paper active:bg-paper">
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{c.name}</span>
@@ -114,7 +125,7 @@ function CourseList({ classroomId, courses, notes }: { classroomId: string; cour
         {courses.length === 0 && (
           <li className="px-3.5 py-4 text-sm text-lead">
             Henüz ders yok.{" "}
-            <Link href={`/kurum/dersler?class=${classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Ders ekleyin</Link>.
+            <Link href={`/kurum/dersler?class=${classroomId}&new=1${yearSuffix}`} className="font-medium text-brand-600 hover:underline">Ders ekleyin</Link>.
           </li>
         )}
       </ul>

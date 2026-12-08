@@ -83,6 +83,16 @@ describe("kitapçık eşlemesi", () => {
     const s = sec("Fen", "AB", { keyB: "BA", topics: ["Kuvvet", "Enerji"] });
     expect(topicStats([s], [{ answers: "BA", booklet: "B" }]).every((t) => t.total === 0)).toBe(true);
   });
+
+  it("topicStats: eş adlı farklı kazanımlar kimlik istendiğinde ayrı sayılır", () => {
+    const s = sec("Matematik", "AB", { topics: ["Fonksiyonlar", "Fonksiyonlar"], outcomeIds: ["okul", "ayt"] });
+    const results = [{ answers: "AC", booklet: "A" }];
+    expect(topicStats([s], results)).toHaveLength(1);
+    expect(topicStats([s], results, true).map(({ outcomeId, correct }) => [outcomeId, correct])).toEqual([
+      ["okul", 1],
+      ["ayt", 0],
+    ]);
+  });
 });
 
 describe("resolveScoring", () => {

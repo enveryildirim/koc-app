@@ -10,6 +10,7 @@ import {
   KEY_FIELD,
   LETTERS,
   makeBooklet,
+  mappedKey,
   maxScore,
   ORDER_FIELD,
   parseLevelSpec,
@@ -61,7 +62,7 @@ export default function KeyEditor({
   const alts = letters.filter((b): b is AltBooklet => b !== "A");
 
   const setSec = (i: number, p: Partial<Sec>) => setV({ ...v, sections: v.sections.map((s, j) => (j === i ? { ...s, ...p } : s)) });
-  const clean = (k: string) => k.toUpperCase().replace(/[^A-E]/g, "");
+  const clean = (k: string) => k.toUpperCase().replace(/[^A-E? ]/g, "");
   const setAt = <T,>(arr: T[], i: number, val: T) => arr.map((x, j) => (j === i ? val : x));
 
   function parseOrder(text: string, count: number): number[] | undefined | null {
@@ -137,7 +138,7 @@ export default function KeyEditor({
         </div>
         <label className="flex flex-wrap items-center gap-2 text-sm sm:col-span-4">
           <span className="font-semibold">Kitapçık sayısı</span>
-          <select className="input w-auto" value={v.booklets} onChange={(e) => setV({ ...v, booklets: Number(e.target.value) })}>
+          <select className="input w-auto" disabled={hasResults} value={v.booklets} onChange={(e) => setV({ ...v, booklets: Number(e.target.value) })}>
             <option value={1}>Tek kitapçık</option>
             <option value={2}>2 (A, B)</option>
             <option value={3}>3 (A, B, C)</option>
@@ -158,18 +159,19 @@ export default function KeyEditor({
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex-1">
                 <label className="label">Bölüm adı</label>
-                <input className="input" value={s.name} onChange={(e) => setSec(i, { name: e.target.value })} />
+                <input className="input" disabled={hasResults} value={s.name} onChange={(e) => setSec(i, { name: e.target.value })} />
               </div>
               <div className="w-28">
                 <label className="label">Soru sayısı</label>
-                <input type="number" min={1} max={120} className="input" value={s.count} onChange={(e) => setSec(i, { count: Number(e.target.value) })} />
+                <input type="number" min={1} max={120} className="input" disabled={hasResults} value={s.count} onChange={(e) => setSec(i, { count: Number(e.target.value) })} />
               </div>
-              {v.sections.length > 1 && <button className="btn-danger" onClick={() => removeSection(i)}>Bölümü sil</button>}
+              {!hasResults && v.sections.length > 1 && <button className="btn-danger" onClick={() => removeSection(i)}>Bölümü sil</button>}
             </div>
             {letters.map((bk) => {
               const k = keyField(bk);
-              const val = s[k] ?? "";
-              const bad = val.split("").some((ch) => !allowed.includes(ch));
+              const mapped = bk === "A" || !s.keyA ? undefined : parseOrder(orderText[i]?.[bk] ?? "", s.count);
+              const val = mapped ? mappedKey(s.keyA, mapped) : (s[k] ?? "");
+              const bad = val.split("").some((ch) => ch !== " " && ch !== "?" && !allowed.includes(ch));
               return (
                 <div key={k} className="mt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -178,7 +180,7 @@ export default function KeyEditor({
                       <span className={val.length === s.count && !bad ? "text-emerald-700" : "text-amber-700"}>
                         {val.length}/{s.count} {bad && `· yalnızca ${allowed} kullanılabilir`}
                       </span>
-                      {bk !== "A" && s.keyA.length === s.count && (
+                      {!hasResults && bk !== "A" && s.keyA.length === s.count && (
                         <button
                           className="font-medium text-brand-600"
                           title={`Soruları karıştırarak ${bk} kitapçığı anahtarı ve soru eşlemesi üretir`}
@@ -191,13 +193,16 @@ export default function KeyEditor({
                           A’dan karıştır (+eşleme)
                         </button>
                       )}
-                      <button className="font-medium text-brand-600" onClick={() => setSec(i, { [k]: randomKey(s.count, choices) })}>🧪 Rastgele doldur</button>
+                      {mapped ? <span className="text-lead">A kitapçığından hesaplanır</span> : (
+                        <button className="font-medium text-brand-600" onClick={() => setSec(i, { [k]: randomKey(s.count, choices) })}>🧪 Rastgele doldur</button>
+                      )}
                     </div>
                   </div>
                   <input
                     className="input mt-1 font-mono tracking-[0.3em]"
                     placeholder={"ör. " + "ABCD".repeat(3)}
                     value={val}
+                    readOnly={!!mapped}
                     maxLength={s.count}
                     onChange={(e) => setSec(i, { [k]: clean(e.target.value) })}
                   />
@@ -258,6 +263,7 @@ export default function KeyEditor({
                       <span className="w-6 text-xs font-semibold">{b}</span>
                       <input
                         className="input font-mono text-xs"
+                        disabled={hasResults}
                         value={orderText[i]?.[b] ?? ""}
                         placeholder={Array.from({ length: Math.min(s.count, 8) }, (_, q) => q + 1).reverse().join(" ") + " …"}
                         onChange={(e) => setOrderText(setAt(orderText, i, { ...orderText[i], [b]: e.target.value }))}
@@ -305,7 +311,7 @@ export default function KeyEditor({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn-secondary" onClick={addSection}>+ Bölüm ekle</button>
+        <button className="btn-secondary" disabled={hasResults} onClick={addSection}>+ Bölüm ekle</button>
         <button className="btn-primary" disabled={busy} onClick={save}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
         <button className="btn-danger ml-auto" onClick={remove}>Denemeyi sil</button>

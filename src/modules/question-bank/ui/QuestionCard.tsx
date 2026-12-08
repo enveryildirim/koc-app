@@ -37,42 +37,52 @@ export default function QuestionCard({
 }) {
   return (
     <li className={`card flex flex-col overflow-hidden ${on ? "ring-2 ring-ink" : ""}`}>
-      <div className="border-b border-rule px-2.5 py-1.5 text-[13px]">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <input type="checkbox" checked={on} onChange={() => onToggle()} aria-label="Soruyu seç" />
-          {q.origin === "AI" && (
-            <span className="shrink-0 text-xs text-lead" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}`}>
-              YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}
+      <div className="flex border-b border-rule text-[13px]">
+        <label className="grid w-10 shrink-0 cursor-pointer place-items-center border-r border-rule bg-paper/70 hover:bg-mist" title="Soruyu seç">
+          <input className="size-3.5 cursor-pointer accent-ink" type="checkbox" checked={on} onChange={onToggle} aria-label="Soruyu seç" />
+        </label>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          className="group flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left leading-snug hover:bg-mist/60 focus-visible:-outline-offset-2"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {q.origin === "AI" && (
+                <span className="shrink-0 text-xs text-lead" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}`}>
+                  YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}
+                </span>
+              )}
+              {q.needsReview && (q.basis === "transcribed" || !q.basis) && q.answerBy === "agent" && (
+                <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
+              )}
+              {duplicate && (
+                <span
+                  className={`badge shrink-0 ${duplicate.keep ? "bg-emerald-50 text-emerald-700" : "bg-mist text-graphite"}`}
+                  title={duplicate.keep ? "Bu grupta kalması önerilen soru: kullanılmış olan, yoksa en eski" : "Aynı gruptaki tekrar"}
+                >
+                  Grup {duplicate.group}{duplicate.keep ? " · kalsın" : ""}
+                </span>
+              )}
+              <SimilarBadge s={similar} />
+              {q.generalPublished && !q.archived && !q.needsReview && <span className="badge shrink-0 bg-ink-soft text-ink">Genel yayında</span>}
+              <span className="ml-auto text-right text-xs text-lead">
+                <span>{QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type}</span>
+                {q.level && <span title="Bilişsel düzey"> · {q.level}</span>}
+                <span title="Zorluk"> · {DIFFICULTY[q.difficulty]}</span>
+              </span>
             </span>
-          )}
-          {q.needsReview && (q.basis === "transcribed" || !q.basis) && q.answerBy === "agent" && (
-            <span className="badge shrink-0 bg-amber-100 text-amber-900" title="Cevap anahtarı yoktu; cevabı agent çözdü. Onaylamadan önce cevabı kontrol edin.">Cevabı agent çözdü</span>
-          )}
-          {duplicate && (
-            <span
-              className={`badge shrink-0 ${duplicate.keep ? "bg-emerald-50 text-emerald-700" : "bg-mist text-graphite"}`}
-              title={duplicate.keep ? "Bu grupta kalması önerilen soru: kullanılmış olan, yoksa en eski" : "Aynı gruptaki tekrar"}
-            >
-              Grup {duplicate.group}{duplicate.keep ? " · kalsın" : ""}
+            <span className="mt-1 line-clamp-2" title={[q.subject, q.grade && gradeLabel(q.grade), q.topic || "konu yok"].filter(Boolean).join(" · ")}>
+              <b className="font-semibold group-hover:text-ink group-hover:underline">{q.subject}</b>
+              {q.grade && <span className="text-lead"> · {gradeLabel(q.grade)}</span>}
+              <span className="text-lead"> · {q.topic || "konu yok"}</span>
             </span>
-          )}
-          <SimilarBadge s={similar} onOpen={() => onOpen()} />
-          {q.generalPublished && !q.archived && !q.needsReview && (
-            <button type="button" onClick={() => onOpen()} className="badge shrink-0 bg-ink-soft text-ink">Genel yayında</button>
-          )}
-          {/* Tür, düzey ve zorluk her kartta var: rozet değil, sağda sakin metin (süzgeçte seçilir); rozetler istisnalar için */}
-          <span className="ml-auto shrink-0 text-xs text-lead">
-            <span title={`Soru türü: ${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type}`}>{QUESTION_TYPES[q.type as QuestionType]?.short ?? q.type}</span>
-            {q.level && <span title="Bilişsel düzey"> · {q.level}</span>}
-            <span title="Zorluk"> · {DIFFICULTY[q.difficulty]}</span>
           </span>
-        </div>
-        {/* Ders · sınıf · konu kendi satırında: rozetler arasında kesilip kaybolmasın (uzun konu adı iki satıra kadar) */}
-        <p className="mt-1 line-clamp-2 leading-snug" title={[q.subject, q.grade && gradeLabel(q.grade), q.topic || "konu yok"].filter(Boolean).join(" · ")}>
-          <b className="font-semibold">{q.subject}</b>
-          {q.grade && <span className="text-lead"> · {gradeLabel(q.grade)}</span>}
-          {q.topic ? <span className="text-lead"> · {q.topic}</span> : <span className="text-lead"> · konu yok</span>}
-        </p>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="shrink-0 text-lead group-hover:text-ink">
+            <path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </div>
       {q.outcome && (q.outcome.code || q.outcome.text) && (
         <p className="border-b border-rule/60 px-2.5 py-1 text-xs text-lead" title={[q.outcome.unit, q.outcome.code, q.outcome.text].filter(Boolean).join(" · ")}>

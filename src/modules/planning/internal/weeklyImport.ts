@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/db";
 import { invalid } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { academicYearForDate, classroomsOf } from "@/modules/enrollment/server";
 import { schoolYearOf } from "../calendar";
 import { isHolidayWeek } from "../plan";
 import { createPlan, holidayRanges, updatePlan } from "./lessonPlans";
@@ -58,6 +58,9 @@ export async function importWeeklyPlans(ownerId: string, input: unknown) {
     return { id, name };
   });
 
+  const yearsByDate = new Map(await Promise.all([...new Set(plans.map((p) => p.startDate))].map(async (date) => (
+    [date, (await academicYearForDate(ownerId, date))?.year ?? schoolYearOf(date)] as const
+  ))));
   let holidaysAdded = 0;
   if (addHolidays) {
     for (const id of ids) {
@@ -81,7 +84,7 @@ export async function importWeeklyPlans(ownerId: string, input: unknown) {
   for (const { id, name: cname } of targets) {
     for (const p of plans) {
       const subject = p.subject;
-      const year = schoolYearOf(p.startDate);
+      const year = yearsByDate.get(p.startDate) ?? schoolYearOf(p.startDate);
       const existing = await prisma.lessonPlan.findUnique({ where: { ownerId_classroomId_subject_year: { ownerId, classroomId: id, subject, year } } });
       if (existing && !replace) {
         skipped.push(`${cname} · ${subject}`);
@@ -96,7 +99,7 @@ export async function importWeeklyPlans(ownerId: string, input: unknown) {
       }
     }
     // Takvimde tatil görünen ders haftaları: dağıtım bunları atlar, tarihler tablodan kayar
-    const years = [...new Set(plans.map((p) => schoolYearOf(p.startDate)))];
+    const years = [...new Set(yearsByDate.values())];
     const hol = (await Promise.all(years.map((y) => holidayRanges(ownerId, id, y)))).flat();
     const clash = teachWeeks.filter((w) => isHolidayWeek(w, hol));
     if (clash.length) warnings.push(`${cname}: tablodaki ${clash.length} ders haftası takvimde tatil (${clash.slice(0, 3).join(", ")}${clash.length > 3 ? "…" : ""}); bu derslerin tarihleri tablodan kayabilir.`);

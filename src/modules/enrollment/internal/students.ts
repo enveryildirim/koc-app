@@ -3,7 +3,9 @@ import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { parse, z } from "@/shared/validation";
 import { cleanStudent, normStudentNo, StudentInput } from "../studentInput";
-import { levelOf, normClassName } from "./classrooms";
+import { createClassroom, normClassName } from "./classrooms";
+import { activeAcademicYear } from "./academicYears";
+import { changePlacement } from "./placements";
 
 export type StudentFilter = {
   /** Tek sınıf ya da sınıf listesi. `null` = sınıfsız öğrenciler. */
@@ -82,29 +84,37 @@ export async function nextStudentNo(ownerId: string) {
   return n <= MAX_NO ? String(n) : "";
 }
 
-async function assertClassroom(ownerId: string, classroomId: string | null) {
+async function assertClassroom(tx: Prisma.TransactionClient, ownerId: string, classroomId: string | null) {
   if (!classroomId) return;
-  const c = await prisma.classroom.findFirst({ where: { id: classroomId, ownerId, archivedAt: null }, select: { id: true } });
-  if (!c) throw invalid("Sınıf bulunamadı.");
+  const active = await activeAcademicYear(ownerId, tx);
+  const c = await tx.classroom.findFirst({ where: { id: classroomId, ownerId, academicYearId: active?.id ?? null, archivedAt: null }, select: { id: true } });
+  if (!c) throw invalid("Aktif eğitim yılında sınıf bulunamadı.");
 }
 
-export async function createStudent(ownerId: string, input: unknown) {
-  const data = parse(StudentInput, input);
-  await assertClassroom(ownerId, data.classroomId);
-  if (await prisma.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } })) {
-    throw conflict(`${data.studentNo} numaralı öğrenci zaten kayıtlı.`);
-  }
-  return prisma.student.create({ data: { ownerId, ...data } });
+async function writeStudent(ownerId: string, id: string | null, data: ReturnType<typeof StudentInput.parse>) {
+  return prisma.$transaction(async (tx) => {
+    await assertClassroom(tx, ownerId, data.classroomId);
+    const previous = id ? await tx.student.findFirst({ where: { id, ownerId } }) : null;
+    if (id && !previous) throw notFound();
+    const clash = await tx.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } });
+    if (clash && clash.id !== id) throw conflict(id ? "Bu öğrenci numarası başka öğrencide kayıtlı." : "Bu öğrenci numarası zaten kayıtlı.");
+    const student = id ? await tx.student.update({ where: { id }, data }) : await tx.student.create({ data: { ownerId, ...data } });
+    if (data.classroomId && data.classroomId !== previous?.classroomId) {
+      const removed = await tx.classMember.deleteMany({ where: { classroomId: data.classroomId, studentId: student.id } });
+      if (removed.count) await changePlacement(tx, student.id, null, data.classroomId, "EXTRA");
+    }
+    await changePlacement(tx, student.id, data.classroomId, previous?.classroomId ?? null, "MAIN");
+    return student;
+  });
 }
 
-/** Öğrencinin kayıt bilgilerini günceller (veli paylaşım alanlarına dokunmaz). */
+export function createStudent(ownerId: string, input: unknown) {
+  return writeStudent(ownerId, null, parse(StudentInput, input));
+}
+
+/** Öğrencinin kayıt bilgilerini ve varsa ana sınıf yerleşimini günceller. */
 export async function updateStudent(ownerId: string, id: string, input: unknown) {
-  const st = await getStudent(ownerId, id);
-  const data = parse(StudentInput, input);
-  await assertClassroom(ownerId, data.classroomId);
-  const clash = await prisma.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } });
-  if (clash && clash.id !== st.id) throw conflict(`${data.studentNo} numarası başka öğrencide kayıtlı.`);
-  await prisma.student.update({ where: { id: st.id }, data });
+  await writeStudent(ownerId, id, parse(StudentInput, input));
 }
 
 export async function deleteStudent(ownerId: string, id: string) {
@@ -126,7 +136,8 @@ const ImportRows = z
 export async function importStudents(ownerId: string, rows: unknown) {
   const list = parse(ImportRows, rows);
 
-  const classes = new Map((await prisma.classroom.findMany({ where: { ownerId, archivedAt: null } })).map((c) => [c.name, c.id]));
+  const active = await activeAcademicYear(ownerId);
+  const classes = new Map((await prisma.classroom.findMany({ where: { ownerId, academicYearId: active?.id ?? null, archivedAt: null } })).map((c) => [c.name, c.id]));
   let created = 0;
   let updated = 0;
   let numbered = 0;
@@ -149,7 +160,7 @@ export async function importStudents(ownerId: string, rows: unknown) {
     if (className) {
       classroomId = classes.get(className) ?? null;
       if (!classroomId) {
-        const c = await prisma.classroom.create({ data: { ownerId, name: className, ...(await levelOf(ownerId, className.match(/^\d+/)?.[0] ?? "")) } });
+        const c = await createClassroom(ownerId, { name: className, level: className.match(/^\d+/)?.[0] ?? "" });
         classes.set(className, c.id);
         classroomId = c.id;
       }
@@ -161,10 +172,10 @@ export async function importStudents(ownerId: string, rows: unknown) {
     }
     const existing = await prisma.student.findUnique({ where: { ownerId_studentNo: { ownerId, studentNo: data.studentNo } } });
     if (existing) {
-      await prisma.student.update({ where: { id: existing.id }, data });
+      await writeStudent(ownerId, existing.id, data);
       updated++;
     } else {
-      await prisma.student.create({ data: { ownerId, ...data } });
+      await writeStudent(ownerId, null, data);
       created++;
     }
   }

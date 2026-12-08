@@ -7,6 +7,7 @@
 import { prisma } from "@/shared/db";
 import { addDays, endOfDay, startOfDay, ymd } from "@/shared/date";
 import { EXAM_TYPES } from "@/modules/exams";
+import { mainClassroomsByDate } from "@/modules/enrollment/server";
 import { field, parse, z } from "@/shared/validation";
 import {
   DIM_KEYS,
@@ -71,29 +72,43 @@ const startOf = (d: string) => startOfDay(d);
 export async function scoreSignals(ownerId: string, asOf: string, filter: Filter = {}) {
   const from = addDays(asOf, -SCORE_RULES.days);
   const examFrom = addDays(asOf, -SCORE_RULES.participationDays);
-  const students = await prisma.student.findMany({
-    where: {
-      ownerId,
-      external: false,
-      classroomId: filter.classroomId || { not: null },
-      ...(filter.studentId ? { id: filter.studentId } : {}),
-    },
-    include: { classroom: true },
-    orderBy: { studentNo: "asc" },
+  const classroom = { select: { id: true, name: true, academicYearId: true } } as const;
+  const [candidates, windowResults] = await Promise.all([
+    prisma.student.findMany({
+      where: { ownerId, external: false, id: filter.studentId },
+      include: { classroom },
+      orderBy: { studentNo: "asc" },
+    }),
+    prisma.examResult.findMany({
+      where: { exam: { ownerId, date: { gte: startOf(examFrom), lte: endOf(asOf) } }, student: { ownerId, external: false } },
+      select: { examId: true, studentId: true, student: { select: { classroom } }, exam: { select: { date: true } } },
+    }),
+  ]);
+  const examDays = new Map(windowResults.map((r) => [r.examId, ymd(r.exam.date)]));
+  const historicalClass = await mainClassroomsByDate(
+    ownerId, [...candidates.map((s) => s.id), ...windowResults.map((r) => r.studentId)], [asOf, ...examDays.values()],
+  );
+  const classOn = (id: string, current: typeof candidates[number]["classroom"], day: string) =>
+    historicalClass(id, day) ?? (current && current.academicYearId === null ? current : null);
+  const students = candidates.flatMap((student) => {
+    const atDate = classOn(student.id, student.classroom, asOf);
+    return atDate && (!filter.classroomId || atDate.id === filter.classroomId) ? [{ student, atDate }] : [];
   });
-  const ids = students.map((s) => s.id);
-  const classIds = [...new Set(students.flatMap((s) => (s.classroomId ? [s.classroomId] : [])))];
-  const [results, windowResults, att, hw] = await Promise.all([
+  const examClasses = new Map<string, Set<string>>();
+  for (const result of windowResults) {
+    const atExam = classOn(result.studentId, result.student.classroom, ymd(result.exam.date));
+    if (!atExam) continue;
+    const classes = examClasses.get(result.examId) ?? new Set<string>();
+    classes.add(atExam.id);
+    examClasses.set(result.examId, classes);
+  }
+  const ids = students.map(({ student }) => student.id);
+  if (!ids.length) return [];
+  const [results, att, hw] = await Promise.all([
     // Öğrencilerin kendi sonuçları (gelişim için geçmişin tamamı gerekir; kurumun tamamı değil)
     prisma.examResult.findMany({
       where: { studentId: { in: ids }, exam: { ownerId, date: { lte: endOf(asOf) } } },
       select: { studentId: true, totalNet: true, score: true, exam: { select: { id: true, name: true, type: true, date: true } } },
-    }),
-    // Katılım: sınıfların pencere içinde girdiği denemeler
-    prisma.examResult.findMany({
-      where: { exam: { ownerId, date: { gte: startOf(examFrom), lte: endOf(asOf) } }, student: { classroomId: { in: classIds } } },
-      select: { examId: true, student: { select: { classroomId: true } } },
-      distinct: ["examId", "studentId"],
     }),
     prisma.attendance.groupBy({
       by: ["studentId", "status"],
@@ -107,15 +122,6 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     }),
   ]);
 
-  const classExams = new Map<string, Set<string>>();
-  for (const r of windowResults) {
-    // Sorgu yalnızca classIds içindeki sınıfları getirir; sınıfsız satır olmaz
-    const c = r.student.classroomId;
-    if (!c) continue;
-    let set = classExams.get(c);
-    if (!set) classExams.set(c, (set = new Set()));
-    set.add(r.examId);
-  }
   const byStudent = new Map<string, typeof results>();
   for (const r of results) {
     const l = byStudent.get(r.studentId);
@@ -148,7 +154,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
   const attCount = tally(att);
   const hwCount = tally(hw);
 
-  return students.map((s) => {
+  return students.map(({ student: s, atDate }) => {
     const mine = byStudent.get(s.id) ?? [];
     const last = mine[mine.length - 1];
     // Gelişim türü: en az iki denemesi olan türlerden en son girileni; yoksa son denemenin türü.
@@ -156,7 +162,11 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     for (const r of mine) typeCount.set(r.exam.type, (typeCount.get(r.exam.type) ?? 0) + 1);
     const growthType = [...mine].reverse().find((r) => { const n = typeCount.get(r.exam.type); return n !== undefined && n >= 2; })?.exam.type ?? last?.exam.type;
     const sameType = growthType ? mine.filter((r) => r.exam.type === growthType).slice(-SCORE_RULES.growthExams) : [];
-    const expected = s.classroomId ? (classExams.get(s.classroomId) ?? new Set<string>()) : new Set<string>();
+    const expected = new Set<string>();
+    for (const [examId, day] of examDays) {
+      const atExam = classOn(s.id, s.classroom, day);
+      if (atExam && examClasses.get(examId)?.has(atExam.id)) expected.add(examId);
+    }
     const present = attCount(s.id, "PRESENT") + attCount(s.id, "LATE");
     const absent = attCount(s.id, "ABSENT");
     const signals: ScoreSignals = {
@@ -178,8 +188,8 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
         id: s.id,
         studentNo: s.studentNo,
         name: `${s.firstName} ${s.lastName}`,
-        classroomId: s.classroomId,
-        className: s.classroom?.name ?? "—",
+        classroomId: atDate.id,
+        className: atDate.name,
         parentName: s.parentName,
         parentPhone: s.parentPhone,
       },
@@ -195,7 +205,9 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
 export async function successScores(ownerId: string, filter: Filter = {}) {
   const today = ymd();
   const before = addDays(today, -SCORE_RULES.trendDays);
-  const [settings, now, prev] = await Promise.all([scoreSettings(ownerId), scoreSignals(ownerId, today, filter), scoreSignals(ownerId, before, filter)]);
+  const [settings, now, prev] = await Promise.all([
+    scoreSettings(ownerId), scoreSignals(ownerId, today, filter), scoreSignals(ownerId, before, { studentId: filter.studentId }),
+  ]);
   const prevById = new Map(prev.map((p) => [p.student.id, scoreStudent(p.signals, settings)]));
 
   const rows = now

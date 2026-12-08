@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addMonths, fmtDay, monthGrid, monthLabel } from "@/shared/date";
-import { ALL_KINDS, covers, EVENT_KINDS, schoolYearLabel, schoolYearMonths, schoolYearOf, type CalendarItem } from "../calendar";
+import { ALL_KINDS, covers, EVENT_KINDS, schoolYearLabel, type CalendarItem } from "../calendar";
 import EventForm, { type EventDraft } from "./EventForm";
 import { startNavProgress } from "@/shared/ui/NavProgress";
 import { send } from "@/shared/ui/request";
@@ -14,6 +14,8 @@ type Props = {
   view: CalendarViewMode;
   month: string;
   year: number;
+  yearRange: { from: string; to: string };
+  workingYear: number;
   today: string;
   items: CalendarItem[];
   classrooms: { id: string; name: string }[];
@@ -33,7 +35,7 @@ export default function CalendarView(p: Props) {
     const view = q.view ?? p.view;
     s.set("view", view);
     if (view === "month") s.set("month", q.month ?? p.month);
-    else s.set("year", String(q.year ?? p.year));
+    s.set("year", String(q.year ?? p.year));
     const classId = q.classId ?? p.classroomId;
     if (classId) s.set("class", classId);
     return `/kurum/takvim?${s}`;
@@ -78,7 +80,7 @@ export default function CalendarView(p: Props) {
           ).map(([k, label]) => (
             <Link
               key={k}
-              href={href({ view: k, month: k === "month" && p.view !== "month" ? (schoolYearOf(p.today) === p.year ? p.today.slice(0, 7) : `${p.year}-09`) : undefined })}
+              href={href({ view: k, month: k === "month" && p.view !== "month" ? (p.today >= p.yearRange.from && p.today <= p.yearRange.to ? p.today.slice(0, 7) : p.yearRange.from.slice(0, 7)) : undefined })}
               className={`rounded-md px-3 py-1 font-medium ${p.view === k ? "bg-surface shadow-sm" : "text-lead"}`}
             >
               {label}
@@ -88,7 +90,7 @@ export default function CalendarView(p: Props) {
         <Link href={prevNext.prev} className="btn-secondary px-2 py-1" aria-label="Önceki">‹</Link>
         <Link href={prevNext.next} className="btn-secondary px-2 py-1" aria-label="Sonraki">›</Link>
         <h2 className="min-w-40 text-lg font-semibold capitalize">{prevNext.title}</h2>
-        <Link href={href({ month: p.today.slice(0, 7), year: schoolYearOf(p.today) })} className="text-sm text-brand-700 hover:underline">
+        <Link href={href({ month: p.today.slice(0, 7), year: p.workingYear })} className="text-sm text-brand-700 hover:underline">
           Bugün
         </Link>
         <div className="flex-1" />
@@ -211,10 +213,14 @@ function MonthView({ month, today, items, onDay, onItem }: Props & { onDay: (d: 
 const MONTHS_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 const monthShort = (d: string) => MONTHS_SHORT[Number(d.slice(5, 7)) - 1];
 
-function YearView({ year, today, items, monthHref }: Props & { monthHref: (m: string) => string }) {
+function YearView({ yearRange, today, items, monthHref }: Props & { monthHref: (m: string) => string }) {
+  const months = [];
+  for (let month = yearRange.from.slice(0, 7); month <= yearRange.to.slice(0, 7); month = addMonths(month, 1)) {
+    months.push(month);
+  }
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {schoolYearMonths(year).map((m) => {
+      {months.map((m) => {
         const inMonth = items.filter((x) => x.start <= `${m}-31` && x.end >= `${m}-01`);
         return (
           <Link key={m} href={monthHref(m)} className="card p-3 transition hover:ring-brand-500">

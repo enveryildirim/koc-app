@@ -31,10 +31,11 @@ export type Resolved = { id: string; name: string };
  * kullanılabilir). Katalogda olmayan ad için yeni kayıt kimliği hemen verilir ama kayıt `flush()` ile yazılır: bu kimliği kullanan
  * satırlar yazılmadan önce `flush()` çağrılmalıdır. Yazılış farkı aynı ders / düzey sayılır ("ilmihal" → "İlmihal", "9. sınıf" → "9").
  */
-export async function catalogResolver(ownerId: string) {
+export async function catalogResolver(ownerId: string, tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma;
   const [subjects, levels] = await Promise.all([
-    prisma.subject.findMany({ where: { ownerId }, select: { id: true, name: true, key: true, code: true } }),
-    prisma.level.findMany({ where: { ownerId }, select: { id: true, name: true, key: true, code: true } }),
+    db.subject.findMany({ where: { ownerId }, select: { id: true, name: true, key: true, code: true } }),
+    db.level.findMany({ where: { ownerId }, select: { id: true, name: true, key: true, code: true } }),
   ]);
   const sByKey = new Map<string, Resolved>(subjects.map((s) => [s.key, { id: s.id, name: s.name }]));
   const lByKey = new Map<string, Resolved>(levels.map((l) => [l.key, { id: l.id, name: l.name }]));
@@ -81,10 +82,12 @@ export async function catalogResolver(ownerId: string) {
       const s = newSubjects.splice(0);
       const l = newLevels.splice(0);
       try {
-        await prisma.$transaction([
-          ...(s.length ? [prisma.subject.createMany({ data: s })] : []),
-          ...(l.length ? [prisma.level.createMany({ data: l })] : []),
-        ]);
+        const write = async (client: Prisma.TransactionClient) => {
+          if (s.length) await client.subject.createMany({ data: s });
+          if (l.length) await client.level.createMany({ data: l });
+        };
+        if (tx) await write(tx);
+        else await prisma.$transaction(write);
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
           throw conflict("Aynı anda aynı ders ya da düzey eklendi; işlemi tekrar deneyin.");
@@ -95,8 +98,8 @@ export async function catalogResolver(ownerId: string) {
 }
 
 /** Tek ders adını katalog dersine çevirir; yoksa açar. */
-export async function resolveSubject(ownerId: string, name: string, kind = "SCHOOL") {
-  const r = await catalogResolver(ownerId);
+export async function resolveSubject(ownerId: string, name: string, kind = "SCHOOL", tx?: Prisma.TransactionClient) {
+  const r = await catalogResolver(ownerId, tx);
   const s = r.subject(name, kind);
   if (!s) throw invalid("Ders adı gerekli.");
   await r.flush();
@@ -125,7 +128,7 @@ export async function catalogOverview(ownerId: string) {
     }),
     prisma.level.findMany({
       where: { ownerId },
-      select: { id: true, code: true, name: true, order: true, _count: { select: { classrooms: true, questions: true, topics: true } } },
+      select: { id: true, code: true, name: true, order: true, _count: { select: { classrooms: true, questions: true, topics: true, curriculumPlans: true } } },
     }),
   ]);
   subjects.sort((a, b) => a.name.localeCompare(b.name, "tr"));
@@ -178,12 +181,12 @@ function uniqueError(e: unknown, what: string): never {
 }
 
 /** Aynı anahtarlı başka kayıt varsa adını söyleyen çakışma hatası. */
-async function checkSubjectKey(ownerId: string, key: string, exceptId?: string) {
-  const other = await prisma.subject.findFirst({ where: { ownerId, key, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { name: true } });
+async function checkSubjectKey(ownerId: string, key: string, exceptId?: string, db: Prisma.TransactionClient = prisma) {
+  const other = await db.subject.findFirst({ where: { ownerId, key, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { name: true } });
   if (other) throw conflict(`Katalogda "${other.name}" dersi var; bu ad onunla aynı sayılır.`);
 }
-async function checkLevelKey(ownerId: string, key: string, exceptId?: string) {
-  const other = await prisma.level.findFirst({ where: { ownerId, key, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { name: true } });
+async function checkLevelKey(ownerId: string, key: string, exceptId?: string, db: Prisma.TransactionClient = prisma) {
+  const other = await db.level.findFirst({ where: { ownerId, key, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { name: true } });
   if (other) throw conflict(`Listede "${other.name}" düzeyi var; bu ad onunla aynı sayılır.`);
 }
 
@@ -202,23 +205,23 @@ export async function createSubject(ownerId: string, input: unknown) {
  * Katalog dersini günceller. Gövde: { name?, code?, kind? }. Ad değişirse dönen `renamed` doludur: çağıran, bu derse bağlı kayıtların
  * ad sütunlarını yeni adla eşitletir (her modül kendi tablosunu; bkz. api/kurum/katalog). Tür yalnızca yeni sınıf derslerinin varsayılanıdır.
  */
-export async function updateSubject(ownerId: string, id: string, input: unknown) {
+export async function updateSubject(ownerId: string, id: string, input: unknown, db: Prisma.TransactionClient = prisma) {
   const b = parse(SubjectUpdateInput, input);
-  const s = await prisma.subject.findFirst({ where: { id, ownerId } });
+  const s = await db.subject.findFirst({ where: { id, ownerId } });
   if (!s) throw notFound("Ders bulunamadı.");
   const data: Prisma.SubjectUpdateInput = {};
   if (b.name !== undefined) {
     const name = b.name;
     if (name !== s.name) {
       const key = subjectKey(name);
-      if (key !== s.key) await checkSubjectKey(ownerId, key, s.id);
+      if (key !== s.key) await checkSubjectKey(ownerId, key, s.id, db);
       Object.assign(data, { name, key });
     }
   }
   if (b.code !== undefined) data.code = b.code;
   if (b.kind !== undefined) data.kind = b.kind;
-  const row = await prisma.subject.update({ where: { id: s.id }, data }).catch((e) => uniqueError(e, "ders"));
-  return { ...row, renamed: row.name !== s.name ? { id: row.id, name: row.name } : null };
+  const row = await db.subject.update({ where: { id: s.id }, data }).catch((e) => uniqueError(e, "ders"));
+  return { ...row, renamed: b.name !== undefined ? { id: row.id, name: row.name } : null };
 }
 
 /** Kullanılmayan katalog dersini siler (sınıf dersi, soru, müfredat, ödev ya da plan bağlıysa silinmez). */
@@ -241,29 +244,29 @@ export async function createLevel(ownerId: string, input: unknown) {
 }
 
 /** Düzeyi günceller. Gövde: { name?, code? }. Ad değişirse `renamed` doludur (bkz. updateSubject). */
-export async function updateLevel(ownerId: string, id: string, input: unknown) {
+export async function updateLevel(ownerId: string, id: string, input: unknown, db: Prisma.TransactionClient = prisma) {
   const b = parse(LevelUpdateInput, input);
-  const l = await prisma.level.findFirst({ where: { id, ownerId } });
+  const l = await db.level.findFirst({ where: { id, ownerId } });
   if (!l) throw notFound("Düzey bulunamadı.");
   const data: Prisma.LevelUpdateInput = {};
   if (b.name !== undefined) {
     const name = b.name;
     if (name !== l.name) {
       const key = levelKey(name);
-      if (key !== l.key) await checkLevelKey(ownerId, key, l.id);
+      if (key !== l.key) await checkLevelKey(ownerId, key, l.id, db);
       Object.assign(data, { name, key }); // sıra korunur: düzey listede yerinden oynamaz
     }
   }
   if (b.code !== undefined) data.code = b.code;
-  const row = await prisma.level.update({ where: { id: l.id }, data }).catch((e) => uniqueError(e, "düzey"));
-  return { ...row, renamed: row.name !== l.name ? { id: row.id, name: row.name } : null };
+  const row = await db.level.update({ where: { id: l.id }, data }).catch((e) => uniqueError(e, "düzey"));
+  return { ...row, renamed: b.name !== undefined ? { id: row.id, name: row.name } : null };
 }
 
 /** Kullanılmayan düzeyi siler. */
 export async function deleteLevel(ownerId: string, id: string) {
-  const l = await prisma.level.findFirst({ where: { id, ownerId }, select: { id: true, _count: { select: { classrooms: true, questions: true, topics: true } } } });
+  const l = await prisma.level.findFirst({ where: { id, ownerId }, select: { id: true, _count: { select: { classrooms: true, questions: true, topics: true, curriculumPlans: true } } } });
   if (!l) throw notFound("Düzey bulunamadı.");
-  if (Object.values(l._count).some(Boolean)) throw conflict("Bu düzey kullanılıyor; önce bağlı sınıf, soru ve müfredatı başka düzeye taşıyın.");
+  if (Object.values(l._count).some(Boolean)) throw conflict("Bu düzey sınıf, soru, müfredat veya yıllık planda kullanılıyor.");
   await prisma.level.delete({ where: { id: l.id } });
 }
 

@@ -44,7 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   for (const r of results) for (const s of parseSections(r.exam.sections)) if (!secNames.includes(s.name)) secNames.push(s.name);
 
   // Her deneme için sınıf ortalaması ve sınıf sırası
-  const standings = await classStandings(ownerId, st.classroomId, results);
+  const standings = await classStandings(ownerId, st.id, results);
   const rows = results.map((r) => {
     const names = parseSections(r.exam.sections).map((s) => s.name);
     const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
@@ -107,8 +107,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 ))}
                 <td className="px-2 py-1.5 text-right font-bold tabular-nums">{fmtNet(x.r.totalNet)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(x.r.score)}</td>
-                <td className="px-2 py-1.5 text-right tabular-nums text-lead">{fmtNet(x.classAvg)}</td>
-                <td className="px-2 py-1.5 text-right">{x.rank}/{x.peers}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums text-lead">{x.classAvg === null ? "—" : fmtNet(x.classAvg)}</td>
+                <td className="px-2 py-1.5 text-right">{x.rank === null ? "—" : `${x.rank}/${x.peers}`}</td>
               </tr>
             ))}
             <tr className="bg-mist font-bold">
@@ -120,7 +120,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ))}
               <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(results.map((r) => r.totalNet)))}</td>
               <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(results.map((r) => r.score)))}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(rows.map((x) => x.classAvg)))}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{rows.some((x) => x.classAvg !== null) ? fmtNet(avg(rows.flatMap((x) => x.classAvg ?? []))) : "—"}</td>
               <td />
             </tr>
           </tbody>
@@ -176,7 +176,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   );
 }
 
-function Trend({ values, classAvg, labels, max }: { values: number[]; classAvg: number[]; labels: string[]; max: number }) {
+function Trend({ values, classAvg, labels, max }: { values: number[]; classAvg: (number | null)[]; labels: string[]; max: number }) {
   const w = 600;
   const h = 150;
   const pad = 28;
@@ -191,7 +191,7 @@ function Trend({ values, classAvg, labels, max }: { values: number[]; classAvg: 
           <text x={4} y={y(max * f) + 3} fontSize={9} className="fill-lead">{Math.round(max * f)}</text>
         </g>
       ))}
-      <polyline points={line(classAvg)} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 3" />
+      {classAvg.every((value): value is number => value !== null) && <polyline points={line(classAvg)} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 3" />}
       <polyline points={line(values)} fill="none" stroke="#1f63dc" strokeWidth={2.5} />
       {values.map((v, i) => (
         <g key={i}>

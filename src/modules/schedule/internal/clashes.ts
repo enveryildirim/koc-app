@@ -1,6 +1,6 @@
 import { prisma } from "@/shared/db";
 import { conflict, needsConfirm } from "@/shared/errors";
-import { classRosters } from "@/modules/enrollment/server";
+import { activeAcademicYear, classRosters } from "@/modules/enrollment/server";
 import { DAYS } from "../labels";
 import type { SlotInput } from "./validate";
 
@@ -90,14 +90,14 @@ function listMessage(p: Pair) {
 
 /** Kaydedilecek dersin çakışma mesajları: kesin (`hard`) ve onayla geçilebilen (`soft`). */
 async function clashMessages(ownerId: string, s: SlotInput, excludeIds: string[]) {
-  const [others, cls, teacher, rosters] = await Promise.all([
+  const cls = await prisma.classroom.findFirst({ where: { id: s.classroomId, ownerId }, select: { name: true, academicYearId: true } });
+  const [others, teacher, rosters] = await Promise.all([
     prisma.scheduleSlot.findMany({
-      where: { ownerId, dayOfWeek: s.dayOfWeek, ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}) },
+      where: { ownerId, classroom: { academicYearId: cls?.academicYearId ?? null, archivedAt: null }, dayOfWeek: s.dayOfWeek, ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}) },
       include: { classroom: { select: { name: true } }, teacher: { select: { name: true } } },
     }),
-    prisma.classroom.findFirst({ where: { id: s.classroomId, ownerId }, select: { name: true } }),
     prisma.teacher.findFirst({ where: { id: s.teacherId, ownerId }, select: { name: true } }),
-    classRosters(ownerId),
+    classRosters(ownerId, cls?.academicYearId ?? null),
   ]);
   const me: SlotLike = { ...s, classroomName: cls?.name ?? "", teacherName: teacher?.name ?? "" };
   const pairs = others.flatMap((o) => pairClashes(me, { ...o, classroomName: o.classroom.name, teacherName: o.teacher.name }, rosters));
@@ -119,14 +119,15 @@ export async function assertNoClash(ownerId: string, slots: SlotInput | SlotInpu
 }
 
 /** Programdaki bütün çakışmalar (önce kesinler, sonra gün ve saate göre). Ders programı sayfasının üstünde listelenir. */
-export async function scheduleClashes(ownerId: string): Promise<Clash[]> {
+export async function scheduleClashes(ownerId: string, yearId?: string): Promise<Clash[]> {
+  const academicYearId = yearId ?? (await activeAcademicYear(ownerId))?.id ?? null;
   const [slots, rosters] = await Promise.all([
     prisma.scheduleSlot.findMany({
-      where: { ownerId },
+      where: { ownerId, classroom: { academicYearId, archivedAt: null } },
       include: { classroom: { select: { name: true } }, teacher: { select: { name: true } } },
       orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
     }),
-    classRosters(ownerId),
+    classRosters(ownerId, academicYearId),
   ]);
   const rows: SlotLike[] = slots.map((s) => ({ ...s, classroomName: s.classroom.name, teacherName: s.teacher.name }));
   const byMessage = new Map<string, Clash>();

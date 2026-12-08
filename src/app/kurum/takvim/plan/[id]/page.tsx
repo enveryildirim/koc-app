@@ -24,17 +24,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   if (edit) {
     const data = await planEditorData(ownerId, plan.year);
+    const classrooms = data.classrooms.some((c) => c.id === plan.classroomId) ? data.classrooms : [...data.classrooms, plan.classroom];
     return (
       <div>
         <PageHeader back={{ href: `/kurum/takvim/plan/${plan.id}`, label: title }} title="Planı düzenle" sub={`${schoolYearLabel(plan.year)} eğitim yılı`} />
         <PlanEditor
           planId={plan.id}
           year={plan.year}
-          classrooms={data.classrooms}
+          classrooms={classrooms}
           subjectsByClass={data.subjectsByClass}
-          templatesByClass={await planTemplatesByClass(ownerId, data.classrooms)}
+          templatesByClass={await planTemplatesByClass(ownerId, classrooms)}
           holidays={data.holidays}
-          initial={{ classroomId: plan.classroomId, subject: plan.subject, startDate: plan.startDate, source: plan.source }}
+          range={data.range}
+          curriculumLevelName={plan.curriculumLevel?.name}
+          initial={{ classroomId: plan.classroomId, subject: plan.subject, startDate: plan.startDate, source: plan.source, curriculumLevelId: plan.curriculumLevelId }}
         />
       </div>
     );
@@ -51,7 +54,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <PageHeader
         back={back}
         title={title}
-        sub={`${schoolYearLabel(plan.year)} · konu takibi`}
+        sub={`${schoolYearLabel(plan.year)} · konu takibi${plan.curriculumLevel ? ` · ${plan.curriculumLevel.name} müfredatı` : ""}`}
         actions={<PlanActions planId={plan.id} classrooms={others} />}
       />
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">

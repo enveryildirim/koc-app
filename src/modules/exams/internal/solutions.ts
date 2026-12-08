@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
 import { bankItemsByIds, itemImage } from "@/modules/question-bank/server";
-import { answerLabel } from "@/modules/question-bank";
-import { bookletCount, bookletLetters, keyFor, parseSections } from "../domain";
+import { answerLabel, isOptical, opticalLetter } from "@/modules/question-bank";
+import { bookletCount, bookletLetters, parseSections, sectionResponses } from "../domain";
 import { bookletOf } from "./from-bank";
 import { parse } from "@/shared/validation";
 import { SolutionsInput } from "./schemas";
@@ -100,19 +100,23 @@ export async function solutionsByToken(token: string, bookletParam?: string) {
   let offset = 0;
   const out = sections.map((s, si) => {
     const sec = secs[si];
-    const key = keyFor(sec, booklet);
+    const responses = sectionResponses(sec, booklet, result?.answers ?? "", offset);
     const questions: SolutionQuestion[] = [];
-    s.questions.forEach((q, j) => {
-      no++;
-      if (!q) return;
-      const base = { no, id: q.id, type: q.type, content: q.content, hasImage: q.hasImage, widthMm: q.widthMm, answer: answerLabel(q.type, q.answer), explanation: q.explanation };
-      if (!result) return questions.push(base);
-      const k = key[j];
-      if (!k || k === " " || k === "?") return; // iptal / anahtarsız soru
-      const a = result.answers[offset + j] ?? " ";
-      if (a === k) return;
-      questions.push({ ...base, given: a === " " ? "" : a === "*" ? "Çift" : q.type === "TF" ? (a === "A" ? "Doğru" : a === "B" ? "Yanlış" : a) : a });
-    });
+    for (const [j, response] of responses.entries()) {
+      const q = s.questions[j];
+      if (!q || (result && response.status !== "wrong" && response.status !== "blank")) continue;
+      const { expected, answer } = response;
+      const recordedAnswer = q.type === "TF" ? (expected === "A" ? "D" : expected === "B" ? "Y" : expected) : expected;
+      const useSavedKey = !head.worksheet && isOptical(q.type);
+      const matchesBank = !useSavedKey || opticalLetter(q.type, q.answer) === expected;
+      questions.push({
+        no: no + j + 1, id: q.id, type: q.type, content: q.content, hasImage: q.hasImage, widthMm: q.widthMm,
+        answer: useSavedKey && expected === "?" ? "İptal" : answerLabel(q.type, useSavedKey ? recordedAnswer.trim() : q.answer),
+        explanation: matchesBank ? q.explanation : "",
+        ...(result ? { given: answer === " " ? "" : answer === "*" ? "Çift" : q.type === "TF" ? (answer === "A" ? "Doğru" : answer === "B" ? "Yanlış" : answer) : answer } : {}),
+      });
+    }
+    no += sec.count;
     offset += sec.count;
     return { name: s.name, questions };
   });
@@ -134,7 +138,16 @@ export type Solutions = Awaited<ReturnType<typeof solutionsByToken>>;
 export async function solutionImage(token: string, itemId: string) {
   const found = await resolveToken(token);
   if (!found || !found.exam.solutionsOpen) throw notFound("Görsel bulunamadı.");
-  const inExam = parseSections(found.exam.sections).some((s) => s.items?.includes(itemId));
+  const sections = parseSections(found.exam.sections);
+  const result = found.result;
+  let offset = 0;
+  const inExam = sections.some((section) => {
+    const start = offset;
+    offset += section.count;
+    if (!result) return section.items?.includes(itemId);
+    return sectionResponses(section, result.booklet || "A", result.answers, start).some((r, index) =>
+      section.items?.[r.canonicalIndex ?? index] === itemId && (r.status === "blank" || r.status === "wrong"));
+  });
   if (!inExam) throw notFound("Görsel bulunamadı.");
   return itemImage(found.exam.ownerId, itemId);
 }

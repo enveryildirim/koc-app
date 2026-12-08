@@ -8,7 +8,7 @@
  * Grup sınırındaki eşitlikler önce bütün sınavdaki doğru sayısına, sonra cevap dizisine göre çözülür;
  * böylece sonuç, sonuçların listelenme sırasına bağlı değildir.
  */
-import { keyFor, LETTERS, orderFor, type ExamSection } from "./domain";
+import { LETTERS, orderFor, sectionResponses, type ExamSection } from "./domain";
 
 export const ITEM_RULES = {
   /** Üst / alt grup oranı. */
@@ -73,8 +73,7 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
     let off = 0;
     let n = 0;
     for (const s of sections) {
-      const key = keyFor(s, r.booklet || "A");
-      for (let j = 0; j < s.count; j++) if (key[j] && r.answers[off + j] === key[j]) n++;
+      n += sectionResponses(s, r.booklet || "A", r.answers, off).filter((r) => r.status === "correct").length;
       off += s.count;
     }
     return n;
@@ -87,7 +86,7 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
     const start = offset;
     offset += s.count;
     // Her sonucun bu bölümdeki cevapları, A sırasına çevrilmiş olarak; ve bölüm doğru sayısı
-    const rows: { a: string[]; correct: boolean[]; total: number; overall: number; answers: string }[] = [];
+    const rows: { a: (string | undefined)[]; correct: boolean[]; total: number; overall: number; answers: string }[] = [];
     const skip = new Map<string, number>();
     for (const [ri, r] of results.entries()) {
       const booklet = r.booklet || "A";
@@ -96,15 +95,15 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
         skip.set(booklet, (skip.get(booklet) ?? 0) + 1);
         continue;
       }
-      const key = keyFor(s, booklet);
-      const a = new Array<string>(s.count).fill(" ");
+      const a = new Array<string | undefined>(s.count);
       const correct = new Array<boolean>(s.count).fill(false);
       let total = 0;
-      for (let j = 0; j < s.count; j++) {
-        const ans = r.answers[start + j] ?? " ";
-        a[order[j]] = ans;
-        if (key[j] && ans === key[j]) {
-          correct[order[j]] = true;
+      for (const response of sectionResponses(s, booklet, r.answers, start)) {
+        const i = response.canonicalIndex;
+        if (i === undefined || response.status === "unscored") continue;
+        a[i] = response.answer;
+        if (response.status === "correct") {
+          correct[i] = true;
           total++;
         }
       }
@@ -112,25 +111,25 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
     }
     for (const [booklet, count] of skip) skipped.push({ booklet, section: s.name, count });
 
-    const sorted = [...rows].sort(
+    const sorted = rows.sort(
       (x, y) => y.total - x.total || y.overall - x.overall || (x.answers < y.answers ? -1 : x.answers > y.answers ? 1 : 0),
     );
-    const g = rows.length >= 2 ? Math.max(1, Math.round(rows.length * ITEM_RULES.groupShare)) : 0;
-    const upper = sorted.slice(0, g);
-    const lower = g ? sorted.slice(-g) : [];
-
     for (let i = 0; i < s.count; i++) {
       const key = s.keyA[i] ?? "";
-      const n = rows.length;
+      const scored = sorted.filter((r) => r.a[i] !== undefined);
+      const n = scored.length;
+      const g = n >= 2 ? Math.max(1, Math.round(n * ITEM_RULES.groupShare)) : 0;
+      const upper = scored.slice(0, g);
+      const lower = g ? scored.slice(-g) : [];
       const count = (list: typeof rows, ch: string) => list.filter((r) => r.a[i] === ch).length;
-      const choices = Object.fromEntries(letters.map((l) => [l, pct(count(rows, l), n)]));
-      const p = pct(rows.filter((r) => r.correct[i]).length, n);
+      const choices = Object.fromEntries(letters.map((l) => [l, pct(count(scored, l), n)]));
+      const p = pct(scored.filter((r) => r.correct[i]).length, n);
       const rate = (list: typeof rows) => (list.length ? list.filter((r) => r.correct[i]).length / list.length : 0);
       const d = g ? Math.round((rate(upper) - rate(lower)) * 100) / 100 : null;
 
       let topDistractor: ItemStat["topDistractor"] = null;
       for (const l of letters) {
-        if (l === key) continue;
+        if (!n || l === key) continue;
         const up = pct(count(upper, l), upper.length);
         if (!topDistractor || up > topDistractor.upperPct || (up === topDistractor.upperPct && choices[l] > topDistractor.pct)) {
           topDistractor = { letter: l, pct: choices[l], upperPct: up };
@@ -152,8 +151,8 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
         n,
         p,
         choices,
-        blank: pct(count(rows, " "), n),
-        double: pct(count(rows, "*"), n),
+        blank: pct(count(scored, " "), n),
+        double: pct(count(scored, "*"), n),
         d,
         topDistractor,
         flag,

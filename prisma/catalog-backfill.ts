@@ -149,12 +149,12 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
   const levels = await prisma.level.findMany({
     where: { ownerId },
     orderBy: { createdAt: "asc" },
-    include: { _count: { select: { classrooms: true, questions: true, topics: true } } },
+    include: { _count: { select: { classrooms: true, questions: true, topics: true, curriculumPlans: true } } },
   });
   const lGroups = new Map<string, typeof levels>();
   for (const l of levels) lGroups.set(levelKey(l.name), [...(lGroups.get(levelKey(l.name)) ?? []), l]);
   for (const [key, group] of lGroups) {
-    const uses = (l: (typeof levels)[number]) => l._count.classrooms + l._count.questions + l._count.topics;
+    const uses = (l: (typeof levels)[number]) => l._count.classrooms + l._count.questions + l._count.topics + l._count.curriculumPlans;
     const [keep, ...rest] = [...group].sort((a, b) => uses(b) - uses(a));
     for (const o of rest) {
       const move = { where: { ownerId, levelId: o.id }, data: { levelId: keep.id } };
@@ -162,9 +162,10 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
         prisma.classroom.updateMany(move),
         prisma.questionItem.updateMany(move),
         prisma.curriculumTopic.updateMany(move),
+        prisma.lessonPlan.updateMany({ where: { ownerId, curriculumLevelId: o.id }, data: { curriculumLevelId: keep.id } }),
         prisma.level.delete({ where: { id: o.id } }),
       ]);
-      n += r.slice(0, 3).reduce((a, x) => a + (x as { count: number }).count, 0) + 1;
+      n += r.slice(0, 4).reduce((a, x) => a + (x as { count: number }).count, 0) + 1;
       log(`  Düzey "${o.name}" → "${keep.name}" ile birleşti`);
     }
     if (keep.key !== key) n += (await prisma.level.updateMany({ where: { id: keep.id }, data: { key } })).count;

@@ -1,5 +1,5 @@
 import { bankItemsByIds, similarForItems } from "@/modules/question-bank/server";
-import { keyFor, orderFor } from "../domain";
+import { sectionResponses } from "../domain";
 import { bankUsage } from "./for-bank";
 import { examReport } from "./results";
 
@@ -30,15 +30,11 @@ export async function practiceSuggestions(ownerId: string, examId: string, scope
     const items = s.items ?? [];
     if (items.length === s.count) {
       for (const r of rows) {
-        const order = orderFor(s, r.booklet || "A");
-        const key = keyFor(s, r.booklet || "A");
-        if (!order) continue;
-        for (let j = 0; j < s.count; j++) {
-          const k = key[j];
-          if (!k || k === " " || k === "?") continue;
-          if ((r.answers[offset + j] ?? " ") === k) continue;
-          const id = items[order[j]];
-          const w = wrong.get(id) ?? { students: new Set<string>(), section: s.name, no: order[j] + 1 };
+        for (const rAnswer of sectionResponses(s, r.booklet || "A", r.answers, offset)) {
+          const index = rAnswer.canonicalIndex;
+          if (index === undefined || (rAnswer.status !== "blank" && rAnswer.status !== "wrong")) continue;
+          const id = items[index];
+          const w = wrong.get(id) ?? { students: new Set<string>(), section: s.name, no: index + 1 };
           w.students.add(r.studentId);
           wrong.set(id, w);
         }

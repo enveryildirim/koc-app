@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { parseContent } from "../written";
 
@@ -19,11 +20,11 @@ export async function bankPickerItems(ownerId: string, limit = 5000, include: st
  * Arşivdekiler döner (eski kitapçıklar basılabilsin); yeni sınavda kullanılıp kullanılamayacağına `archived` ile karar verilir.
  * Onay bekleyen soru (yapay zekâ ile eklenmiş, öğretmen onaylamamış) yeni sınavda kullanılamaz: `pending`.
  */
-export async function bankItemsByIds(ownerId: string, ids: string[]) {
+export async function bankItemsByIds(ownerId: string, ids: string[], db: Pick<Prisma.TransactionClient, "questionItem"> = prisma) {
   if (!ids.length) return [];
-  const rows = await prisma.questionItem.findMany({
+  const rows = await db.questionItem.findMany({
     where: { ownerId, id: { in: ids } },
-    select: { id: true, subject: true, topic: true, level: true, answer: true, explanation: true, crop: true, type: true, content: true, imageKey: true, archivedAt: true, needsReview: true },
+    select: { id: true, subject: true, topic: true, curriculumTopicId: true, level: true, answer: true, explanation: true, crop: true, type: true, content: true, imageKey: true, archivedAt: true, needsReview: true },
   });
   return rows.map(({ imageKey, content, archivedAt, needsReview, ...r }) => ({ ...r, content: parseContent(content), hasImage: !!imageKey, archived: !!archivedAt, pending: needsReview }));
 }

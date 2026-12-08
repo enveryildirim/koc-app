@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { classroomsOf, listAcademicYears } from "@/modules/enrollment/server";
+import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { requireOwner } from "@/modules/identity/server";
 import { listCourses, listSlots, listTeachers, scheduleClashes, syncCourses, type Clash } from "@/modules/schedule/server";
 import { teacherSub } from "@/modules/schedule";
@@ -9,22 +10,26 @@ import ScheduleBoard from "@/modules/schedule/ui/ScheduleBoard";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ view?: string; class?: string; teacher?: string }>;
+type SP = Promise<{ view?: string; class?: string; teacher?: string; year?: string }>;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
-  const sp = await searchParams;
+  const [sp, years] = await Promise.all([searchParams, listAcademicYears(ownerId)]);
+  const selected = years.find((year) => year.id === sp.year) ?? years.find((year) => year.active);
+  const academicYearId = selected?.id;
+  const href = (params: Record<string, string> = {}) => `/kurum/ders-programi?${new URLSearchParams({ ...(academicYearId ? { year: academicYearId } : {}), ...params })}`;
+  const yearLinks = <AcademicYearLinks years={years} selected={academicYearId} href={(year) => href({ year, view: sp.view ?? "class" })} />;
   // Eski adres: öğretmenler artık kendi menü maddesinde
   if (sp.view === "teachers") redirect("/kurum/personel");
   const tab = sp.view === "teacher" ? "teacher" : "class";
 
   await syncCourses(ownerId); // derse bağlanmamış eski program satırları
   const [classrooms, teachers, clashes, courses, allSlots] = await Promise.all([
-    classroomsOf(ownerId),
+    classroomsOf(ownerId, { academicYearId }),
     listTeachers(ownerId),
-    scheduleClashes(ownerId),
-    listCourses(ownerId),
-    listSlots(ownerId),
+    scheduleClashes(ownerId, academicYearId),
+    listCourses(ownerId, { academicYearId }),
+    listSlots(ownerId, { academicYearId }),
   ]);
   // Haplarda ders sayısı ve varsayılan seçim için: sınıf / öğretmen başına haftalık ders
   const perClass = new Map<string, number>();
@@ -35,8 +40,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   }
 
   const tabs = [
-    { key: "class", label: "Sınıfa göre", href: "/kurum/ders-programi" },
-    { key: "teacher", label: "Öğretmene göre", href: "/kurum/ders-programi?view=teacher" },
+    { key: "class", label: "Sınıfa göre", href: href() },
+    { key: "teacher", label: "Öğretmene göre", href: href({ view: "teacher" }) },
   ];
 
   const header = (
@@ -51,7 +56,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return (
       <div>
         {header}
-        <Empty>Ders programı oluşturmak için önce <Link href="/kurum/siniflar?new=1" className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
+        {yearLinks}
+        <Empty>Ders programı oluşturmak için önce <Link href={`/kurum/siniflar?new=1${academicYearId ? `&year=${academicYearId}` : ""}`} className="font-semibold text-brand-600">Sınıflar</Link> sayfasından sınıf ekleyin.</Empty>
       </div>
     );
   }
@@ -64,13 +70,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const weeklyMinutes = slots.reduce((s, x) => s + minutes(x.startTime, x.endTime), 0);
 
   const chips = tab === "class"
-    ? classrooms.map((c) => ({ id: c.id, label: c.name, count: perClass.get(c.id) ?? 0, href: `/kurum/ders-programi?class=${c.id}`, active: c.id === selClass?.id }))
-    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, count: perTeacher.get(t.id) ?? 0, href: `/kurum/ders-programi?view=teacher&teacher=${t.id}`, active: t.id === selTeacher?.id }));
+    ? classrooms.map((c) => ({ id: c.id, label: c.name, count: perClass.get(c.id) ?? 0, href: href({ class: c.id }), active: c.id === selClass?.id }))
+    : teachers.map((t) => ({ id: t.id, label: `${t.name} · ${teacherSub(t)}`, count: perTeacher.get(t.id) ?? 0, href: href({ view: "teacher", teacher: t.id }), active: t.id === selTeacher?.id }));
 
   return (
     <div>
       {header}
-      <ClashList clashes={clashes} />
+      {yearLinks}
+      <ClashList clashes={clashes} academicYearId={academicYearId} />
       <Tabs tabs={tabs} active={tab} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {chips.map((c) => (
@@ -119,7 +126,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 }
 
 /** Programdaki çakışmalar: kesinler kırmızı, uyarılar sarı. Her satır çakışmanın görüldüğü sınıfın programına götürür. */
-function ClashList({ clashes }: { clashes: Clash[] }) {
+function ClashList({ clashes, academicYearId }: { clashes: Clash[]; academicYearId?: string }) {
   if (!clashes.length) return null;
   const hard = clashes.filter((c) => c.hard).length;
   const soft = clashes.length - hard;
@@ -133,7 +140,7 @@ function ClashList({ clashes }: { clashes: Clash[] }) {
         {clashes.map((c) => (
           <li key={c.message} className="flex gap-2">
             <span className={`mt-0.5 shrink-0 text-xs font-semibold ${c.hard ? "text-red-700" : "text-amber-700"}`}>{c.hard ? "Çakışma" : "Uyarı"}</span>
-            <Link href={`/kurum/ders-programi?class=${c.classroomId}`} className="text-graphite hover:underline">{c.message}</Link>
+            <Link href={`/kurum/ders-programi?class=${c.classroomId}${academicYearId ? `&year=${academicYearId}` : ""}`} className="text-graphite hover:underline">{c.message}</Link>
           </li>
         ))}
       </ul>

@@ -11,18 +11,18 @@ const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a
  * Analiz → Birleştirilmiş karne: aynı türdeki birden fazla denemeyi birlikte değerlendirir. İki görünüm: seçili sınavların öğrenci
  * ortalamaları ve bir sınıfın deneme deneme karnesi. (Eskiden /kurum/denemeler/birlesik; o adres buraya yönlenir.)
  */
-export default async function Combined({ ownerId, view, type: askedType, examIds, classId }: { ownerId: string; view?: string; type?: string; examIds?: string | string[]; classId: string }) {
+export default async function Combined({ ownerId, view, type: askedType, examIds, classId, year }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; view?: string; type?: string; examIds?: string | string[]; classId: string }) {
   const tab = view === "class" ? "class" : "selected";
-  const allExams = await listExams(ownerId, "asc");
+  const allExams = await listExams(ownerId, "asc", year);
   const types = [...new Set(allExams.map((e) => e.type))];
   const examType = askedType && types.includes(askedType) ? askedType : types[0];
   const exams = allExams.filter((e) => e.type === examType);
   const picked = ([] as string[]).concat(examIds ?? []).filter((id) => exams.some((e) => e.id === id));
   const selected = picked.length ? exams.filter((e) => picked.includes(e.id)) : exams;
-  const classes = await classroomsOf(ownerId);
+  const classes = await classroomsOf(ownerId, { academicYearId: year?.id });
 
   const q = (p: Record<string, string | string[]>) => {
-    const u = new URLSearchParams({ tab: "combined" });
+    const u = new URLSearchParams({ tab: "combined", year: year?.id ?? "all" });
     const all = { view: tab, type: examType ?? "", ...(classId ? { class: classId } : {}), exam: picked, ...p };
     for (const [k, v] of Object.entries(all)) ([] as string[]).concat(v).forEach((x) => x && u.append(k, x));
     return `/kurum/analiz?${u}`;

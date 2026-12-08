@@ -18,14 +18,15 @@ src/
 |---|---|---|---|
 | `identity` | User, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
 | `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
-| `enrollment` | Classroom, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
+| `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
 | `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
 | `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
 | `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
 | `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/org/curriculum/*` |
-| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
+| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule, curriculum | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |
+| `school-administration` | — | catalog, enrollment, schedule, homework, planning, assessment, curriculum, question-bank | Katalog ve sınıf dersi değişiklikleri, sınıf arşivleme ve müfredat kaydı |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
 
 Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`). Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
@@ -55,7 +56,7 @@ modules/<m>/
    ```
    Sayfalar için ayrı fonksiyonlar vardır (`findExam`, `findStudent` vb.). Bunlar `null` döner; sayfa da Next'in `notFound()` fonksiyonunu çağırır.
 5. **Herkese açık akışlar açıkça adlandırılır.** Giriş gerektirmeyen fonksiyonlar `ownerId` almaz ve adlarından anlaşılır: `parentReportByToken`. Cevap anahtarı gibi gizli verinin gösterilip gösterilmeyeceğine bu fonksiyonlar karar verir.
-6. **Geçmişi olan kayıt silinmez, arşivlenir.** Öğretmen (ders oturumu varsa), sınıf (yoklama, ödev, plan ya da değerlendirmesi varsa) ve ders (değerlendirmesi varsa) `archivedAt` ile arşivlenir; cascade ile yoklama ve not geçmişi gitmez. Geçmişi yoksa gerçekten silinir. Silme route'u `{ archived }` döner; geri alma `POST …/[id]/restore`. Geçmişin başka modüllerdeki sayımını route toplar ve modüle `keepHistory` olarak verir (ör. sınıf: `sessionCountForClassroom`, `homeworkCountForClassroom`, `planCountForClassroom`, `assessmentCount`). Listeler ve seçimler arşivdekileri göstermez (`listTeachers`, `classroomsOf`, `listCourses`; arşivdeki sınıfın dersleri de gizlenir); geçmişi gösteren raporlar gösterir. Arşivlenen sınıfın adı "(ARŞİV)" ekiyle boşalır, aynı ders sınıfa yeniden eklenince arşivdeki ders geri alınır.
+6. **Geçmişi olan kayıtlar arşivlenir.** Sınıfta yoklama, ödev, plan, takvim etkinliği, değerlendirme veya tarihsel üyelik varsa sınıf saklanır. Ders değerlendirmesi ve öğretmen geçmiş oturumu aynı şekilde korunur. `school-administration > removeClassroom` geçmiş denetimini, arşiv kaydını ve tekrar eden program satırlarının kaldırılmasını tek işlemde yürütür. Arşivli sınıf tekrar kaldırılırsa adı ve arşiv tarihi korunur. Silme route'u `{ archived }` döner. Geri alma `POST …/[id]/restore` ile yapılır.
 
 7. **API sözleşmesi tek biçimdir.**
    - **Adlar:** API yolları, sorgu parametreleri ve JSON alanları İngilizcedir (`/api/org/exams/[id]/results`, `?class=…&from=…`). Sayfa adresleri ve arayüz metni Türkçedir (`/kurum/denemeler`). Yorumlar Türkçe kalabilir.
@@ -130,7 +131,7 @@ Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspe
 ## Ders, sınıf üyeliği ve etüt mesulü
 
 - **Ders kataloğu ve düzey listesi (`Subject`, `Level`, catalog):** kurumun dersleri ve düzeyleri (9, LGS, Seviye-2…), sınıftan bağımsız. Kimlik id'dir; `code` kurumda tekil, düzenlenebilir kısa koddur (içe aktarma / eşleştirme için, bağ değildir); `key` adın karşılaştırma anahtarıdır (`catalog > subjectKey` / `levelKey`: büyük/küçük harf, şapka, kesme, ı/i farkı ve `shared/subjects > ALIASES` eş adları önemsiz). Sınıf dersi, sınıf düzeyi, soru, müfredat satırı, ödev ve yıllık plan kataloğa `subjectId` / `levelId` ile bağlıdır; yanlarındaki ad sütunu (`name`, `subject`, `grade`, `level`) katalogdaki yazılıştır. Yazan modül adı `catalogResolver` / `resolveSubject` / `resolveLevel` ile çevirir (katalogda yoksa açılır). Soru ve müfredat sınıfa bağlı değildir: sınıfı açılmamış düzeyin de sorusu olur. Ders ve düzey seçenekleri (soru havuzu, müfredat, MCP, sınıf dersi formu) katalogdan gelir (`catalogNames`).
-  - **Ad değişikliği:** ad ve kod Dersler → Ders kataloğu'nda değişir. Ad değişince `api/kurum/katalog/propagate.ts` ad sütunu taşıyan her modülün `sync…Names` fonksiyonunu çağırır (her modül kendi tablosunu yazar; geçmiş yoklama oturumları değişmez). Sınıf dersinin adını Dersler'de değiştirmek ise sınıfın dersini başka bir katalog dersine geçirir; `api/kurum/dersler/[id]` sınıfın o dersteki ödevlerini ve yıllık planlarını da taşıtır (`moveClassHomework`, `moveClassPlans`); yeni derste aynı yılın planı varsa ikisi birleşir, değerlendirme bağları `relinkPlanItems` ile kalan satıra geçer.
+  - **Ad değişikliği:** `school-administration`, katalog dersinin veya düzeyinin adını ve ilgili modüllerdeki etiketleri tek veritabanı işleminde günceller. Her modül kendi tablolarını yazar. Sınıf dersi başka katalog dersine geçirildiğinde program, ödev, plan ve değerlendirme bağlantıları aynı işlemde taşınır. Aynı yılın planları birleşirse `relinkPlanItems` değerlendirme bağlantılarını eşleşen satıra taşır. Geçmiş yoklama oturumlarının ders adı korunur.
   - **Bağlama ve onarım:** `prisma/catalog-backfill.ts`. Sunucu açılışında (`instrumentation-node.ts`) önce katalog anahtarları güncel kurala göre yeniden hesaplanır, yeni kurala göre aynı sayılan kayıtlar birleşir (`rekeyCatalog`; aynı sınıfta aynı derse düşen sınıf dersleri ve aynı yılın yıllık planları da birleşir: `prisma/catalog-merge.ts`, kural `planning > planMerge`); sonra bağlı kayıtların adı katalogdakine eşitlenir (kimlik kazanır), bağsız kayıt varsa doldurma çalışır; üretimde elle betik gerekmez. Elle rapor: `scripts/catalog-backfill.ts` (`--apply` yazar, seed de çağırır).
   - **Aynı ders mi:** iki tarafta da katalog kimliği varsa kimlik karşılaştırılır (ör. müfredat takibinde plan ve soru). Kimliği olmayan ad (deneme bölümü "Matematik", "T.C. İnkılap Tarihi"; istemcideki ders listeleri) `catalog > sameSubject` ile eşlenir: anahtar eşitliği, eş adlar dahil, parça eşleşmesi yok ("Tarih" "İslam Tarihi" değildir). Eski `subjectMatches` tahmini kaldırıldı.
   - Öğretmenin kişisel soruları (PersonalQuestion) ve genel havuz ders adını metin olarak taşır. Katalog ilişki sayımlarını (kullanım) kendi tablosunun ilişkilerinden okur; başka tabloya yazmaz.
@@ -138,8 +139,15 @@ Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspe
 - **Ders tek yerde açılır:** yalnızca `createCourse` (Yönetim → Dersler). Program satırı ve ek ders var olan derse bağlanır: `parseSlot` dersi `courseId` (ya da var olan ad) ile çözer, yoksa 400. Ödev ve yıllık plan dersi ad ile taşır; formlar adı sınıfın derslerinden seçtirir. Ürün tarafındaki harita: `KROKI.md`.
 - **Programla bağ:** derse bağlanmamış eski program satırları `syncCourses` → `courseIdFor` ile bağlanır (gerekirse ders açılır; tür addan: `guessCourseKind`). Ders yeniden adlandırılırsa program satırlarının adı da değişir; geçmiş yoklama oturumları değişmez.
 - **Program çakışması** (`schedule/internal/clashes.ts`): kesin çakışma 409; uyarı 409 + `{ confirm: true }` (`shared/errors > needsConfirm`), istemci onaylayıp `confirm: true` ile yeniden gönderir.
-- **Ana sınıf ve ek üyelik (enrollment):** `Student.classroomId` ana sınıftır; mevcut özellikler (deneme, karne, skor) buna bakar. `ClassMember` ek sınıflardır. Bir sınıfın bütün öğrencileri `listStudents({ inClass })`; yoklama bunu kullanır.
+- **Ana sınıf ve ek üyelik (enrollment):** `Student.classroomId` bugünkü ana sınıfı, `ClassMember` bugünkü ek sınıfları gösterir. Sınav ve sınıf raporlarında tarihsel ana sınıf `StudentPlacement` üzerinden çözülür. Bir sınıfın bütün öğrencileri `listStudents({ inClass })`; yoklama bunu kullanır.
 - **Etüt mesulü:** `Teacher.role = MENTOR`; sınıfa `Classroom.mentorId` ile bağlanır. Classroom enrollment'ındır ama Teacher schedule'ındır; bu yüzden öğretmenin etüt mesulü olduğu route'ta (`schedule > findTeacher`) doğrulanır, sonra `enrollment > setClassroomMentor` yazar; Personel sayfasından toplu atama `enrollment > setMentorClasses` (`PUT /api/org/teachers/[id]/classes`) ile. Branşı yoktur.
+
+## Eğitim yılı
+
+- **Kurumun aktif çalışma yılı** (`AcademicYear`) Yönetim → Eğitim yılları bölümünde etkinleştirilir. Kurumun tarih aralıkları çakışamaz. Yeni yıl ve sınıfları önceden hazırlanabilir. Sınıf adı yıl içinde benzersizdir.
+- **Öğrenci yerleşimi** (`StudentPlacement`) ana sınıfı ve ek grupları tarih aralıklarıyla saklar. Yıl etkinleştirme, mevcut ekranların okuduğu `Student.classroomId` ve `ClassMember` alanlarına yeni yılın yerleşimlerini tek işlemde uygular. Kaydedilen aktarmama kararları korunur.
+- **Şablon kopyası** programı ve yıllık planın konu listesini yeni sınıfa alır. Gerçekleşen oturumlar ve plan ilerlemesi kaynak yılda kalır. Varsayılan program ve ders listeleri aktif yılı kullanır.
+- **Geçmiş deneme analizi** kayıt zamanına değil sınav tarihine göre ana sınıfı çözer. Başarı Skoru, beklenen denemeleri her deneme gününün sınıfına göre hesaplar. Geçiş öncesine ait doğrulanabilir üyelik bulunamadığında sınıf bilinmiyor olarak gösterilir.
 
 ## Roller ve kişisel giriş linki
 
@@ -161,8 +169,14 @@ Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspe
 - **Kesme tarayıcıda yapılır.** PDF `pdfjs-dist` ile tuvale çizilir; sunucuya yalnızca kesilmiş PNG'ler ve 0–1 oranlı kutu (`crop`) gider.
 - **Otomatik bulma** `question-bank/detect.ts > detectQuestions()` saf fonksiyonudur (mürekkep izdüşümü, sütun ve boşluk analizi). Yapay zekâ dedektörü eklenirken aynı `DetectedBox` tipini döndürmeli; `QuestionItem.origin` (`MANUAL | AUTO | AI`) ve `text` alanları bunun için hazırdır.
 
+## Deneme sonuçları (`exams`)
+
+- Sonuç varsa bölüm sırası, soru sayıları, havuz soruları ve kitapçık eşlemeleri sabittir. Cevap anahtarı düzeltmesi veya havuzdan anahtar eşitlemesi, sonuçları aynı veritabanı işleminde yeniden puanlar.
+- Puanlama, analiz, kişisel çözüm ve tekrar önerileri kaydedilen anahtarı ve kitapçık konumlarını ortak kuralla yorumlar. Havuzdaki cevap ayrı düzenlendiğinde çözüm ekranında kayıtlı deneme cevabı gösterilir.
+
 ## Müfredat (`curriculum`)
 
 - Ders + düzey için ünite / konu / kazanım listesi; Excel ile içe ve dışa aktarılır (`parseCurriculumTable`, `CURRICULUM_COLUMNS`). `sample.ts` örnek (sahte) veridir.
-- Yıllık plan satırları müfredat konusuna **kimlikle** bağlıdır (`PlanItem.curriculumTopicId`): `planning` plan kaydederken sınıfın düzeyine uyan seti okur (`curriculum > curriculumForClass`) ve ünite + konu adıyla (`topicKey`) bağlar. `writeSets` konu kimliklerini korur; müfredat kaydı sonrası `planning > relinkPlans`. Soru havuzu ve deneme konuları hâlâ **ad** ile eşleşir (`planning > topicMatches`, sayılar ayırt edicidir).
+- Plan seçilen müfredat düzeyini `curriculumLevelId` alanında saklar. Ders kimliğiyle birlikte bu değer TYT, AYT veya okul müfredatı setini belirler. Otomatik seçimde sınıf düzeyi kullanılır.
+- Benzersiz kazanım kodu, başlık veya ünite değişse de aynı set içindeki kazanım kimliğini korur. Set kaydı ve silme, plan ve soru bağlantılarıyla birlikte tamamlanır. Havuzdan kurulan deneme kazanım kimliklerini saklar. Müfredat takibi mevcut kimlikleri kullanır ve eski metinleri tek karşılık bulunduğunda eşler.
 - Takip: `reporting > curriculumTracking` (düzey özeti: sınıf planları, işlenen / geciken, değerlendirme, havuz, deneme) ve `reporting > planTopicTracking` (bir sınıfın bir dersi: konu takibi sayfası). Düzey → sınıf / deneme türü eşlemesi `curriculum > gradeScope`.

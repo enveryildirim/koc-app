@@ -6,7 +6,7 @@ import { send, type Method } from "@/shared/ui/request";
 import { CODE_MAX } from "../index";
 
 type SubjectUses = { courses: number; questions: number; topics: number; homeworks: number; plans: number };
-type LevelUses = { classrooms: number; questions: number; topics: number };
+type LevelUses = { classrooms: number; questions: number; topics: number; curriculumPlans: number };
 export type CatalogSubjectRow = { id: string; code: string; name: string; kind: string; uses: SubjectUses };
 export type CatalogLevelRow = { id: string; code: string; name: string; uses: LevelUses };
 type Kind = { key: string; label: string; cls: string };
@@ -15,7 +15,7 @@ type Panel =
   | { what: "subject"; id?: string; name: string; code: string; kind: string }
   | { what: "level"; id?: string; name: string; code: string };
 
-const USE_LABELS: Record<string, string> = { courses: "sınıf dersi", classrooms: "sınıf", questions: "soru", topics: "müfredat satırı", homeworks: "ödev", plans: "yıllık plan" };
+const USE_LABELS: Record<string, string> = { courses: "sınıf dersi", classrooms: "sınıf", questions: "soru", topics: "müfredat satırı", homeworks: "ödev", plans: "yıllık plan", curriculumPlans: "yıllık plan" };
 
 /** "3 sınıf dersi · 120 soru" (sıfırlar yazılmaz); hiç yoksa "". */
 const usesText = (u: Record<string, number>) =>

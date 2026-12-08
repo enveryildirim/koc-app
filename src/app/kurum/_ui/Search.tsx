@@ -114,17 +114,18 @@ export default function Search({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
+        aria-label="Ara"
         className={
           compact
             ? "inline-flex size-10 items-center justify-center rounded-md text-graphite hover:bg-surface"
-            : "flex w-full items-center gap-2 rounded-md bg-surface px-2.5 py-1.5 text-left text-sm text-lead ring-1 ring-rule hover:ring-graphite"
+            : "flex w-full items-center gap-2 rounded-md bg-surface px-2.5 py-1.5 text-left text-sm text-lead ring-1 ring-rule hover:ring-graphite group-data-[collapsed=true]/sidebar:size-9 group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:p-0"
         }
       >
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
           <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
         </svg>
-        {compact ? <span className="sr-only">Ara</span> : <><span className="flex-1">Ara…</span><kbd className="text-[11px] text-lead">⌘K</kbd></>}
+        {!compact && <><span className="flex-1 group-data-[collapsed=true]/sidebar:hidden">Ara…</span><kbd className="text-[11px] text-lead group-data-[collapsed=true]/sidebar:hidden">⌘K</kbd></>}
       </button>
       {open &&
         createPortal(

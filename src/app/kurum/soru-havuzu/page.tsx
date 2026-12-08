@@ -8,10 +8,11 @@ import { catalogNames } from "@/modules/catalog/server";
 import { curriculumTopicNames } from "@/modules/curriculum/server";
 import { bankUsage } from "@/modules/exams/server";
 import QuestionGrid from "@/modules/question-bank/ui/QuestionGrid";
-import QuestionBankTabs, { MANAGED_BANK, type BankSearch } from "@/modules/question-bank/ui/QuestionBankTabs";
+import QuestionBankTabs, { bankHref, MANAGED_BANK, type BankSearch } from "@/modules/question-bank/ui/QuestionBankTabs";
+import BankActions from "@/modules/question-bank/ui/BankActions";
+import BankFilters, { type AdvancedBankFilter } from "@/modules/question-bank/ui/BankFilters";
 import SharedQuestionViews from "@/modules/question-bank/ui/SharedQuestionViews";
-import SubjectTopicFilter from "@/modules/question-bank/ui/SubjectTopicFilter";
-import { Empty, Kpi, PageHeader } from "@/shared/ui/kurum";
+import { Empty, PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     filter.rank = ordered;
   }
   const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
-    bankSummary(ownerId, Object.keys(usage.usage)),
+    bankSummary(ownerId, Object.keys(usage.usage), { archived: archive, review }),
     listSources(ownerId),
     listItems(ownerId, filter, page),
     curriculumTopicNames(ownerId),
@@ -75,7 +76,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // Sayfadaki soruların benzerleri (karttaki "Aynısı var" / "Benzeri var" rozeti; ayrıntı panelde açılır)
   const sim = await similarForItems(ownerId, list.items.map((i) => i.id));
   const similar = Object.fromEntries([...sim].map(([id, hs]) => [id, { same: hs.filter((h) => h.kind === "same").length, sibling: hs.filter((h) => h.kind === "sibling").length }]));
-  const unused = summary.unused ?? 0;
   const groupOf = new Map(dupGroups.flatMap((g, i) => g.map((id) => [id, i + 1] as const)));
   const duplicates = dupFilter
     ? {
@@ -89,56 +89,58 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const subjects = mergeSubjectNames(catalog.subjects, summary.subjects, review ? summary.pendingSubjects : []);
   // Süzgeçteki konular: her dersin havuzdaki konuları, müfredat sırasıyla (müfredatta olmayanlar sonda, alfabetik)
   const topicsBySubject = Object.fromEntries(
-    Object.entries(summary.topics).map(([s, list]) => {
+    Object.entries(summary.filterTopics).map(([s, list]) => {
       const order = curTopics[s] ?? [];
       const rank = (t: string) => (order.indexOf(t) + 1 || order.length + 1);
       return [s, [...list].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "tr"))];
     }),
   );
+  const advanced: AdvancedBankFilter[] = [
+    { name: "difficulty", label: "Zorluk", options: Object.entries(DIFFICULTY) },
+    { name: "type", label: "Soru türü", options: TYPE_ORDER.map((type) => [type, QUESTION_TYPES[type].label]) },
+  ];
+  if (sources.length || sp.source) advanced.push({
+    name: "source", label: "Kaynak", options: sources.map(({ id, name }) => [id, name]),
+  });
+  advanced.push({ name: "usage", label: "Kullanım", options: [
+    ["unused", "Hiç kullanılmamış"], ["most", "En çok kullanılan"], ["flagged", "Sorunlu (sonuçlara göre)"],
+  ] });
+  if (usage.classes.length || sp.unseen) advanced.push({
+    name: "unseen", label: "Görmeyen sınıf", options: usage.classes.map((c) => [c.id, c.name]),
+  });
+  if (!archive && !review) advanced.push({ name: "similar", label: "Tekrar", options: Object.entries(DUPLICATE_FILTERS) });
+  advanced.push({ name: "missing", label: "Eksik bilgi", options: [
+    ["cevap", "Cevabı girilmemiş"], ["konu", "Konusu girilmemiş"], ["kazanim", "Kazanımı bağlı değil"], ["cozum", "Çözümü yazılmamış"],
+  ] });
+
+  const status = review ? "review" : archive ? "archived" : "";
+  const scope: Record<string, string> = {};
+  if (status) scope.status = status;
+  if (group) scope.review = group;
+  const values = Object.fromEntries(["q", "subject", "topic", "grade", ...advanced.map(({ name }) => name)].flatMap((name) => {
+    const value = sp[name as keyof Search];
+    return typeof value === "string" && value ? [[name, value]] : [];
+  }));
+  const shortcuts = status ? [] : [
+    { name: "missing", value: "cevap", label: "Cevabı girilmemiş", count: summary.noAnswer },
+    { name: "usage", value: "unused", label: "Hiç kullanılmamış", count: summary.unused ?? 0 },
+  ].filter((shortcut) => shortcut.count > 0);
+
+  const searchKey = bankHref("org", true, { ...scope, ...values });
   const pages = Math.ceil(list.total / list.pageSize);
-  const filtered = Object.entries(sp).some(([k, v]) => k !== "page" && v);
-  const href = (s: number) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v)), page: String(s) })}`;
+  const href = (s: number) => bankHref("org", true, { ...scope, ...values, page: String(s) });
+  const modes = [
+    { key: "", label: "Kullanımda" },
+    { key: "review", label: "Onay bekleyen", count: summary.pending },
+    { key: "archived", label: "Arşiv", count: summary.archived },
+  ];
 
   return (
     <div>
-      <PageHeader
-        title="Soru havuzu"
-        sub="Yazdığınız, yapıştırdığınız ya da PDF ve fotoğraftan kestiğiniz sorular."
-        actions={
-          <>
-            <Link href="/kurum/soru-havuzu/baglanti" className="self-center px-1 text-[13px] text-lead hover:text-graphite" title="Agent'ları (Claude Code, Cursor…) soru havuzuna bağlama">Yapay zekâ bağlantısı</Link>
-            <Link href="/kurum/denemeler/havuzdan" className="btn-secondary">Havuzdan sınav</Link>
-            <Link href="/kurum/soru-havuzu/kaynaklar" className="btn-secondary">Kaynaktan soru kes</Link>
-            <Link href="/kurum/soru-havuzu/yaz" className="btn-primary">+ Soru yaz</Link>
-          </>
-        }
-      />
+      <PageHeader title="Soru havuzu" actions={<BankActions />} />
       <QuestionBankTabs active="org" managed personal={!!session?.account} pending={shareRequests} />
 
-      <div className="mb-4 grid grid-cols-3 gap-2">
-        <Kpi
-          label="Soru"
-          value={summary.total}
-          hint={TYPE_ORDER.filter((t) => summary.byType[t]).map((t) => `${QUESTION_TYPES[t].short} ${summary.byType[t]}`).join(" · ") || `${summary.subjects.length} ders`}
-        />
-        <Kpi
-          label="Cevabı girilmemiş"
-          value={summary.noAnswer}
-          hint={
-            summary.noAnswer ? <Link href="?missing=cevap" className="underline">Listele</Link> : "Hepsi tamam"
-          }
-        />
-        <Kpi label="Hiç kullanılmamış" value={unused} hint={unused ? <Link href="?usage=unused" className="underline">Listele</Link> : "Hepsi kullanıldı"} />
-      </div>
-
-      {summary.pending > 0 && !review && (
-        <p className="mb-3 rounded-md bg-mist px-3 py-2 text-sm">
-          Yapay zekâ ile eklenen <b className="num">{summary.pending}</b> soru onay bekliyor; onaylanana kadar havuzda ve sınav kurarken görünmez.{" "}
-          <Link href="?status=review" className="font-semibold text-graphite underline">İncele ve onayla</Link>
-        </p>
-      )}
-
-      {summary.total === 0 && !summary.archived && !summary.pending ? (
+      {(!status && summary.total === 0 && !summary.archived && !summary.pending) ? (
         <Empty>
           Havuz boş. <Link href="/kurum/soru-havuzu/yaz" className="font-semibold text-graphite underline">Soru yazın</Link>,{" "}
           <Link href="/kurum/soru-havuzu/yaz?mode=paste" className="font-semibold text-graphite underline">Word&apos;deki soruları yapıştırın</Link> ya da{" "}
@@ -146,77 +148,44 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         </Empty>
       ) : (
         <>
-          <form className="no-print mb-3 flex flex-wrap items-center gap-2">
-            <SubjectTopicFilter subjects={review ? summary.pendingSubjects : summary.subjects} topics={topicsBySubject} subject={sp.subject} topic={sp.topic} />
-            {grades.length > 0 && <select name="grade" defaultValue={sp.grade ?? ""} className="input w-auto" aria-label="Düzey">
-              <option value="">Her düzey</option>
-              {grades.map((grade) => <option key={grade} value={grade}>{/^\d+$/.test(grade) ? `${grade}. sınıf` : grade}</option>)}
-            </select>}
-            <select name="difficulty" defaultValue={sp.difficulty ?? ""} className="input w-auto" aria-label="Zorluk">
-              <option value="">Her zorluk</option>
-              {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select name="type" defaultValue={sp.type ?? ""} className="input w-auto" aria-label="Soru türü">
-              <option value="">Her tür</option>
-              {TYPE_ORDER.map((t) => <option key={t} value={t}>{QUESTION_TYPES[t].label}</option>)}
-            </select>
-            <select name="source" defaultValue={sp.source ?? ""} className="input w-auto max-w-56" aria-label="Kaynak">
-              <option value="">Tüm kaynaklar</option>
-              {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <select name="usage" defaultValue={sp.usage ?? ""} className="input w-auto" aria-label="Kullanım">
-              <option value="">Kullanım: hepsi</option>
-              <option value="unused">Hiç kullanılmamış</option>
-              <option value="most">En çok kullanılan</option>
-              <option value="flagged">Sorunlu (sonuçlara göre)</option>
-            </select>
-            {usage.classes.length > 0 && (
-              <select name="unseen" defaultValue={sp.unseen ?? ""} className="input w-auto" aria-label="Görmeyen sınıf">
-                <option value="">Sınıf: hepsi</option>
-                {usage.classes.map((c) => <option key={c.id} value={c.id}>{c.name} görmedi</option>)}
-              </select>
-            )}
-            {!archive && !review && (
-              <select name="similar" defaultValue={sp.similar ?? ""} className="input w-auto" aria-label="Tekrar">
-                <option value="">Tekrar: hepsi</option>
-                {Object.entries(DUPLICATE_FILTERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            )}
-            <select name="missing" defaultValue={sp.missing ?? ""} className="input w-auto" aria-label="Eksik bilgi">
-              <option value="">Eksik bilgi: hepsi</option>
-              <option value="cevap">Cevabı girilmemiş</option>
-              <option value="konu">Konusu girilmemiş</option>
-              <option value="kazanim">Kazanımı bağlı değil</option>
-              <option value="cozum">Çözümü yazılmamış</option>
-            </select>
-            {(summary.archived > 0 || summary.pending > 0 || archive || review) && (
-              <select name="status" defaultValue={sp.status ?? ""} className="input w-auto" aria-label="Durum">
-                <option value="">Kullanımda</option>
-                <option value="review">Onay bekleyen ({summary.pending})</option>
-                <option value="archived">Arşiv ({summary.archived})</option>
-              </select>
-            )}
-            {group && <input type="hidden" name="review" value={group} />}
-            <input name="q" defaultValue={sp.q ?? ""} placeholder="Ders, konu ya da metinde ara" className="input w-40" />
-            <button className="btn-secondary">Filtrele</button>
-            {filtered && <Link href="/kurum/soru-havuzu" className="text-[13px] text-lead hover:text-graphite">Temizle</Link>}
-            <span className="ml-auto text-[13px] text-lead">{list.total} soru</span>
-          </form>
+          <nav className="no-print mb-3 flex flex-wrap gap-1" aria-label="Soru durumu">
+            {modes.map(({ key, label, count }) => (
+              <Link
+                key={key}
+                href={bankHref("org", true, key ? { status: key } : {})}
+                aria-current={status === key ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-[13px] ${status === key ? "bg-mist font-semibold text-graphite" : "text-lead hover:bg-paper hover:text-graphite"}`}
+              >
+                {label}
+                {!!count && <span className={`num ${key === "review" ? "text-amber-700" : "text-lead"}`}>{count.toLocaleString("tr-TR")}</span>}
+              </Link>
+            ))}
+          </nav>
+          <BankFilters
+            key={searchKey}
+            subjects={Object.keys(topicsBySubject).sort((a, b) => a.localeCompare(b, "tr"))}
+            topics={topicsBySubject}
+            grades={grades}
+            values={values}
+            scope={scope}
+            advanced={advanced}
+            shortcuts={shortcuts}
+          />
+          {review && <p className="mb-2 text-[13px] text-lead">Yapay zekâ ile eklenen sorular, onaylandığında kurum havuzuna ve sınav hazırlamaya açılır.</p>}
 
           {queue && queue.total > 0 && (
             <nav className="no-print mb-3 flex flex-wrap items-center gap-1.5 text-[13px]" aria-label="Onay grupları">
-              <span className="mr-1 text-lead">Onay bekleyen {queue.total} soru:</span>
               {([null, ...Object.keys(REVIEW_GROUPS)] as (ReviewGroup | null)[]).map((g) => {
                 const n = g ? queue.groups[g].length : queue.total;
-                const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "review" && k !== "page")), ...(g ? { review: g } : {}) });
+                const url = bankHref("org", true, { ...values, status: "review", ...(g ? { review: g } : {}) });
                 return (
                   <Link
                     key={g ?? "hepsi"}
-                    href={`?${params}`}
+                    href={url}
                     aria-current={group === g ? "true" : undefined}
                     className={`rounded-md px-2.5 py-1 ${group === g ? "bg-graphite font-semibold text-surface" : "text-lead ring-1 ring-rule hover:text-graphite"} ${!n && g ? "opacity-50" : ""}`}
                   >
-                    {g ? REVIEW_GROUPS[g] : "Hepsi"} <span className="num">{n}</span>
+                    {g ? REVIEW_GROUPS[g] : "Tümü"} <span className="num">{n.toLocaleString("tr-TR")}</span>
                   </Link>
                 );
               })}
@@ -226,7 +195,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           {list.items.length === 0 ? (
             <Empty>{archive ? "Arşivde bu filtreye uygun soru yok." : review ? "Onay bekleyen soru yok." : dupFilter ? "Havuzda tekrar eden soru yok." : "Bu filtreye uygun soru yok."}</Empty>
           ) : (
-            <QuestionGrid items={list.items} institutionId={ownerId} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} duplicates={duplicates} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
+            <QuestionGrid key={href(page)} items={list.items} resultCount={list.total} institutionId={ownerId} subjects={subjects} topics={suggestions} grades={grades} usage={pageUsage} similar={similar} duplicates={duplicates} archive={archive} review={review} reviewAll={queue ? { ids: group ? queue.groups[group] : queue.ids, group } : undefined} />
           )}
 
           {pages > 1 && (

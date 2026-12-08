@@ -5,6 +5,7 @@ import { SCORE_RULES } from "@/modules/reporting";
 import { DAYS } from "@/modules/schedule";
 import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
+import { activeAcademicYear } from "@/modules/enrollment/server";
 import { ALL_KINDS, behindTone, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
@@ -20,7 +21,7 @@ export default async function Page() {
   const ownerId = await requireOwner();
   // Her şey birlikte yüklenir (önce özet, sonra geri kalanı diye bekleme yok); "bugün" özetle aynı hesaptır
   const today = ymd();
-  const year = schoolYearOf(today);
+  const year = (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
   const [d, week, holidays, plans, scores, setup] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),

@@ -27,6 +27,7 @@ export default function CourseAdmin({
   classroomId,
   open,
   editId,
+  academicYearId,
 }: {
   courses: Row[];
   classrooms: { id: string; name: string }[];
@@ -37,9 +38,11 @@ export default function CourseAdmin({
   classroomId: string;
   open: boolean;
   editId?: string;
+  academicYearId?: string;
 }) {
   const router = useRouter();
   const path = usePathname();
+  const filters = { ...(academicYearId ? { year: academicYearId } : {}), ...(classroomId ? { class: classroomId } : {}) };
   const empty = (): Draft => ({ name: "", kind: "SCHOOL", teacherId: "", external: false, classroomIds: classroomId ? [classroomId] : [] });
   const [draft, setDraft] = useState<Draft>(empty);
   const [kindTouched, setKindTouched] = useState(false);
@@ -56,12 +59,12 @@ export default function CourseAdmin({
   const close = () => {
     setError("");
     setEdit(null);
-    router.replace(classroomId ? `${path}?class=${classroomId}` : path, { scroll: false });
+    router.replace(`${path}?${new URLSearchParams(filters)}`, { scroll: false });
   };
   const openEdit = (c: Row) => {
     setError("");
     setEdit({ name: c.name, kind: c.kind, teacherId: c.teacherId ?? "", external: c.external, classroomIds: [c.classroomId] });
-    router.replace(`${path}?${new URLSearchParams({ ...(classroomId ? { class: classroomId } : {}), course: c.id })}`, { scroll: false });
+    router.replace(`${path}?${new URLSearchParams({ ...filters, course: c.id })}`, { scroll: false });
   };
 
   async function add(again: boolean) {

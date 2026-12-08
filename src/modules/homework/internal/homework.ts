@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { atNoon } from "@/shared/date";
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
@@ -222,6 +223,6 @@ export async function homeworkByClassSubject(ownerId: string, days = 60) {
 }
 
 /** Sınıfın ödev sayısı (arşivleme kararı için: ödevi olan sınıf silinmez). */
-export async function homeworkCountForClassroom(ownerId: string, classroomId: string) {
-  return prisma.homework.count({ where: { ownerId, classroomId } });
+export async function homeworkCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
+  return db.homework.count({ where: { ownerId, classroomId } });
 }

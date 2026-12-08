@@ -27,6 +27,12 @@ Son güncelleme: 8 Kasım 2026.
 
 Sütunlar: **Oluşur** = kaydın doğduğu yer; **Düzenlenir**; **Kullanılır** = kaydın seçildiği ya da gösterildiği yerler; **Kim** = yazma yetkisi.
 
+### Eğitim yılı (`AcademicYear`)
+
+Yönetim → **Eğitim yılları** bölümünde kurum hesabı yeni yılı ve tarih aralığını açar. Yeni yılın sınıfları oluşturulunca öğrenci aktarım önizlemesinde ana sınıf ve ek gruplar düzenlenir. Yönetici yerleşimleri kaydeder ve yılı etkinleştirir. Program ve yıllık plan şablonları sınıf bazında kopyalanabilir. Deneme ve Analiz ekranları eğitim yılına göre süzülebilir.
+
+**Taslağı sil** işlemi, sınıfı ve aktarım kararı bulunmayan taslak yıllarda kurum hesabına açıktır.
+
 ### Sınıf (`Classroom`)
 | | |
 |---|---|
@@ -37,7 +43,7 @@ Sütunlar: **Oluşur** = kaydın doğduğu yer; **Düzenlenir**; **Kullanılır*
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/enrollment/internal/classrooms.ts` · `ui/ClassManager.tsx` |
 
-Düzey serbest metindir (9, 10, Seviye-2…). Müfredat düzeyleri bu değerlerden gelir; aynı düzeydeki sınıflar müfredatı paylaşır.
+Düzey serbest metindir (9, 10, Seviye-2…). Aynı düzeydeki sınıfların planları varsayılan olarak aynı müfredata bağlanır. Takvim veya başka geçmiş kaydı olan boş sınıf kaldırıldığında arşivlenir.
 
 ### Öğrenci (`Student`, `ClassMember`)
 | | |
@@ -73,7 +79,7 @@ Kurumun ders ve düzey listesidir, sınıftan bağımsız. Sınıf dersi, sını
 | Düzenlenir / silinir | Ders kataloğu → satıra tıkla: ad, kod, (derste) tür. **Ad değişince her yere yansır** (sınıf dersleri, program, ödev, plan, soru, müfredat; düzeyde sınıflar, soru, müfredat). Kullanılan kayıt silinmez. Yazılışı aynı sayılan ad başka kayıtta varsa reddedilir |
 | Seçilir | Sınıf dersi formu, Müfredat, Soru havuzu (yaz, kes, süzgeç, toplu değiştir), MCP, Sınıflar (düzey önerisi) |
 | Kim | Yönetici |
-| Kod | `modules/catalog/` · `ui/CatalogAdmin.tsx` · `app/api/org/catalog/*` (`propagate.ts`) |
+| Kod | `modules/catalog/` · `ui/CatalogAdmin.tsx` · `app/api/org/catalog/*` · `modules/school-administration/server.ts` |
 
 ### Ders (`Course`)
 Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: Okul · Mesleki · Dini · Hazırlık · Etüt. "Başka kurumda alınıyor" işaretli olabilir.
@@ -120,11 +126,11 @@ Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: O
 |---|---|
 | Oluşur | Yönetim → **Müfredat** → "+ Müfredat ekle" (ders ve düzey Ders kataloğundan seçilir) · Excel'den yükle (katalogda olmayan ad / düzey uyarılır, aktarılınca kataloğa eklenir) · örnek müfredat |
 | Görüntülenir | Set başlığında "Kullanan sınıflar"; eşleşme yoksa sarı uyarı |
-| Kullanılır | Yıllık plan şablonu (sınıfın düzeyine uyan setler) ve plan satırlarının bağı (`PlanItem.curriculumTopicId`), Soru havuzu ve deneme konuları (ad ile), Müfredat → Takip |
+| Kullanılır | Yıllık plan şablonu (sınıfın düzeyine uyan setler) ve plan satırlarının bağı (`PlanItem.curriculumTopicId`), Soru havuzu ve deneme kazanımları (kimlik ile), Müfredat → Takip |
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/curriculum/` (`curriculumGradeOptions`, `gradeScope`, `curriculumForClass`) · `app/kurum/mufredat/page.tsx` |
 
-Set kaydedilirken / Excel'den yeniden yüklenirken konuların kimliği korunur (aynı ünite + konu adı); adı değişen konu yeni kayıt olur ve plan satırındaki bağı boşalır. Kayıttan sonra o dersin planlarının bağları tazelenir (`planning > relinkPlans`).
+Set güncellenirken benzersiz kazanım kodu plan ve soru bağlantılarını korur. Kodu olmayan eski kayıtlar ünite ve konu adıyla eşlenir. Set kaldırıldığında bağlı plan satırları ve sorular saklanır, kaldırılan kazanımın bağlantısı boşalır.
 
 Düzey seçenekleri: sınıf düzeyleri + 8 varsa LGS, 11 / 12 varsa TYT ve AYT + var olan setlerin düzeyleri.
 
@@ -138,7 +144,7 @@ Düzey seçenekleri: sınıf düzeyleri + 8 varsa LGS, 11 / 12 varsa TYT ve AYT 
 | Kod | `modules/planning/internal/lessonPlans.ts` · `weeklyImport.ts` · `plan.ts` (`parsePlan`, `layoutPlan`) · `reporting/internal/topicTracking.ts` + `reporting/ui/TopicTracking.tsx` |
 
 Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir. Haftalık plan içe aktarmada (CSV) ad tutmazsa uyarı verilir, kayıt yine yapılır.
-Plan metninde `# Ünite` satırı ünite başlığıdır; üniteler art arda işlenir (paralel ünite yok, bilinçli olarak basit tutuldu). Her satır kaydedilirken sınıfın müfredat setine bağlanır (ünite + konu adı, şapka / büyük-küçük harf farkı gözetilmez); bağsız satır konu takibinde "müfredatta yok" görünür. Plan düzenlenince satırlar yerinde güncellenir; işlendi bilgisi, yoklama bağı ve konuya bağlı değerlendirmeler korunur.
+Plan metninde `# Ünite` satırı ünite başlığıdır; üniteler art arda işlenir (paralel ünite yok, bilinçli olarak basit tutuldu). Plan, seçilen müfredatı saklar. Örneğin 12-A planında AYT seçilirse plan satırları AYT kazanımlarına bağlanır. Otomatik seçim sınıf düzeyine göre yapılır. Bağsız satır konu takibinde "müfredatta yok" görünür. Plan düzenlenince satırlar yerinde güncellenir; işlendi bilgisi, yoklama bağı ve konuya bağlı değerlendirmeler korunur.
 
 ### Puan cetveli (`Rubric`)
 | | |
@@ -171,6 +177,7 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 |---|---|
 | Oluşur | Giriş → **Denemeler ve optik** → Yeni deneme · Havuzdan sınav (çalışma kâğıdı dahil) |
 | Sonuç | Optik form tarama · okuyucu TXT · elle |
+| Anahtar düzeltme | Sonuç kaydedilince bölüm, soru sırası ve kitapçık eşlemesi sabit kalır. Anahtar değişince mevcut sonuçlar yeniden puanlanır. |
 | Derse bağlama | Deneme başlığındaki ders listesi (kimlik ile) |
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/exams/` |

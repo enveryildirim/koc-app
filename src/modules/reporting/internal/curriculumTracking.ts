@@ -3,10 +3,11 @@
  * soru sayısı ve denemelerdeki başarı. Planlama, soru havuzu ve deneme tablolarını yalnızca okur.
  */
 import { prisma } from "@/shared/db";
-import { ymd } from "@/shared/date";
+import { activeAcademicYear } from "@/modules/enrollment/server";
+import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { parseSections, topicStats } from "@/modules/exams";
 import { mondayOf, schoolYearOf, topicMatches } from "@/modules/planning";
-import { gradeScope } from "@/modules/curriculum";
+import { gradeScope, topicKey } from "@/modules/curriculum";
 import { sameSubject } from "@/modules/catalog";
 
 export type TopicTracking = {
@@ -28,49 +29,74 @@ export type TopicTracking = {
 
 export async function curriculumTracking(ownerId: string, subject: string, grade: string) {
   const scope = gradeScope(grade);
-  const year = schoolYearOf(ymd());
+  const working = await activeAcademicYear(ownerId);
+  const year = working?.year ?? schoolYearOf(ymd());
   const [topics, plans, items, exams] = await Promise.all([
     prisma.curriculumTopic.findMany({ where: { ownerId, subject, grade }, orderBy: { order: "asc" } }),
     prisma.lessonPlan.findMany({
-      where: { ownerId, year, classroom: { level: { in: scope.levels } } },
+      where: { ownerId, year },
       select: {
         id: true,
         subjectId: true,
+        curriculumLevelId: true,
         classroomId: true,
-        classroom: { select: { name: true } },
+        classroom: { select: { name: true, level: true } },
         items: { select: { id: true, topic: true, doneDate: true, endWeek: true, curriculumTopicId: true } },
       },
     }),
-    prisma.questionItem.findMany({ where: { ownerId }, select: { subjectId: true, topic: true, grade: true } }),
+    prisma.questionItem.findMany({
+      where: { ownerId }, select: { id: true, subjectId: true, topic: true, grade: true, curriculumTopicId: true },
+    }),
     scope.examTypes.length
       ? prisma.exam.findMany({
-          where: { ownerId, type: { in: scope.examTypes }, results: { some: {} } },
+          where: { ownerId, date: working ? { gte: startOfDay(working.startsOn), lte: endOfDay(working.endsOn) } : undefined, type: { in: scope.examTypes }, results: { some: {} } },
           select: { sections: true, results: { select: { answers: true, booklet: true } } },
         })
       : Promise.resolve([]),
   ]);
 
-  // Plan ve soru setin katalog dersine kimlikle bağlanır; denemenin bölüm adı kimliksizdir, adla (yazılış farkı önemsiz)
   const subjectId = topics[0]?.subjectId ?? null;
-  const subjectPlans = subjectId ? plans.filter((p) => p.subjectId === subjectId) : [];
+  const levelId = topics[0]?.levelId ?? null;
+  const subjectPlans = subjectId ? plans.filter((p) => p.subjectId === subjectId &&
+    (p.curriculumLevelId ? p.curriculumLevelId === levelId : scope.levels.includes(p.classroom.level))) : [];
   const thisWeek = mondayOf(ymd());
   const ids = new Set(topics.map((t) => t.id));
-  // Konuya bağlı değerlendirmeler: plan satırı üzerinden
-  const itemTopic = new Map(subjectPlans.flatMap((p) => p.items.flatMap((i) => (i.curriculumTopicId && ids.has(i.curriculumTopicId) ? [[i.id, i.curriculumTopicId] as const] : []))));
+  const matchName = (name: string) => {
+    if (!name.trim()) return null;
+    const exact = topics.filter((t) => topicKey(name) === topicKey(t.topic));
+    const candidates = exact.length ? exact : topics.filter((t) => topicMatches(name, t.topic));
+    return candidates.length === 1 ? candidates[0].id : null;
+  };
+  const planTopic = (plan: typeof subjectPlans[number], item: typeof subjectPlans[number]["items"][number]) =>
+    item.curriculumTopicId ?? (plan.curriculumLevelId || plan.items.some((i) => i.curriculumTopicId) ? null : matchName(item.topic));
+  const itemTopic = new Map(subjectPlans.flatMap((p) => p.items.flatMap((i) => {
+    const id = planTopic(p, i);
+    return id && ids.has(id) ? [[i.id, id] as const] : [];
+  })));
   const assessments = itemTopic.size
     ? await prisma.assessment.findMany({ where: { ownerId, planItemId: { in: [...itemTopic.keys()] } }, select: { planItemId: true, scores: { select: { percent: true } } } })
     : [];
-  const bankItems = items.filter((q) => q.topic && subjectId && q.subjectId === subjectId && (!q.grade || scope.grades.includes(q.grade)));
-  const examStats = exams.flatMap((e) => topicStats(parseSections(e.sections), e.results)).filter((t) => sameSubject(t.section, subject));
+  const bankItems = items.filter((q) => q.curriculumTopicId ? ids.has(q.curriculumTopicId)
+    : q.topic && subjectId && q.subjectId === subjectId && (!q.grade || scope.grades.includes(q.grade)));
+  const bankTopic = (item: typeof items[number]) => item.curriculumTopicId ?? matchName(item.topic);
+  const bankById = new Map(items.map((q) => [q.id, q]));
+  const examStats = exams.flatMap((e) => {
+    const sections = parseSections(e.sections).map((s) => ({
+      ...s,
+      topics: Array.from({ length: s.count }, (_, i) => s.topics?.[i] || bankById.get(s.items?.[i] ?? "")?.topic || ""),
+      outcomeIds: s.outcomeIds ?? s.items?.map((id) => bankById.get(id)?.curriculumTopicId ?? null),
+    }));
+    return topicStats(sections, e.results, true)
+      .filter((stat) => sameSubject(stat.section, subject) && (!stat.outcomeId || ids.has(stat.outcomeId)))
+      .map((stat) => ({ ...stat, topicId: stat.outcomeId ?? matchName(stat.topic) }));
+  });
 
   const rows: TopicTracking[] = topics.map((t) => {
     let planned = 0;
     let done = 0;
     let late = 0;
     for (const p of subjectPlans) {
-      // Müfredata bağlı planlarda bağ kimlikle; hiç bağı olmayan (eski / elle yazılmış) planlarda konu adıyla
-      const byId = p.items.some((i) => i.curriculumTopicId);
-      const matched = p.items.filter((i) => (byId ? i.curriculumTopicId === t.id : topicMatches(i.topic, t.topic)));
+      const matched = p.items.filter((i) => itemTopic.get(i.id) === t.id);
       if (!matched.length) continue;
       planned++;
       if (matched.every((i) => i.doneDate)) done++;
@@ -80,7 +106,7 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
     const ofTopic = assessments.filter((a) => a.planItemId !== null && itemTopic.get(a.planItemId) === t.id);
     const pct = ofTopic.flatMap((a) => a.scores.map((s) => s.percent).filter((x): x is number => x !== null));
     const count = ofTopic.length;
-    const ex = examStats.filter((s) => topicMatches(s.topic, t.topic));
+    const ex = examStats.filter((s) => s.topicId === t.id);
     const total = ex.reduce((a, s) => a + s.total, 0);
     const correct = ex.reduce((a, s) => a + s.correct, 0);
     return {
@@ -92,37 +118,25 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       weeks: t.weeks,
       plan: { planned, done, late },
       assess: { count, avg: pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : null },
-      bank: bankItems.filter((q) => topicMatches(q.topic, t.topic)).length,
+      bank: bankItems.filter((q) => bankTopic(q) === t.id).length,
       exam: { questions: ex.reduce((a, s) => a + s.questions, 0), total, rate: total ? Math.round((correct / total) * 100) : null },
     };
   });
 
-  // Müfredatta karşılığı olmayan konu adları (yazım farkı ya da müfredata eklenmemiş konu)
-  const known = (name: string) => topics.some((t) => topicMatches(name, t.topic));
-  const linkedPlans = subjectPlans.filter((p) => p.items.some((i) => i.curriculumTopicId));
   const count = (names: string[]) => {
     const m = new Map<string, number>();
-    for (const n of names) if (!known(n)) m.set(n, (m.get(n) ?? 0) + 1);
+    for (const n of names) m.set(n, (m.get(n) ?? 0) + 1);
     return [...m.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n);
   };
-  const countAll = (names: string[]) => {
-    const m = new Map<string, number>();
-    for (const n of names) m.set(n, (m.get(n) ?? 0) + 1);
-    return [...m.entries()].map(([name, n]) => ({ name, n }));
-  };
   const unmatched = {
-    // Bağlı planlarda müfredatta karşılığı olmayan satırlar, bağsız planlarda adı eşleşmeyenler
-    plan: [
-      ...count(subjectPlans.filter((p) => !linkedPlans.includes(p)).flatMap((p) => [...new Set(p.items.map((i) => i.topic))])),
-      ...countAll(linkedPlans.flatMap((p) => p.items.filter((i) => !i.curriculumTopicId).map((i) => i.topic))),
-    ],
-    bank: count(bankItems.map((q) => q.topic)),
-    exam: count(examStats.map((s) => s.topic)),
+    plan: count(subjectPlans.flatMap((p) => p.items.filter((i) => !itemTopic.has(i.id) && !i.curriculumTopicId).map((i) => i.topic))),
+    bank: count(bankItems.filter((q) => !bankTopic(q)).map((q) => q.topic)),
+    exam: count(examStats.filter((s) => !s.topicId).map((s) => s.topic)),
   };
 
   const classPlans = subjectPlans
     .map((p) => {
-      const linked = p.items.filter((i) => i.curriculumTopicId && ids.has(i.curriculumTopicId));
+      const linked = p.items.filter((i) => itemTopic.has(i.id));
       return {
         planId: p.id,
         classroomId: p.classroomId,
@@ -134,6 +148,8 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       };
     })
     .sort((a, b) => a.classroom.localeCompare(b.classroom, "tr", { numeric: true }));
+  const otherPlans = plans.filter((p) => subjectId && p.subjectId === subjectId && p.curriculumLevelId && p.curriculumLevelId !== levelId)
+    .map((p) => ({ id: p.id, classroomId: p.classroomId }));
 
-  return { rows, classes: subjectPlans.length, classPlans, examCount: exams.length, unmatched };
+  return { rows, classes: subjectPlans.length, classPlans, otherPlans, examCount: exams.length, unmatched };
 }

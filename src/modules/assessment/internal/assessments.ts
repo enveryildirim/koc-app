@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { splitOutliers } from "@/shared/stats";
 import { prisma } from "@/shared/db";
 import { AppError, invalid, notFound } from "@/shared/errors";
@@ -243,16 +244,16 @@ export async function classAssessmentSummary(ownerId: string, classroomId: strin
  * Yıllık planlar birleşince (planning > moveClassPlans) silinen plan satırına bağlı değerlendirmeler kalan satıra geçer; karşılığı yoksa
  * bağsız kalır (planTopic'te konu adı yazılıdır).
  */
-export async function relinkPlanItems(ownerId: string, remap: Record<string, string | null>) {
+export async function relinkPlanItems(ownerId: string, remap: Record<string, string | null>, tx: Prisma.TransactionClient) {
   const entries = Object.entries(remap);
   if (!entries.length) return 0;
-  const r = await prisma.$transaction(entries.map(([from, to]) => prisma.assessment.updateMany({ where: { ownerId, planItemId: from }, data: { planItemId: to } })));
+  const r = await Promise.all(entries.map(([from, to]) => tx.assessment.updateMany({ where: { ownerId, planItemId: from }, data: { planItemId: to } })));
   return r.reduce((a, x) => a + x.count, 0);
 }
 
 /** Dersin ya da sınıfın (dersleri üzerinden) değerlendirme sayısı (arşivleme kararı için: notu olan ders/sınıf silinmez). */
-export async function assessmentCount(ownerId: string, scope: { courseId: string } | { classroomId: string }) {
-  return prisma.assessment.count({
+export async function assessmentCount(ownerId: string, scope: { courseId: string } | { classroomId: string }, db: Prisma.TransactionClient = prisma) {
+  return db.assessment.count({
     where: { ownerId, ...("courseId" in scope ? { courseId: scope.courseId } : { course: { classroomId: scope.classroomId } }) },
   });
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { academicYearByNumber, activeAcademicYear, classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
 import { behindTone, schoolYearLabel, schoolYearOf } from "@/modules/planning";
 import { planOverview } from "@/modules/planning/server";
@@ -13,8 +13,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const ownerId = await requireOwner();
   const sp = await searchParams;
   const today = ymd();
-  const year = Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : schoolYearOf(today);
-  const classrooms = await classroomsOf(ownerId);
+  const year = Number(sp.year) >= 2000 && Number(sp.year) <= 2100 ? Number(sp.year) : (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
+  const configured = await academicYearByNumber(ownerId, year);
+  const classrooms = await classroomsOf(ownerId, { academicYearId: configured?.id ?? null });
   const classroomId = sp.class && classrooms.some((c) => c.id === sp.class) ? sp.class : "";
   const rows = await planOverview(ownerId, year, today, classroomId || undefined);
 

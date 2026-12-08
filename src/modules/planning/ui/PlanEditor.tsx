@@ -7,18 +7,21 @@ import { schoolYearLabel, schoolYearRange } from "../calendar";
 import { isHolidayWeek, layoutPlan, mondayOf, parsePlan, PLAN_HELP, type Range } from "../plan";
 import { addDays, fmtDay } from "@/shared/date";
 import { sameSubject } from "@/modules/catalog";
+import { gradeLabel } from "@/modules/curriculum";
 
 type Holiday = Range & { classroomId: string | null };
 
 type Props = {
   planId?: string;
   year: number;
+  range?: { from: string; to: string };
   classrooms: { id: string; name: string }[];
   subjectsByClass: Record<string, string[]>;
   /** Sınıfın düzeyine uyan müfredat setlerinden hazır plan metinleri (müfredat ekranından). */
-  templatesByClass?: Record<string, { subject: string; grade: string; topics: number; source: string }[]>;
+  templatesByClass?: Record<string, { subject: string; grade: string; levelId: string | null; topics: number; source: string }[]>;
   holidays: Holiday[];
-  initial: { classroomId: string; subject: string; startDate: string; source: string };
+  initial: { classroomId: string; subject: string; startDate: string; source: string; curriculumLevelId?: string | null };
+  curriculumLevelName?: string;
 };
 
 const fmt = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
@@ -38,11 +41,13 @@ export default function PlanEditor(p: Props) {
     const opts = optionsFor(classroomId);
     return opts.find((s) => s === wanted) ?? opts.find((s) => sameSubject(s, wanted)) ?? opts[0] ?? "";
   };
-  const [f, setF] = useState(() => ({ ...p.initial, subject: pickSubject(p.initial.classroomId, p.initial.subject) }));
+  const [f, setF] = useState(() => ({
+    ...p.initial, subject: pickSubject(p.initial.classroomId, p.initial.subject), curriculumLevelId: p.initial.curriculumLevelId ?? "",
+  }));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (x: Partial<typeof f>) => setF({ ...f, ...x });
-  const range = schoolYearRange(p.year);
+  const range = p.range ?? schoolYearRange(p.year);
 
   const holidays = useMemo(() => p.holidays.filter((h) => !h.classroomId || h.classroomId === f.classroomId), [p.holidays, f.classroomId]);
   const { lines, errors } = useMemo(() => parsePlan(f.source), [f.source]);
@@ -77,10 +82,10 @@ export default function PlanEditor(p: Props) {
   const subjects = optionsFor(f.classroomId);
   const allTemplates = p.templatesByClass?.[f.classroomId] ?? [];
   const templates = f.subject.trim() ? allTemplates.filter((t) => sameSubject(t.subject, f.subject)) : allTemplates;
-  const gradeName = (g: string) => (/^\d+$/.test(g) ? `${g}. sınıf` : g);
+  const currentMissing = f.curriculumLevelId && !templates.some((t) => t.levelId === f.curriculumLevelId);
   function applyTemplate(t: (typeof allTemplates)[number]) {
     if (f.source.trim() && !confirm("Konu listesi müfredattaki konularla değiştirilsin mi?")) return;
-    set({ source: t.source, subject: f.subject.trim() || t.subject });
+    set({ source: t.source, subject: f.subject.trim() || t.subject, curriculumLevelId: t.levelId ?? "" });
   }
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -88,14 +93,14 @@ export default function PlanEditor(p: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Sınıf</label>
-            <select className="input" value={f.classroomId} disabled={editing} onChange={(e) => set({ classroomId: e.target.value, subject: pickSubject(e.target.value, f.subject) })}>
+            <select className="input" value={f.classroomId} disabled={editing} onChange={(e) => set({ classroomId: e.target.value, subject: pickSubject(e.target.value, f.subject), curriculumLevelId: "" })}>
               {p.classrooms.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div>
             <label className="label">Ders</label>
             {subjects.length ? (
-              <select className="input" value={f.subject} disabled={editing} onChange={(e) => set({ subject: e.target.value })}>
+              <select className="input" value={f.subject} disabled={editing} onChange={(e) => set({ subject: e.target.value, curriculumLevelId: "" })}>
                 {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             ) : (
@@ -114,6 +119,16 @@ export default function PlanEditor(p: Props) {
             <input type="date" className="input" min={range.from} max={range.to} value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </div>
         </div>
+        {(templates.some((t) => t.levelId) || currentMissing) && (
+          <label className="block">
+            <span className="label">Müfredat seti</span>
+            <select className="input" value={f.curriculumLevelId} onChange={(e) => set({ curriculumLevelId: e.target.value })}>
+              <option value="">Sınıf düzeyine göre otomatik</option>
+              {currentMissing && <option value={f.curriculumLevelId}>{gradeLabel(p.curriculumLevelName ?? "Kayıtlı set")}</option>}
+              {templates.map((t) => t.levelId && <option key={t.levelId} value={t.levelId}>{gradeLabel(t.grade)}</option>)}
+            </select>
+          </label>
+        )}
         <div>
           <label className="label">Konular</label>
           {templates.length === 0 && subjects.length > 0 && (
@@ -127,7 +142,7 @@ export default function PlanEditor(p: Props) {
               <span className="text-lead">Müfredattan doldur:</span>
               {templates.map((t) => (
                 <button key={t.subject + t.grade} type="button" className="btn-secondary px-2 py-0.5 text-[13px]" onClick={() => applyTemplate(t)}>
-                  {t.subject} · {gradeName(t.grade)} <span className="font-normal text-lead">({t.topics} konu)</span>
+                  {t.subject} · {gradeLabel(t.grade)} <span className="font-normal text-lead">({t.topics} konu)</span>
                 </button>
               ))}
             </div>

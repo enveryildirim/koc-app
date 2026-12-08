@@ -1,6 +1,8 @@
+import { academicYearForDate, activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
 import { sameSubject } from "@/modules/catalog";
+import { topicKey } from "@/modules/curriculum";
 import { topicStats } from "@/modules/exams";
 import { examReport, examsBetween } from "@/modules/exams/server";
 import { schoolYearOf } from "../calendar";
@@ -19,6 +21,7 @@ export type TopicCoverage = {
    */
   status: "done" | "late" | "notYet" | "unplanned";
   planTopics: string[];
+  planItemIds: string[];
   /** late / notYet için: planda ilk işlenmemiş karşılığının başlangıç haftası */
   plannedWeek: string | null;
 };
@@ -33,37 +36,40 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
   const report = await examReport(ownerId, examId);
   if (!report) return null;
   const examDate = ymd(report.exam.date);
-  const secs = report.secs.filter((s): s is (typeof report.secs)[number] & { topics: string[] } => !!s.topics?.some(Boolean));
+  const secs = report.secs.filter((s) => s.topics?.some(Boolean) || s.outcomeIds?.some(Boolean));
   const byClass = new Map<string, { name: string; rows: typeof report.rows }>();
   for (const r of report.rows) {
-    if (r.classId === "_") continue;
+    if (r.classId.startsWith("_")) continue;
     const c = byClass.get(r.classId) ?? { name: r.className, rows: [] };
     c.rows.push(r);
     byClass.set(r.classId, c);
   }
   const plans = await prisma.lessonPlan.findMany({
-    where: { ownerId, year: schoolYearOf(examDate), classroomId: { in: [...byClass.keys()] } },
+    where: { ownerId, year: (await academicYearForDate(ownerId, examDate))?.year ?? schoolYearOf(examDate), classroomId: { in: [...byClass.keys()] } },
     include: { items: { orderBy: { order: "asc" } } },
   });
 
   const classes = [...byClass.entries()]
     .sort((a, b) => a[1].name.localeCompare(b[1].name, "tr", { numeric: true }))
     .map(([classroomId, c]) => {
-      const stats = topicStats(report.secs, c.rows);
+      const stats = topicStats(report.secs, c.rows, true);
       const sections: SectionCoverage[] = secs.map((s) => {
         const plan = plans.find((p) => p.classroomId === classroomId && sameSubject(s.name, p.subject)) ?? null;
-        const names = [...new Set(s.topics.filter(Boolean))];
-        const topics = names.map((topic): TopicCoverage => {
-          const st = stats.find((x) => x.section === s.name && x.topic === topic);
-          const base = { topic, questions: st?.questions ?? 0, rate: st?.rate ?? 0 };
-          if (!plan) return { ...base, status: "unplanned", planTopics: [], plannedWeek: null };
-          const matched = matchPlanTopics(topic, plan.items.map((i) => i.topic)).map((i) => plan.items[i]);
-          if (!matched.length) return { ...base, status: "unplanned", planTopics: [], plannedWeek: null };
+        const topics = stats.filter((st) => st.section === s.name).map((st): TopicCoverage => {
+          const items = plan?.items ?? [];
+          const matches = st.outcomeId
+            ? items.filter((i) => i.curriculumTopicId === st.outcomeId)
+            : matchPlanTopics(st.topic, items.map((i) => i.topic)).map((i) => items[i]);
+          const names = matches.map((i) => topicKey(i.topic));
+          const matched = st.outcomeId || new Set(names).size === names.length ? matches : [];
+          const base = { topic: st.topic || matched[0]?.topic || "Kazanım", questions: st.questions, rate: st.rate };
+          if (!matched.length) return { ...base, status: "unplanned", planTopics: [], planItemIds: [], plannedWeek: null };
           const undone = matched.filter((i) => !i.doneDate || i.doneDate > examDate);
           return {
             ...base,
             status: !undone.length ? "done" : addDays(undone[0].endWeek, 4) < examDate ? "late" : "notYet",
             planTopics: matched.map((i) => i.topic),
+            planItemIds: matched.map((i) => i.id),
             plannedWeek: undone[0]?.week ?? null,
           };
         });
@@ -83,7 +89,7 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
  * - son `days` gündeki denemelerde, plana göre işlenmiş olması gerektiği halde işlenmeden sorulan konular.
  */
 export async function planAlerts(ownerId: string, today: string, days = 45) {
-  const year = schoolYearOf(today);
+  const year = (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
   const overview = await planOverview(ownerId, year, today);
   const behind = overview
     .filter((r): r is (typeof overview)[number] & { plan: NonNullable<(typeof overview)[number]["plan"]> } => !!r.plan && r.plan.progress.behindWeeks > 0)

@@ -43,4 +43,13 @@ describe("madde analizi", () => {
   it("tek katılımcıda ayırt edicilik hesaplanmaz", () => {
     expect(itemAnalysis([sec], results(1), 4).items[0].d).toBeNull();
   });
+
+  it("B kitapçığında iptal edilen soru istatistiğe girmez ve sonraki sorunun konumu korunur", () => {
+    const section = { ...sec, keyA: "?B", keyB: "B?", bOrder: [1, 0] };
+    const { items } = itemAnalysis([section], [{ answers: "BC", booklet: "B" }], 4);
+    expect(items.map(({ q, n, p, flag }) => ({ q, n, p, flag }))).toEqual([
+      { q: 1, n: 0, p: 0, flag: null },
+      { q: 2, n: 1, p: 100, flag: null },
+    ]);
+  });
 });

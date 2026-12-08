@@ -11,7 +11,9 @@ export type ClassRow = { id: string; name: string; level: string; students: numb
  * Sınıflar listesi (masaüstünde tablo, telefonda iki satırlık liste) ve "Yeni sınıf" paneli.
  * Panel, sayfa başlığındaki "+ Yeni sınıf" bağlantısıyla (`?new=1`) açılır; kaydedilen sınıf listede vurgulanır.
  */
-export default function ClassManager({ classes, open, levels = [] }: { classes: ClassRow[]; open: boolean; /** Düzey listesi (ders kataloğu) */ levels?: string[] }) {
+export default function ClassManager({ classes, open, levels = [], academicYearId, yearParam, openHref = "?new=1" }: {
+  classes: ClassRow[]; open: boolean; levels?: string[]; academicYearId?: string; yearParam?: string; openHref?: string;
+}) {
   const router = useRouter();
   const path = usePathname();
   const [name, setName] = useState("");
@@ -22,13 +24,13 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
 
   const close = () => {
     setErr("");
-    router.replace(path, { scroll: false });
+    router.replace(yearParam ? `${path}?year=${yearParam}` : path, { scroll: false });
   };
 
   async function add(again: boolean) {
     setBusy(true);
     setErr("");
-    const r = await send<{ id: string }>("/api/org/classes", "POST", { name, level });
+    const r = await send<{ id: string }>("/api/org/classes", "POST", { name, level, academicYearId });
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     const { id } = r.data;
@@ -58,7 +60,7 @@ export default function ClassManager({ classes, open, levels = [] }: { classes: 
       {classes.length === 0 ? (
         <div className="card p-6 text-sm text-lead">
           Henüz sınıf yok. Sınıflar öğrenci, ders ve ders programının temelidir.{" "}
-          <Link href="?new=1" scroll={false} className="font-semibold text-brand-600">İlk sınıfı ekleyin</Link>.
+          <Link href={openHref} scroll={false} className="font-semibold text-brand-600">İlk sınıfı ekleyin</Link>.
         </div>
       ) : (
         <>

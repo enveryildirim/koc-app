@@ -1,7 +1,8 @@
 import { splitOutliers } from "@/shared/stats";
 import { prisma } from "@/shared/db";
+import { ymd } from "@/shared/date";
 import { invalid, notFound } from "@/shared/errors";
-import { listStudents, studentNoMatcher } from "@/modules/enrollment/server";
+import { classRosterOn, mainClassroomsByDate, studentNoMatcher } from "@/modules/enrollment/server";
 import { gradeExam, LETTERS, maxScore, parseSections, resolveScoring, round2 } from "../domain";
 import { getExam } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
@@ -27,7 +28,6 @@ const MAX_IMPORT_ROWS = 5000;
  */
 export async function importResults(ownerId: string, examId: string, input: unknown) {
   const body = parse(ResultsInput, input);
-  const exam = await getExam(ownerId, examId);
   let rows: IncomingRow[];
   let source: string;
   if (body.sheets) {
@@ -41,36 +41,37 @@ export async function importResults(ownerId: string, examId: string, input: unkn
   if (rows.length > MAX_IMPORT_ROWS) throw invalid(`Tek seferde en fazla ${MAX_IMPORT_ROWS} satır yüklenebilir.`);
 
   const studentIdOf = await studentNoMatcher(ownerId);
-  const total = exam.secs.reduce((s, x) => s + x.count, 0);
-  const writes = [];
-  const skipped: string[] = [];
-  const badBooklet: string[] = [];
-  for (const r of rows) {
-    const studentId = studentIdOf(r.studentNo);
-    if (!studentId) {
-      skipped.push(r.studentNo || "(boş)");
-      continue;
-    }
-    const given = r.booklet.trim().toUpperCase();
-    const booklet = exam.letters.length === 1 ? "A" : (exam.letters as string[]).includes(given) ? given : null;
-    if (!booklet) {
-      badBooklet.push(`${r.studentNo || "(boş)"} (${given || "boş"})`);
-      continue;
-    }
-    const answers = r.answers.toUpperCase().padEnd(total, " ").slice(0, total);
-    const g = gradeExam(exam.secs, answers, booklet, exam.wrongPer, exam.scoringResolved);
-    const data = { booklet, answers, stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score, source };
-    writes.push(
-      prisma.examResult.upsert({
+  return prisma.$transaction(async (tx) => {
+    const exam = await getExam(ownerId, examId, tx);
+    if (exam.purpose === "WORKSHEET") throw invalid("Çalışma kâğıdına deneme sonucu girilemez.");
+    const total = exam.secs.reduce((s, x) => s + x.count, 0);
+    let saved = 0;
+    const skipped: string[] = [];
+    const badBooklet: string[] = [];
+    for (const r of rows) {
+      const studentId = studentIdOf(r.studentNo);
+      if (!studentId) {
+        skipped.push(r.studentNo || "(boş)");
+        continue;
+      }
+      const given = r.booklet.trim().toUpperCase();
+      const booklet = exam.letters.length === 1 ? "A" : (exam.letters as string[]).includes(given) ? given : null;
+      if (!booklet) {
+        badBooklet.push(`${r.studentNo || "(boş)"} (${given || "boş"})`);
+        continue;
+      }
+      const answers = r.answers.toUpperCase().padEnd(total, " ").slice(0, total);
+      const g = gradeExam(exam.secs, answers, booklet, exam.wrongPer, exam.scoringResolved);
+      const data = { booklet, answers, stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score, source };
+      await tx.examResult.upsert({
         where: { examId_studentId: { examId: exam.id, studentId } },
         create: { examId: exam.id, studentId, ...data },
         update: data,
-      }),
-    );
-  }
-  // Tek işlem: yarıda kalan aktarım olmaz, SQLite her satır için ayrı diske yazmaz
-  await prisma.$transaction(writes);
-  return { saved: writes.length, skipped, badBooklet };
+      });
+      saved++;
+    }
+    return { saved, skipped, badBooklet };
+  }, { timeout: 30_000 });
 }
 
 /** Denemedeki bir sonucu siler; sonuç bu denemeye / kuruma ait değilse notFound. */
@@ -84,29 +85,34 @@ export async function deleteResult(ownerId: string, examId: string, resultId: st
 export async function examReport(ownerId: string, examId: string) {
   const exam = await prisma.exam.findFirst({
     where: { id: examId, ownerId },
-    include: { results: { include: { student: { include: { classroom: true } } } } },
+    include: { results: { include: { student: true } } },
   });
   if (!exam) return null;
   const secs = parseSections(exam.sections);
   const scoring = resolveScoring(exam.type, secs, exam.scoring);
+  const day = ymd(exam.date);
+  const classOn = await mainClassroomsByDate(ownerId, exam.results.map((r) => r.studentId), [day]);
   const rows = exam.results
-    .map((r) => ({
-      id: r.id,
-      studentId: r.studentId,
-      studentNo: r.student.studentNo,
-      name: `${r.student.firstName} ${r.student.lastName}`,
-      className: r.student.classroom?.name ?? (r.student.external ? "Kurum dışı" : "—"),
-      classId: r.student.classroomId ?? "_",
-      booklet: r.booklet,
-      answers: r.answers,
-      source: r.source,
-      stats: JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[],
-      totalNet: r.totalNet,
-      score: r.score,
-      rank: 0,
-      classRank: 0,
-      percentile: 0,
-    }))
+    .map((r) => {
+      const classroom = classOn(r.studentId, day);
+      return {
+        id: r.id,
+        studentId: r.studentId,
+        studentNo: r.student.studentNo,
+        name: `${r.student.firstName} ${r.student.lastName}`,
+        className: classroom?.name ?? (r.student.external ? "Kurum dışı" : "Sınıf bilinmiyor"),
+        classId: classroom?.id ?? (r.student.external ? "_external" : "_"),
+        booklet: r.booklet,
+        answers: r.answers,
+        source: r.source,
+        stats: JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[],
+        totalNet: r.totalNet,
+        score: r.score,
+        rank: 0,
+        classRank: 0,
+        percentile: 0,
+      };
+    })
     // Sıralama tahmini puana göre (eşitlikte net)
     .sort((a, b) => b.score - a.score || b.totalNet - a.totalNet);
 
@@ -146,24 +152,28 @@ export type ExamReport = NonNullable<Awaited<ReturnType<typeof examReport>>>;
  */
 export async function examAbsentees(ownerId: string, examId: string, classroomId?: string) {
   const exam = await getExam(ownerId, examId);
-  const taken = await prisma.examResult.findMany({ where: { examId }, select: { studentId: true, student: { select: { classroomId: true } } } });
+  const day = ymd(exam.date);
+  const taken = await prisma.examResult.findMany({ where: { examId }, select: { studentId: true } });
   const takenIds = new Set(taken.map((r) => r.studentId));
+  const classOn = await mainClassroomsByDate(ownerId, [...takenIds], [day]);
   const course = exam.courseId ? await findCourse(ownerId, exam.courseId) : null;
-  let expected;
-  if (course?.classroomId) {
-    expected = await listStudents(ownerId, { external: false, inClass: course.classroomId, ...(classroomId ? { classroomId } : {}) }, "class");
-  } else {
-    const classIds = classroomId ? [classroomId] : [...new Set(taken.map((r) => r.student.classroomId).filter((c): c is string => !!c))];
-    expected = await listStudents(ownerId, { external: false, classroomId: classIds }, "class");
-  }
+  const classIds = classroomId ? [classroomId] : [...new Set(taken.flatMap((r) => classOn(r.studentId, day)?.id ?? []))];
+  const candidates = await classRosterOn(ownerId, course?.classroomId ? [course.classroomId] : classIds, day, !!course);
+  const eligible = course && classroomId ? new Set((await classRosterOn(ownerId, [classroomId], day, false)).map((s) => s.id)) : null;
+  const expected = candidates.filter((s) => !s.external && (!eligible || eligible.has(s.id)));
   return { expected: expected.length, missing: expected.filter((s) => !takenIds.has(s.id)), scope: course?.classroom.name ?? null };
 }
 
-/** Verilen denemelerin (yalnızca kurumun kendi denemeleri) tüm sonuçları, öğrenci ve sınıfıyla. */
+/** Verilen denemelerin sonuçları, öğrenci ve deneme tarihindeki sınıfla. */
 export async function examResults(ownerId: string, examIds: string[]) {
-  return prisma.examResult.findMany({
+  const rows = await prisma.examResult.findMany({
     where: { examId: { in: examIds }, exam: { ownerId } },
-    include: { student: { include: { classroom: true } } },
+    include: { student: true, exam: { select: { date: true } } },
+  });
+  const classOn = await mainClassroomsByDate(ownerId, rows.map((r) => r.studentId), rows.map((r) => ymd(r.exam.date)));
+  return rows.map((r) => {
+    const classroom = classOn(r.studentId, ymd(r.exam.date));
+    return { ...r, student: { ...r.student, classroom, classroomId: classroom?.id ?? null } };
   });
 }
 
@@ -176,22 +186,25 @@ export async function studentResults(ownerId: string, studentId: string) {
   });
 }
 
-/**
- * Öğrencinin her denemedeki sınıf içi durumu (examId → { classAvg, rank, peers }).
- * Karşılaştırma grubu öğrencinin sınıfı; sınıfı yoksa denemeye giren herkes. Sıra tahmini puana göredir.
- */
-export async function classStandings(ownerId: string, classroomId: string | null, results: { examId: string; score: number }[]) {
-  const peers = await prisma.examResult.findMany({
-    where: { examId: { in: results.map((r) => r.examId) }, exam: { ownerId }, ...(classroomId ? { student: { classroomId } } : {}) },
-    select: { examId: true, totalNet: true, score: true },
-  });
-  return new Map(
-    results.map((r) => {
-      const list = peers.filter((p) => p.examId === r.examId);
-      const classAvg = list.length ? round2(list.reduce((s, p) => s + p.totalNet, 0) / list.length) : 0;
-      return [r.examId, { classAvg, rank: list.filter((p) => p.score > r.score).length + 1, peers: list.length }];
-    }),
-  );
+/** Öğrencinin deneme tarihinde bilinen sınıfındaki net ortalaması ve sırası. */
+export async function classStandings(ownerId: string, studentId: string, results: { examId: string; score: number }[]) {
+  const peers = await examResults(ownerId, results.map((r) => r.examId));
+  const byExam = new Map<string, typeof peers>();
+  for (const peer of peers) {
+    const group = byExam.get(peer.examId) ?? [];
+    group.push(peer);
+    byExam.set(peer.examId, group);
+  }
+  return new Map(results.map((r) => {
+    const candidates = byExam.get(r.examId) ?? [];
+    const classroomId = candidates.find((p) => p.studentId === studentId)?.student.classroomId;
+    const list = classroomId ? candidates.filter((p) => p.student.classroomId === classroomId) : [];
+    return [r.examId, {
+      classAvg: list.length ? round2(list.reduce((s, p) => s + p.totalNet, 0) / list.length) : null,
+      rank: list.length ? list.filter((p) => p.score > r.score).length + 1 : null,
+      peers: list.length,
+    }] as const;
+  }));
 }
 
 const mean = (a: number[]) => (a.length ? Math.round((a.reduce((s, x) => s + x, 0) / a.length) * 100) / 100 : 0);

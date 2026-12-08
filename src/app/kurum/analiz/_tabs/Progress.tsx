@@ -9,8 +9,8 @@ import Signed from "./Signed";
 
 /* ================================ Sınıf gelişimi ================================ */
 
-export default async function Progress({ ownerId, type: askedType, section, uc }: { ownerId: string; type?: string; section: string; uc: boolean }) {
-  const types = await examTypesOf(ownerId);
+export default async function Progress({ ownerId, type: askedType, section, uc, year }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; type?: string; section: string; uc: boolean }) {
+  const types = await examTypesOf(ownerId, year);
   if (!types.length) {
     return (
       <Empty>
@@ -21,9 +21,9 @@ export default async function Progress({ ownerId, type: askedType, section, uc }
     );
   }
   const type = askedType && types.includes(askedType) ? askedType : types[0];
-  const p = await classProgress(ownerId, type, section, uc);
+  const p = await classProgress(ownerId, type, section, uc, year);
   const href = (q: Record<string, string>) => {
-    const s = new URLSearchParams({ tab: "progress", type, ...(p.section ? { section: p.section } : {}), ...(uc ? { outliers: "1" } : {}), ...q });
+    const s = new URLSearchParams({ tab: "progress", year: year?.id ?? "all", type, ...(p.section ? { section: p.section } : {}), ...(uc ? { outliers: "1" } : {}), ...q });
     for (const [k, v] of [...s.entries()]) if (!v) s.delete(k);
     return `/kurum/analiz?${s}`;
   };

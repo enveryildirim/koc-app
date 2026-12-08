@@ -9,7 +9,7 @@ import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { parseSections, round2 } from "@/modules/exams";
-import { listStudents, type StudentFilter } from "@/modules/enrollment/server";
+import { listStudents, mainClassroomsByDate, type StudentFilter } from "@/modules/enrollment/server";
 import { classTopicsForPeriod, upcomingForStudent } from "@/modules/planning/server";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
@@ -61,7 +61,7 @@ async function loadPeriod(ownerId: string, students: StudentWithClass[], from: s
   ]);
   const examIds = [...new Set(results.map((r) => r.examId))];
   const peers = examIds.length
-    ? await prisma.examResult.findMany({ where: { examId: { in: examIds } }, select: { examId: true, totalNet: true, stats: true, student: { select: { classroomId: true } } } })
+    ? await prisma.examResult.findMany({ where: { examId: { in: examIds } }, select: { examId: true, totalNet: true, stats: true, studentId: true } })
     : [];
   return { institution: institution.name, results, homeworks, attendance, assessScores, taken, peers };
 }
@@ -87,15 +87,17 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
   const takenOf = groupBy(d.taken, (t) => t.studentId);
   const peersOfExam = groupBy(d.peers, (p) => p.examId);
   const today = ymd();
+  const classOn = await mainClassroomsByDate(ownerId, [...students.map((s) => s.id), ...d.peers.map((r) => r.studentId)],
+    [...d.results.map((r) => ymd(r.exam.date)), to]);
 
   // Sınıf içi karşılaştırma (sınıfsız öğrencide kurum geneli): (deneme, sınıf) başına bir kez
   const peerCache = new Map<string, { totalNet: number; stats: { net: number }[] }[]>();
-  const peersFor = (examId: string, classroomId: string | null) => {
+  const peersFor = (examId: string, classroomId: string | null, day: string) => {
     const k = `${examId}|${classroomId ?? ""}`;
     let v = peerCache.get(k);
     if (!v) {
       const all = peersOfExam.get(examId) ?? [];
-      v = (classroomId ? all.filter((p) => p.student.classroomId === classroomId) : all).map((p) => ({ totalNet: p.totalNet, stats: JSON.parse(p.stats) as { net: number }[] }));
+      v = (classroomId ? all.filter((p) => classOn(p.studentId, day)?.id === classroomId) : []).map((p) => ({ totalNet: p.totalNet, stats: JSON.parse(p.stats) as { net: number }[] }));
       peerCache.set(k, v);
     }
     return v;
@@ -114,7 +116,8 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
       const exams = (resultsOf.get(student.id) ?? []).map((r) => {
         const secs = parseSections(r.exam.sections);
         const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
-        const peers = peersFor(r.examId, student.classroomId);
+        const day = ymd(r.exam.date);
+        const peers = peersFor(r.examId, classOn(student.id, day)?.id ?? null, day);
         const better = peers.filter((p) => p.totalNet > r.totalNet).length;
         return {
           id: r.id,
@@ -126,13 +129,13 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
             name: s.name,
             count: s.count,
             ...stats[i],
-            classAvg: round2(peers.reduce((a, p) => a + (p.stats[i]?.net ?? 0), 0) / Math.max(1, peers.length)),
+            classAvg: peers.length ? round2(peers.reduce((a, p) => a + (p.stats[i]?.net ?? 0), 0) / peers.length) : null,
           })),
           totalNet: r.totalNet,
           score: r.score,
           maxNet: secs.reduce((a, s) => a + s.count, 0),
-          classAvg: round2(peers.reduce((a, p) => a + p.totalNet, 0) / Math.max(1, peers.length)),
-          rank: better + 1,
+          classAvg: peers.length ? round2(peers.reduce((a, p) => a + p.totalNet, 0) / peers.length) : null,
+          rank: peers.length ? better + 1 : null,
           peers: peers.length,
         };
       });
@@ -154,7 +157,8 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         types.push(t.exam.type);
       }
       const typeList = [...new Set(types)];
-      const { classroomId } = student;
+      const periodClass = classOn(student.id, to);
+      const classroomId = periodClass?.id;
       const [upcoming, topics] = await Promise.all([
         memo(upcomingCache, `${student.classroomId ?? ""}|${typeList.join(",")}`, () => upcomingForStudent(ownerId, student.classroomId, typeList, today)),
         /* ------------------------- Sınıfta işlenen konular ------------------------ */
@@ -169,7 +173,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
           id: student.id,
           name: `${student.firstName} ${student.lastName}`,
           studentNo: student.studentNo,
-          className: student.classroom?.name ?? (student.external ? "Kurum dışı" : "—"),
+          className: periodClass?.name ?? (student.external ? "Kurum dışı" : "Sınıf bilgisi yok"),
           parentName: student.parentName,
           note: student.parentNote,
         },

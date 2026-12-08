@@ -16,6 +16,7 @@ export default function QuestionView({
   compact = false,
   narrow = false,
   card = false,
+  detailZoom,
 }: {
   type: string;
   content: QuestionContent;
@@ -33,6 +34,8 @@ export default function QuestionView({
   narrow?: boolean;
   /** Ekrandaki dar kart (soru havuzu ızgarası, ~300 px): şıklar daha da erken ikili / alt alta dizilir, sözcük ortadan bölünmesin */
   card?: boolean;
+  /** Ayrıntı panelinde önizlemenin büyütme yüzdesi. */
+  detailZoom?: number;
 }) {
   const options = content.options ?? [];
   const longest = Math.max(0, ...options.map((o) => o.length));
@@ -40,9 +43,22 @@ export default function QuestionView({
   const cols = longest <= wide ? Math.min(options.length, 5) : longest <= mid ? 2 : 1;
   const mark = (letter: string) => !!answer && answer === letter;
   const tf: [string, string, string][] = optical ? [["A", "Doğru", "D"], ["B", "Yanlış", "Y"]] : [["", "Doğru", "D"], ["", "Yanlış", "Y"]];
+  const image = imageSrc && (
+    // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
+    <img
+      src={imageSrc}
+      alt=""
+      loading="lazy"
+      style={detailZoom !== undefined ? { width: `${detailZoom}%` } : undefined}
+      className={`my-1.5 block h-auto bg-white ${detailZoom !== undefined ? "max-w-none" : `max-w-full ${compact ? "max-h-24" : print ? "max-h-[90mm]" : "max-h-64"}`}`}
+    />
+  );
 
   return (
-    <div className={compact ? "text-[11.5px] leading-snug" : "text-[14px] leading-relaxed"}>
+    <div
+      className={compact ? "text-[11.5px] leading-snug" : "text-[14px] leading-relaxed"}
+      style={detailZoom !== undefined ? { fontSize: `${detailZoom / 100}rem` } : undefined}
+    >
       {content.stem && (
         <div className="break-words whitespace-pre-wrap">
           {content.stem.split("\n").map((line, i) => (
@@ -52,10 +68,7 @@ export default function QuestionView({
           ))}
         </div>
       )}
-      {imageSrc && (
-        // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
-        <img src={imageSrc} alt="" loading="lazy" className={`my-1.5 block h-auto max-w-full bg-white ${compact ? "max-h-24" : print ? "max-h-[90mm]" : "max-h-64"}`} />
-      )}
+      {detailZoom !== undefined && image ? <div className="overflow-x-auto">{image}</div> : image}
       {type === "MC" && options.length > 0 && (
         <ol className="mt-1 grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {options.map((o, i) => {

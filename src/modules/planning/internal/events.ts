@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
@@ -98,4 +99,9 @@ export async function addNationalHolidays(ownerId: string, year: number) {
     data: todo.map((h) => ({ ownerId, kind: "HOLIDAY", title: h.title, startDate: h.date, endDate: h.date, parentVisible: true })),
   });
   return { added: todo.length };
+}
+
+/** Sınıf kapatılırken ona ait takvim kayıtlarını koruma kararında kullanılır. */
+export function calendarCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
+  return db.calendarEvent.count({ where: { ownerId, classroomId } });
 }

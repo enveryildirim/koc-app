@@ -26,6 +26,32 @@ model Institution {
   createdAt   DateTime                @default(now())
   memberships InstitutionMembership[]
   submissions PersonalQuestion[]
+  academicYears AcademicYear[]
+}
+
+/// Bir kurumun tarih aralığı ve çalışma yılı. Aktif yılın tekilliğini SQLite indeksi korur.
+model AcademicYear {
+  id         String      @id @default(cuid())
+  ownerId    String
+  owner      Institution @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  year       Int
+  startsOn   String
+  endsOn     String
+  active     Boolean     @default(false)
+  classrooms Classroom[]
+  transferExclusions AcademicYearExclusion[]
+
+  @@unique([ownerId, year])
+}
+
+/// Yönetici aktarım önizlemesinde öğrenciyi yeni yıla aktarmamayı seçti.
+model AcademicYearExclusion {
+  academicYearId String
+  studentId String
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([academicYearId, studentId])
 }
 
 model InstitutionMembership {
@@ -150,6 +176,7 @@ model Level {
   classrooms Classroom[]
   questions  QuestionItem[]
   topics     CurriculumTopic[]
+  curriculumPlans LessonPlan[]
 
   @@unique([ownerId, code])
   @@unique([ownerId, key])
@@ -159,6 +186,8 @@ model Classroom {
   id         String          @id @default(cuid())
   ownerId    String
   name       String
+  academicYearId String?
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
   level      String          @default("")
   /// Katalogdaki düzey (level adı bunun adıdır; ad değişince level de güncellenir). Boş = düzey girilmemiş
   levelId    String?
@@ -172,13 +201,31 @@ model Classroom {
   plans      LessonPlan[]
   courses    Course[]
   members    ClassMember[]
+  placements StudentPlacement[]
   /// Sınıfın etüt mesulü (Teacher, role = MENTOR). Yazan: enrollment; öğretmen doğrulaması route'ta (schedule)
   mentorId   String?
   mentor     Teacher?        @relation("ClassMentor", fields: [mentorId], references: [id], onDelete: SetNull)
   /// Arşivlendiyse dolu: geçmiş yoklama, ödev, plan ve değerlendirmeler korunur; ad "(arşiv)" ekiyle boşalır
   archivedAt DateTime?
 
-  @@unique([ownerId, name])
+  @@unique([ownerId, academicYearId, name])
+  @@index([academicYearId])
+}
+
+/// Ana sınıf veya ek grup üyeliği. endsOn ayrılış günüdür ve aralığa dahil değildir.
+model StudentPlacement {
+  id          String    @id @default(cuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  kind        String
+  startsOn    String
+  endsOn      String?
+
+  @@unique([studentId, classroomId, kind, startsOn])
+  @@index([studentId, kind, startsOn])
+  @@index([classroomId, kind])
 }
 
 /// Ek sınıf üyeliği: öğrencinin ana sınıfı (Student.classroomId) dışında üye olduğu sınıflar
@@ -220,6 +267,8 @@ model Student {
   attendances    Attendance[]
   dispatches     ParentDispatch[]
   memberships    ClassMember[]
+  placements     StudentPlacement[]
+  yearExclusions AcademicYearExclusion[]
   scores         AssessmentScore[]
 
   @@unique([ownerId, studentNo])
@@ -233,7 +282,7 @@ model Exam {
   /// LGS | TYT | AYT | SERBEST
   type          String
   date          DateTime
-  /// JSON: [{ name, count, keyA, keyB, topics?, levels?, bOrder? }] — key: "ABCD..." (her soru için bir harf);
+  /// JSON: [{ name, count, keyA, keyB, topics?, levels?, bOrder?, outcomeIds? }]. key: "ABCD...", iptal: "?".
   /// topics: A kitapçığı soru sırasıyla konu adları; bOrder[j] = B'deki j. sorunun A'daki indeksi
   sections      String
   /// Birden çok kitapçık var mı. false = tek kitapçık (A)
@@ -458,6 +507,9 @@ model LessonPlan {
   /// Katalogdaki ders (subject bunun adıdır)
   subjectId   String?
   subjectRef  Subject?   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  /// Seçilen müfredat seti ders kimliği ve bu düzey kimliğiyle belirlenir.
+  curriculumLevelId String?
+  curriculumLevel Level? @relation(fields: [curriculumLevelId], references: [id], onDelete: Restrict)
   /// Eğitim yılı (2026 = 2026–2027)
   year        Int
   /// İlk haftanın herhangi bir günü (YYYY-MM-DD); dağıtım o haftanın Pazartesi'sinden başlar
@@ -469,6 +521,7 @@ model LessonPlan {
   items       PlanItem[]
 
   @@unique([ownerId, classroomId, subject, year])
+  @@index([curriculumLevelId])
 }
 
 model PlanItem {

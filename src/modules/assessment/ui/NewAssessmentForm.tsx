@@ -56,7 +56,7 @@ export default function NewAssessmentForm({
   }
 
   if (!rubrics.length) {
-    return <div className="card p-4 text-sm text-lead">Henüz puan cetveli yok. Yöneticinin “Sözlü ve yazılı → Puan cetvelleri” bölümünden cetvel eklemesi gerekiyor.</div>;
+    return <div className="card p-4 text-sm text-lead">Henüz puan cetveli yok. Yöneticinin “Değerlendirme → Puan cetvelleri” bölümünden cetvel eklemesi gerekiyor.</div>;
   }
 
   return (

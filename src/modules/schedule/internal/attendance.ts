@@ -3,7 +3,7 @@ import { invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { Prisma } from "@prisma/client";
 import { addDays, dayOfWeek } from "@/shared/date";
-import { listStudents } from "@/modules/enrollment/server";
+import { academicYearForDate, classRosterOn, listAcademicYears, listStudents } from "@/modules/enrollment/server";
 import { parseSlot } from "./validate";
 import { teachesSubject } from "./teachers";
 
@@ -87,7 +87,11 @@ export async function takeAttendance(ownerId: string, input: unknown, opts: { te
   const { statuses } = b;
   const ids = Object.keys(statuses);
   if (ids.length) {
-    const valid = await listStudents(ownerId, { ids, inClass: session.classroomId });
+    const [roster, saved] = await Promise.all([
+      classRosterOn(ownerId, [session.classroomId], session.date),
+      prisma.attendance.findMany({ where: { sessionId: session.id, studentId: { in: ids } }, select: { studentId: true } }),
+    ]);
+    const valid = [...roster, ...saved.map((s) => ({ id: s.studentId }))];
     const ok = new Set(valid.map((s) => s.id));
     const sessionId = session.id;
     await prisma.$transaction(
@@ -180,17 +184,26 @@ export type DayLesson = ReturnType<typeof buildLessons>[number];
 
 /** Verilen günün dersleri: programdaki dersler (oturumu varsa yoklama özetiyle) ve programda olmayan ek dersler. */
 export async function lessonsOn(ownerId: string, date: string) {
-  const [slots, sessions] = await Promise.all([findSlots({ ownerId, dayOfWeek: dayOfWeek(date) }), findSessions({ ownerId, date })]);
+  const year = await academicYearForDate(ownerId, date);
+  const [slots, sessions] = await Promise.all([
+    findSlots({ ownerId, dayOfWeek: dayOfWeek(date), classroom: { academicYearId: year?.id ?? null, archivedAt: null } }),
+    findSessions({ ownerId, date }),
+  ]);
   return buildLessons(slots, sessions);
 }
 
 /** [from, to] aralığındaki her gün için `lessonsOn` ile aynı liste (gün → dersler); gün gün sorgu atmamak için. */
 export async function lessonsBetween(ownerId: string, from: string, to: string) {
-  const [slots, sessions] = await Promise.all([findSlots({ ownerId }), findSessions({ ownerId, date: { gte: from, lte: to } })]);
+  const years = (await listAcademicYears(ownerId)).filter((y) => y.startsOn <= to && y.endsOn >= from);
+  const [slots, sessions] = await Promise.all([
+    findSlots({ ownerId, classroom: { archivedAt: null, OR: [{ academicYearId: null }, { academicYearId: { in: years.map((y) => y.id) } }] } }),
+    findSessions({ ownerId, date: { gte: from, lte: to } }),
+  ]);
   const out = new Map<string, DayLesson[]>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const dow = dayOfWeek(d);
-    out.set(d, buildLessons(slots.filter((s) => s.dayOfWeek === dow), sessions.filter((s) => s.date === d)));
+    const yearId = years.find((y) => y.startsOn <= d && d <= y.endsOn)?.id ?? null;
+    out.set(d, buildLessons(slots.filter((s) => s.dayOfWeek === dow && s.classroom.academicYearId === yearId), sessions.filter((s) => s.date === d)));
   }
   return out;
 }
@@ -219,10 +232,13 @@ export async function attendanceSheet(ownerId: string, target: AttendanceTarget)
     sessionId = s?.id ?? null;
   }
 
-  const [students, existing] = await Promise.all([
-    listStudents(ownerId, { inClass: lesson.classroomId }, "name"),
+  const [roster, existing] = await Promise.all([
+    classRosterOn(ownerId, [lesson.classroomId], lesson.date),
     sessionId ? prisma.attendance.findMany({ where: { sessionId } }) : Promise.resolve([]),
   ]);
+  const inClass = new Set(roster.map((s) => s.id));
+  const former = existing.map((a) => a.studentId).filter((id) => !inClass.has(id));
+  const students = former.length ? [...roster, ...await listStudents(ownerId, { ids: former }, "name")] : roster;
   return {
     lesson: {
       classroomId: lesson.classroomId,
@@ -254,6 +270,6 @@ export async function studentAttendance(ownerId: string, studentId: string, rang
 }
 
 /** Sınıfın geçmiş ders oturumu sayısı (arşivleme kararı için: oturumu olan sınıf silinmez). */
-export async function sessionCountForClassroom(ownerId: string, classroomId: string) {
-  return prisma.lessonSession.count({ where: { ownerId, classroomId } });
+export async function sessionCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
+  return db.lessonSession.count({ where: { ownerId, classroomId } });
 }

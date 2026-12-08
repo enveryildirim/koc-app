@@ -1,4 +1,5 @@
 /** Kurum özeti (ana sayfa) verisi. */
+import { activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { dayOfWeek, ymd } from "@/shared/date";
 
@@ -10,12 +11,14 @@ export async function institutionDashboard(ownerId: string) {
   const today = ymd();
   const monthAgo = ymd(new Date(Date.now() - 30 * 86400000));
   const dow = dayOfWeek(today);
+  const range = await activeAcademicYear(ownerId);
+  const classroom = { academicYearId: range?.id ?? null, archivedAt: null };
 
   const [studentCount, classCount, exams, todaySlots, todaySessions, att, hw, upcoming, absentTop] = await Promise.all([
     prisma.student.count({ where: { ownerId, external: false } }),
-    prisma.classroom.count({ where: { ownerId, archivedAt: null } }),
+    prisma.classroom.count({ where: { ownerId, ...classroom } }),
     prisma.exam.findMany({ where: { ownerId }, orderBy: { date: "desc" }, take: 5, include: { results: { select: { totalNet: true } } } }),
-    prisma.scheduleSlot.findMany({ where: { ownerId, dayOfWeek: dow }, include: { classroom: true, teacher: true }, orderBy: { startTime: "asc" } }),
+    prisma.scheduleSlot.findMany({ where: { ownerId, dayOfWeek: dow, classroom }, include: { classroom: true, teacher: true }, orderBy: { startTime: "asc" } }),
     prisma.lessonSession.findMany({ where: { ownerId, date: today }, select: { slotId: true } }),
     prisma.attendance.groupBy({ by: ["status"], where: { session: { ownerId, date: { gte: monthAgo } } }, _count: true }),
     prisma.homeworkStatus.groupBy({ by: ["status"], where: { homework: { ownerId, dueDate: { gte: new Date(monthAgo) } } }, _count: true }),
@@ -73,12 +76,14 @@ export type SetupStep = { key: string; label: string; count: number; unit: strin
  * Hepsinde en az bir kayıt varsa rehber gösterilmez (KROKI.md > Sayfa haritası).
  */
 export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
+  const year = await activeAcademicYear(ownerId);
+  const classroom = { academicYearId: year?.id ?? null, archivedAt: null };
   const [classes, teachers, students, courses, slots, events] = await Promise.all([
-    prisma.classroom.count({ where: { ownerId, archivedAt: null } }),
+    prisma.classroom.count({ where: { ownerId, ...classroom } }),
     prisma.teacher.count({ where: { ownerId, archivedAt: null } }),
     prisma.student.count({ where: { ownerId, external: false } }),
-    prisma.course.count({ where: { ownerId, archivedAt: null, classroom: { archivedAt: null } } }),
-    prisma.scheduleSlot.count({ where: { ownerId } }),
+    prisma.course.count({ where: { ownerId, archivedAt: null, classroom } }),
+    prisma.scheduleSlot.count({ where: { ownerId, classroom } }),
     prisma.calendarEvent.count({ where: { ownerId } }),
   ]);
   return [
