@@ -28,7 +28,7 @@ const MODULES = {
   assessment: ["identity", "enrollment", "schedule", "planning"],
   "school-administration": ["catalog", "enrollment", "schedule", "homework", "planning", "assessment", "curriculum", "question-bank"],
   reporting: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
-  transfer: ["identity", "catalog", "curriculum", "question-bank"],
+  transfer: ["identity", "catalog", "curriculum", "question-bank", "enrollment", "schedule"],
 };
 const DB_IN_APP = "error";
 

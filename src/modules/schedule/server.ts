@@ -7,3 +7,4 @@ export * from "./internal/courses";
 export * from "./internal/attendance";
 export * from "./internal/catalog-names";
 export { prepareClassProgramme, writeClassProgramme } from "./internal/yearTemplate";
+export * from "./internal/for-transfer";

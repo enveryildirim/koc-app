@@ -13,15 +13,18 @@ export default function InstitutionTransfer({ institution }: { institution: { id
   const [busy, setBusy] = useState<"" | "preview" | "apply">("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<TransferReport>();
+  /** Sınıfların ekleneceği eğitim yılı; boş = sunucunun varsayılan seçimi */
+  const [yearId, setYearId] = useState("");
   const base = `/api/admin/institutions/${institution.id}`;
 
-  async function upload(apply: boolean) {
+  async function upload(apply: boolean, year = yearId) {
     const file = fileRef.current?.files?.[0];
     if (!file) return setError("Paket dosyasını seçin.");
     if (file.size > TRANSFER_MAX_MB * 1024 * 1024) return setError(`Paket en fazla ${TRANSFER_MAX_MB} MB olabilir.`);
     const body = new FormData();
     body.set("file", file);
     if (apply) body.set("apply", "1");
+    if (year) body.set("yearId", year);
     setBusy(apply ? "apply" : "preview");
     setError("");
     const r = await send<TransferReport>(`${base}/import`, "POST", body);
@@ -31,6 +34,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
       return setError(r.error);
     }
     setReport(r.data);
+    setYearId(r.data.years?.selected ?? "");
     if (apply) {
       if (fileRef.current) fileRef.current.value = "";
       router.refresh();
@@ -54,6 +58,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             <Check name="archived" label={QUESTION_OPTIONS.archived} disabled={!questions} />
             <Check name="sources" label={QUESTION_OPTIONS.sources} disabled={!questions} hint="Yeniden kesim için gerekir; paketi büyütür." />
           </div>
+          <Check name="classes" label={TRANSFER_PARTS.classes} hint="Etkin eğitim yılının sınıfları ve dersleri; öğrenci ve öğretmen olmadan." />
           <button className="btn-primary">Paketi indir</button>
         </form>
 
@@ -63,7 +68,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             Paketteki kayıtlar <b>{institution.name}</b> kurumuna eklenir. Var olan kayıtlar silinmez ya da değişmez; aynısı olanlar atlanır.
           </p>
           <input ref={fileRef} type="file" accept=".zip,application/zip" className="block w-full text-sm" aria-label="Paket dosyası"
-            onChange={() => { setReport(undefined); setError(""); }} />
+            onChange={() => { setReport(undefined); setError(""); setYearId(""); }} />
           <button type="button" className="btn-secondary" disabled={!!busy} onClick={() => upload(false)}>
             {busy === "preview" ? "Paket okunuyor…" : "Önizle"}
           </button>
@@ -77,6 +82,17 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             {report.applied ? <b>Paket eklendi.</b> : <b>Önizleme: henüz hiçbir şey eklenmedi.</b>}{" "}
             <span className="text-lead">Kaynak: {report.source.institution}, {new Date(report.source.exportedAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}</span>
           </p>
+          {report.years && !report.applied && (
+            report.years.options.length ? (
+              <label className="mt-3 block max-w-xl text-sm">
+                Sınıflar hangi eğitim yılına eklensin?
+                <select className="input mt-1 w-full" value={yearId} disabled={!!busy}
+                  onChange={(e) => { setYearId(e.target.value); void upload(false, e.target.value); }}>
+                  {report.years.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            ) : <p className="mt-3 text-sm text-lead">Kurumda eğitim yılı yok; sınıflar yılsız açılır.</p>
+          )}
           <table className="mt-2 w-full max-w-xl text-sm">
             <thead className="text-left text-xs text-lead">
               <tr>

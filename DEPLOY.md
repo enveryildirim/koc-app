@@ -184,8 +184,8 @@ Dokploy → uygulama → **Environment**.
 ---
 
 **5.10 Başka ortamdan içerik almak (kurum taşıma)**
-- Kaynak ortamda `/admin` → kurumu seçin → **Kurum taşıma → Dışa aktar** → **Paketi indir** (katalog, müfredat, sorular; isteğe bağlı arşiv ve kaynak PDF'leri).
-- Hedef ortamda kurumu açın (ya da seçin) → **İçe aktar** → paketi seçin → **Önizle** → **Uygula**.
+- Kaynak ortamda `/admin` → kurumu seçin → **Kurum taşıma → Dışa aktar** → **Paketi indir** (katalog, müfredat, sorular, etkin yılın sınıfları ve dersleri; isteğe bağlı arşiv ve kaynak PDF'leri).
+- Hedef ortamda kurumu açın (ya da seçin) → **İçe aktar** → paketi seçin → **Önizle** → (sınıf varsa eğitim yılını seçin) → **Uygula**. Sınıf derslerine öğretmenler hedefte atanır.
 - İki ortam aynı uygulama sürümünde olmalı (paket farklı şema sürümünü reddeder). Kaynak PDF'leriyle paket ~150 MB olabilir: 2.12'deki vekil sınırı 200 MB'tan küçük olmamalı.
 - Öğrenci ve sonuç verisi pakete girmez; bunlar için veritabanı kopyası gerekir (bölüm 7).
 

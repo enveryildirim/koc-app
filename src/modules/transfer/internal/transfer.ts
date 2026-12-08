@@ -7,6 +7,8 @@ import { adminOrThrow, institutionName } from "@/modules/identity/server";
 import { exportCatalogPackage, importCatalogPackage } from "@/modules/catalog/server";
 import { exportCurriculumPackage, importCurriculumPackage } from "@/modules/curriculum/server";
 import { exportQuestionPackage, importQuestionPackage } from "@/modules/question-bank/server";
+import { classYearChoices, exportClassesPackage, importClassesPackage } from "@/modules/enrollment/server";
+import { exportCoursesPackage, importCoursesPackage } from "@/modules/schedule/server";
 import { TRANSFER_FORMAT, type TransferReport, type TransferRow } from "../index";
 import { buildPackage, readPackage, type Manifest, type PartName } from "./package";
 
@@ -37,9 +39,9 @@ async function institutionOrThrow(id: string) {
 }
 
 const flag = z.preprocess((v) => v === true || v === "1" || v === "true" || v === "on", z.boolean());
-const ExportInput = z.object({ curriculum: flag, questions: flag, archived: flag, sources: flag });
+const ExportInput = z.object({ curriculum: flag, questions: flag, archived: flag, sources: flag, classes: flag });
 
-/** Girdi: { curriculum, questions, archived, sources } (sorgu parametreleri: "1" = seçili). */
+/** Girdi: { curriculum, questions, archived, sources, classes } (sorgu parametreleri: "1" = seçili). */
 export async function exportInstitution(institutionId: string, input: unknown) {
   await adminOrThrow();
   const opts = parse(ExportInput, input);
@@ -56,6 +58,10 @@ export async function exportInstitution(institutionId: string, input: unknown) {
       if (f) files.set(key, f.data);
     }
   }
+  if (opts.classes) {
+    const classes = await exportClassesPackage(institutionId);
+    parts.classes = { ...classes, ...(await exportCoursesPackage(institutionId, classes.classrooms.map((c) => c.id))) };
+  }
   const manifest: Manifest = {
     app: "derstakip",
     format: TRANSFER_FORMAT,
@@ -69,17 +75,17 @@ export async function exportInstitution(institutionId: string, input: unknown) {
   return { filename: `derstakip-${slug}-${ymd().replace(/-/g, "")}.zip`, bytes: buildPackage(manifest, parts, files) };
 }
 
-const ImportInput = z.object({ apply: flag });
+const ImportInput = z.object({ apply: flag, yearId: z.string().max(64).nullish().transform((v) => v || undefined) });
 
 /** Önizlemede işlem sonunda bu fırlatılır: veritabanı işlemi geri alınır, rapor döner. */
 class Preview {
   constructor(readonly report: TransferReport) {}
 }
 
-/** Girdi: { apply } (false: önizleme). bytes: yüklenen paket. */
+/** Girdi: { apply, yearId? } (apply false: önizleme; yearId: sınıfların ekleneceği yıl, yoksa varsayılan seçim). bytes: yüklenen paket. */
 export async function importInstitution(institutionId: string, bytes: Uint8Array, input: unknown): Promise<TransferReport> {
   await adminOrThrow();
-  const { apply } = parse(ImportInput, input);
+  const { apply, yearId } = parse(ImportInput, input);
   await institutionOrThrow(institutionId);
   const pkg = readPackage(bytes);
   const here = await schemaVersion();
@@ -125,10 +131,21 @@ export async function importInstitution(institutionId: string, bytes: Uint8Array
         });
         if (q.sources.created || q.sources.skipped) rows.push({ label: "Kaynak dosyaları", ...q.sources });
       }
+      let years: TransferReport["years"];
+      if (pkg.parts.classes !== undefined) {
+        const choice = await classYearChoices(institutionId, pkg.parts.classes, tx);
+        years = { options: choice.options, selected: yearId ?? choice.selected };
+        const c = await importClassesPackage(institutionId, pkg.parts.classes, years.selected, tx);
+        if (c.yearCreated) rows.push({ label: `Eğitim yılı ${c.yearCreated}`, created: 1, skipped: 0 });
+        rows.push({ label: "Sınıflar", created: c.created, skipped: c.skipped });
+        const k = await importCoursesPackage(institutionId, pkg.parts.classes, c.classroomIds, tx);
+        rows.push({ label: "Sınıf dersleri", created: k.created, skipped: k.skipped });
+      }
       const report: TransferReport = {
         applied: apply,
         source: { institution: pkg.manifest.institution, exportedAt: pkg.manifest.exportedAt, parts: pkg.manifest.parts },
         rows,
+        ...(years ? { years } : {}),
       };
       if (!apply) throw new Preview(report);
       return { report, usedKeys };

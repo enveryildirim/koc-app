@@ -13,6 +13,7 @@ export const TRANSFER_MAX_MB = 200;
 export const TRANSFER_PARTS = {
   curriculum: "Müfredat",
   questions: "Soru havuzu",
+  classes: "Sınıflar ve dersleri",
 } as const;
 export type TransferPart = keyof typeof TRANSFER_PARTS;
 
@@ -28,4 +29,6 @@ export type TransferReport = {
   applied: boolean;
   source: { institution: string; exportedAt: string; parts: string[] };
   rows: TransferRow[];
+  /** Pakette sınıf varsa: ekleneceği eğitim yılı seçenekleri ve kullanılan seçim ("new": paketteki yıl açılır; null: yılsız) */
+  years?: { options: { id: string; label: string }[]; selected: string | null };
 };
