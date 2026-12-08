@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
 import { answerLabel, countBlanks, LIMITS, OPTION_LETTERS, PASTE_SAMPLE, QUESTION_TYPES, splitFill, splitPasted, TYPE_ORDER, type DraftQuestion, type QuestionType, type WrittenMeta } from "../index";
+import { PASTE_FORMAT_PROMPT } from "../paste";
 import QuestionView from "./QuestionView";
 import WriterMessage, { type Msg } from "./WriterMessage";
 import { API_NEW, blocking, tagsOf, type Common } from "./writerShared";
@@ -94,6 +95,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
             <li>Bunlar yoksa → açık uçlu. Türü ve cevabı sağdaki listeden düzeltebilirsiniz.</li>
           </ul>
         </details>
+        <PastePromptCopy />
       </section>
 
       <section className="min-w-0">
@@ -135,6 +137,48 @@ export default function PasteSplitter({ common }: { common: Common }) {
         {msg && <WriterMessage msg={msg} busy={busy} onCancel={() => setMsg(null)} />}
         <p className="mt-2 text-xs text-lead">Şekilli soruları kaydettikten sonra havuzda “Düzenle” ile görsel ekleyebilirsiniz.</p>
       </section>
+    </div>
+  );
+}
+
+function PastePromptCopy() {
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(PASTE_FORMAT_PROMPT);
+      setStatus("copied");
+    } catch {
+      setStatus("manual");
+    }
+  }
+
+  return (
+    <div className="mt-2 text-[13px]">
+      <button type="button" onClick={copyPrompt} className="min-h-8 rounded text-left font-semibold text-brand-700 underline underline-offset-2 hover:text-graphite">
+        {status === "copied" ? "Komut kopyalandı" : "Yapay zekâ komutunu kopyala"}
+      </button>
+      <span className="sr-only" role="status">{status === "copied" ? "Komut kopyalandı." : ""}</span>
+      <p className="text-xs text-lead">Komutu kullandığınız yapay zekâ aracına yapıştırın, sorularınızı ekleyin ve çıktıyı buraya geri yapıştırın.</p>
+      {status === "manual" && (
+        <div className="mt-2">
+          <p role="alert" className="mb-1 text-xs text-lead">Komut kopyalanamadı. Aşağıdaki metni seçip kopyalayın.</p>
+          <textarea
+            className="input resize-y font-mono text-xs"
+            aria-label="Yapay zekâ komutu"
+            rows={6}
+            readOnly
+            value={PASTE_FORMAT_PROMPT}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </div>
+      )}
     </div>
   );
 }

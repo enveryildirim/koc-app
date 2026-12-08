@@ -204,3 +204,36 @@ Cevap: sabah
 5. Kitabet dersinde öğrendiğiniz harf gruplarını örneklerle açıklayınız.
 
 Cevap anahtarı: 2-C`;
+
+/** Dış bir yapay zekâ aracına verilecek, yapıştırma biçimini örnekleyen komut. */
+export const PASTE_FORMAT_PROMPT = `En alttaki KAYNAK METİN bölümündeki soruları DersTakip’e yapıştırabileceğim biçime dönüştür.
+
+- Soru köklerini, şıkları ve soru sırasını koru. Soruları 1’den başlayarak kesintisiz numaralandır.
+- Her şıkkı A), B), C) biçiminde ayrı satıra yaz. Kaynaktaki şık sayısını koru.
+- Doğru/yanlış sorularının başına ( ) koy. Boşluk doldurmada her boşluğu ___ ile göster.
+- Kaynakta cevap varsa Cevap: satırına yaz. Birden çok boşluğun cevaplarını virgülle ayır. Cevap yoksa satırı atla.
+- Kaynakta çözüm varsa Çözüm: satırını ekle. Eksik cevapları veya okunmayan metni tahmin etme.
+
+BİÇİM ÖRNEKLERİ
+Bu soruları çıktıya ekleme.
+
+1. 3 × 4 kaçtır?
+A) 7
+B) 12
+C) 14
+D) 16
+Cevap: B
+Çözüm: 4 + 4 + 4 = 12.
+
+2. ( ) 10 çift sayıdır.
+Cevap: Doğru
+
+3. 5 + ___ = 8.
+Cevap: 3
+
+4. 20’nin iki çarpanını yazınız.
+
+Yalnızca kaynak soruları düz metin olarak ver. Başlık, giriş yazısı veya kod bloğu ekleme.
+
+KAYNAK METİN
+[Kaynak soruları buraya yapıştırın]`;
