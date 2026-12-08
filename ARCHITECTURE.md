@@ -27,9 +27,10 @@ src/
 | `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule, curriculum | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |
 | `school-administration` | — | catalog, enrollment, schedule, homework, planning, assessment, curriculum, question-bank | Katalog ve sınıf dersi değişiklikleri, sınıf arşivleme ve müfredat kaydı |
+| `transfer` | — | identity, catalog, curriculum, question-bank | Kurum taşıma: `/admin` → seçili kurum, `/api/admin/institutions/[id]/{export,import}` |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
 
-Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`). Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
+Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`); `transfer` paketin parçalarını sahibi olan modüllerin `for-transfer.ts` fonksiyonlarıyla okur ve yazar. Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
 
 ## Bir modülün içi
 
@@ -141,6 +142,16 @@ Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspe
 - **Program çakışması** (`schedule/internal/clashes.ts`): kesin çakışma 409; uyarı 409 + `{ confirm: true }` (`shared/errors > needsConfirm`), istemci onaylayıp `confirm: true` ile yeniden gönderir.
 - **Ana sınıf ve ek üyelik (enrollment):** `Student.classroomId` bugünkü ana sınıfı, `ClassMember` bugünkü ek sınıfları gösterir. Sınav ve sınıf raporlarında tarihsel ana sınıf `StudentPlacement` üzerinden çözülür. Bir sınıfın bütün öğrencileri `listStudents({ inClass })`; yoklama bunu kullanır.
 - **Etüt mesulü:** `Teacher.role = MENTOR`; sınıfa `Classroom.mentorId` ile bağlanır. Classroom enrollment'ındır ama Teacher schedule'ındır; bu yüzden öğretmenin etüt mesulü olduğu route'ta (`schedule > findTeacher`) doğrulanır, sonra `enrollment > setClassroomMentor` yazar; Personel sayfasından toplu atama `enrollment > setMentorClasses` (`PUT /api/org/teachers/[id]/classes`) ile. Branşı yoktur.
+
+## Kurum taşıma (transfer)
+
+Platform yöneticisi bir kurumun ders yapısını ve içeriğini paket (zip) olarak indirir, başka bir kuruma (aynı ya da başka ortamda) yükler. İki kullanım: şablon kurumdan yeni kurum kurmak ve kurumu ortamlar arasında (yerel → test → üretim) taşımak.
+
+- **Paket:** `manifest.json` (biçim, şema sürümü = son migration, kaynak kurum, parçalar), `catalog.json` (her zaman), seçilen parçalar (`curriculum.json`, `questions.json`) ve `files/<depo anahtarı>`. Okuma kuralları `transfer/internal/package.ts`: yalnızca bu adlar, dosya türü ilk baytlardan, açılmış boyut sınırlı. Paket yalnızca aynı şema sürümündeki ortama yüklenir.
+- **İçe aktarma ekler, değiştirmez:** her kayıt yeni kimlik alır; hedefte **önceden** aynısı olan atlanır (ders / düzey: katalog `key`; konu: ders + düzey + ünite + konu + kazanım kodu; soru: görsel parmak izi ya da tür + metin; sorusu olmayan kaynak: ad + tür). Paketin kendi içindeki tekrarlar korunur. Bu yüzden aynı paket ikinci kez yüklenince bir şey eklenmez.
+- **Önizleme = uygulama − commit:** önizleme aynı işlemi veritabanı işleminde çalıştırıp geri alır; dosya yazılmaz. Uygulamada dosyalar işlemden önce yeni anahtarlarla yazılır, kullanılmayanlar ve hata olursa hepsi silinir.
+- **Taşınmayan:** öğrenci, öğretmen, program, yoklama, ödev, deneme ve not sonuçları, genel havuz yayını, öğretmenin kişisel sorusu.
+- **Yeni parça eklerken:** sahibi olan modüle `internal/for-transfer.ts` (`export…Package` / `import…Package(ownerId, input, …, tx)`, girdiyi zod ile doğrular), `transfer/internal/transfer.ts`'te sıraya ekleyin, `package.ts > PART_FILES` ve `eslint.config.mjs > MODULES` güncellenir.
 
 ## Eğitim yılı
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { send as request } from "@/shared/ui/request";
 
 type Member = { role: string; user: { id: string; name: string; email: string } };
 type Institution = { id: string; name: string; memberships: Member[] };
 
-export default function AdminInstitutions({ institutions }: { institutions: Institution[] }) {
+/** renderDetail: seçili kurumun bölümünün sonuna başka modüllerin eklediği içerik (ör. kurum taşıma; sayfa katmanı birleştirir). */
+export default function AdminInstitutions({ institutions, renderDetail }: { institutions: Institution[]; renderDetail?: (institution: Institution) => ReactNode }) {
   const router = useRouter();
   const [selected, select] = useState(institutions[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -114,6 +115,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
               ))}
             </ul>
             {!active.memberships.length && <p className="mt-4 text-sm text-lead">Bu kuruma henüz kullanıcı eklenmedi.</p>}
+            {renderDetail?.(active)}
           </Fragment>
         ) : <p className="text-sm text-lead">Üyelik yönetimi için önce bir kurum ekleyin.</p>}
       </section>
