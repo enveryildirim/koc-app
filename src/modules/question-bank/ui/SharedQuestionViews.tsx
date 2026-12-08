@@ -3,6 +3,7 @@ import type { Session } from "@/modules/identity/server";
 import InstitutionSwitcher from "@/modules/identity/ui/InstitutionSwitcher";
 import { listGeneralQuestions, listInstitutionQuestions, listPersonalQuestions, listShareRequests } from "../server";
 import { answerLabel, parseContent } from "../written";
+import BankActions from "./BankActions";
 import QuestionView from "./QuestionView";
 import { PersonalQuestionForm, PersonalShare, PublishControls } from "./ShareControls";
 import QuestionBankTabs, { bankHref, type BankSearch, type BankView } from "./QuestionBankTabs";
@@ -44,7 +45,12 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
   return (
     <div className={managed ? undefined : "mx-auto max-w-6xl px-4 py-6 sm:px-6"}>
       {/* Öğretmen bağlantısıyla girenler öğretmen çerçevesinden gelir: dönüş yolu görünür olsun */}
-      <PageHeader title="Soru havuzu" sub={!managed ? session.active?.name : undefined} back={session.staff ? { href: "/ogretmen", label: "Bugün" } : undefined} />
+      <PageHeader
+        title="Soru havuzu"
+        sub={!managed ? session.active?.name : undefined}
+        back={session.staff ? { href: "/ogretmen", label: "Bugün" } : undefined}
+        actions={managed && (view === "personal" || view === "general") ? <BankActions /> : undefined}
+      />
       <QuestionBankTabs active={view} managed={managed} personal={!!session.account} pending={review?.total} switcher={
         !managed && session.institutions.length > (session.active ? 1 : 0) ? (
           <div className="mb-2 w-full sm:w-52">
