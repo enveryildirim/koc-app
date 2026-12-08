@@ -76,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       )}
     </div>
   );
-  const header = <PageHeader title="Takip" sub="Bu hafta kime, hangi derse, hangi hocaya bakmalı?" />;
+  const header = <PageHeader title="Haftalık takip" sub="Bu hafta ilgilenilmesi gereken öğrenciler, sınıflar ve dersler." />;
 
   if (tab === "classes") {
     const rows = await classComparison(ownerId, today, classIds, uc);

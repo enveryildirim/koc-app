@@ -23,6 +23,23 @@ const FOLD: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "
 export const fold = (s: string) => s.toLocaleLowerCase("tr-TR").replace(/[çğıöşüâîû]/g, (c) => FOLD[c]);
 
 const PAGES: Hit[] = GROUPS.flatMap((g) => g.links.map(([href, label]) => ({ key: `p${href}`, label, sub: g.title === "Bugün" ? "Sayfa" : `Sayfa · ${g.title}`, href, group: "Sayfalar" })));
+for (const [href, label, section] of [
+  ["/kurum/denemeler/yeni", "Yeni deneme", "Sınavlar"],
+  ["/kurum/puan-cetvelleri", "Puan cetvelleri", "Sözlü ve yazılı"],
+  ["/kurum/raporlar", "Devamsızlık raporları", "Raporlar"],
+  ["/kurum/veli-bulteni", "Haftalık veli raporu", "Veli raporları"],
+]) {
+  PAGES.push({ key: `p${href}`, label, sub: `Sayfa · ${section}`, href, group: "Sayfalar" });
+}
+
+const PAGE_KEYWORDS: Record<string, string> = {
+  "/kurum": "bugün ana sayfa",
+  "/kurum/degerlendirme": "değerlendirme uygulama",
+  "/kurum/denemeler": "optik okuma sınav",
+  "/kurum/analiz": "analiz",
+  "/kurum/raporlar": "devam raporları",
+  "/kurum/veli-karnesi": "veli karnesi",
+};
 
 function search(index: Index | null, q: string): Hit[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
@@ -52,7 +69,7 @@ function search(index: Index | null, q: string): Hit[] {
         .map((t) => ({ key: `t${t.id}`, label: t.name, sub: t.branch, href: `/kurum/ders-programi/ogretmen/${t.id}`, group: "Personel" })),
     );
   }
-  out.push(...PAGES.filter((p) => match(p.label)).slice(0, 4));
+  out.push(...PAGES.filter((p) => match(`${p.label} ${PAGE_KEYWORDS[p.href] ?? ""}`)).slice(0, 4));
   return out;
 }
 

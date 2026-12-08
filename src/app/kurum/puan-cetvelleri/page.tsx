@@ -10,7 +10,11 @@ export default async function Page() {
   const ownerId = await requireOwner();
   return (
     <>
-      <PageHeader title="Puan cetvelleri" sub="Sözlü, yazılı ve uygulama değerlendirmelerinde kullanılan kriterler. Öğretmenler değerlendirme başlatırken seçer." />
+      <PageHeader
+        title="Puan cetvelleri"
+        sub="Sözlü, yazılı ve uygulama değerlendirmelerinde kullanılan kriterler."
+        back={{ href: "/kurum/degerlendirme", label: "Sözlü ve yazılı" }}
+      />
       <RubricManager rubrics={await listRubrics(ownerId)} />
     </>
   );

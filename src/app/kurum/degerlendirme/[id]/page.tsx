@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <PageHeader
         title={a.title}
         sub={`${ASSESSMENT_TYPES[a.type]?.label} · ${course.name} · ${course.classroom} · ${dateLabel}${a.planTopic ? ` · Konu: ${a.planTopic}` : ""}`}
-        back={{ href: "/kurum/degerlendirme", label: "Değerlendirme" }}
+        back={{ href: "/kurum/degerlendirme", label: "Sözlü ve yazılı" }}
         actions={
           <>
             <Link href={`/kurum/degerlendirme/${a.id}/form`} className="btn-secondary">Kâğıt form</Link>

@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <div>
       <PageHeader
-        title="Analiz"
+        title="Raporlar"
         sub="Gelişim, karne, başarı skoru, performans ve devam"
         actions={<PrintButton />}
       />

@@ -8,27 +8,28 @@ import { LogoutAllButton } from "./LogoutAllButton";
 import { LinkPending } from "./LinkPending";
 
 /**
- * Menü işe göre gruplanır: günlük bilgi girişi ve takibat üstte; yılda birkaç kez yapılan tanımlar
- * (öğrenci, sınıf, öğretmen, program, takvim…) en altta "Yönetim"de.
+ * Günlük işler üstte, sınavlar ve raporlar kendi gruplarında, kurum tanımları en altta.
  * Aktif madde doldurulmuş bir cevap baloncuğuyla gösterilir.
  */
 export const GROUPS: { title: string; links: [string, string][] }[] = [
-  { title: "Bugün", links: [["/kurum", "Özet"]] },
-  { title: "Veri girişi", links: [["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Değerlendirme"], ["/kurum/odevler", "Ödevler"], ["/kurum/denemeler", "Denemeler ve optik"]] },
-  { title: "Takibat", links: [["/kurum/takip", "Takip"], ["/kurum/analiz", "Analiz"], ["/kurum/veli-karnesi", "Veli karnesi"], ["/kurum/veli-bulteni", "Haftalık veli raporu"]] },
-  { title: "Araçlar", links: [["/kurum/soru-havuzu", "Soru havuzu"]] },
+  { title: "Bugün", links: [["/kurum", "Özet"], ["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"]] },
+  { title: "Sınavlar", links: [["/kurum/denemeler", "Denemeler"], ["/kurum/soru-havuzu", "Soru havuzu"]] },
+  { title: "Takip ve raporlar", links: [["/kurum/takip", "Haftalık takip"], ["/kurum/analiz", "Raporlar"], ["/kurum/veli-karnesi", "Veli raporları"]] },
+  { title: "Planlama", links: [["/kurum/ders-programi", "Ders programı"], ["/kurum/takvim", "Takvim ve yıllık plan"]] },
   {
-    title: "Yönetim",
+    title: "Kurum yönetimi",
     links: [
-      ["/kurum/egitim-yillari", "Eğitim yılları"], ["/kurum/ogrenciler", "Öğrenciler"], ["/kurum/personel", "Personel"], ["/kurum/siniflar", "Sınıflar"], ["/kurum/dersler", "Dersler"], ["/kurum/ders-programi", "Ders programı"],
-      ["/kurum/takvim", "Takvim ve planlar"], ["/kurum/mufredat", "Müfredat"], ["/kurum/puan-cetvelleri", "Puan cetvelleri"],
+      ["/kurum/ogrenciler", "Öğrenciler"], ["/kurum/siniflar", "Sınıflar"], ["/kurum/personel", "Personel"],
+      ["/kurum/dersler", "Dersler"], ["/kurum/egitim-yillari", "Eğitim yılları"], ["/kurum/mufredat", "Müfredat"],
     ],
   },
 ];
 
 /** Menüde ayrı maddesi olmayan sayfalar: hangi maddenin altında sayılır. */
 const ALIASES: Record<string, string[]> = {
-  "/kurum/analiz": ["/kurum/raporlar"], // devam raporları Analiz'in sekmesi
+  "/kurum/analiz": ["/kurum/raporlar"],
+  "/kurum/degerlendirme": ["/kurum/puan-cetvelleri"],
+  "/kurum/veli-karnesi": ["/kurum/veli-bulteni"],
   "/kurum/personel": ["/kurum/ders-programi/ogretmen/", "/kurum/ogretmenler"], // öğretmen ayrıntısı, eski adres
 };
 
@@ -45,10 +46,10 @@ function useIsActive() {
 export default function OrgNav() {
   const { isActive } = useIsActive();
   return (
-    <nav aria-label="Kurum menüsü" className="no-print flex flex-col gap-2">
+    <nav aria-label="Kurum menüsü" className="no-print flex flex-col gap-3">
       {GROUPS.map((g) => (
         <div key={g.title} className="flex flex-col gap-0.5">
-          {g.title !== "Bugün" && <div className="px-2 pb-0.5 text-xs text-lead">{g.title}</div>}
+          <div className="px-2 pb-0.5 text-xs font-semibold text-lead">{g.title}</div>
           {g.links.map(([href, label]) => {
             const active = isActive(href);
             return (
@@ -78,7 +79,7 @@ export default function OrgNav() {
 }
 
 /**
- * Telefonda, tablette ve küçük dizüstünde (1280 pikselden dar) kenar çubuğu yerine: kurum adı ve bulunulan sayfa tek satırda, menü düğmesiyle açılan gruplu liste.
+ * Dar ekranlarda kurum adı, bulunulan sayfa ve gruplu listeyi açan menü düğmesi.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
 export function OrgMobileBar({ org, email, add, switcher, account = false }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; account?: boolean }) {
@@ -88,7 +89,7 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    const desktop = window.matchMedia("(min-width: 80rem)");
+    const desktop = window.matchMedia("(min-width: 64rem)");
     const onResize = () => { if (desktop.matches) setOpen(false); };
     const overflow = document.body.style.overflow;
     document.addEventListener("keydown", onKey);
@@ -103,22 +104,23 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
   const current = GROUPS.flatMap((g) => g.links).find(([href]) => isActive(href))?.[1];
 
   return (
-    <div className="no-print sticky top-0 z-30 xl:hidden">
+    <div className="no-print sticky top-0 z-30 lg:hidden">
       <div className="flex h-12 items-center gap-3 border-b border-rule bg-sidebar/95 px-4 backdrop-blur">
         <Link href="/kurum" aria-label="DersTakip ana sayfa" className="flex items-center gap-2">
           <AnswerRow size={8} />
           <span className="font-display text-[1.05rem] leading-none font-semibold [font-stretch:80%]">DersTakip</span>
         </Link>
-        {current && <span className="min-w-0 truncate border-l border-rule pl-3 text-[13.5px] text-lead">{current}</span>}
+        {current && <span className="hidden min-w-0 truncate border-l border-rule pl-3 text-[13.5px] text-lead min-[375px]:block">{current}</span>}
         {add && <span className="ml-auto">{add}</span>}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-controls="kurum-mobil-menu"
-          className={`-mr-2 ${add ? "" : "ml-auto"} inline-flex size-10 items-center justify-center rounded-md text-graphite hover:bg-surface`}
+          aria-controls={open ? "kurum-mobil-menu" : undefined}
+          aria-label={open ? "Menüyü kapat" : "Menüyü aç"}
+          className={`-mr-2 ${add ? "" : "ml-auto"} inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-graphite hover:bg-surface`}
         >
-          <span className="sr-only">{open ? "Menüyü kapat" : "Menüyü aç"}</span>
+          Menü
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             {open ? (
               <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -138,7 +140,7 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
             <nav aria-label="Kurum menüsü" className="grid grid-cols-2 gap-x-2 gap-y-3.5">
               {GROUPS.map((g) => (
                 <div key={g.title} className="flex flex-col gap-0.5">
-                  <div className="px-2 pb-0.5 text-xs text-lead">{g.title}</div>
+                  <div className="px-2 pb-0.5 text-xs font-semibold text-lead">{g.title}</div>
                   {g.links.map(([href, label]) => {
                     const active = isActive(href);
                     return (

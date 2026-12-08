@@ -8,8 +8,8 @@ import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
 
 /**
- * Kurum panelinin çerçevesi: solda gruplu kenar çubuğu, sağda sayfa. 1280 pikselden dar ekranda (telefon, tablet, küçük dizüstü)
- * kenar çubuğu yerine menü düğmesiyle açılıp kapanan üst çubuk gelir; içerik alanı daralmaz.
+ * Kurum panelinin çerçevesi: solda gruplu kenar çubuğu, sağda sayfa. 1024 pikselden dar ekranda
+ * kenar çubuğu yerine menü düğmesiyle açılıp kapanan üst çubuk gelir.
  * /kurum düzeni kullanır; kullanıcıyı çağıran düzen verir.
  */
 type ShellUser = { name: string; email: string; staff?: { name: string } | null };
@@ -35,11 +35,11 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
   const who = user.staff ? `${user.staff.name} · etüt mesulü` : user.email;
   const toggleLabel = collapsed ? "Sol menüyü aç" : "Sol menüyü kapat";
   return (
-    <div className="xl:grid xl:min-h-screen xl:grid-cols-[auto_minmax(0,1fr)] print:block">
+    <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)] print:block">
       <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} account={!user.staff} />
       <aside
         data-collapsed={collapsed}
-        className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 xl:sticky xl:top-0 xl:flex xl:h-dvh xl:flex-col xl:gap-3 ${collapsed ? "w-14 px-2" : "w-52 px-3"}`}
+        className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-14 px-2" : "w-52 px-3"}`}
       >
         <div className={`flex items-start ${collapsed ? "justify-center" : "justify-between gap-1"}`}>
           {!collapsed && (

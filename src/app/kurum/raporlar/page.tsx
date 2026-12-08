@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <div>
-      <PageHeader title="Analiz" sub={`Devam raporları · ${rangeLabel}`} actions={<PrintButton />} />
+      <PageHeader title="Raporlar" sub={`Devamsızlık raporları · ${rangeLabel}`} actions={<PrintButton />} />
       <Tabs tabs={ANALYSIS_TABS} active="attendance" />
       <div className="no-print mb-3 flex flex-wrap gap-1">
         {Object.entries(REPORTS).map(([k, label]) => (

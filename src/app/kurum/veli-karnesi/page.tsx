@@ -3,6 +3,7 @@ import { institutionName, requireOwner } from "@/modules/identity/server";
 import { normalizePeriod, parentShares } from "@/modules/reporting/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
 import ParentPanel from "@/modules/reporting/ui/parent/ParentPanel";
+import ParentReportTabs from "../_ui/ParentReportTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <PageHeader
-        title="Veli karnesi"
+        title="Veli raporları"
         sub="Seçilen dönemin deneme, ödev ve devam özetini velilere giriş gerektirmeyen bir bağlantıyla gönderin."
       />
+      <ParentReportTabs active="report-card" classId={classes.find((c) => c.id === classId)?.id} />
       {classes.length === 0 ? (
         <Empty>Önce sınıf ve öğrenci ekleyin.</Empty>
       ) : (

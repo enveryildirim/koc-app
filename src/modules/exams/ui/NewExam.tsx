@@ -30,24 +30,23 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
 
   const t = EXAM_TYPES[type];
   return (
-    <form id="yeni-deneme" onSubmit={submit} className="card h-fit scroll-mt-16 space-y-3 p-5">
-      <h2 className="card-title">Yeni deneme</h2>
+    <form onSubmit={submit} className="card space-y-3 p-5">
       <div>
-        <label className="label">Sınav adı</label>
-        <input className="input" placeholder="ör. LGS Deneme 4" value={name} onChange={(e) => setName(e.target.value)} required />
+        <label htmlFor="sinav-adi" className="label">Sınav adı</label>
+        <input id="sinav-adi" className="input" placeholder="ör. LGS Deneme 4" value={name} onChange={(e) => setName(e.target.value)} required />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Tür</label>
-          <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
+          <label htmlFor="sinav-turu" className="label">Tür</label>
+          <select id="sinav-turu" className="input" value={type} onChange={(e) => setType(e.target.value)}>
             {Object.entries(EXAM_TYPES).map(([k, v]) => (
               <option key={k} value={k}>{v.label}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="label">Tarih</label>
-          <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <label htmlFor="sinav-tarihi" className="label">Tarih</label>
+          <input id="sinav-tarihi" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
       </div>
       <p className="text-xs text-lead">
@@ -65,8 +64,8 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
       </label>
       {courses.length > 0 && (
         <div>
-          <label className="label">Ders <span className="font-normal text-lead">(hocanın kendi sınavıysa)</span></label>
-          <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <label htmlFor="sinav-dersi" className="label">Ders <span className="font-normal text-lead">(hocanın kendi sınavıysa)</span></label>
+          <select id="sinav-dersi" className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
             <option value="">— Kurum denemesi —</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>{c.label}</option>
@@ -76,8 +75,8 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
       )}
       {formats.length > 0 && (
         <div>
-          <label className="label">Okuyucu (FMT) biçimi</label>
-          <select className="input" value={readerFrom} onChange={(e) => setReaderFrom(e.target.value)}>
+          <label htmlFor="okuyucu-bicimi" className="label">Okuyucu (FMT) biçimi</label>
+          <select id="okuyucu-bicimi" className="input" value={readerFrom} onChange={(e) => setReaderFrom(e.target.value)}>
             <option value="">Varsayılan (sonra tanımlanır)</option>
             {formats.map((f) => (
               <option key={f.id} value={f.id}>“{f.name}” ile aynı</option>
@@ -85,7 +84,7 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
           </select>
         </div>
       )}
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p role="alert" className="text-sm text-red-700">{err}</p>}
       <button className="btn-primary w-full" disabled={busy}>Oluştur ve cevap anahtarını gir</button>
     </form>
   );

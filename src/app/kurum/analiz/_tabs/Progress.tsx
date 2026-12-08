@@ -16,7 +16,7 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
       <Empty>
         Henüz sonucu olan deneme yok. Bu arada{" "}
         <Link href="/kurum/analiz?tab=plan" className="font-semibold text-brand-700">Yıllık plan</Link> ve{" "}
-        <Link href="/kurum/raporlar" className="font-semibold text-brand-700">Devam raporları</Link> sekmelerine bakabilirsiniz.
+        <Link href="/kurum/raporlar" className="font-semibold text-brand-700">Devamsızlık raporları</Link> sekmelerine bakabilirsiniz.
       </Empty>
     );
   }

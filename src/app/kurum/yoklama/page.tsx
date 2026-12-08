@@ -62,7 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               teachers={teachers.map((t) => ({ id: t.id, name: t.name }))}
               courses={courses.map((c) => ({ id: c.id, classroomId: c.classroomId, name: c.name, teacherId: c.teacherId }))}
             />
-            <Link href="/kurum/raporlar" className="btn-secondary">Devam raporları</Link>
+            <Link href="/kurum/raporlar" className="btn-secondary">Devamsızlık raporları</Link>
           </>
         }
       />

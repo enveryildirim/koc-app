@@ -25,9 +25,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     { key: "new", label: "Yeni", href: "/kurum/degerlendirme?tab=new" },
     { key: "rubrics", label: `Puan cetvelleri (${rubrics.length})`, href: "/kurum/puan-cetvelleri" },
   ];
-  const header = <PageHeader title="Değerlendirme" sub="Puan cetveliyle yapılan sözlü, yazılı ve uygulama değerlendirmeleri. Öğretmenler telefondan girer." />;
+  const header = <PageHeader title="Sözlü ve yazılı" sub="Puan cetveliyle yapılan sözlü, yazılı ve uygulama değerlendirmeleri." />;
 
-  // Eski adres: puan cetvelleri artık kendi menü maddesinde (sekme oraya götürür)
+  // Puan cetvellerinin eski sekme adresi.
   if (tab === "rubrics") redirect("/kurum/puan-cetvelleri");
   if (tab === "new") {
     const courses = await listCourses(ownerId);

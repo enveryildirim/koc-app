@@ -5,7 +5,6 @@ import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { listExams } from "@/modules/exams/server";
 import { EXAM_TYPES, fmtDate, fmtNet, totalQuestions } from "@/modules/exams";
 import { Empty, PageHeader, th, td } from "@/shared/ui/kurum";
-import NewExam from "@/modules/exams/ui/NewExam";
 import { listCourses } from "@/modules/schedule/server";
 
 export const dynamic = "force-dynamic";
@@ -14,32 +13,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const ownerId = await requireOwner();
   const [{ year }, years] = await Promise.all([searchParams, listAcademicYears(ownerId)]);
   const selected = year === "all" ? null : years.find((y) => y.id === year) ?? years.find((y) => y.active);
-  const [exams, courses, workingCourses, formats] = await Promise.all([
-    listExams(ownerId, "desc", selected), listCourses(ownerId, { academicYearId: selected?.id }),
-    selected && !selected.active ? listCourses(ownerId) : null,
-    selected ? listExams(ownerId) : null,
+  const [exams, courses] = await Promise.all([
+    listExams(ownerId, "desc", selected),
+    listCourses(ownerId, { academicYearId: selected?.id }),
   ]);
-  // Birleştirilmiş karne (Analiz) aynı türde sonucu girilmiş en az iki deneme varsa anlamlı; bağlantı o zaman görünür
+  // Birleştirilmiş karne aynı türde sonucu girilmiş en az iki deneme varsa gösterilir.
   const withResults = exams.filter((e) => !e.targetStudentId && e.resultCount > 0).map((e) => e.type);
   const combinedType = withResults.find((t) => withResults.filter((x) => x === t).length >= 2);
   const courseLabel = new Map(courses.map((c) => [c.id, `${c.classroomName} · ${c.name}`]));
   return (
     <>
       <PageHeader
-        title="Denemeler ve optik okuma"
-        sub="Deneme sınavı oluşturun, cevap anahtarını girin, optik formları tarayın veya optik okuyucu dosyasını yükleyin."
-        actions={
-          <>
-            <Link href="/kurum/denemeler/havuzdan" className="btn-primary">Havuzdan deneme oluştur</Link>
-          </>
-        }
+        title="Denemeler"
+        actions={<Link id="yeni-deneme" href="/kurum/denemeler/yeni" className="btn-primary scroll-mt-16">Yeni deneme</Link>}
       />
       <AcademicYearLinks years={years} selected={selected?.id} href={(id) => `?year=${id}`} all />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">
-        {exams.length === 0 ? (
-          <Empty>Henüz deneme yok.</Empty>
-        ) : (
-          <div className="min-w-0 space-y-2">
+      {exams.length === 0 ? (
+        <Empty>Henüz deneme yok.</Empty>
+      ) : (
+        <div className="min-w-0 space-y-2">
           {combinedType && (
             <p className="text-right text-sm">
               <Link href={`/kurum/analiz?tab=combined&type=${combinedType}&year=${selected?.id ?? "all"}`} className="text-lead hover:text-graphite">Denemeleri birlikte değerlendir →</Link>
@@ -110,13 +102,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
               </tbody>
             </table>
           </div>
-          </div>
-        )}
-        <NewExam
-          courses={(workingCourses ?? courses).filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))}
-          formats={(formats ?? exams).filter((e) => e.readerFormat).map((e) => ({ id: e.id, name: e.name }))}
-        />
-      </div>
+        </div>
+      )}
     </>
   );
 }

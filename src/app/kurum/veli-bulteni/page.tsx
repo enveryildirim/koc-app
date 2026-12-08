@@ -6,6 +6,7 @@ import { successScores, weeklyReports, weeklyTemplate } from "@/modules/reportin
 import WeeklyPanel from "@/modules/reporting/ui/parent/WeeklyPanel";
 import { addDays, ymd } from "@/shared/date";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
+import ParentReportTabs from "../_ui/ParentReportTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,17 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const week = isWeekStart(sp.week) ? sp.week : lastWeekStart();
   const thisWeek = mondayOf(ymd());
   const href = (q: Record<string, string>) => `/kurum/veli-bulteni?${new URLSearchParams({ class: classId, week, ...q })}`;
+  const header = (
+    <>
+      <PageHeader title="Veli raporları" sub="Haftanın deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderin." />
+      <ParentReportTabs active="weekly" classId={classId} />
+    </>
+  );
 
   if (!classes.length) {
     return (
       <>
-        <PageHeader title="Haftalık veli raporu" />
+        {header}
         <Empty>Önce sınıf ve öğrenci ekleyin.</Empty>
       </>
     );
@@ -41,10 +48,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <>
-      <PageHeader
-        title="Haftalık veli raporu"
-        sub="Haftanın deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderin. Ayrıntı için mesajda karne bağlantısı yer alır."
-      />
+      {header}
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Link href={href({ week: addDays(week, -7) })} className="btn-secondary px-2.5 py-1.5 text-xs" aria-label="Önceki hafta">‹</Link>
         <span className="min-w-[11rem] text-center text-sm font-semibold">{weekLabel(week)}</span>

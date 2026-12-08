@@ -20,7 +20,7 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
             <div className="truncate text-[12.5px] text-lead">{me.role === "MENTOR" ? "Etüt mesulü" : "Öğretmen"} · {org}</div>
           </div>
           {me.role === "MENTOR" && (
-            <Link href="/kurum/takip" className="btn-secondary px-2.5 py-1 text-[13px]">Takip</Link>
+            <Link href="/kurum/takip" className="btn-secondary px-2.5 py-1 text-[13px]">Haftalık takip</Link>
           )}
           <ThemeToggle />
           <form action="/api/auth/logout" method="post">

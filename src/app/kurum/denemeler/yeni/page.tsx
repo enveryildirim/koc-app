@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { requireOwner } from "@/modules/identity/server";
+import { listExams } from "@/modules/exams/server";
+import NewExam from "@/modules/exams/ui/NewExam";
+import { listCourses } from "@/modules/schedule/server";
+import { PageHeader } from "@/shared/ui/kurum";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ yontem?: string }> }) {
+  const [ownerId, { yontem }] = await Promise.all([requireOwner(), searchParams]);
+
+  if (yontem === "hazir") {
+    const [courses, exams] = await Promise.all([listCourses(ownerId), listExams(ownerId)]);
+    return (
+      <>
+        <PageHeader title="Hazır deneme kaydet" back={{ href: "/kurum/denemeler/yeni", label: "Yeni deneme" }} />
+        <div className="max-w-xl">
+          <NewExam
+            courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))}
+            formats={exams.filter((e) => e.readerFormat).map((e) => ({ id: e.id, name: e.name }))}
+          />
+        </div>
+      </>
+    );
+  }
+
+  const options = [
+    { href: "/kurum/denemeler/yeni?yontem=hazir", label: "Hazır deneme kaydet", description: "Elinizdeki denemeyi kaydedin ve cevap anahtarını girin." },
+    { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
+  ];
+
+  return (
+    <>
+      <PageHeader title="Yeni deneme" back={{ href: "/kurum/denemeler", label: "Denemeler" }} />
+      <ul className="grid max-w-3xl gap-3 sm:grid-cols-2">
+        {options.map(({ href, label, description }) => (
+          <li key={href}>
+            <Link href={href} className="card block h-full p-4 underline-offset-4 hover:bg-paper hover:[&_span]:underline">
+              <span className="block font-semibold text-graphite">{label}</span>
+              <p className="mt-1 text-sm text-lead">{description}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
