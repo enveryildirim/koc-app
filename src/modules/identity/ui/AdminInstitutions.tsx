@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { send as request } from "@/shared/ui/request";
 
 type Member = { role: string; user: { id: string; name: string; email: string } };
@@ -75,9 +75,10 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
       <section className="card self-start p-4 sm:p-6">
         {message && <p role={message.error ? "alert" : "status"} className={`mb-4 text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
         {active ? (
-          <>
+          // Kurum değişince bölüm baştan kurulur: açık düzenleme kutusu ve yarım kalan form sıfırlanır.
+          <Fragment key={active.id}>
             <h2 className="text-xl font-semibold">{active.name}</h2>
-            <details key={active.id} className="mt-2">
+            <details className="mt-2">
               <summary className="btn-secondary inline-flex cursor-pointer list-none [&::-webkit-details-marker]:hidden">Kurum adını düzenle</summary>
               <form key={active.name} className="mt-3 flex flex-wrap items-end gap-2" method="post" onSubmit={async (e) => {
                 e.preventDefault();
@@ -90,7 +91,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
                 <button className="btn-primary" disabled={busy}>Adı kaydet</button>
               </form>
             </details>
-            <form key={active.id} className="mt-4 grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onSubmit={async (e) => {
+            <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onSubmit={async (e) => {
               e.preventDefault();
               const form = e.currentTarget;
               const data = new FormData(form);
@@ -113,7 +114,7 @@ export default function AdminInstitutions({ institutions }: { institutions: Inst
               ))}
             </ul>
             {!active.memberships.length && <p className="mt-4 text-sm text-lead">Bu kuruma henüz kullanıcı eklenmedi.</p>}
-          </>
+          </Fragment>
         ) : <p className="text-sm text-lead">Üyelik yönetimi için önce bir kurum ekleyin.</p>}
       </section>
     </div>
