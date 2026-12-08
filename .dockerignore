@@ -31,3 +31,6 @@ notes
 Dockerfile
 .dockerignore
 docker-compose*.yml
+
+# tanıtım videosu (ayrı Remotion projesi)
+video

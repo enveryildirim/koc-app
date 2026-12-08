@@ -109,6 +109,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // Tanıtım videosu ayrı bir Remotion projesidir (kendi bağımlılıkları ve ayarları)
+      "video/**",
     ],
   },
 ];

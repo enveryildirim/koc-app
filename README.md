@@ -19,6 +19,8 @@ Platform yöneticisi `/admin` panelinden hesap ve kurum açar, ardından kullan�
 
 Yayına alma (Dokploy): [DEPLOY.md](DEPLOY.md).
 
+Tanıtım videosu (ekran görüntüleri ve Remotion ile üretilir, ayrı proje): [video/README.md](video/README.md).
+
 ## Kurum paneli (`/kurum`)
 
 | Modül | Sayfa | İçerik |
