@@ -1,0 +1,107 @@
+/**
+ * Çekim betiklerinin ortak parçaları (capture.mjs: tanıtım, howto.mjs: nasıl yapılır).
+ *
+ * Görüntüler önce geçici klasöre yazılır, sonda hedef klasöre kopyalanır: geliştirme sunucusu proje klasörünü izler ve
+ * dosya yazıldıkça açık sayfaları yeniden yükler (yönlendirme ve kayıt adımları yarıda kalır).
+ */
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { request } from "playwright-core";
+
+export const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+/** Görüntülerde yerel adres yerine gösterilen adres (.example: belgeler için ayrılmış alan adı). */
+const SHOWN_ORIGIN = "https://derstakip.example";
+export const ADMIN = { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
+
+export const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
+export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "tr-TR", timezoneId: "Europe/Istanbul" };
+
+/** Videoda görünen uydurma kurum ve yönetici. */
+export const INSTITUTION = "Örnek Anadolu Lisesi";
+export const OWNER = { name: "Zehra Okur", email: "mudur@ornek-kurum.local", password: "Tanitim-2026!" };
+
+export async function ok(res, what) {
+  if (!res.ok()) throw new Error(`${what}: ${res.status()} ${await res.text()}`);
+  return res.status() === 204 ? null : res.json();
+}
+
+/** Görünür kutu (CSS piksel, görüntü alanına göre). */
+export async function box(locator, key) {
+  const b = await locator.first().boundingBox({ timeout: 5000 }).catch(() => null);
+  if (!b) throw new Error(`Hedef bulunamadı: ${key} (${locator})`);
+  return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
+}
+
+/** Metni içeren kart (gösterge kutusu, panel): en yakın çerçeveli ata. */
+export const card = (locator) => locator.locator("xpath=ancestor::*[contains(@class,'ring-1') or contains(concat(' ',@class,' '),' card ')][1]");
+
+/**
+ * Görüntü toplayıcı. shot(page, ad, { anahtar: locator }) görüntüyü ve hedef kutularını kaydeder;
+ * finish() hepsini out klasörüne (eskisini silerek) <json> dosyasıyla birlikte yazar;
+ * finish({ merge: true }) eskileri korur, yalnızca yeni alınanları ekler / değiştirir (bazı videolar yeniden çekilirken).
+ */
+export async function collector(out, json) {
+  const work = await mkdtemp(join(tmpdir(), "derstakip-shots-"));
+  const shots = {};
+  async function shot(page, name, targets = {}, { settle = 1000 } = {}) {
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    // Next.js geliştirme göstergesi ve imleç odağı görüntüye girmesin
+    await page.addStyleTag({ content: "nextjs-portal{display:none!important} *:focus{outline:none!important} *:focus-visible{outline:none!important}" });
+    await page.mouse.move(0, 0);
+    // Yerel sunucu adresi görüntüde yayındaki gibi görünsün (mesajlardaki bağlantılar)
+    await page.evaluate((shown) => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.nodeValue.includes(location.origin)) n.nodeValue = n.nodeValue.replaceAll(location.origin, shown);
+      }
+    }, SHOWN_ORIGIN);
+    // Kaydetme göstergeleri ve sayfa geçiş çubuğu kaybolsun
+    await page.waitForFunction(() => !document.body.innerText.includes("Kaydediliyor"));
+    await page.waitForTimeout(settle);
+    const boxes = {};
+    for (const [k, loc] of Object.entries(targets)) boxes[k] = await box(loc, `${name}.${k}`);
+    const file = `${name}.png`;
+    await page.screenshot({ path: join(work, file) });
+    const { width, height } = page.viewportSize();
+    shots[name] = { file, width, height, targets: boxes };
+    console.log("✓", name, Object.keys(boxes).join(", "));
+  }
+  async function finish({ merge = false } = {}) {
+    const old = merge ? JSON.parse(await readFile(join(out, json), "utf8").catch(() => "{}")) : {};
+    await writeFile(join(work, json), JSON.stringify({ ...old, ...shots }, null, 2) + "\n");
+    if (!merge) await rm(out, { recursive: true, force: true });
+    await mkdir(out, { recursive: true });
+    await cp(work, out, { recursive: true });
+    await rm(work, { recursive: true, force: true });
+    console.log(`${Object.keys(shots).length} görüntü: ${out}`);
+  }
+  return { shot, finish, shots };
+}
+
+/**
+ * Platform yöneticisi olarak örnek kurum ve kurum yöneticisi hesabı açar, yöneticiyi kuruma üye yapar.
+ * Dönen: { id, name, … } (örnek kurum).
+ */
+export async function setupSampleInstitution() {
+  if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
+  const admin = await request.newContext({ baseURL: BASE });
+  await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
+  const acc = await admin.post("/api/admin/accounts", { data: OWNER });
+  if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
+  const sample = await ok(await admin.post("/api/admin/sample-institutions", { data: { name: INSTITUTION, addMe: false }, timeout: 300_000 }), "Örnek kurum");
+  await ok(await admin.post(`/api/admin/institutions/${sample.id}/members`, { data: { role: "OWNER", email: OWNER.email } }), "Üyelik");
+  console.log("Örnek kurum:", sample);
+  await admin.dispose();
+  return sample;
+}
+
+/** Kurum yöneticisi olarak giriş yapmış masaüstü sayfası. */
+export async function ownerPage(browser, institutionId) {
+  const ctx = await browser.newContext(DESKTOP);
+  const page = await ctx.newPage();
+  await ok(await page.request.post(`${BASE}/api/auth/login`, { data: { email: OWNER.email, password: OWNER.password } }), "Kurum girişi");
+  await ok(await page.request.post(`${BASE}/api/auth/institution`, { data: { institutionId } }), "Kurum seçimi");
+  return page;
+}

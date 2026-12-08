@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { helpFor, type HelpTopic } from "@/shared/help";
 import Drawer from "./Drawer";
+import HelpVideo from "./HelpVideo";
 
 /**
  * "?" yardım düğmesi ve paneli. Açık sayfanın yardımını gösterir; sayfanın yardımı yoksa düğme görünmez.
@@ -74,11 +75,13 @@ function HelpIcon() {
   );
 }
 
-/** Panelin içi: amaç, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
+/** Panelin içi: amaç, varsa video, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
 export function HelpContent({ topic, searchHint = true, onNavigate }: { topic: HelpTopic; searchHint?: boolean; onNavigate?: () => void }) {
   return (
     <div className="space-y-5 text-[14.5px] leading-relaxed">
       <p className="text-graphite">{topic.purpose}</p>
+
+      {topic.video && <HelpVideo video={topic.video} />}
 
       {topic.tasks && topic.tasks.length > 0 && (
         <section className="space-y-3">

@@ -3,9 +3,22 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { HELP_TOPICS, helpFor, matchScore } from "./index";
 import type { HelpTopic } from "./types";
+import { HELP_VIDEOS } from "./videos";
 
 const APP = join(process.cwd(), "src", "app");
 const pageExists = (route: string) => existsSync(join(APP, ...route.split("/").filter(Boolean), "page.tsx"));
+const VIDEOS = join(process.cwd(), "public", "videolar");
+
+/** MP4 süresi (saniye): "mvhd" kutusundaki zaman ölçeği ve süre. */
+function mp4Seconds(file: string) {
+  const buf = readFileSync(file);
+  const at = buf.indexOf("mvhd") + 4;
+  if (at < 4) throw new Error(`mvhd yok: ${file}`);
+  const v1 = buf[at] === 1;
+  const scale = buf.readUInt32BE(at + (v1 ? 20 : 12));
+  const duration = v1 ? Number(buf.readBigUInt64BE(at + 24)) : buf.readUInt32BE(at + 16);
+  return duration / scale;
+}
 
 /** src/app altındaki sayfa adresleri ("[id]" klasör adlarıyla). */
 function routesUnder(dir: string, prefix = ""): string[] {
@@ -91,5 +104,17 @@ describe("yardım içeriği", () => {
       expect((t.faq ?? []).length, `${where}: soru sayısı`).toBeLessThanOrEqual(3);
       expect((t.related ?? []).length, `${where}: ilgili sayfa sayısı`).toBeLessThanOrEqual(4);
     }
+  });
+
+  it("videoların dosyası ve kapağı var, süresi doğru yazılmış", () => {
+    for (const v of Object.values(HELP_VIDEOS)) {
+      expect(existsSync(join(VIDEOS, `${v.id}.jpg`)), `${v.id}.jpg`).toBe(true);
+      const mp4 = join(VIDEOS, `${v.id}.mp4`);
+      expect(existsSync(mp4), `${v.id}.mp4`).toBe(true);
+      expect(Math.abs(mp4Seconds(mp4) - v.seconds), `${v.id}: süre`).toBeLessThanOrEqual(1);
+    }
+    // Her video en az bir sayfanın yardımında
+    const used = new Set(HELP_TOPICS.flatMap((t) => (t.video ? [t.video.id] : [])));
+    expect(Object.values(HELP_VIDEOS).filter((v) => !used.has(v.id))).toEqual([]);
   });
 });

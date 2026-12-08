@@ -3,7 +3,7 @@ import { TOPICS_TAKIP } from "./topics-takip";
 import { TOPICS_YONETIM } from "./topics-yonetim";
 import type { HelpTopic } from "./types";
 
-export type { HelpTask, HelpTopic } from "./types";
+export type { HelpTask, HelpTopic, HelpVideo } from "./types";
 
 /** Bütün sayfa yardımları: kurum paneli ve öğretmen ekranları. */
 export const HELP_TOPICS: HelpTopic[] = [...TOPICS_GUNLUK, ...TOPICS_TAKIP, ...TOPICS_YONETIM];

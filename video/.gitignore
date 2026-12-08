@@ -8,3 +8,6 @@ out
 
 # capture/capture.mjs çıktısı: ekran görüntüleri her seferinde yeniden alınır
 public/shots/
+
+# capture/howto.mjs çıktısı (nasıl yapılır videoları)
+public/howto/

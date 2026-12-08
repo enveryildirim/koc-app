@@ -17,85 +17,26 @@
  *   shots.json: { [ad]: { file, width, height, targets: { [anahtar]: { x, y, w, h } } } }
  *   width / height ve kutular CSS pikseli; görüntü deviceScaleFactor kadar büyüktür.
  */
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, request } from "playwright-core";
+import { chromium } from "playwright-core";
+import { BASE, card, collector, ok, ownerPage, PHONE, setupSampleInstitution } from "./lib.mjs";
 
-const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const ADMIN = { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
-if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
-
-/** Videoda görünen uydurma kurum ve yönetici. */
-const INSTITUTION = "Örnek Anadolu Lisesi";
 /** Yoklamayı telefondan alan öğretmen (örnek kurum verisindeki adlardan). */
 const TEACHER = "Selim Aksoy";
-const OWNER = { name: "Zehra Okur", email: "mudur@ornek-kurum.local", password: "Tanitim-2026!" };
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "shots");
-/**
- * Çekim sırasında görüntüler geçici klasöre yazılır, sonda OUT'a kopyalanır: geliştirme sunucusu proje klasörünü izler ve
- * dosya yazıldıkça açık sayfaları yeniden yükler (yönlendirme ve kayıt adımları yarıda kalır).
- */
-const WORK = await mkdtemp(join(tmpdir(), "derstakip-shots-"));
-const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
-
-const shots = {};
-
-async function ok(res, what) {
-  if (!res.ok()) throw new Error(`${what}: ${res.status()} ${await res.text()}`);
-  return res.status() === 204 ? null : res.json();
-}
-
-/** Görünür kutu (CSS piksel, görüntü alanına göre). */
-async function box(locator, key) {
-  const b = await locator.first().boundingBox({ timeout: 5000 }).catch(() => null);
-  if (!b) throw new Error(`Hedef bulunamadı: ${key} (${locator})`);
-  return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
-}
-
-/** Metni içeren kart (gösterge kutusu, panel): en yakın çerçeveli ata. */
-const card = (locator) => locator.locator("xpath=ancestor::*[contains(@class,'ring-1') or contains(concat(' ',@class,' '),' card ')][1]");
-
-/** Sayfanın görüntüsünü alır; targets: { anahtar: locator }. */
-async function shot(page, name, targets = {}) {
-  await page.waitForLoadState("networkidle");
-  await page.evaluate(() => document.fonts.ready);
-  // Next.js geliştirme göstergesi ve imleç odağı görüntüye girmesin
-  await page.addStyleTag({ content: "nextjs-portal{display:none!important} *:focus{outline:none!important}" });
-  await page.mouse.move(0, 0);
-  // Kaydetme göstergeleri ve sayfa geçiş çubuğu kaybolsun
-  await page.waitForFunction(() => !document.body.innerText.includes("Kaydediliyor"));
-  await page.waitForTimeout(1000);
-  const boxes = {};
-  for (const [k, loc] of Object.entries(targets)) boxes[k] = await box(loc, `${name}.${k}`);
-  const file = `${name}.png`;
-  await page.screenshot({ path: join(WORK, file) });
-  const { width, height } = page.viewportSize();
-  shots[name] = { file, width, height, targets: boxes };
-  console.log("✓", name, Object.keys(boxes).join(", "));
-}
+const { shot, finish } = await collector(OUT, "shots.json");
 
 async function main() {
 
   // 1) Platform yöneticisi: hesap, örnek kurum, üyelik
-  const admin = await request.newContext({ baseURL: BASE });
-  await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
-  const acc = await admin.post("/api/admin/accounts", { data: OWNER });
-  if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
-  const sample = await ok(await admin.post("/api/admin/sample-institutions", { data: { name: INSTITUTION, addMe: false }, timeout: 300_000 }), "Örnek kurum");
-  await ok(await admin.post(`/api/admin/institutions/${sample.id}/members`, { data: { role: "OWNER", email: OWNER.email } }), "Üyelik");
-  console.log("Örnek kurum:", sample);
+  const sample = await setupSampleInstitution();
 
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   try {
     // 2) Kurum yöneticisi
-    const desk = await browser.newContext({ ...DESKTOP, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
-    const page = await desk.newPage();
-    await ok(await page.request.post(`${BASE}/api/auth/login`, { data: { email: OWNER.email, password: OWNER.password } }), "Kurum girişi");
-    await ok(await page.request.post(`${BASE}/api/auth/institution`, { data: { institutionId: sample.id } }), "Kurum seçimi");
+    const page = await ownerPage(browser, sample.id);
     const go = (path) => page.goto(BASE + path);
     /** Sayfadaki n. görünür bağlantıya gider (tıklamak yerine: kopyası gizli listeler var). */
     const follow = async (prefix, n = 0) => go(await page.locator(`main a[href^='${prefix}']:visible`).nth(n).getAttribute("href"));
@@ -104,7 +45,7 @@ async function main() {
     await go("/kurum/personel");
     const teacherHref = await page.locator("main a[href^='/kurum/ders-programi/ogretmen/']:visible", { hasText: TEACHER }).first().getAttribute("href");
     const { token } = await ok(await page.request.post(`${BASE}/api/org/teachers/${teacherHref.split("/").pop()}/link`), "Öğretmen linki");
-    const phone = await browser.newContext({ ...PHONE, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
+    const phone = await browser.newContext(PHONE);
     const tp = await phone.newPage();
     await tp.goto(`${BASE}/o/${token}`);
     // Örnek kurumda bugünün ilk iki dersinin yoklaması alınmıştır; üçüncüsü bekler.
@@ -208,12 +149,7 @@ async function main() {
     await browser.close();
   }
 
-  await writeFile(join(WORK, "shots.json"), JSON.stringify(shots, null, 2) + "\n");
-  await rm(OUT, { recursive: true, force: true });
-  await mkdir(OUT, { recursive: true });
-  await cp(WORK, OUT, { recursive: true });
-  await rm(WORK, { recursive: true, force: true });
-  console.log(`${Object.keys(shots).length} görüntü: ${OUT}`);
+  await finish();
 }
 
 await main();

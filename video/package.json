@@ -31,7 +31,9 @@
     "render": "remotion render Tanitim out/derstakip-tanitim.mp4",
     "still": "remotion still Tanitim out/kapak.png --frame=60",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "capture:howto": "node capture/howto.mjs",
+    "render:howto": "node capture/render-howto.mjs"
   },
   "allowScripts": {
     "esbuild": false

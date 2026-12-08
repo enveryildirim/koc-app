@@ -1,26 +1,12 @@
-import type { Box } from "./shots";
+import type { Beat, Device } from "./components/Screen";
 
 /**
  * Ekran sahnelerinin senaryosu. Zamanlar sahne başından saniye.
  * Hedefler "çekim.anahtar" biçimindedir (capture/capture.mjs içindeki shot(…, { anahtar })).
  */
-export type Beat = {
-  at: number;
-  /** Bu anda gösterilecek ekran görüntüsü (kısa geçişle değişir). */
-  shot?: string;
-  /** Kameranın odaklanacağı hedefler ("all": bütün ekran) ve yakınlık (verilmezse hedefe göre). */
-  focus?: string[] | "all";
-  zoom?: number;
-  /** İmlecin (telefonda parmağın) gideceği hedef; click: varınca tıklar. */
-  cursor?: string;
-  click?: boolean;
-  /** Vurgulanacak hedefler; boş dizi vurguyu kaldırır. */
-  highlight?: string[];
-};
-
 export type ScreenSceneSpec = {
   id: string;
-  device: "desktop" | "phone";
+  device: Device;
   /** Kimin ekranı: sol üstte küçük etiket. */
   who: string;
   title: string;
@@ -130,6 +116,3 @@ export const SCREEN_SCENES: ScreenSceneSpec[] = [
     ],
   },
 ];
-
-/** Odak kutusunu biraz genişletir (kenarlar nefes alsın). */
-export const pad = (b: Box, p: number): Box => ({ x: b.x - p, y: b.y - p, w: b.w + 2 * p, h: b.h + 2 * p });

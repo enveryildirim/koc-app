@@ -9,6 +9,14 @@ export type HelpTask = {
   steps: string[];
 };
 
+/** "Nasıl yapılır" videosu: public/videolar/<id>.mp4 ve kapak <id>.jpg (video/ projesinde üretilir). */
+export type HelpVideo = {
+  id: string;
+  /** Oynatıcı başlığı: "Yoklama almak" */
+  title: string;
+  seconds: number;
+};
+
 export type HelpTopic = {
   /**
    * Sayfa adresleri. "[id]" tek bir adres parçası yerine geçer: "/kurum/denemeler/[id]".
@@ -23,6 +31,8 @@ export type HelpTopic = {
   tasks?: HelpTask[];
   /** Sık sorulanlar: en çok 3. */
   faq?: { q: string; a: string }[];
+  /** Bu sayfadaki işi adım adım gösteren video. */
+  video?: HelpVideo;
   /** İlgili sayfalar: en çok 4. */
   related?: { href: string; label: string }[];
 };

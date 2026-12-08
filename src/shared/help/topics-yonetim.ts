@@ -3,6 +3,7 @@
  * Düğme, sekme ve alan adları ekrandaki yazılışıyla “…” içinde verilir; ekranda olmayan özellik yazılmaz.
  */
 import type { HelpTopic } from "./types";
+import { HELP_VIDEOS } from "./videos";
 
 export const TOPICS_YONETIM: HelpTopic[] = [
   // ——— Planlama ———
@@ -10,6 +11,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/ders-programi"],
     title: "Ders programı",
     purpose: "Sınıfların ve öğretmenlerin haftalık ders saatlerini kurar, çakışmaları gösterir.",
+    video: HELP_VIDEOS.timetable,
     tasks: [
       {
         title: "Programa ders saati eklemek",
@@ -241,6 +243,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/ogrenciler"],
     title: "Öğrenciler",
     purpose: "Kurumdaki bütün öğrencilerin listesi; tek tek ya da Excel ile toplu öğrenci eklenir.",
+    video: HELP_VIDEOS.classesStudents,
     tasks: [
       {
         title: "Excel'den toplu yüklemek",
@@ -290,6 +293,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/siniflar"],
     title: "Sınıflar",
     purpose: "Kurumdaki sınıf ve şubelerin listesi; öğrenci, ders ve ders programı sınıflara bağlanır.",
+    video: HELP_VIDEOS.classesStudents,
     tasks: [
       {
         title: "Sınıf eklemek",
@@ -375,6 +379,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/personel", "/kurum/ogretmenler"],
     title: "Personel",
     purpose: "Öğretmenler ve etüt mesulleri; telefondan şifresiz, kişisel giriş linkiyle girerler.",
+    video: HELP_VIDEOS.teachers,
     tasks: [
       {
         title: "Öğretmen eklemek",
@@ -566,6 +571,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/ogretmen"],
     title: "Bugün",
     purpose: "Günün dersleriniz ve hangisinde yoklama ya da konu girişi beklediği.",
+    video: HELP_VIDEOS.attendance,
     tasks: [
       {
         title: "Derse girmek",
@@ -601,6 +607,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/ogretmen/ders"],
     title: "Ders ekranı",
     purpose: "Bir dersin bütün girişleri tek ekranda: işlenen konu, yoklama, sözlü / yazılı ve ödev.",
+    video: HELP_VIDEOS.attendance,
     tasks: [
       {
         title: "Yoklama almak",
@@ -640,6 +647,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/ogretmen/degerlendirme", "/ogretmen/degerlendirme/yeni"],
     title: "Sözlü ve yazılı",
     purpose: "Derslerinizde sözlü, yazılı ya da uygulama değerlendirmesi başlatır; son değerlendirmelerinizi listeler.",
+    video: HELP_VIDEOS.grades,
     tasks: [
       {
         title: "Değerlendirme başlatmak",
@@ -674,6 +682,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/ogretmen/degerlendirme/[id]"],
     title: "Puan girişi",
     purpose: "Bir değerlendirmede öğrenci öğrenci puan girersiniz.",
+    video: HELP_VIDEOS.grades,
     tasks: [
       {
         title: "Puan girmek",

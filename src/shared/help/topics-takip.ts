@@ -3,12 +3,14 @@
  * Düğme, sekme ve alan adları ekrandaki yazılışlarıyla “tırnak” içinde verilir.
  */
 import type { HelpTopic } from "./types";
+import { HELP_VIDEOS } from "./videos";
 
 export const TOPICS_TAKIP: HelpTopic[] = [
   {
     paths: ["/kurum/soru-havuzu"],
     title: "Soru havuzu",
     purpose: "Kurumun sorularını tek yerde toplar; süzer, düzenler, onaylar ve sınav hazırlamaya açarsınız.",
+    video: HELP_VIDEOS.pdfQuestions,
     tasks: [
       {
         title: "Havuza soru eklemek",
@@ -93,6 +95,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/soru-havuzu/kaynaklar", "/kurum/soru-havuzu/kes/[id]"],
     title: "Kaynaktan soru kes",
     purpose: "Kitap PDF’i ya da sayfa fotoğrafı yükler, soruları sayfadan kutulayarak kesip havuza eklersiniz.",
+    video: HELP_VIDEOS.pdfQuestions,
     tasks: [
       {
         title: "Kaynak yüklemek",
@@ -313,6 +316,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/veli-karnesi"],
     title: "Veli raporları",
     purpose: "Seçilen dönemin deneme, ödev ve devam özetini velilere giriş gerektirmeyen bir bağlantıyla gönderirsiniz.",
+    video: HELP_VIDEOS.parentReport,
     tasks: [
       {
         title: "Bir sınıfın velilerine karne göndermek",
@@ -368,6 +372,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/veli-bulteni"],
     title: "Haftalık veli raporu",
     purpose: "Haftanın deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderir, kime gittiğini izlersiniz.",
+    video: HELP_VIDEOS.parentReport,
     tasks: [
       {
         title: "Haftalık mesajları göndermek",

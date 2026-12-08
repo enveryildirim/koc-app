@@ -34,3 +34,6 @@ docker-compose*.yml
 
 # tanıtım videosu (ayrı Remotion projesi)
 video
+
+# tanıtım ve yardım videolarının kaynak projesi (çıktısı public/videolar/ içinde)
+video

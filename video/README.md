@@ -1,7 +1,9 @@
-# DersTakip tanıtım videosu
+# DersTakip tanıtım ve "nasıl yapılır" videoları
 
 Yaklaşık 75 saniyelik, sessiz, ekran yazılı genel tanıtım videosu. Gerçek uygulamanın ekran görüntüleriyle,
 [Remotion](https://www.remotion.dev) ile kurgulanır. Uygulama değiştikçe görüntüler yeniden alınıp video yeniden üretilir.
+
+Ayrıca sayfa yardımındaki ("?" paneli) 20–35 saniyelik "nasıl yapılır" videoları da burada üretilir; bkz. [Nasıl yapılır videoları](#nasıl-yapılır-videoları).
 
 Ana uygulamadan ayrı bir projedir: kendi `package.json` dosyası vardır. Kök `tsconfig.json`, ESLint ve Docker imajı bu klasörü kapsamaz.
 
@@ -59,6 +61,29 @@ npm run still     # out/kapak.png (kapak görseli)
 
 Metin, süre ya da kamera değişikliği için yalnızca `src/scenes.ts` dosyasını düzenlemek yeterlidir.
 Ekranın yerleşimi değişip bir hedef bulunamazsa `capture.mjs` hata verir ve hangi hedefin bulunamadığını yazar.
+
+## Nasıl yapılır videoları
+
+Tek bir işi adım adım gösteren kısa, sessiz videolar (yoklama almak, ödev vermek, deneme sonucu yüklemek …).
+Solda iş adı ve numaralı adımlar (etkin adım vurgulu), sağda ekran; kapanışta "?" düğmesi hatırlatılır.
+
+- Senaryolar: `src/howto/specs.ts` (kompozisyonlar Studio'da `NasilYapilir` klasöründe).
+- Çekim: `capture/howto.mjs`. Görüntüler `public/howto/` klasörüne (depoya eklenmez).
+- Çıktı: ana uygulamanın `public/videolar/<id>.mp4` ve kapak `<id>.jpg` dosyaları (1280×720). Uygulamada `src/shared/help/videos.ts`
+  bu videoları listeler ve sayfa yardımlarına bağlar; birim testi dosyaların varlığını ve yazılan sürenin doğruluğunu denetler.
+
+```console
+# Taze test veritabanı ve sunucu (yukarıdaki gibi), sonra video/ klasöründe:
+BASE_URL=http://localhost:3120 ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture:howto
+npm run render:howto                       # hepsi
+npm run render:howto -- yoklama-almak      # yalnızca biri
+```
+
+Tek bir videoyu yeniden çekmek için kimliklerini verin: `npm run capture:howto -- odev-vermek`. Var olan görüntüler korunur,
+yalnızca o videonunkiler değişir. Süre değişirse `src/shared/help/videos.ts` içindeki saniyeyi de güncelleyin (test uyarır).
+
+Çekim de hafta içi bir günde yapılmalı. PDF'den soru videosu, uygulamanın soruları kendiliğinden bulmasına dayanır:
+6 soru bulunamazsa betik durur.
 
 ## Lisans
 

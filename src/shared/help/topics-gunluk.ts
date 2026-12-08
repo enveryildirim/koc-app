@@ -3,6 +3,7 @@
  * Düğme, sekme ve alan adları ekrandaki yazılarla birebir aynıdır; ekranda değişen bir ad burada da güncellenmeli.
  */
 import type { HelpTopic } from "./types";
+import { HELP_VIDEOS } from "./videos";
 
 export const TOPICS_GUNLUK: HelpTopic[] = [
   /* ------------------------------- Özet ------------------------------- */
@@ -108,6 +109,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/degerlendirme"],
     title: "Sözlü ve yazılı",
     purpose: "Sözlü, yazılı ve uygulama değerlendirmelerini listeler; yeni değerlendirme bir ders ve bir puan cetveliyle başlatılır.",
+    video: HELP_VIDEOS.grades,
     tasks: [
       {
         title: "Yeni değerlendirme başlatmak",
@@ -146,6 +148,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/degerlendirme/[id]"],
     title: "Değerlendirme",
     purpose: "Bir değerlendirmenin öğrenci ve kriter bazında puan tablosunu gösterir; puanlar buradan girilir ya da düzeltilir.",
+    video: HELP_VIDEOS.grades,
     tasks: [
       {
         title: "Puan girmek",
@@ -269,6 +272,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/odevler"],
     title: "Ödev takibi",
     purpose: "Sınıflara ödev verir ve her ödevin öğrencilerce yapılma durumunu özet çubuklarla gösterir.",
+    video: HELP_VIDEOS.homework,
     tasks: [
       {
         title: "Ödev vermek",
@@ -302,6 +306,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/odevler/[id]"],
     title: "Ödev",
     purpose: "Bir ödevin ayrıntılarını gösterir; her öğrencinin ödevi yapıp yapmadığı buradan işaretlenir.",
+    video: HELP_VIDEOS.homework,
     tasks: [
       {
         title: "Öğrenci durumlarını işaretlemek",
@@ -363,6 +368,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/denemeler"],
     title: "Denemeler",
     purpose: "Kurumdaki deneme, sınav ve çalışma kağıtlarını eğitim yılına göre listeler; katılımı, ortalama neti ve anahtar durumunu gösterir.",
+    video: HELP_VIDEOS.examResults,
     tasks: [
       {
         title: "Yeni deneme oluşturmak",
@@ -399,6 +405,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/denemeler/yeni"],
     title: "Yeni deneme",
     purpose: "Hazır bir denemeyi kaydetmeyi ya da soru havuzundan yeni deneme kurmayı seçtirir.",
+    video: HELP_VIDEOS.examResults,
     tasks: [
       {
         title: "Hazır denemeyi kaydetmek",
@@ -427,6 +434,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/denemeler/havuzdan"],
     title: "Havuzdan sınav / çalışma kağıdı",
     purpose: "Soru havuzundan soru seçerek deneme ya da çalışma kağıdı kurar; cevap anahtarı ve konular kendiliğinden dolar.",
+    video: HELP_VIDEOS.poolExam,
     tasks: [
       {
         title: "Havuzdan deneme kurmak",
@@ -466,6 +474,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/denemeler/[id]"],
     title: "Deneme",
     purpose: "Bir denemenin cevap anahtarını, sonuç girişini, sıralı sonuçlarını ve konu, soru, sınıf analizlerini sekmelerle bir arada toplar.",
+    video: HELP_VIDEOS.examResults,
     tasks: [
       {
         title: "Cevap anahtarını girmek",
