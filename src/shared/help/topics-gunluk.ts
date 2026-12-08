@@ -14,9 +14,10 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         title: "Kurulumu tamamlamak",
         steps: [
-          "Yeni kurumda en üstte “Kurulum” kutusu ve tamamlanan adım sayısı görünür.",
-          "“Sıradaki: …” düğmesine basarak eksik olan ilk adımın sayfasına gidin.",
-          "Bütün adımlar tamamlanınca kutu kendiliğinden kaybolur.",
+          "Yeni kurumda en üstte “Kurumunuzu kurun” listesi ve tamamlanan adım sayısı görünür.",
+          "Sıradaki adımın düğmesine basarak o adımın sayfasına gidin; adım tamamlanınca kendiliğinden işaretlenir.",
+          "Kurumunuzun kullanmadığı adımı “Atla” ile listeden çıkarın; “Geri al” ile geri getirebilirsiniz.",
+          "Bütün adımlar tamamlanınca ya da atlanınca liste kaybolur.",
         ],
       },
       {
