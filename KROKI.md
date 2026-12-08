@@ -227,7 +227,7 @@ Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
 **Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?new=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
 
-Özet'teki kurulum rehberi (`reporting > setupSteps`) eğitim yılı, sınıflar, personel, öğrenciler, dersler, ders programı ve takvim sırasını izler. Eğitim yılı adımı yıl etkinleştirildiğinde, takvim adımı aktif yılın tarih aralığına denk gelen en az bir kurum geneli tatil kaydı olduğunda tamamlanır.
+Özet'teki kurulum rehberi (`reporting > setupSteps`, `reporting/ui/SetupGuide`) bir kontrol listesidir: eğitim yılı, sınıflar, personel, öğrenciler, dersler, ders programı, takvim ve öğretmenlere giriş linki sırasını izler. Eksik adım ne işe yaradığını anlatan bir satırla, tamamlanan adım sayısıyla gösterilir; sıradaki adımın eylemi birincil düğmedir. Eğitim yılı adımı yıl etkinleştirildiğinde, takvim adımı aktif yılın tarih aralığına denk gelen en az bir kurum geneli tatil kaydı olduğunda, link adımı en az bir öğretmene kişisel giriş linki oluşturulduğunda tamamlanır. Personel, program, takvim ve link adımları kurum kullanmıyorsa atlanabilir (`Setting > setup.skipped`, `PUT /api/org/settings/setup`); bütün adımlar tamamlanınca ya da kalanlar atlanınca liste gösterilmez.
 
 ### Öğretmen ekranı `/ogretmen` (öğretmen, etüt mesulü; telefon öncelikli)
 

@@ -2,6 +2,8 @@
 import { activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { dayOfWeek, ymd } from "@/shared/date";
+import { parse, z } from "@/shared/validation";
+import { schoolYearLabel } from "@/modules/planning";
 
 const count = (arr: { status: string; _count: number }[], s: string) => arr.find((a) => a.status === s)?._count ?? 0;
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
@@ -68,17 +70,39 @@ export async function institutionDashboard(ownerId: string) {
   };
 }
 
-export type SetupStep = { key: string; label: string; count: number; unit: string; href: string; action: string };
+/**
+ * Kurulum adımı. count: tamamlanma ölçüsü (0 ise eksik); summary: tamamlanınca gösterilen sayı ("4 sınıf").
+ * skippable: kurum kullanmıyorsa atlanabilir (atlananlar `Setting` > `setup.skipped`).
+ */
+export type SetupStep = {
+  key: SetupKey; label: string; hint: string; count: number; summary: string; href: string; action: string; skippable: boolean; skipped: boolean;
+};
+
+export type SetupKey = "egitim-yili" | "siniflar" | "personel" | "ogrenciler" | "dersler" | "program" | "takvim" | "ogretmen-girisi";
+/** Atlanabilen adımlar: sınıfsız, öğrencisiz, derssiz kurum olmaz; personel, program, takvim ve öğretmen girişi kuruma göre değişir. */
+const SKIPPABLE: SetupKey[] = ["personel", "program", "takvim", "ogretmen-girisi"];
+const SKIP_SETTING = "setup.skipped";
+
+async function skippedSteps(ownerId: string): Promise<SetupKey[]> {
+  const row = await prisma.setting.findUnique({ where: { ownerId_key: { ownerId, key: SKIP_SETTING } } });
+  try {
+    const v = row ? JSON.parse(row.value) : [];
+    return Array.isArray(v) ? v.filter((k): k is SetupKey => SKIPPABLE.includes(k)) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Kurulum rehberi (Özet sayfası): yeni kurumun sırayla yapacağı tanımlar ve her birinin kayıt sayısı.
- * Önce çalışma yılı etkinleştirilir. Takvim adımı o yılın kurum geneli tatillerini sayar.
- * Bütün adımlar tamamlandığında rehber gösterilmez (KROKI.md > Sayfa haritası).
+ * Önce çalışma yılı etkinleştirilir. Takvim adımı o yılın kurum geneli tatillerini sayar; öğretmen girişi adımı
+ * oluşturulmuş kişisel giriş linklerini (özette kaçının kullanıldığı da yazar).
+ * Bütün adımlar tamamlandığında ya da kalanlar atlandığında rehber gösterilmez (KROKI.md > Sayfa haritası).
  */
 export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
   const year = await activeAcademicYear(ownerId);
   const classroom = { academicYearId: year?.id ?? null, archivedAt: null };
-  const [classes, teachers, students, courses, slots, holidays] = await Promise.all([
+  const [classes, teachers, students, courses, slots, holidays, links, skipped] = await Promise.all([
     prisma.classroom.count({ where: { ownerId, ...classroom } }),
     prisma.teacher.count({ where: { ownerId, archivedAt: null } }),
     prisma.student.count({ where: { ownerId, external: false } }),
@@ -91,14 +115,64 @@ export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
       startDate: { lte: year.endsOn },
       endDate: { gte: year.startsOn },
     } }) : 0,
+    prisma.accessLink.groupBy({ by: ["ownerId"], where: { ownerId }, _count: { _all: true, lastUsedAt: true } }),
+    skippedSteps(ownerId),
   ]);
+  const linked = links[0]?._count._all ?? 0;
+  const loggedIn = links[0]?._count.lastUsedAt ?? 0;
+  const step = (key: SetupKey, s: Omit<SetupStep, "key" | "skippable" | "skipped">): SetupStep => ({
+    key, ...s, skippable: SKIPPABLE.includes(key), skipped: s.count === 0 && skipped.includes(key),
+  });
   return [
-    { key: "egitim-yili", label: "Eğitim yılı", count: year ? 1 : 0, unit: "aktif yıl", href: "/kurum/egitim-yillari", action: "Eğitim yılını ayarla" },
-    { key: "siniflar", label: "Sınıflar", count: classes, unit: "sınıf", href: "/kurum/siniflar?new=1", action: "Sınıf ekle" },
-    { key: "personel", label: "Personel", count: teachers, unit: "kişi", href: "/kurum/personel?new=1", action: "Öğretmen ekle" },
-    { key: "ogrenciler", label: "Öğrenciler", count: students, unit: "öğrenci", href: "/kurum/ogrenciler?new=1", action: "Öğrenci ekle" },
-    { key: "dersler", label: "Dersler", count: courses, unit: "ders", href: "/kurum/dersler?new=1", action: "Ders ekle" },
-    { key: "program", label: "Ders programı", count: slots, unit: "saat", href: "/kurum/ders-programi", action: "Programı kur" },
-    { key: "takvim", label: "Takvim", count: holidays, unit: "tatil", href: year ? `/kurum/takvim?view=year&year=${year.year}` : "/kurum/takvim", action: "Tatilleri ekle" },
+    step("egitim-yili", {
+      label: "Eğitim yılını açın", hint: "Sınıflar, ders programı ve raporlar etkin eğitim yılına göre çalışır.",
+      count: year ? 1 : 0, summary: year ? schoolYearLabel(year.year) : "", href: "/kurum/egitim-yillari", action: "Eğitim yılını ayarla",
+    }),
+    step("siniflar", {
+      label: "Sınıfları ekleyin", hint: "Öğrenciler, dersler ve ders programı sınıflara bağlanır.",
+      count: classes, summary: `${classes} sınıf`, href: "/kurum/siniflar?new=1", action: "Sınıf ekle",
+    }),
+    step("personel", {
+      label: "Öğretmenleri ekleyin", hint: "Öğretmenler derslere atanır; etüt mesulleri sınıflarını takip eder.",
+      count: teachers, summary: `${teachers} kişi`, href: "/kurum/personel?new=1", action: "Öğretmen ekle",
+    }),
+    step("ogrenciler", {
+      label: "Öğrencileri ekleyin", hint: "Tek tek ekleyebilir ya da Excel listesiyle toplu yükleyebilirsiniz.",
+      count: students, summary: `${students} öğrenci`, href: "/kurum/ogrenciler?new=1", action: "Öğrenci ekle",
+    }),
+    step("dersler", {
+      label: "Sınıfların derslerini tanımlayın", hint: "Ödev, yoklama, not ve yıllık plan bu derslere bağlanır.",
+      count: courses, summary: `${courses} ders`, href: "/kurum/dersler?new=1", action: "Ders ekle",
+    }),
+    step("program", {
+      label: "Ders programını girin", hint: "Özet'teki bugünün dersleri ve yoklama listesi programdan gelir.",
+      count: slots, summary: `${slots} saat`, href: "/kurum/ders-programi", action: "Programı kur",
+    }),
+    step("takvim", {
+      label: "Tatilleri takvime ekleyin", hint: "Yıllık plan haftaları tatillere göre dağıtılır; tatil günü yoklama beklenmez.",
+      count: holidays, summary: `${holidays} tatil`, href: year ? `/kurum/takvim?view=year&year=${year.year}` : "/kurum/takvim", action: "Tatilleri ekle",
+    }),
+    step("ogretmen-girisi", {
+      label: "Öğretmenlere giriş linki gönderin", hint: "Her öğretmenin kişisel linki Personel sayfasındadır; öğretmen yoklama ve ödevi kendisi girer.",
+      count: linked, summary: `${linked} link, ${loggedIn} öğretmen giriş yaptı`, href: "/kurum/personel", action: "Linkleri gönder",
+    }),
   ];
+}
+
+const SkipInput = z.object({
+  key: z.enum(SKIPPABLE as [SetupKey, ...SetupKey[]], "Bu adım atlanamaz."),
+  skipped: z.boolean("Geçersiz değer."),
+});
+
+/** Kurulum adımını atlar ya da geri alır. Gövde: { key, skipped }. */
+export async function setSetupStepSkipped(ownerId: string, input: unknown) {
+  const { key, skipped } = parse(SkipInput, input);
+  const current = await skippedSteps(ownerId);
+  const next = skipped ? [...new Set([...current, key])] : current.filter((k) => k !== key);
+  await prisma.setting.upsert({
+    where: { ownerId_key: { ownerId, key: SKIP_SETTING } },
+    create: { ownerId, key: SKIP_SETTING, value: JSON.stringify(next) },
+    update: { value: JSON.stringify(next) },
+  });
+  return { skipped: next };
 }
