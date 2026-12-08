@@ -1,13 +1,14 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { AppError } from "@/shared/errors";
-import { parse, z } from "@/shared/validation";
+import { field, parse, z } from "@/shared/validation";
 import { catalogResolver } from "@/modules/catalog/server";
 import { curriculumForClass } from "@/modules/curriculum/server";
+import { activeAcademicYear } from "@/modules/enrollment/server";
 import { buildSlots, newRows, planningYearRange } from "./lessonPlans";
 
 /**
- * Kurum taşıma (transfer modülü) için yıllık planlar: taşınan sınıfların planları, konu listesi (metin) ve başlangıcıyla.
+ * Kurum taşıma (transfer modülü) için yıllık planlar ve tatiller. Planlar: taşınan sınıfların planları, konu listesi (metin) ve başlangıcıyla.
  * İçe aktarmada konular hedef yılın takvimine (tatiller dahil) yeniden dağıtılır; "işlendi" işaretleri ve yoklama bağı taşınmaz.
  */
 
@@ -95,4 +96,43 @@ export async function importPlansPackage(
   }
   await catalog.flush();
   return { created, skipped, failed };
+}
+
+/* ------------------------------ Tatiller ------------------------------ */
+
+/**
+ * Kurum geneli tatiller (sınıfa özel olanlar hariç): etkin eğitim yılının başından itibaren; etkin yıl yoksa hepsi.
+ * Yıllık planların haftaları tatillere göre dağıtıldığı için planlardan önce içe aktarılır.
+ */
+export async function exportHolidaysPackage(ownerId: string) {
+  const active = await activeAcademicYear(ownerId);
+  const holidays = await prisma.calendarEvent.findMany({
+    where: { ownerId, kind: "HOLIDAY", classroomId: null, ...(active ? { endDate: { gte: active.startsOn } } : {}) },
+    orderBy: [{ startDate: "asc" }, { title: "asc" }],
+    select: { title: true, startDate: true, endDate: true, note: true, parentVisible: true },
+  });
+  return { holidays };
+}
+
+const HolidaysPackage = z.object({
+  holidays: z.array(z.object({
+    title: z.string().trim().min(1).max(200),
+    startDate: field.ymd(),
+    endDate: field.ymd(),
+    note: z.string().max(2_000).default(""),
+    parentVisible: z.boolean().default(true),
+  }).refine((h) => h.startDate <= h.endDate)).max(5_000),
+}, "Paketteki tatiller bozuk.");
+
+/** Tatilleri tarihleriyle olduğu gibi ekler (yıla kaydırılmaz: dini bayramlar her yıl başka güne düşer). Aynı ad ve tarihler varsa atlanır. */
+export async function importHolidaysPackage(ownerId: string, input: unknown, tx: Prisma.TransactionClient) {
+  const pkg = parse(HolidaysPackage, input);
+  const key = (h: { title: string; startDate: string; endDate: string }) => `${h.startDate}\u0000${h.endDate}\u0000${h.title.trim().toLocaleLowerCase("tr-TR")}`;
+  const taken = new Set((await tx.calendarEvent.findMany({
+    where: { ownerId, kind: "HOLIDAY", classroomId: null },
+    select: { title: true, startDate: true, endDate: true },
+  })).map(key));
+  const data = pkg.holidays.filter((h) => !taken.has(key(h))).map((h) => ({ ...h, ownerId, kind: "HOLIDAY", classroomId: null }));
+  if (data.length) await tx.calendarEvent.createMany({ data });
+  return { created: data.length, skipped: pkg.holidays.length - data.length };
 }

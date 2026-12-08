@@ -9,7 +9,7 @@ import { exportCurriculumPackage, importCurriculumPackage } from "@/modules/curr
 import { exportQuestionPackage, importQuestionPackage } from "@/modules/question-bank/server";
 import { classYearChoices, exportClassesPackage, importClassesPackage } from "@/modules/enrollment/server";
 import { exportCoursesPackage, importCoursesPackage } from "@/modules/schedule/server";
-import { exportPlansPackage, importPlansPackage } from "@/modules/planning/server";
+import { exportHolidaysPackage, exportPlansPackage, importHolidaysPackage, importPlansPackage } from "@/modules/planning/server";
 import { exportRubricsPackage, importRubricsPackage } from "@/modules/assessment/server";
 import { TRANSFER_FORMAT, type TransferReport, type TransferRow } from "../index";
 import { buildPackage, readPackage, type Manifest, type PartName } from "./package";
@@ -41,10 +41,12 @@ async function institutionOrThrow(id: string) {
 }
 
 const flag = z.preprocess((v) => v === true || v === "1" || v === "true" || v === "on", z.boolean());
-const ExportInput = z.object({ curriculum: flag, questions: flag, archived: flag, sources: flag, classes: flag, plans: flag, rubrics: flag });
+const ExportInput = z.object({
+  curriculum: flag, questions: flag, archived: flag, sources: flag, holidays: flag, classes: flag, plans: flag, rubrics: flag,
+});
 
 /**
- * Girdi: { curriculum, questions, archived, sources, classes, plans, rubrics } (sorgu parametreleri: "1" = seçili).
+ * Girdi: { curriculum, questions, archived, sources, holidays, classes, plans, rubrics } (sorgu parametreleri: "1" = seçili).
  * plans yalnızca classes ile (plan sınıfa bağlıdır).
  */
 export async function exportInstitution(institutionId: string, input: unknown) {
@@ -63,6 +65,7 @@ export async function exportInstitution(institutionId: string, input: unknown) {
       if (f) files.set(key, f.data);
     }
   }
+  if (opts.holidays) parts.holidays = await exportHolidaysPackage(institutionId);
   if (opts.classes) {
     const classes = await exportClassesPackage(institutionId);
     const ids = classes.classrooms.map((c) => c.id);
@@ -138,6 +141,11 @@ export async function importInstitution(institutionId: string, bytes: Uint8Array
           ...(q.missing ? { note: `${q.missing} sorunun görseli pakette yok, alınmadı.` } : {}),
         });
         if (q.sources.created || q.sources.skipped) rows.push({ label: "Kaynak dosyaları", ...q.sources });
+      }
+      // Tatiller planlardan önce: planların haftaları hedefteki tatillere göre dağıtılır
+      if (pkg.parts.holidays !== undefined) {
+        const h = await importHolidaysPackage(institutionId, pkg.parts.holidays, tx);
+        rows.push({ label: "Tatiller", created: h.created, skipped: h.skipped });
       }
       let years: TransferReport["years"];
       if (pkg.parts.classes !== undefined) {

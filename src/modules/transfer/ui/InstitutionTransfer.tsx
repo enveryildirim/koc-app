@@ -11,6 +11,8 @@ export default function InstitutionTransfer({ institution }: { institution: { id
   const fileRef = useRef<HTMLInputElement>(null);
   const [questions, setQuestions] = useState(true);
   const [classes, setClasses] = useState(false);
+  const [plans, setPlans] = useState(false);
+  const [holidays, setHolidays] = useState(false);
   const [busy, setBusy] = useState<"" | "preview" | "apply">("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<TransferReport>();
@@ -62,8 +64,11 @@ export default function InstitutionTransfer({ institution }: { institution: { id
           <Check name="classes" label={TRANSFER_PARTS.classes} hint="Etkin eğitim yılının sınıfları ve dersleri; öğrenci ve öğretmen olmadan."
             checked={classes} onChange={setClasses} />
           <div className="pl-6">
-            <Check name="plans" label={TRANSFER_PARTS.plans} disabled={!classes} hint="Konu listesi; haftalar hedef yıla göre yeniden dağıtılır, işlendi bilgisi gelmez." />
+            <Check name="plans" label={TRANSFER_PARTS.plans} disabled={!classes} hint="Konu listesi; haftalar hedef yıla göre yeniden dağıtılır, işlendi bilgisi gelmez."
+              checked={plans} onChange={(v) => { setPlans(v); if (v) setHolidays(true); }} />
           </div>
+          <Check name="holidays" label={TRANSFER_PARTS.holidays} checked={holidays} onChange={setHolidays}
+            hint={`Kurum geneli tatiller, etkin yılın başından itibaren.${plans && classes && !holidays ? " Planların haftaları tatillere göre dağıtılır; tatilsiz planlar erken biter." : ""}`} />
           <Check name="rubrics" label={TRANSFER_PARTS.rubrics} />
           <button className="btn-primary">Paketi indir</button>
         </form>
