@@ -44,6 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <>
             <Link href={`/kurum/degerlendirme/${a.id}/form`} className="btn-secondary">Kâğıt form</Link>
             <Link href={entry ? `/kurum/degerlendirme/${a.id}` : `/kurum/degerlendirme/${a.id}?entry=1`} className="btn-primary">{entry ? "Sonuç tablosu" : "Puan gir"}</Link>
+            <DeleteAssessment id={a.id} backHref="/kurum/degerlendirme" inMenu />
           </>
         }
       />
@@ -126,7 +127,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </table>
         </div>
       )}
-      <div className="text-right"><DeleteAssessment id={a.id} backHref="/kurum/degerlendirme" /></div>
     </div>
   );
 }

@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ymd } from "@/shared/date";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
 import { listAssessments, listRubrics } from "@/modules/assessment/server";
 import { listCourses } from "@/modules/schedule/server";
-import { PageHeader, Tabs } from "@/shared/ui/kurum";
+import { PageHeader } from "@/shared/ui/kurum";
 import AssessmentList from "@/modules/assessment/ui/AssessmentList";
 import { OutlierToggle, withOutliers } from "@/shared/ui/Outliers";
 import { outliersOn } from "@/shared/stats";
@@ -14,58 +15,103 @@ export const dynamic = "force-dynamic";
 
 type SP = Promise<{ tab?: string; class?: string; outliers?: string }>;
 
+const base = "/kurum/degerlendirme";
+const rubricsHref = "/kurum/puan-cetvelleri";
+
 /** Sözlü, yazılı ve uygulama değerlendirmeleri; puan cetvelleri (yönetici). */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
   const { tab = "list", class: classId = "", outliers } = await searchParams;
-  const uc = outliersOn(outliers);
-  const rubrics = await listRubrics(ownerId);
-  const tabs = [
-    { key: "list", label: "Değerlendirmeler", href: "/kurum/degerlendirme" },
-    { key: "new", label: "Yeni", href: "/kurum/degerlendirme?tab=new" },
-    { key: "rubrics", label: `Puan cetvelleri (${rubrics.length})`, href: "/kurum/puan-cetvelleri" },
-  ];
-  const header = <PageHeader title="Sözlü ve yazılı" sub="Puan cetveliyle yapılan sözlü, yazılı ve uygulama değerlendirmeleri." />;
+  if (tab === "rubrics") redirect(rubricsHref);
 
-  // Puan cetvellerinin eski sekme adresi.
-  if (tab === "rubrics") redirect("/kurum/puan-cetvelleri");
-  if (tab === "new") {
-    const courses = await listCourses(ownerId);
+  const uc = outliersOn(outliers);
+  const params = new URLSearchParams(classId ? { class: classId } : {});
+  const listHref = withOutliers(classId ? `${base}?${params}` : base, uc);
+  params.set("tab", "new");
+  const newHref = withOutliers(`${base}?${params}`, uc);
+  const rubricsLink = <Link href={rubricsHref} className="btn-secondary max-[374px]:px-2">Puan cetvelleri</Link>;
+  const newLink = <Link href={newHref} className="btn-primary max-[374px]:px-2">Yeni değerlendirme</Link>;
+  const creating = tab === "new";
+  const items = creating ? [] : await listAssessments(ownerId, classId ? { classroomId: classId } : {});
+
+  if (creating || (!items.length && !classId)) {
+    const [courses, rubrics] = await Promise.all([listCourses(ownerId), listRubrics(ownerId)]);
+    const start = !rubrics.length ? {
+      title: "Puan cetveli gerekli",
+      description: "İlk değerlendirmenizi başlatmak için bir puan cetveli ekleyin. Hazır örneklerden de başlayabilirsiniz.",
+      action: <Link href={rubricsHref} className="btn-primary">Puan cetvellerini aç</Link>,
+    } : !courses.length ? {
+      title: "Ders gerekli",
+      description: "Öğrencileri puanlayabilmek için önce bir sınıfa ders ekleyin.",
+      action: <Link href="/kurum/dersler" className="btn-primary">Derslere git</Link>,
+    } : null;
+
     return (
       <>
-        {header}
-        <Tabs tabs={tabs} active={tab} />
-        <div className="max-w-lg">
-          <NewAssessmentForm
-            courses={courses.map((c) => ({ id: c.id, name: c.name, classroom: c.classroomName, kind: c.kind }))}
-            rubrics={rubrics}
-            topics={[]}
-            today={ymd()}
-            nextBase="/kurum/degerlendirme"
-          />
-        </div>
+        <PageHeader
+          title={creating ? "Yeni değerlendirme" : "Sözlü ve yazılı"}
+          back={creating ? { href: listHref, label: "Sözlü ve yazılı" } : undefined}
+          actions={rubrics.length ? rubricsLink : undefined}
+        />
+        {creating && !start ? (
+          <div className="max-w-xl">
+            <NewAssessmentForm
+              courses={courses.map((c) => ({ id: c.id, name: c.name, classroom: c.classroomName, kind: c.kind }))}
+              rubrics={rubrics}
+              topics={[]}
+              today={ymd()}
+              nextBase={base}
+            />
+          </div>
+        ) : (
+          <section aria-labelledby="assessment-start" className="rounded-xl border border-rule border-l-[3px] border-l-ink bg-paper px-5 py-7 sm:px-8 sm:py-9">
+            <h2 id="assessment-start" className="text-[1.65rem] leading-tight font-semibold sm:text-[1.85rem]">
+              {creating ? start?.title : "Henüz değerlendirme yok"}
+            </h2>
+            <p className="mt-2 max-w-[52ch] text-sm text-lead sm:text-[15px]">
+              {start?.description ?? "Sözlü, yazılı veya uygulama için bir ders ve puan cetveli seçin. Ardından öğrenci puanlarını girin."}
+            </p>
+            <div className="mt-5">{start?.action ?? newLink}</div>
+          </section>
+        )}
       </>
     );
   }
 
-  const [classes, items] = await Promise.all([classroomsOf(ownerId), listAssessments(ownerId, classId ? { classroomId: classId } : {})]);
+  const classes = await classroomsOf(ownerId);
+  const selectedClass = classes.find((c) => c.id === classId);
+  const filters = (
+    <div className="border-b border-rule bg-paper/60 px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="text-lg leading-tight font-semibold">Değerlendirmeler</h2>
+        <span className="num text-sm text-lead">{items.length} kayıt</span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <form action={base} method="get" className="flex max-w-full flex-wrap items-center gap-2">
+          <label htmlFor="assessment-class" className="text-sm font-medium">Sınıf</label>
+          <select id="assessment-class" name="class" defaultValue={classId} className="input w-auto max-w-full">
+            <option value="">Tüm sınıflar</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {uc && <input type="hidden" name="outliers" value="1" />}
+          <button className="btn-secondary">Göster</button>
+        </form>
+        {classId && <Link href={withOutliers(base, uc)} className="btn px-2 text-lead hover:text-graphite">Filtreyi temizle</Link>}
+        {items.length > 0 && <div className="sm:ml-auto"><OutlierToggle on={uc} href={withOutliers(listHref, !uc)} /></div>}
+      </div>
+    </div>
+  );
+
   return (
     <>
-      {header}
-      <Tabs tabs={tabs} active={tab} />
-      <form className="mb-3 flex flex-wrap gap-2">
-        <select name="class" defaultValue={classId} className="input w-auto">
-          <option value="">Tüm sınıflar</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-        {uc && <input type="hidden" name="outliers" value="1" />}
-        <button className="btn-secondary">Filtrele</button>
-        <OutlierToggle on={uc} href={withOutliers(`/kurum/degerlendirme${classId ? `?class=${classId}` : ""}`, !uc)} />
-        <span className="ml-auto self-center text-sm text-lead">{items.length} değerlendirme</span>
-      </form>
-      <AssessmentList items={items} trim={uc} hrefBase="/kurum/degerlendirme" empty="Henüz değerlendirme yok. Öğretmenler telefondan başlatabilir ya da “Yeni” sekmesinden açabilirsiniz." />
+      <PageHeader title="Sözlü ve yazılı" actions={<>{rubricsLink}{newLink}</>} />
+      <AssessmentList
+        items={items}
+        trim={uc}
+        hrefBase={base}
+        header={filters}
+        empty={selectedClass ? `${selectedClass.name} sınıfında değerlendirme yok.` : "Seçilen sınıfta değerlendirme yok."}
+      />
     </>
   );
 }
