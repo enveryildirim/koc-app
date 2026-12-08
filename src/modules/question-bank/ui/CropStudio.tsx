@@ -4,9 +4,10 @@ import { send } from "@/shared/ui/request";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
+import { compareCrops, cropSourceNote, parseQuestionNumber, type CropReadingOrder } from "../crop-numbering";
 
-type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string };
-type Saved = { id: string; page: number; crop: Crop; answer: string; topic: string };
+type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; number?: string };
+type Saved = { id: string; page: number; crop: Crop; answer: string; number?: number };
 type Handle = "move" | "nw" | "ne" | "sw" | "se";
 type Drag = { kind: "draw" | Handle; id: string; start: { x: number; y: number }; orig: Crop };
 
@@ -17,12 +18,6 @@ const MIN = 0.012;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 let seq = 0;
 const newId = () => `b${++seq}`;
-
-/** Okuma sırası: önce sol sütun, sonra sağ; sütun içinde yukarıdan aşağı. */
-function readingOrder(a: Crop, b: Crop) {
-  const col = (c: Crop) => (c.w < 0.6 && c.x + c.w / 2 > 0.5 ? 1 : 0);
-  return col(a) - col(b) || a.y - b.y;
-}
 
 type PdfDoc = { numPages: number; getPage(n: number): Promise<PdfPage> };
 type PdfPage = {
@@ -59,14 +54,33 @@ export default function CropStudio(props: {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [sensitivity, setSensitivity] = useState(3);
   const [autoDetect, setAutoDetect] = useState(true);
+  const [readingOrder, setReadingOrder] = useState<CropReadingOrder>("left-first");
+  const [startNumbers, setStartNumbers] = useState<Record<number, string>>({});
   const [defaults, setDefaults] = useState({ subject: "", topic: "", grade: "", difficulty: 2, level: "", sourceNote: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; confirm?: () => void } | null>(null);
 
-  const pageBoxes = useMemo(() => [...(boxes[page] ?? [])].sort((a, b) => readingOrder(a.crop, b.crop)), [boxes, page]);
+  const pageBoxes = useMemo(() => [...(boxes[page] ?? [])].sort((a, b) => compareCrops(a.crop, b.crop, readingOrder)), [boxes, page, readingOrder]);
   const pageSaved = props.saved.filter((s) => s.page === page);
   const unsaved = Object.values(boxes).reduce((n, l) => n + l.length, 0);
   const setPageBoxes = useCallback((fn: (l: Box[]) => Box[]) => setBoxes((b) => ({ ...b, [page]: fn(b[page] ?? []) })), [page]);
+  const startNumber = startNumbers[page] ?? "1";
+  const firstNumber = parseQuestionNumber(startNumber);
+  const invalidStart = firstNumber === undefined || !Number.isSafeInteger(firstNumber + Math.max(0, pageBoxes.length - 1));
+  const invalidNumbers = pageBoxes.some((b) => b.number && parseQuestionNumber(b.number) === undefined);
+  const pageReady = !busy && !rendering && renderedPage === page;
+
+  function numberPage() {
+    if (!pageReady || drag || invalidStart || firstNumber === undefined) return;
+    setPageBoxes((list) => [...list]
+      .sort((a, b) => compareCrops(a.crop, b.crop, readingOrder))
+      .map((box, index) => ({ ...box, number: String(firstNumber + index) })));
+  }
+
+  // Bir kesim veya etiketi değiştiğinde önceki benzerlik onayı geçerli değildir.
+  useEffect(() => {
+    setMsg((current) => current?.confirm ? null : current);
+  }, [pageBoxes, defaults]);
 
   // Kaydedilmemiş kutu varken sayfadan çıkmadan önce uyar.
   useEffect(() => {
@@ -121,7 +135,7 @@ export default function CropStudio(props: {
     };
   }, [page, source.id, source.kind]);
 
-  /** Kesilmiş bölgelerle çakışmayan otomatik kutular üretir; elle çizilenler korunur. */
+  /** Elle çizilen ve numaralandırılan kutuların dışındaki bölgeleri yeniden tara. */
   const detect = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !canvas.width || renderedPage !== page) return;
@@ -134,10 +148,13 @@ export default function CropStudio(props: {
       return ix * iy > 0.5 * Math.min(a.w * a.h, b.w * b.h);
     };
     const fresh = found.filter((f) => !pageSaved.some((s) => overlaps(s.crop, f)));
-    setPageBoxes((l) => [
-      ...l.filter((b) => b.origin !== "AUTO"),
-      ...fresh.filter((f) => !l.some((b) => b.origin !== "AUTO" && overlaps(b.crop, f))).map((c) => ({ id: newId(), crop: { x: c.x, y: c.y, w: c.w, h: c.h }, origin: "AUTO" as const, answer: "", topic: "" })),
-    ]);
+    setPageBoxes((list) => {
+      const kept = list.filter((b) => b.origin !== "AUTO" || b.number);
+      return [
+        ...kept,
+        ...fresh.filter((f) => !kept.some((b) => overlaps(b.crop, f))).map((c) => ({ id: newId(), crop: { x: c.x, y: c.y, w: c.w, h: c.h }, origin: "AUTO" as const, answer: "", topic: "" })),
+      ];
+    });
     setSelected(null);
     if (!fresh.length) setMsg({ ok: false, text: "Bu sayfada yeni soru bulunamadı. Hassasiyeti değiştirin ya da kutuları elle çizin." });
   }, [sensitivity, pageSaved, setPageBoxes, renderedPage, page]);
@@ -153,6 +170,7 @@ export default function CropStudio(props: {
   // Klavye: Delete siler, A–E seçili kutunun cevabı, ←/→ sayfa.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (busy) return;
       const t = e.target as HTMLElement;
       if (t.closest("input, select, textarea")) return;
       if (selected && (e.key === "Delete" || e.key === "Backspace")) {
@@ -171,7 +189,7 @@ export default function CropStudio(props: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, setPageBoxes, pageBoxes, page, pageCount]);
+  }, [selected, setPageBoxes, pageBoxes, page, pageCount, busy]);
 
   /* --- Fareyle çizme / taşıma / boyutlandırma --- */
   const point = (e: React.PointerEvent) => {
@@ -181,7 +199,7 @@ export default function CropStudio(props: {
   };
 
   function onPointerDown(e: React.PointerEvent) {
-    if (e.button !== 0 || rendering || renderedPage !== page) return;
+    if (e.button !== 0 || !pageReady) return;
     const p = point(e);
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-box]");
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -249,6 +267,7 @@ export default function CropStudio(props: {
 
   /** confirmed: havuzda aynı görsel varsa kullanıcı "Yine de kaydet" dedi. */
   async function save(confirmed = false) {
+    if (!pageReady || drag || invalidNumbers) return;
     if (!defaults.subject.trim()) return setMsg({ ok: false, text: "Kaydetmeden önce ders seçin." });
     const list = pageBoxes.slice(0, LIMITS.batch);
     if (!list.length) return;
@@ -264,8 +283,7 @@ export default function CropStudio(props: {
       grade: defaults.grade,
       difficulty: defaults.difficulty,
       level: defaults.level,
-      // Kaynak notu boşsa kartta dosya adı ve sayfa görünür; not yazılırsa sayfa numarası eklenir
-      sourceNote: defaults.sourceNote.trim() ? `${defaults.sourceNote.trim()}, s. ${page}` : "",
+      sourceNote: cropSourceNote(defaults.sourceNote, source.name, page, parseQuestionNumber(b.number ?? "")),
       answer: b.answer,
       origin: b.origin,
     }));
@@ -296,13 +314,14 @@ export default function CropStudio(props: {
       {/* Sayfa */}
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Önceki sayfa">‹</button>
+          <button className="btn-secondary" disabled={busy || page <= 1} onClick={() => setPage(page - 1)} aria-label="Önceki sayfa">‹</button>
           <span className="num text-sm">
             Sayfa{" "}
             <input
               type="number"
               min={1}
               max={pageCount || 1}
+              disabled={busy}
               value={page}
               onChange={(e) => {
                 const n = Number(e.target.value);
@@ -313,7 +332,7 @@ export default function CropStudio(props: {
             />{" "}
             / {pageCount || "…"}
           </span>
-          <button className="btn-secondary" disabled={!pageCount || page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Sonraki sayfa">›</button>
+          <button className="btn-secondary" disabled={busy || !pageCount || page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Sonraki sayfa">›</button>
           <span className="ml-auto text-[13px] text-lead">
             {pageSaved.length > 0 && <>{pageSaved.length} kayıtlı · </>}
             {pageBoxes.length} yeni kutu
@@ -334,11 +353,12 @@ export default function CropStudio(props: {
               className="pointer-events-none absolute border border-emerald-600/70 bg-emerald-500/10"
               style={{ left: `${s.crop.x * 100}%`, top: `${s.crop.y * 100}%`, width: `${s.crop.w * 100}%`, height: `${s.crop.h * 100}%` }}
             >
-              <span className="absolute right-0 bottom-full rounded-t bg-emerald-700 px-1 text-[11px] font-semibold text-surface">Kayıtlı{s.answer && ` · ${s.answer}`}</span>
+              <span className="absolute right-0 bottom-full rounded-t bg-emerald-700 px-1 text-[11px] font-semibold text-surface">{s.number ?? "Kayıtlı"}{s.answer && ` · ${s.answer}`}</span>
             </div>
           ))}
-          {pageBoxes.map((b, i) => {
+          {pageBoxes.map((b) => {
             const sel = b.id === selected;
+            const number = parseQuestionNumber(b.number ?? "");
             return (
               <div
                 key={b.id}
@@ -346,10 +366,11 @@ export default function CropStudio(props: {
                 className={`absolute cursor-move border-2 ${sel ? "border-ink bg-ink/10" : b.origin === "AUTO" ? "border-dashed border-graphite/70 bg-graphite/5" : "border-graphite bg-graphite/5"}`}
                 style={{ left: `${b.crop.x * 100}%`, top: `${b.crop.y * 100}%`, width: `${b.crop.w * 100}%`, height: `${b.crop.h * 100}%` }}
               >
-                <span className={`absolute bottom-full -left-0.5 rounded-t px-1.5 text-[12px] font-semibold text-surface ${sel ? "bg-ink" : "bg-graphite"}`}>
-                  {i + 1}
-                  {b.answer && ` · ${b.answer}`}
-                </span>
+                {(number !== undefined || b.answer) && (
+                  <span className={`num absolute bottom-full -left-0.5 rounded-t px-1.5 text-[12px] font-semibold text-surface ${sel ? "bg-ink" : "bg-graphite"}`}>
+                    {number}{number !== undefined && b.answer && " · "}{b.answer}
+                  </span>
+                )}
                 {sel &&
                   (["nw", "ne", "sw", "se"] as const).map((h) => (
                     <span
@@ -408,7 +429,7 @@ export default function CropStudio(props: {
               </select>
             </label>
             <label className="col-span-full">
-              <span className="label">Kaynak notu <span className="font-normal text-lead">(isteğe bağlı; sayfa numarası eklenir)</span></span>
+              <span className="label">Kaynak notu <span className="font-normal text-lead">(isteğe bağlı)</span></span>
               <input className="input" maxLength={180} value={defaults.sourceNote} onChange={(e) => setDefaults({ ...defaults, sourceNote: e.target.value })} placeholder="Ör. X Yayınları 9. Sınıf Soru Bankası, 2025" />
             </label>
           </div>
@@ -429,33 +450,78 @@ export default function CropStudio(props: {
             <input type="range" min={1} max={5} value={sensitivity} onChange={(e) => setSensitivity(Number(e.target.value))} className="flex-1 accent-graphite" aria-label="Bölme hassasiyeti" />
             Çok böl
           </label>
-          <button className="btn-secondary mt-2 w-full" disabled={rendering} onClick={detect}>Bu sayfada yeniden bul</button>
-          <p className="mt-1.5 text-xs text-lead">Elle çizdiğiniz kutular korunur, yalnızca otomatik kutular (kesik çizgili) yenilenir.</p>
+          <button className="btn-secondary mt-2 w-full" disabled={!pageReady || !!drag} onClick={detect}>Bu sayfada yeniden bul</button>
+          <p className="mt-1.5 text-xs text-lead">Elle çizilen ve numara verilen kutular korunur.</p>
         </section>
 
         <section className="card p-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="card-title">Bu sayfadaki kutular</h2>
             {pageBoxes.length > 0 && (
-              <button className="text-xs text-lead hover:text-graphite" onClick={() => setPageBoxes(() => [])}>Temizle</button>
+              <button className="text-xs text-lead hover:text-graphite" disabled={busy} onClick={() => setPageBoxes(() => [])}>Temizle</button>
             )}
           </div>
+          {pageBoxes.length > 0 && (
+            <div className="mb-2 grid grid-cols-[6rem_minmax(0,1fr)] gap-2 border-b border-rule pb-2">
+              <label>
+                <span className="label">İlk soru no</span>
+                <input
+                  className="input num"
+                  inputMode="numeric"
+                  maxLength={16}
+                  value={startNumber}
+                  aria-invalid={invalidStart || undefined}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    setStartNumbers((current) => ({ ...current, [page]: value }));
+                  }}
+                />
+              </label>
+              <label>
+                <span className="label">Okuma sırası</span>
+                <select className="input" disabled={busy} value={readingOrder} onChange={(e) => setReadingOrder(e.currentTarget.value as CropReadingOrder)}>
+                  <option value="left-first">Önce sol sütun</option>
+                  <option value="right-first">Önce sağ sütun</option>
+                  <option value="top-down">Yukarıdan aşağı</option>
+                </select>
+              </label>
+              <button type="button" className="btn-secondary col-span-full" disabled={!pageReady || !!drag || invalidStart} onClick={numberPage}>
+                Kutuları numaralandır
+              </button>
+            </div>
+          )}
+          {invalidNumbers && <p className="mb-1 text-xs text-red-700" role="alert">Soru numarasına pozitif bir tam sayı girin veya alanı boş bırakın.</p>}
           {pageBoxes.length === 0 ? (
             <p className="text-xs text-lead">Kutu yok. Sayfada sürükleyerek çizin.</p>
           ) : (
-            <ol className="flex max-h-[42vh] flex-col gap-1 overflow-y-auto">
+            <ul className="flex max-h-[42vh] flex-col gap-1 overflow-y-auto">
               {pageBoxes.map((b, i) => (
                 <li
                   key={b.id}
                   className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${b.id === selected ? "bg-ink-soft" : "hover:bg-paper"}`}
                   onClick={() => setSelected(b.id)}
                 >
-                  <span className="num w-5 text-right text-xs font-semibold">{i + 1}</span>
+                  <input
+                    className="input num w-14 shrink-0 px-1 py-0.5 text-center text-xs font-semibold"
+                    inputMode="numeric"
+                    maxLength={16}
+                    placeholder="No"
+                    value={b.number ?? ""}
+                    disabled={busy}
+                    aria-label={`${i + 1}. kutunun soru numarası`}
+                    aria-invalid={!!b.number && parseQuestionNumber(b.number) === undefined ? true : undefined}
+                    onChange={(e) => {
+                      const number = e.currentTarget.value;
+                      setPageBoxes((list) => list.map((box) => (box.id === b.id ? { ...box, number } : box)));
+                    }}
+                  />
                   <div className="flex gap-0.5" role="group" aria-label={`${i + 1}. soru cevabı`}>
                     {ANSWERS.map((a) => (
                       <button
                         key={a}
                         type="button"
+                        disabled={busy}
                         aria-pressed={b.answer === a}
                         onClick={() => setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, answer: x.answer === a ? "" : a } : x)))}
                         className={`size-6 rounded-full border text-[11px] font-semibold ${b.answer === a ? "border-graphite bg-graphite text-surface" : "border-ink/40 text-lead hover:border-graphite"}`}
@@ -469,11 +535,13 @@ export default function CropStudio(props: {
                     list="qb-topics"
                     placeholder={defaults.topic || "Konu"}
                     value={b.topic}
+                    disabled={busy}
                     onChange={(e) => setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, topic: e.target.value } : x)))}
                     aria-label={`${i + 1}. soru konusu`}
                   />
                   <button
                     type="button"
+                    disabled={busy}
                     className="px-1 text-lead hover:text-red-700"
                     aria-label={`${i + 1}. kutuyu sil`}
                     onClick={(e) => {
@@ -485,9 +553,9 @@ export default function CropStudio(props: {
                   </button>
                 </li>
               ))}
-            </ol>
+            </ul>
           )}
-          <button className="btn-primary mt-3 w-full" disabled={busy || !pageBoxes.length} onClick={() => save()}>
+          <button className="btn-primary mt-3 w-full" disabled={!pageReady || !!drag || !pageBoxes.length || invalidNumbers} onClick={() => save()}>
             {busy ? "Kaydediliyor…" : `Havuza ekle (${pageBoxes.length} soru)`}
           </button>
           {msg?.confirm ? (

@@ -1,6 +1,7 @@
 import { prisma } from "@/shared/db";
 import { invalid, notFound } from "@/shared/errors";
 import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
+import { questionNumberFromSourceNote } from "../crop-numbering";
 import { LIMITS } from "../index";
 
 export type UploadFile = { name: string; bytes: Uint8Array };
@@ -51,7 +52,7 @@ export async function listSources(ownerId: string) {
 export async function findSource(ownerId: string, id: string) {
   const s = await prisma.questionSource.findFirst({
     where: { id, ownerId },
-    include: { items: { select: { id: true, page: true, crop: true, answer: true, topic: true }, orderBy: { createdAt: "asc" } } },
+    include: { items: { select: { id: true, page: true, crop: true, answer: true, topic: true, sourceNote: true }, orderBy: { createdAt: "asc" } } },
   });
   if (!s) return null;
   return {
@@ -59,7 +60,7 @@ export async function findSource(ownerId: string, id: string) {
     name: s.name,
     kind: s.kind as "PDF" | "IMAGE",
     files: keysOf(s.files).length,
-    cut: s.items.flatMap((i) => (i.page && i.crop ? [{ id: i.id, page: i.page, crop: JSON.parse(i.crop), answer: i.answer, topic: i.topic }] : [])),
+    cut: s.items.flatMap((i) => (i.page && i.crop ? [{ id: i.id, page: i.page, crop: JSON.parse(i.crop), answer: i.answer, topic: i.topic, number: questionNumberFromSourceNote(i.sourceNote) }] : [])),
   };
 }
 
