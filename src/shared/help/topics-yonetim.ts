@@ -1,0 +1,780 @@
+/**
+ * Sayfa yardımı: planlama ve kurum yönetimi sayfaları ile öğretmen (telefon) ekranları.
+ * Düğme, sekme ve alan adları ekrandaki yazılışıyla “…” içinde verilir; ekranda olmayan özellik yazılmaz.
+ */
+import type { HelpTopic } from "./types";
+
+export const TOPICS_YONETIM: HelpTopic[] = [
+  // ——— Planlama ———
+  {
+    paths: ["/kurum/ders-programi"],
+    title: "Ders programı",
+    purpose: "Sınıfların ve öğretmenlerin haftalık ders saatlerini kurar, çakışmaları gösterir.",
+    tasks: [
+      {
+        title: "Programa ders saati eklemek",
+        steps: [
+          "“Sınıfa göre” sekmesinde üstteki listeden sınıfı seçin.",
+          "Dersin olacağı günün altındaki “+ Saat ekle” düğmesine basın.",
+          "“Ders”, “Öğretmen”, “Günler”, “Başlangıç” ve “Bitiş” alanlarını doldurun.",
+          "“Kaydet” düğmesine basın; birden çok gün seçtiyseniz aynı saat her güne eklenir.",
+        ],
+      },
+      {
+        title: "Ders saatini değiştirmek ya da silmek",
+        steps: [
+          "Programdaki derse tıklayın; “Ders saatini düzenle” penceresi açılır.",
+          "Saati, öğretmeni ya da günleri değiştirip “Kaydet” düğmesine basın.",
+          "Kaldırmak için “Sil” düğmesini kullanın; ders ve geçmiş yoklamalar korunur.",
+        ],
+      },
+      {
+        title: "Bir öğretmenin haftasını görmek",
+        steps: [
+          "“Öğretmene göre” sekmesine geçin.",
+          "Üstteki listeden öğretmeni seçin; adının yanında haftalık ders sayısı yazar.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Ders listede yok, ne yapmalıyım?",
+        a: "Programa yalnızca Dersler sayfasında açılmış dersler eklenir. Pencerede “Dersler sayfasında ekleyin” bağlantısıyla dersi açıp geri dönün.",
+      },
+      {
+        q: "“Yine de kaydet” ne demek?",
+        a: "Etüt, özel ders ya da ortak öğrencisi olan sınıflar aynı saate denk gelince uyarı çıkar; doğruysa “Yine de kaydet” ile geçebilirsiniz. Aynı sınıfta ya da aynı öğretmende iki grup dersi çakışırsa kayıt yapılmaz.",
+      },
+      {
+        q: "Kırmızı ve sarı çerçeveli dersler nedir?",
+        a: "Kırmızı çerçeve kesin çakışma, sarı çerçeve uyarıdır. Derse tıklayıp saatini ya da öğretmenini değiştirin veya silin.",
+      },
+    ],
+    related: [
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/personel", label: "Personel" },
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+      { href: "/kurum/yoklama", label: "Yoklama" },
+    ],
+  },
+  {
+    paths: ["/kurum/ders-programi/ogretmen/[id]"],
+    title: "Öğretmen sayfası",
+    purpose: "Bir öğretmenin bu haftaki dersleri, yıllık planlara göre durumu ve sınıflarının yaklaşan 14 günü tek sayfada.",
+    tasks: [
+      {
+        title: "Öğretmenin plan durumuna bakmak",
+        steps: [
+          "“Bu hafta plana göre” tablosunda her sınıf ve dersin bu hafta işlenecek konusunu görün.",
+          "“Durum” sütunundaki etikete tıklayınca o planın konu takibi açılır.",
+          "Planı olmayan derste “Plan oluştur” bağlantısıyla yıllık plan hazırlayın.",
+        ],
+      },
+      {
+        title: "Programını değiştirmek ya da yazdırmak",
+        steps: [
+          "“Programı düzenle” düğmesi ders programını bu öğretmenle açar.",
+          "Sayfayı kâğıda almak için “Yazdır” düğmesine basın.",
+        ],
+      },
+    ],
+    related: [
+      { href: "/kurum/personel", label: "Personel" },
+      { href: "/kurum/ders-programi", label: "Ders programı" },
+      { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },
+    ],
+  },
+  {
+    paths: ["/kurum/takvim"],
+    title: "Yıllık takvim",
+    purpose: "Tatilleri, toplantıları ve etkinlikleri yıl boyunca gösterir; denemeler ve ödev teslimleri kendiliğinden eklenir.",
+    tasks: [
+      {
+        title: "Resmî tatilleri eklemek",
+        steps: [
+          "“Resmî tatilleri ekle” düğmesine basıp onaylayın.",
+          "Dinî bayramları ve ara tatilleri “+ Etkinlik” ile, “Tür” alanında “Tatil” seçerek ekleyin.",
+        ],
+      },
+      {
+        title: "Etkinlik eklemek",
+        steps: [
+          "“+ Etkinlik” düğmesine basın ya da ay görünümünde bir güne tıklayın.",
+          "“Başlık”, “Tür”, “Kimin için”, “Başlangıç” ve “Bitiş” alanlarını doldurun.",
+          "Velilerin görmesini istiyorsanız “Velilere göster” kutusunu işaretleyip “Kaydet” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Görünümü değiştirmek",
+        steps: [
+          "“Ay”, “Yıl” ya da “Liste” görünümünü seçin; ‹ › ile önceki ve sonraki döneme geçin.",
+          "Sağdaki listeden bir sınıf seçince o sınıfın ve kurum genelinin kayıtları görünür.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Tatil girmek neden önemli?",
+        a: "Tatil günlerinde yoklama ekranı ilgili sınıfların derslerini “tatil” olarak gösterir. Yıllık planlar da konuları tatil haftalarını atlayarak dağıtır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
+  {
+    paths: ["/kurum/takvim/plan", "/kurum/takvim/plan/yeni"],
+    title: "Yıllık ders planı",
+    purpose: "Her sınıf ve ders için konuları haftalara dağıtır; hangi dersin plana göre geride kaldığını gösterir.",
+    tasks: [
+      {
+        title: "Yeni plan hazırlamak",
+        steps: [
+          "“+ Yeni plan” düğmesine basın ya da tablodaki satırda “Plan oluştur” bağlantısını seçin.",
+          "“Sınıf”, “Ders” ve “İlk hafta” alanlarını seçin.",
+          "“Müfredattan doldur” düğmesiyle konuları getirin ya da “Konular” kutusuna her satıra bir konu yazın.",
+          "Sağdaki “Önizleme”yi kontrol edip “Planı oluştur” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Geride kalan dersleri bulmak",
+        steps: [
+          "Üstten eğitim yılını ve gerekirse sınıfı seçin.",
+          "“Durum” sütununda “hafta geride” yazan satırlarda “Aç” bağlantısıyla konu takibine geçin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Konuları nasıl yazmalıyım?",
+        a: "Her satıra bir konu yazın; birkaç hafta sürecekse sonuna | ve hafta sayısını ekleyin (Üslü Sayılar | 3). # ile başlayan satır ünite başlığıdır, + ile başlayan konu önceki konuyla aynı haftaya düşer.",
+      },
+      {
+        q: "Konular elle yazılınca ne olur?",
+        a: "Plan çalışır, ancak müfredatta karşılığı olmayan konular müfredat takibinde sayılmaz. Önce Müfredat sayfasında konu listesini girmeniz önerilir.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takvim/plan/haftalik", label: "Haftalık planı içe aktar" },
+      { href: "/kurum/mufredat", label: "Müfredat" },
+      { href: "/kurum/takvim", label: "Yıllık takvim" },
+      { href: "/kurum/ders-programi", label: "Ders programı" },
+    ],
+  },
+  {
+    paths: ["/kurum/takvim/plan/[id]"],
+    title: "Konu takibi",
+    purpose: "Bir sınıfın bir dersteki yıllık planı: hangi konunun işlendiği, hangisinin geciktiği ve konulara bağlı ölçme sonuçları.",
+    tasks: [
+      {
+        title: "Konuyu işlendi olarak işaretlemek",
+        steps: [
+          "Konular genelde yoklama alınırken işaretlenir; buradan da işaretleyebilirsiniz.",
+          "Konunun yanındaki kutuya tıklayın; işaret hemen kaydedilir.",
+          "“Gecikenler” ya da “İşlenmeyenler” süzgeciyle eksik konuları listeleyin.",
+        ],
+      },
+      {
+        title: "Planı değiştirmek",
+        steps: [
+          "“Düzenle” düğmesine basın.",
+          "Konuları ya da “İlk hafta” alanını değiştirip “Kaydet” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Planı başka sınıflara kopyalamak",
+        steps: [
+          "“Diğer sınıflara kopyala” düğmesine basın.",
+          "Sınıfları seçip “Kopyala” düğmesine basın; zaten planı olan sınıflar atlanır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Planı düzenleyince işlendi işaretleri kaybolur mu?",
+        a: "Hayır. Konular yeniden dağıtılır, aynı adı taşıyan konuların “işlendi” bilgisi korunur.",
+      },
+      {
+        q: "Kopyalanan planda işaretler gelir mi?",
+        a: "Gelmez. Aynı konular, seçilen sınıfların tatillerine göre yeniden dağıtılır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },
+      { href: "/kurum/mufredat", label: "Müfredat" },
+    ],
+  },
+  {
+    paths: ["/kurum/takvim/plan/haftalik"],
+    title: "Haftalık planı içe aktar",
+    purpose: "Hafta hafta hazırlanmış bir plan tablosunu, seçtiğiniz sınıflar için yıllık planlara çevirir.",
+    tasks: [
+      {
+        title: "Haftalık tabloyu yüklemek",
+        steps: [
+          "İlk sütunu hafta tarihi, diğer sütunları ders adları olan tabloyu “Excel / CSV seç” ile seçin ya da yapıştırın.",
+          "“2. Önizleme” bölümünde ders adlarını sınıftaki ders adlarıyla aynı yapın.",
+          "“3. Sınıflar” bölümünde planın uygulanacağı sınıfları seçin.",
+          "“… planı kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Tablodaki boş hücre ne anlama gelir?",
+        a: "Önceki konunun bir hafta daha sürdüğü anlamına gelir. Bütün dersleri boş ya da “izin / tatil” yazan satır izin haftası sayılır.",
+      },
+      {
+        q: "İzin haftalarını takvime eklemeli miyim?",
+        a: "Evet, ilgili kutuyu işaretli bırakmanız önerilir; yoksa planın tarihleri kayar.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },
+      { href: "/kurum/dersler", label: "Dersler" },
+    ],
+  },
+
+  // ——— Kurum yönetimi ———
+  {
+    paths: ["/kurum/ogrenciler"],
+    title: "Öğrenciler",
+    purpose: "Kurumdaki bütün öğrencilerin listesi; tek tek ya da Excel ile toplu öğrenci eklenir.",
+    tasks: [
+      {
+        title: "Excel'den toplu yüklemek",
+        steps: [
+          "“Excel'den yükle” düğmesine basın; isterseniz “⬇ Şablonu indir” ile hazır şablonu alın.",
+          "“Excel / CSV seç” ile dosyayı seçin ya da Excel'den kopyalayıp yapıştırıp “Önizle” düğmesine basın.",
+          "“2. Önizleme” tablosunda kırmızı satırları ve “yeni” etiketli sınıf adlarını kontrol edin.",
+          "“… öğrenciyi yükle” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Tek tek öğrenci eklemek",
+        steps: [
+          "“+ Öğrenci ekle” düğmesine basın.",
+          "“Ad”, “Soyad” ve “Sınıf” alanlarını doldurun; numara sırayla gelir.",
+          "Arka arkaya girmek için “Kaydet ve yenisini ekle” düğmesini kullanın.",
+        ],
+      },
+      {
+        title: "Öğrenci bulmak",
+        steps: [
+          "Sınıf listesinden bir sınıf seçin ya da ad, soyad veya numara yazın.",
+          "“Filtrele” düğmesine basın; öğrencinin adına tıklayınca kartı açılır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Excel'de olan bir öğrenciyi yeniden yüklersem ne olur?",
+        a: "Aynı numaralı öğrenci yeniden eklenmez, bilgileri güncellenir. Numarası boş satırlara sıradaki numara verilir.",
+      },
+      {
+        q: "Dosyada kurumda olmayan bir sınıf adı varsa?",
+        a: "Yükleyince o adla yeni sınıf açılır. Önizlemedeki “Yeni sınıf açılacak” uyarısı yazım hatasıysa dosyayı düzeltin.",
+      },
+      {
+        q: "“Kurum dışı (STS)” ne demek?",
+        a: "Yalnızca sınavlara katılan, kurumun öğrencisi olmayan kişilerdir. Öğrenci eklerken ilgili kutu işaretlenerek kaydedilir.",
+      },
+    ],
+    related: [
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
+  {
+    paths: ["/kurum/siniflar"],
+    title: "Sınıflar",
+    purpose: "Kurumdaki sınıf ve şubelerin listesi; öğrenci, ders ve ders programı sınıflara bağlanır.",
+    tasks: [
+      {
+        title: "Sınıf eklemek",
+        steps: [
+          "“+ Yeni sınıf” düğmesine basın.",
+          "“Sınıf / şube adı” (ör. 9-A) ve “Düzey” (ör. 9) alanlarını doldurun.",
+          "Birden çok şube için “Kaydet ve yenisini ekle” düğmesini kullanın; düzey korunur.",
+        ],
+      },
+      {
+        title: "Sınıfın ayrıntısını açmak",
+        steps: [
+          "Listede sınıfın adına tıklayın.",
+          "Açılan sayfada dersleri, öğrencileri ve etüt mesulünü düzenleyin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Sınıfı neden silemiyorum?",
+        a: "“Sil” yalnızca öğrencisi ve ek üyesi olmayan sınıflarda görünür. Önce öğrencileri başka sınıfa alın.",
+      },
+      {
+        q: "Geçmişi olan bir sınıf silinince ne olur?",
+        a: "Yoklama, ödev, plan ya da notu olan sınıf silinmez, arşivlenir ve raporlarda görünmeye devam eder. Listenin altındaki “Arşiv” bölümünden “Geri al” ile geri getirebilirsiniz.",
+      },
+      {
+        q: "“Düzey” ne işe yarar?",
+        a: "Aynı düzeydeki sınıflar müfredatı ve karşılaştırmaları paylaşır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/ogrenciler", label: "Öğrenciler" },
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
+  {
+    paths: ["/kurum/siniflar/[id]"],
+    title: "Sınıf sayfası",
+    purpose: "Bir sınıfın etüt mesulü, dersleri ve öğrencileri; başka sınıftan gelen ek üyeler de buradan eklenir.",
+    tasks: [
+      {
+        title: "Etüt mesulü atamak",
+        steps: [
+          "Üstteki “Etüt mesulü” listesinden kişiyi seçin; seçim hemen kaydedilir.",
+          "Listede kimse yoksa önce Personel sayfasında etüt mesulü ekleyin.",
+        ],
+      },
+      {
+        title: "Başka sınıftan öğrenci eklemek",
+        steps: [
+          "“Öğrenciler” bölümünde “+ Başka sınıftan ekle” düğmesine basın.",
+          "Öğrencinin adını ya da numarasını yazın ve listeden seçin.",
+          "Öğrenci ana sınıfında kalır; bu sınıfın derslerine, yoklamasına ve değerlendirmelerine de girer.",
+        ],
+      },
+      {
+        title: "Dersleri düzenlemek",
+        steps: [
+          "“Dersler” bölümündeki “Dersleri düzenle” bağlantısına tıklayın.",
+          "Ders ekleme ve değiştirme Dersler sayfasında yapılır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Ek üyeyi “Çıkar” ile çıkarırsam ne olur?",
+        a: "Öğrenci yalnızca bu sınıftan çıkar; ana sınıfı değişmez.",
+      },
+      {
+        q: "Neden değişiklik yapamıyorum?",
+        a: "Etkin olmayan bir eğitim yılının sınıfı yalnızca görüntülenir.",
+      },
+    ],
+    related: [
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/ders-programi", label: "Ders programı" },
+    ],
+  },
+  {
+    paths: ["/kurum/personel", "/kurum/ogretmenler"],
+    title: "Personel",
+    purpose: "Öğretmenler ve etüt mesulleri; telefondan şifresiz, kişisel giriş linkiyle girerler.",
+    tasks: [
+      {
+        title: "Öğretmen eklemek",
+        steps: [
+          "“Öğretmenler” sekmesinde “+ Öğretmen ekle” düğmesine basın.",
+          "“Ad Soyad” ve “Branş” alanlarını doldurup “Kaydet” düğmesine basın.",
+          "Etüt mesulü için “Etüt mesulleri” sekmesinde “+ Etüt mesulü ekle” ile sorumlu olduğu sınıfları seçin.",
+        ],
+      },
+      {
+        title: "Giriş linkini göndermek",
+        steps: [
+          "Kişinin satırındaki “Giriş linki” sütununda “Link oluştur” düğmesine basın.",
+          "“WhatsApp” ile hazır mesajı gönderin ya da “Kopyala” ile linki alıp kendiniz iletin.",
+          "Kişi linke dokununca şifresiz olarak kendi ekranına girer; “Son giriş” tarihi burada görünür.",
+        ],
+      },
+      {
+        title: "Rolü değiştirmek ya da kaldırmak",
+        steps: [
+          "Satırdaki “Düzenle” bağlantısına tıklayın.",
+          "“Rol” alanını değiştirip “Kaydet” düğmesine basın; giriş linki aynı kalır.",
+          "Kaldırmak için “Sil” düğmesini kullanın; programdaki saatleri de kaldırılır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Link başkasının eline geçti ya da telefon değişti, ne yapmalıyım?",
+        a: "“Yenile” ile yeni link oluşturup kişiye gönderin; eski link artık çalışmaz. “Kaldır” ise linki siler ve açık oturumu kapatır.",
+      },
+      {
+        q: "Neden “Yalnızca kurum hesabı” yazıyor?",
+        a: "Giriş linklerini yalnızca kurum hesabı (yönetici) görür ve yönetir. Etüt mesulleri bu sütunu göremez.",
+      },
+      {
+        q: "Yoklama almış bir öğretmeni silince ne olur?",
+        a: "Silinmez, arşivlenir ve geçmiş kayıtlar korunur. Listenin altındaki “Arşiv” bölümünden geri alınca giriş linkini yeniden oluşturmanız gerekir.",
+      },
+    ],
+    related: [
+      { href: "/kurum/ders-programi", label: "Ders programı" },
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+    ],
+  },
+  {
+    paths: ["/kurum/dersler"],
+    title: "Dersler",
+    purpose: "Her sınıfın derslerinin açıldığı yer; ders programı, yoklama, sözlü / yazılı, ödev ve plan bu derslerden seçilir.",
+    tasks: [
+      {
+        title: "Sınıfa ders eklemek",
+        steps: [
+          "“+ Ders ekle” düğmesine basın.",
+          "“Sınıf” bölümünden bir ya da birkaç sınıf seçin; ders her birine ayrı eklenir.",
+          "“Ders adı”, “Tür” ve “Sorumlu” alanlarını doldurup “Kaydet” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Dersi düzenlemek ya da silmek",
+        steps: [
+          "Listede derse tıklayın; “Dersi düzenle” paneli açılır.",
+          "Sorumlu öğretmeni ya da türü değiştirip “Kaydet” düğmesine basın.",
+          "Kaldırmak için “Dersi sil” düğmesini kullanın.",
+        ],
+      },
+      {
+        title: "Ders adını her yerde düzeltmek",
+        steps: [
+          "“Ders kataloğu” sekmesine geçin ve dersin satırına tıklayın.",
+          "“Ad” ya da “Kod” alanını düzeltip “Kaydet” düğmesine basın; yeni ad her yere yansır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Dersi neden silemiyorum?",
+        a: "Ders programında saati olan ders silinmez; önce programdan kaldırın. Sözlü / yazılı notu olan ders silinmez, arşivlenir.",
+      },
+      {
+        q: "“Sorumlu” ne işe yarar?",
+        a: "Ders programına saat eklerken öğretmen buradan gelir. Öğretmen de kendi ekranında bu dersleri görür.",
+      },
+      {
+        q: "“Başka kurumda alınıyor” ne demek?",
+        a: "Öğrencinin dışarıda aldığı derstir; bilgilerini sorumlusu (genelde etüt mesulü) girer.",
+      },
+    ],
+    related: [
+      { href: "/kurum/ders-programi", label: "Ders programı" },
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+      { href: "/kurum/mufredat", label: "Müfredat" },
+    ],
+  },
+  {
+    paths: ["/kurum/egitim-yillari"],
+    title: "Eğitim yılları",
+    purpose: "Yeni eğitim yılını açar; sınıfları hazırlar, öğrencileri yeni sınıflarına yerleştirir ve yılı etkinleştirir.",
+    tasks: [
+      {
+        title: "Yeni yılı açmak",
+        steps: [
+          "“Yeni eğitim yılı” bölümünde başlangıç yılını ve tarihleri kontrol edin.",
+          "“Yılı oluştur” düğmesine basın, ardından “Sınıfları aç” ile yeni yılın sınıflarını ekleyin.",
+        ],
+      },
+      {
+        title: "Öğrencileri yeni sınıflara yerleştirmek",
+        steps: [
+          "Soldaki listeden yeni yılı seçin.",
+          "“Öğrenci aktarım önizlemesi” bölümünde her öğrenci için “Yeni ana sınıf” seçin.",
+          "Gerekirse “Ek gruplar” bölümünden ek sınıfları işaretleyin.",
+          "“Yerleşimleri kaydet” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Yeni yıla geçmek",
+        steps: [
+          "İsterseniz “Program ve plan şablonlarını kopyala” ile eski sınıfın programını yeni sınıfa alın.",
+          "Hazır olunca “Yılı etkinleştir” düğmesine basıp onaylayın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Ana sınıf seçilmeyen öğrenciye ne olur?",
+        a: "Ana sınıfı ve ek grubu boş kalan öğrenci aktarım dışında kalır.",
+      },
+      {
+        q: "Düğmeleri neden göremiyorum?",
+        a: "Yıl açma, aktarım ve etkinleştirme yalnızca kurum hesabıyla yapılır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/siniflar", label: "Sınıflar" },
+      { href: "/kurum/ogrenciler", label: "Öğrenciler" },
+      { href: "/kurum/takvim", label: "Yıllık takvim" },
+    ],
+  },
+  {
+    paths: ["/kurum/mufredat"],
+    title: "Müfredat",
+    purpose: "Ders ve düzeye göre ünite, konu ve kazanımlar; yıllık plan, soru havuzu ve denemeler bu konu adlarını kullanır.",
+    tasks: [
+      {
+        title: "Excel'den müfredat yüklemek",
+        steps: [
+          "“Şablon indir” ile örnek dosyayı alıp Ders, Düzey ve Konu sütunlarını doldurun.",
+          "“Excel'den yükle” düğmesine basıp “Dosya seç (.xlsx, .csv)” ile dosyayı seçin.",
+          "Var olan setler için “Dosyadakiyle değiştir” ya da “Sonuna ekle” seçeneğini seçip “İçe aktar” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Elle müfredat girmek",
+        steps: [
+          "“+ Müfredat ekle” düğmesine basın.",
+          "“Ders” ve “Düzey” seçin; her satıra ünite, konu ve süreyi yazın.",
+          "Satır eklemek için “+ Konu ekle”, bitirince “Kaydet” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Konuların durumunu izlemek",
+        steps: [
+          "Soldaki listeden bir müfredat seçin.",
+          "“Takip” sekmesinde sınıfların planda nerede olduğunu ve konuların ölçülüp ölçülmediğini görün.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "“Dosyadakiyle değiştir” işlendi işaretlerini siler mi?",
+        a: "Hayır. Adı aynı kalan konular korunur; yalnızca dosyada olmayan konular silinir.",
+      },
+      {
+        q: "Müfredat neden hiçbir sınıfla eşleşmiyor?",
+        a: "Ders adı Dersler'deki adla aynı olmalı ve sınıfın düzeyi müfredatın düzeyine uymalıdır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/soru-havuzu", label: "Soru havuzu" },
+    ],
+  },
+
+  // ——— Öğretmen ekranları (telefon) ———
+  {
+    paths: ["/ogretmen"],
+    title: "Bugün",
+    purpose: "Günün dersleriniz ve hangisinde yoklama ya da konu girişi beklediği.",
+    tasks: [
+      {
+        title: "Derse girmek",
+        steps: [
+          "Listede dersin üstüne dokunun.",
+          "Açılan ekranda konuyu işaretleyin ve yoklamayı kaydedin.",
+        ],
+      },
+      {
+        title: "Eksik girişleri tamamlamak",
+        steps: [
+          "Üstteki sarı “eksik giriş” satırında “Göster” yazısına dokunun.",
+          "Listeden derse “Gir ›” ile geçin ve yoklamayı kaydedin.",
+        ],
+      },
+      {
+        title: "Başka bir güne bakmak",
+        steps: [
+          "‹ ve › düğmeleriyle önceki ya da sonraki güne geçin.",
+          "“Bugüne dön” ile bugüne dönün.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Dersim listede yok, ne yapmalıyım?",
+        a: "Ders programınızı kurum yöneticisi girer. Eksik ya da yanlış ders için yöneticinize haber verin.",
+      },
+    ],
+    related: [{ href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı" }],
+  },
+  {
+    paths: ["/ogretmen/ders"],
+    title: "Ders ekranı",
+    purpose: "Bir dersin bütün girişleri tek ekranda: işlenen konu, yoklama, sözlü / yazılı ve ödev.",
+    tasks: [
+      {
+        title: "Yoklama almak",
+        steps: [
+          "Herkes “Geldi” sayılır; gelmeyen öğrencinin adına dokunun.",
+          "Geç kalan ya da izinli öğrencide “Geç” veya “İzinli” düğmesine dokunun.",
+          "Alttaki “Kaydet” düğmesine dokunun; günün derslerine dönersiniz.",
+        ],
+      },
+      {
+        title: "İşlenen konuyu işaretlemek",
+        steps: [
+          "“Bu derste işlenen konu” bölümünde konunun kutusuna dokunun.",
+          "İşaret hemen kaydedilir; yanlışsa yeniden dokunup kaldırın.",
+        ],
+      },
+      {
+        title: "Sözlü yapmak ya da ödev vermek",
+        steps: [
+          "Sözlü / yazılı için “+ Başlat” düğmesine dokunun.",
+          "Ödev için “+ Ödev ver” düğmesine dokunun.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Yoklamayı sonradan düzeltebilir miyim?",
+        a: "Evet. Dersi yeniden açın, düzeltip “Kaydet” düğmesine dokunun.",
+      },
+    ],
+    related: [
+      { href: "/ogretmen", label: "Bugün" },
+      { href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı" },
+    ],
+  },
+  {
+    paths: ["/ogretmen/degerlendirme", "/ogretmen/degerlendirme/yeni"],
+    title: "Sözlü ve yazılı",
+    purpose: "Derslerinizde sözlü, yazılı ya da uygulama değerlendirmesi başlatır; son değerlendirmelerinizi listeler.",
+    tasks: [
+      {
+        title: "Değerlendirme başlatmak",
+        steps: [
+          "Ders listesinde derse dokunun.",
+          "“Tür” seçin: “Sözlü”, “Yazılı” ya da “Uygulama / proje”.",
+          "“Puan cetveli” seçin; isterseniz “Plan konusu” ve “Başlık” girin.",
+          "“Başlat ve puan gir” düğmesine dokunun.",
+        ],
+      },
+      {
+        title: "Eski bir değerlendirmeye dönmek",
+        steps: [
+          "“Son değerlendirmeler” listesinde değerlendirmeye dokunun.",
+          "Eksik puanları girin ya da düzeltin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "“Henüz puan cetveli yok” yazıyor, ne yapmalıyım?",
+        a: "Puan cetvellerini kurum yöneticisi ekler. Yöneticinize haber verin.",
+      },
+      {
+        q: "Dersim listede yok.",
+        a: "Burada size atanmış dersler görünür. Eksik ders için yöneticinize haber verin.",
+      },
+    ],
+    related: [{ href: "/ogretmen", label: "Bugün" }],
+  },
+  {
+    paths: ["/ogretmen/degerlendirme/[id]"],
+    title: "Puan girişi",
+    purpose: "Bir değerlendirmede öğrenci öğrenci puan girersiniz.",
+    tasks: [
+      {
+        title: "Puan girmek",
+        steps: [
+          "Listede öğrencinin adına dokunun.",
+          "Her ölçüt için puan düğmesine dokunun ya da sayıyı yazın.",
+          "“Kaydet ve sonraki” düğmesine dokunun; sıradaki öğrenci açılır.",
+        ],
+      },
+      {
+        title: "Gelmeyeni işaretlemek",
+        steps: [
+          "Öğrencinin adına dokunun.",
+          "“Gelmedi” düğmesine dokunun.",
+        ],
+      },
+      {
+        title: "Kâğıt cetvelden okutmak",
+        steps: [
+          "“Formu okut” düğmesine dokunun.",
+          "Doldurulmuş cetvelin fotoğrafını çekip puanları kontrol edin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Yanlış puanı nasıl silerim?",
+        a: "Öğrenciye dokunup “Puanı sil” bağlantısını kullanın.",
+      },
+      {
+        q: "Değerlendirmeyi nasıl silerim?",
+        a: "Alttaki “…” düğmesine dokunup “Değerlendirmeyi sil” seçin. Girilmiş bütün puanlar da silinir.",
+      },
+    ],
+    related: [{ href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı" }],
+  },
+  {
+    paths: ["/ogretmen/degerlendirme/[id]/okut", "/ogretmen/degerlendirme/[id]/form"],
+    title: "Formu okut",
+    purpose: "Kâğıda basılan puan cetvelini doldurup fotoğrafını çekerek puanları toplu girersiniz.",
+    tasks: [
+      {
+        title: "Cetveli yazdırmak",
+        steps: [
+          "“Okutulabilir cetvel” düğmesine dokunun.",
+          "Açılan sayfada “Yazdır” düğmesine dokunun ve kâğıda puanları yazın.",
+        ],
+      },
+      {
+        title: "Doldurulan cetveli okutmak",
+        steps: [
+          "Sayfayı düz bir zemine koyun; dört köşesi görünecek şekilde “Fotoğraf çek” düğmesine dokunun.",
+          "“Puanları kontrol et” bölümünde sarı kutuları kâğıtla karşılaştırın.",
+          "“Seçilen puanları kaydet” düğmesine dokunun.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Önceden girdiğim puanlar değişir mi?",
+        a: "Hayır. Kayıtlı puanı olan öğrencide “Puan kayıtlı” yazar; mevcut puanlar ve notlar korunur.",
+      },
+    ],
+    related: [{ href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı" }],
+  },
+  {
+    paths: ["/ogretmen/odev/yeni"],
+    title: "Ödev ver",
+    purpose: "Dersteki sınıfa ödev verirsiniz; ödev sınıftaki öğrencilere atanır.",
+    tasks: [
+      {
+        title: "Ödev vermek",
+        steps: [
+          "“Başlık” yazın; isterseniz “Açıklama” ekleyin.",
+          "“Teslim tarihi” seçin.",
+          "“Ödevi ver” düğmesine dokunun.",
+        ],
+      },
+    ],
+    related: [{ href: "/ogretmen", label: "Bugün" }],
+  },
+  {
+    paths: ["/ogretmen/odev/[id]"],
+    title: "Ödev kontrolü",
+    purpose: "Teslim günü kimin ödevi yaptığını işaretlersiniz.",
+    tasks: [
+      {
+        title: "Ödevi kontrol etmek",
+        steps: [
+          "Her öğrenci için “Yaptı”, “Eksik” ya da “Yapmadı” düğmesine dokunun.",
+          "Çoğu yaptıysa önce “✓ Tümünü “Yaptı” işaretle” ile hepsini işaretleyin, sonra yapmayanları değiştirin.",
+          "Gerekirse “Not ekle…” alanına kısa not yazın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Kaydet düğmesi nerede?",
+        a: "Gerek yok; her değişiklik anında kaydedilir.",
+      },
+    ],
+    related: [{ href: "/ogretmen", label: "Bugün" }],
+  },
+];

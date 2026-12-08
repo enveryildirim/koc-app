@@ -9,7 +9,7 @@ src/
   app/        Yalnızca yönlendirme. Sayfa ve route dosyaları modül fonksiyonlarını çağırır ve sonucu gösterir.
               Bir sayfa birden fazla modülü birleştirebilir. Veritabanına doğrudan erişemez.
   modules/    İş alanları (aşağıdaki tablo).
-  shared/     Modüllerden bağımsız altyapı: db, errors, http, date, phone, storage (kurum dosyaları), omr/ (optik form kütüphanesi), ui/.
+  shared/     Modüllerden bağımsız altyapı: db, errors, http, date, phone, storage (kurum dosyaları), omr/ (optik form kütüphanesi), help/ (sayfa yardımı metinleri), ui/.
 ```
 
 ## Modüller

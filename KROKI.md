@@ -225,6 +225,8 @@ Yönetim
 
 Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
+Yardım: kenar çubuğunda “Bu sayfa hakkında” (telefonda üst çubukta ve öğretmen başlığında “?” simgesi, klavyede `?`) açık sayfanın yardımını sağdan açar: amaç, “Nasıl yapılır” adımları, sık sorulanlar, ilgili sayfalar. Metinler `src/shared/help/topics-*.ts` dosyalarındadır; sayfa eklenince ya da düğme adı değişince yardımı da güncellenir (test, yardımı olmayan sayfayı yakalar).
+
 **Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?new=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
 
 Özet'teki kurulum rehberi (`reporting > setupSteps`, `reporting/ui/SetupGuide`) bir kontrol listesidir: eğitim yılı, sınıflar, personel, öğrenciler, dersler, ders programı, takvim ve öğretmenlere giriş linki sırasını izler. Eksik adım ne işe yaradığını anlatan bir satırla, tamamlanan adım sayısıyla gösterilir; sıradaki adımın eylemi birincil düğmedir. Eğitim yılı adımı yıl etkinleştirildiğinde, takvim adımı aktif yılın tarih aralığına denk gelen en az bir kurum geneli tatil kaydı olduğunda, link adımı en az bir öğretmene kişisel giriş linki oluşturulduğunda tamamlanır. Personel, program, takvim ve link adımları kurum kullanmıyorsa atlanabilir (`Setting > setup.skipped`, `PUT /api/org/settings/setup`); bütün adımlar tamamlanınca ya da kalanlar atlanınca liste gösterilmez.

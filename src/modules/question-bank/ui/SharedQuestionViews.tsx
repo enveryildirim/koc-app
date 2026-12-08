@@ -7,6 +7,7 @@ import BankActions from "./BankActions";
 import QuestionView from "./QuestionView";
 import { PersonalQuestionForm, PersonalShare, PublishControls } from "./ShareControls";
 import QuestionBankTabs, { bankHref, type BankSearch, type BankView } from "./QuestionBankTabs";
+import HelpButton from "@/shared/ui/HelpButton";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
 
 function Preview({ row, image }: { row: { subject: string; grade: string; type: string; content: string }; image?: string }) {
@@ -49,7 +50,8 @@ export default async function SharedQuestionViews({ session, search: sp, view, m
         title="Soru havuzu"
         sub={!managed ? session.active?.name : undefined}
         back={session.staff ? { href: "/ogretmen", label: "Bugün" } : undefined}
-        actions={managed && (view === "personal" || view === "general") ? <BankActions /> : undefined}
+        // Kurum panelinde yardım kenar çubuğunda; öğretmen bu sayfaya çerçevesiz gelir, yardım başlıkta
+        actions={managed ? (view === "personal" || view === "general" ? <BankActions /> : undefined) : <HelpButton variant="icon" shortcut searchHint={false} />}
       />
       <QuestionBankTabs active={view} managed={managed} personal={!!session.account} pending={review?.total} switcher={
         !managed && session.institutions.length > (session.active ? 1 : 0) ? (

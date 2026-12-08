@@ -16,6 +16,7 @@ export const enterSubmits = (submit: () => void) => (e: React.KeyboardEvent<HTML
  * Yan panel: listeden ayrılmadan kayıt ekleme / düzenleme.
  * Masaüstünde sağdan açılır (liste arkada görünür kalır), telefonda tam ekran.
  * Esc ya da arka plana tıklama kapatır; açılınca paneldeki ilk alana odaklanır.
+ * placement="sheet": telefonda tam ekran yerine alttan açılan sayfa (yardım paneli gibi okumalık içerik için).
  * Yönetim ekranlarındaki ortak ekleme kalıbı: başlıkta "+ Ekle" → panel → Kaydet → listede yeni satır vurgulanır.
  */
 export default function Drawer({
@@ -26,6 +27,7 @@ export default function Drawer({
   footer,
   size = "default",
   initialFocus = "field",
+  placement = "side",
 }: {
   open: boolean;
   title: string;
@@ -35,6 +37,7 @@ export default function Drawer({
   footer?: React.ReactNode;
   size?: "default" | "wide";
   initialFocus?: "field" | "close";
+  placement?: "side" | "sheet";
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -60,13 +63,13 @@ export default function Drawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
+    <div className={`fixed inset-0 z-50 flex justify-end bg-black/30 ${placement === "sheet" ? "items-end sm:items-stretch" : ""}`} onClick={onClose}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex h-full w-full flex-col bg-surface shadow-xl ${size === "wide" ? "sm:max-w-[42rem]" : "sm:max-w-[420px]"}`}
+        className={`flex w-full flex-col bg-surface shadow-xl ${size === "wide" ? "sm:max-w-[42rem]" : "sm:max-w-[420px]"} ${placement === "sheet" ? "max-h-[85dvh] rounded-t-xl sm:h-full sm:max-h-none sm:rounded-none" : "h-full"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-rule px-5 py-3">

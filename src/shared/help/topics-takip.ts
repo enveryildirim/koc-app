@@ -1,0 +1,476 @@
+/**
+ * Yardım konuları: soru havuzu, haftalık takip, raporlar, veli raporları ve öğrenci sayfası.
+ * Düğme, sekme ve alan adları ekrandaki yazılışlarıyla “tırnak” içinde verilir.
+ */
+import type { HelpTopic } from "./types";
+
+export const TOPICS_TAKIP: HelpTopic[] = [
+  {
+    paths: ["/kurum/soru-havuzu"],
+    title: "Soru havuzu",
+    purpose: "Kurumun sorularını tek yerde toplar; süzer, düzenler, onaylar ve sınav hazırlamaya açarsınız.",
+    tasks: [
+      {
+        title: "Havuza soru eklemek",
+        steps: [
+          "Sağ üstteki “+ Soru ekle” düğmesine basın.",
+          "Tek soru için “Soru yaz”, hazır metin için “Word’den yapıştır” seçin.",
+          "Kitap ya da sayfa fotoğrafı için “PDF veya fotoğraftan kes” seçin.",
+        ],
+      },
+      {
+        title: "Soruları süzmek ve toplu değiştirmek",
+        steps: [
+          "Arama kutusuna bir kelime yazın ya da ders ve düzey seçip “Ara” düğmesine basın.",
+          "Zorluk, kaynak, kullanım, tekrar ve eksik bilgi için “Filtreler” düğmesini kullanın.",
+          "Kartları işaretleyin; “Bilgilerini değiştir…”, “Arşive kaldır” ya da “Sil” ile topluca işlem yapın.",
+        ],
+      },
+      {
+        title: "Onay bekleyen soruları onaylamak",
+        steps: [
+          "Üstteki “Onay bekleyen” görünümünü açın.",
+          "“Havuzda aynısı var”, “Cevabı eksik”, “Sorunsuz görünen” gibi gruplardan birini seçin.",
+          "Soruları inceleyip kartta “Onayla” ya da seçtikten sonra “Seçilenleri onayla” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Neden bazı sorular “Onay bekleyen” bölümünde?",
+        a: "Yapay zekâ ile eklenen sorular önce onayınızı bekler. Onaylanana kadar havuzda ve sınav kurarken görünmez.",
+      },
+      {
+        q: "Arşive kaldırmakla silmek arasındaki fark nedir?",
+        a: "Arşive kaldırılan soru silinmez, eski kitapçıklarda yerinde kalır ve “Arşivden çıkar” ile geri alınabilir. Silme geri alınamaz.",
+      },
+      {
+        q: "Aynı soru iki kez girildiyse ne yapmalıyım?",
+        a: "“Filtreler” içinden “Tekrar” süzgecini seçin ve “Tekrarları seç” düğmesine basın. Her grupta bir soru kalır, diğerlerini arşive kaldırabilir ya da silebilirsiniz.",
+      },
+    ],
+    related: [
+      { href: "/kurum/denemeler/havuzdan", label: "Havuzdan sınav" },
+      { href: "/kurum/denemeler", label: "Denemeler" },
+      { href: "/kurum/mufredat", label: "Müfredat" },
+    ],
+  },
+  {
+    paths: ["/kurum/soru-havuzu/yaz"],
+    title: "Soru yaz",
+    purpose: "Soruları tek tek yazar ya da Word’deki soruları yapıştırıp ayrı sorulara böler, havuza kaydedersiniz.",
+    tasks: [
+      {
+        title: "Tek soru yazmak",
+        steps: [
+          "“Tek tek yaz” seçiliyken üstte ders, düzey ve isterseniz konu, zorluk seçin.",
+          "Soru türünü seçin, soru metnini ve şıkları yazın; doğru şıkkın harfine tıklayın.",
+          "“Kaydet ve yenisini yaz” ya da “Kaydet ve havuza dön” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Word’deki soruları topluca eklemek",
+        steps: [
+          "“Yapıştır ve böl” seçeneğine geçin ve soruları kutuya yapıştırın.",
+          "Sağdaki önizlemede bulunan soruları kontrol edin; türü düzeltin, istemediğinizi “Çıkar” ile ayırın.",
+          "Ders ve düzeyi seçip “… soruyu havuza kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Yapıştırdığım metin nasıl sorulara bölünüyor?",
+        a: "Her soru bir numarayla başlamalı; şıklar A) B) biçiminde, cevap “Cevap: C” ya da sonda bir cevap anahtarıyla yazılabilir. Ayrıntı için “Hangi düzen tanınır?” bölümünü açın.",
+      },
+      {
+        q: "Soruya şekil ya da resim ekleyebilir miyim?",
+        a: "Evet, “+ Görsel / şekil ekle” ile ekleyebilir ya da resmi soru kutusuna yapıştırabilirsiniz. Yapıştırarak eklediğiniz sorulara görseli kaydettikten sonra “Düzenle” ile eklersiniz.",
+      },
+    ],
+    related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
+  },
+  {
+    paths: ["/kurum/soru-havuzu/kaynaklar", "/kurum/soru-havuzu/kes/[id]"],
+    title: "Kaynaktan soru kes",
+    purpose: "Kitap PDF’i ya da sayfa fotoğrafı yükler, soruları sayfadan kutulayarak kesip havuza eklersiniz.",
+    tasks: [
+      {
+        title: "Kaynak yüklemek",
+        steps: [
+          "“Kaynak adı” alanına kitabın adını yazın; boş bırakırsanız dosya adı kullanılır.",
+          "“Dosya” alanından PDF ya da sayfa fotoğraflarını seçin.",
+          "“Yükle ve kesmeye başla” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Soruları kesip havuza eklemek",
+        steps: [
+          "Sağdaki “Bu kaynaktaki sorular için” bölümünde ders, düzey ve konuyu seçin.",
+          "Otomatik bulunan kutuları kontrol edin; eksik soruyu boş alanda sürükleyerek kutulayın.",
+          "“İlk soru no” ve “Okuma sırası” ile numaraları düzeltin; seçili kutuda A–E tuşuyla cevabı işaretleyin.",
+          "“Havuza ekle” düğmesine basın ve sonraki sayfaya geçin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Sorular sayfada doğru bulunmadıysa ne yapmalıyım?",
+        a: "“Otomatik bul” bölümündeki “Az böl / Çok böl” ayarını değiştirip “Bu sayfada yeniden bul” düğmesine basın. Elle çizdiğiniz ve numara verdiğiniz kutular korunur.",
+      },
+      {
+        q: "Kaynağı silersem kesilen sorular da silinir mi?",
+        a: "Hayır. Kaynak silinir ama kesilmiş sorular havuzda kalır.",
+      },
+    ],
+    related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
+  },
+  {
+    paths: ["/kurum/soru-havuzu/baglanti"],
+    title: "Yapay zekâ bağlantısı",
+    purpose: "Claude, Cursor gibi bir yapay zekâ aracını anahtarla soru havuzuna bağlar; araç soru yazıp aktarabilir.",
+    tasks: [
+      {
+        title: "Bağlantı anahtarı oluşturmak",
+        steps: [
+          "“Ad” alanına anahtarı kimin, hangi araçta kullanacağını yazın.",
+          "“Anahtar oluştur” düğmesine basın.",
+          "Anahtarı hemen “Kopyala” ile alın; sayfadan ayrılınca bir daha gösterilmez.",
+        ],
+      },
+      {
+        title: "Yapay zekâ aracını bağlamak",
+        steps: [
+          "“Bağlanma” bölümünde kullandığınız araca uygun komutu ya da ayarı bulun.",
+          "“Kopyala” ile alıp aracın ayarlarına yapıştırın.",
+          "Araçla eklenen soruları havuzdaki “Onay bekleyen” bölümünden inceleyip onaylayın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Bir anahtarı geri alabilir miyim?",
+        a: "Evet. “Anahtarlar” listesinde “İptal et” düğmesine basın; o anahtarla bağlanan araçlar artık havuza erişemez.",
+      },
+      {
+        q: "Yapay zekânın eklediği sorular hemen kullanılır mı?",
+        a: "Hayır. Her soru siz onaylayana kadar havuzda ve sınav kurarken görünmez.",
+      },
+      {
+        q: "Bu sayfayı neden yönetemiyorum?",
+        a: "API anahtarlarını yalnızca kurum hesabı oluşturup yönetebilir.",
+      },
+    ],
+    related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
+  },
+  {
+    paths: ["/sorular"],
+    title: "Soru havuzu",
+    purpose: "Kurum havuzundaki ve genel havuzdaki soruları görür, kendi sorularınızı yazıp paylaşım isteği gönderirsiniz.",
+    tasks: [
+      {
+        title: "Kurumun sorularına bakmak",
+        steps: [
+          "“Kurum havuzu” sekmesini açın.",
+          "“Ders” ve “Düzey” seçip “Süz” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Kişisel soru yazıp paylaşmak",
+        steps: [
+          "“Sorularım” sekmesinde “+ Kişisel soru yaz” düğmesine basın.",
+          "Ders, düzey, soru türü, soru metni ve cevabı girip “Kişisel soruyu kaydet” düğmesine basın.",
+          "Soruyu kuruma ya da genele açmak için “Kurum” veya “Genel” seçip “Paylaşım iste” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Paylaştığım soru ne zaman havuzda görünür?",
+        a: "Kurum yöneticisi ya da etüt mesulü isteği onaylayınca görünür. Onay beklerken “İsteği geri çek” ile vazgeçebilirsiniz.",
+      },
+      {
+        q: "“Sorularım” sekmesini neden göremiyorum?",
+        a: "Bu sekme yalnızca kendi hesabıyla giriş yapan kullanıcılara görünür.",
+      },
+    ],
+  },
+  {
+    paths: ["/kurum/takip"],
+    title: "Haftalık takip",
+    purpose: "Bu hafta ilgilenilmesi gereken öğrencileri, sınıfları, dersleri ve eksik girişleri tek ekranda gösterir.",
+    tasks: [
+      {
+        title: "Dikkat isteyen öğrencileri görmek",
+        steps: [
+          "“Dikkat isteyenler” sekmesinde öğrencileri ve nedenlerini (Devam, Not, Ödev, Uç değer) inceleyin.",
+          "Ayrıntı için öğrencinin adına tıklayıp öğrenci sayfasını açın.",
+          "Sağdaki “Girişi eksik”, “Plana göre geride” listelerinden ilgili öğretmen ve derslere bakın.",
+        ],
+      },
+      {
+        title: "Kapsamı daraltmak",
+        steps: [
+          "Etüt mesulüyseniz “Sınıfım” ile kendi sınıflarınızı, “Tüm kurum” ile bütün kurumu görün.",
+          "Tek bir sınıf için listeden sınıfı seçip “Göster” düğmesine basın.",
+        ],
+      },
+      {
+        title: "Sınıfları ve dersleri karşılaştırmak",
+        steps: [
+          "“Sınıflar” sekmesinde devam, ödev ve sözlü/yazılı ortalamalarını karşılaştırın.",
+          "“Dersler” sekmesinde aynı dersin sınıflar arasındaki ortalamasına ve plan durumuna bakın.",
+          "Sıra dışı sonuçları ortalamadan ayırmak için “Uç değerleri ayır” anahtarını açın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Bir öğrenci neden “Dikkat isteyenler” listesine giriyor?",
+        a: "Son 14 günde derslerinin önemli bir kısmına gelmeme, aynı derste belirgin not düşüşü ya da düşük ortalama, birden çok yapılmayan ödev veya grubunun çok altında kalan bir sonuç listeye girmesine yol açar. Kuralların tamamı listenin üstünde yazar.",
+      },
+      {
+        q: "“Öğretmenler” sekmesi bir sıralama mı?",
+        a: "Hayır. Son 14 günün yoklama, konu işaretleme ve sözlü/yazılı giriş düzenini görmek içindir.",
+      },
+    ],
+    related: [
+      { href: "/kurum/analiz", label: "Raporlar" },
+      { href: "/kurum/yoklama", label: "Yoklama" },
+      { href: "/kurum/takvim", label: "Takvim ve yıllık plan" },
+    ],
+  },
+  {
+    paths: ["/kurum/analiz"],
+    title: "Raporlar",
+    purpose: "Deneme gelişimini, birleştirilmiş karneleri, başarı skorunu, öğretmen performansını ve yıllık plan durumunu gösterir.",
+    tasks: [
+      {
+        title: "Doğru sekmeyi seçmek",
+        steps: [
+          "“Sınıf gelişimi” sınıfların deneme netlerini zamana göre, “Birleştirilmiş karne” birden çok denemenin ortalamasını gösterir.",
+          "“Başarı skoru” öğrencileri risk durumuna göre, “Öğretmen & ders performansı” derslerin deneme sonuçlarını listeler.",
+          "“Yıllık plan” geride kalan dersleri, “Devamsızlık raporları” yoklama tablolarını açar.",
+        ],
+      },
+      {
+        title: "Risk altındaki öğrencileri bulmak",
+        steps: [
+          "“Başarı skoru” sekmesini açın.",
+          "Bir sınıf seçin ve “Risk durumu” bölümünden “Risk altında” düğmesine basın.",
+          "“Neden” sütununu okuyun; öğrencinin adına tıklayarak ayrıntıya geçin.",
+        ],
+      },
+      {
+        title: "Birkaç denemeyi birlikte değerlendirmek",
+        steps: [
+          "“Birleştirilmiş karne” sekmesinde “Seçili sınavlar ortalaması” ya da “Sınıf birleştirilmiş karne” seçin.",
+          "Sınav türünü, sınıfı ve dahil edilecek denemeleri seçip “Uygula” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Başarı skoru nasıl hesaplanıyor?",
+        a: "Akademik düzey, Gelişim, Deneme katılımı, Devam ve Ödev boyutlarının ağırlıklı ortalamasıdır; verisi olmayan boyut hesaba katılmaz. Ağırlıkları ve “İyi / İzlenmeli” eşiklerini sekmenin altındaki “Skor nasıl hesaplanıyor, ayarlar” bölümünden değiştirebilirsiniz.",
+      },
+      {
+        q: "Veliler başarı skorunu görür mü?",
+        a: "Hayır. Skor kurum içi bir izleme aracıdır; veli karnesinde gösterilmez.",
+      },
+    ],
+    related: [
+      { href: "/kurum/takip", label: "Haftalık takip" },
+      { href: "/kurum/denemeler", label: "Denemeler" },
+      { href: "/kurum/veli-karnesi", label: "Veli raporları" },
+    ],
+  },
+  {
+    paths: ["/kurum/raporlar"],
+    title: "Devamsızlık raporları",
+    purpose: "Seçtiğiniz tarih aralığı ve sınıf için devamsızlık, gelmeyen öğrenci ve ders sayısı tablolarını hazırlar.",
+    tasks: [
+      {
+        title: "Devamsızlık raporu almak",
+        steps: [
+          "Üstten raporu seçin: “Öğrenci Bazında Devamsızlık”, “Gelmeyen Öğrenciler” ya da diğerleri.",
+          "“Başlangıç”, “Bitiş” tarihlerini ve sınıfı seçip “Uygula” düğmesine basın.",
+          "Tabloyu “Excel'e aktar” ile indirin ya da sağ üstteki “Yazdır” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Velisini aramam gereken öğrencileri nasıl bulurum?",
+        a: "“Gelmeyen Öğrenciler” raporu her devamsızlık kaydını veli adı ve telefonuyla birlikte listeler.",
+      },
+    ],
+    related: [
+      { href: "/kurum/yoklama", label: "Yoklama" },
+      { href: "/kurum/analiz", label: "Raporlar" },
+    ],
+  },
+  {
+    paths: ["/kurum/veli-karnesi"],
+    title: "Veli raporları",
+    purpose: "Seçilen dönemin deneme, ödev ve devam özetini velilere giriş gerektirmeyen bir bağlantıyla gönderirsiniz.",
+    tasks: [
+      {
+        title: "Bir sınıfın velilerine karne göndermek",
+        steps: [
+          "“Sınıf” ile dönem tarihlerini seçin; tarihleri değiştirdiyseniz “Dönemi uygula” düğmesine basın.",
+          "“Tüm sınıfa bağlantı oluştur” ya da öğrencileri seçip “Seçilen … öğrenciye bağlantı oluştur” düğmesine basın.",
+          "Her öğrencinin satırındaki “WhatsApp” ya da “Kopyala” düğmesiyle mesajı veliye gönderin.",
+        ],
+      },
+      {
+        title: "Karneye öğretmen görüşü eklemek",
+        steps: [
+          "Öğrencinin satırında “✎ Görüş” düğmesine basın.",
+          "Görüşü yazıp “Kaydet” düğmesine basın; veli karnesinde görünür.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Veli bağlantıyı açınca ne görür?",
+        a: "Giriş yapmadan yalnızca kendi çocuğunun bilgilerini görür: seçilen dönemin denemeleri, sözlü ve yazılı notları, ödevleri, devamsızlığı ve varsa öğretmen görüşü.",
+      },
+      {
+        q: "Gönderdiğim bağlantıyı iptal edebilir miyim?",
+        a: "Evet. Satırdaki “⋯” menüsünden “Bağlantıyı iptal et” ya da “Yeni bağlantı üret” seçin; eski bağlantı artık çalışmaz.",
+      },
+      {
+        q: "Velinin karneyi açıp açmadığını nasıl anlarım?",
+        a: "“Durum” sütununda “Veli gördü” ve görme zamanı yazar.",
+      },
+    ],
+    related: [
+      { href: "/kurum/veli-bulteni", label: "Haftalık veli raporu" },
+      { href: "/kurum/ogrenciler", label: "Öğrenciler" },
+    ],
+  },
+  {
+    paths: ["/kurum/veli-karnesi/yazdir"],
+    title: "Veli karneleri",
+    purpose: "Bir sınıfın ya da tek öğrencinin veli karnesini önizler ve kâğıda basarsınız.",
+    tasks: [
+      {
+        title: "Karneleri yazdırmak",
+        steps: [
+          "Karneleri ekranda gözden geçirin.",
+          "Sağ üstteki “Yazdır” düğmesine basın; her karne ayrı sayfaya basılır.",
+        ],
+      },
+    ],
+    related: [{ href: "/kurum/veli-karnesi", label: "Veli raporları" }],
+  },
+  {
+    paths: ["/kurum/veli-bulteni"],
+    title: "Haftalık veli raporu",
+    purpose: "Haftanın deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderir, kime gittiğini izlersiniz.",
+    tasks: [
+      {
+        title: "Haftalık mesajları göndermek",
+        steps: [
+          "Ok düğmeleriyle haftayı, üstteki düğmelerden sınıfı seçin.",
+          "“Sıradaki: …, WhatsApp” düğmesine basarak mesajları sırayla gönderin.",
+          "WhatsApp kullanmıyorsanız “Bekleyen … mesajı kopyala” ile hepsini birden alın.",
+        ],
+      },
+      {
+        title: "Bir veliye haftalık not eklemek",
+        steps: [
+          "Öğrencinin kartında “Öğretmen notu ekle” düğmesine basın.",
+          "Notu yazıp “Notu kaydet” düğmesine basın; not o haftanın mesajına eklenir.",
+        ],
+      },
+      {
+        title: "Mesaj metnini değiştirmek",
+        steps: [
+          "Sayfanın altındaki “Mesaj şablonu” bölümünü açın.",
+          "“Giriş” ve “Kapanış” metinlerini düzenleyip “Şablonu kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Bazı öğrencilerde neden “Risk altında” yazıyor?",
+        a: "Başarı skoru risk düzeyinde olan öğrenciler işaretlenir; bu öğrencilere kısa bir not eklemeniz önerilir. Skorun kendisi veliye gösterilmez.",
+      },
+      {
+        q: "Mesajda karne bağlantısı yoksa ne yapmalıyım?",
+        a: "Üstteki “… öğrenciye karne bağlantısı oluştur” düğmesine basın. Bağlantısı olmayan öğrencilerin mesajı bağlantısız gider.",
+      },
+    ],
+    related: [
+      { href: "/kurum/veli-karnesi", label: "Veli karnesi" },
+      { href: "/kurum/analiz", label: "Raporlar" },
+    ],
+  },
+  {
+    paths: ["/kurum/ogrenciler/[id]"],
+    title: "Öğrenci sayfası",
+    purpose: "Bir öğrencinin denemelerini, notlarını, ödev ve devam durumunu, başarı skorunu ve veli karnesini tek yerde gösterir.",
+    tasks: [
+      {
+        title: "Veliye karne bağlantısı göndermek",
+        steps: [
+          "“Veli karnesi” bölümünde “Veli bağlantısı oluştur” düğmesine basın.",
+          "“WhatsApp ile gönder” ya da “Bağlantıyı kopyala” ile veliye iletin.",
+          "Göndermeden önce görmek için “Önizle / yazdır” düğmesini kullanın.",
+        ],
+      },
+      {
+        title: "Öğrenciye özel deneme hazırlamak",
+        steps: [
+          "“Sınavlar” bölümünde “Özel deneme hazırla” düğmesine basın.",
+          "Açılan ekranda havuzdan soruları seçip öğrenciye özel denemeyi hazırlayın.",
+        ],
+      },
+      {
+        title: "Öğrenci bilgilerini düzeltmek",
+        steps: [
+          "Sayfanın altındaki “Öğrenci bilgilerini düzenle” bölümünü açın.",
+          "Numara, sınıf ya da veli bilgilerini düzeltip “Kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "“Konu eksikleri” neye göre listeleniyor?",
+        a: "Öğrencinin girdiği bütün denemelerde doğru oranı %50’nin altında kalan konular listelenir.",
+      },
+      {
+        q: "Veli bağlantısını kapatabilir miyim?",
+        a: "Evet. “İptal et” bağlantıyı kapatır, “Yenile” yeni bir bağlantı üretir; iki durumda da eski bağlantı çalışmaz.",
+      },
+    ],
+    related: [
+      { href: "/kurum/ogrenciler", label: "Öğrenciler" },
+      { href: "/kurum/analiz", label: "Raporlar" },
+      { href: "/kurum/veli-karnesi", label: "Veli raporları" },
+    ],
+  },
+  {
+    paths: ["/kurum/ogrenciler/[id]/birlesik"],
+    title: "Birleştirilmiş karne",
+    purpose: "Öğrencinin aynı türdeki bütün denemelerini tek karnede toplar: ortalama net, gelişim, eksik ve güçlü konular.",
+    tasks: [
+      {
+        title: "Birleştirilmiş karneyi yazdırmak",
+        steps: [
+          "Üstteki düğmelerden sınav türünü seçin.",
+          "Denemeler tablosunu, net gelişimini ve konu analizini gözden geçirin.",
+          "“Yazdır” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Karnedeki puan resmî puan mı?",
+        a: "Hayır. Puanlar tahminidir; resmî sınav puanı değildir.",
+      },
+    ],
+    related: [{ href: "/kurum/denemeler", label: "Denemeler" }],
+  },
+];
