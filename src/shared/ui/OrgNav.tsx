@@ -82,7 +82,7 @@ export default function OrgNav() {
  * Dar ekranlarda kurum adı, bulunulan sayfa ve gruplu listeyi açan menü düğmesi.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function OrgMobileBar({ org, email, add, switcher, account = false }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; account?: boolean }) {
+export function OrgMobileBar({ org, email, add, switcher, support, account = false }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean }) {
   const { path, isActive } = useIsActive();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -161,7 +161,8 @@ export function OrgMobileBar({ org, email, add, switcher, account = false }: { o
                 </div>
               ))}
             </nav>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-rule px-2 pt-3 text-[13px]">
+            {support && <div className="mt-4 border-t border-rule px-2 pt-3 text-[14px] font-semibold text-graphite">{support}</div>}
+            <div className={`${support ? "mt-3" : "mt-4 border-t border-rule pt-3"} flex items-center justify-between gap-3 px-2 text-[13px]`}>
               <span className="min-w-0 flex-1 truncate text-lead">{email}</span>
               <ThemeToggle />
               <form action="/api/auth/logout" method="post">

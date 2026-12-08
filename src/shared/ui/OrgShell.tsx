@@ -15,8 +15,11 @@ import { LogoutAllButton } from "./LogoutAllButton";
 type ShellUser = { name: string; email: string; staff?: { name: string } | null };
 const SIDEBAR_KEY = "kurum-sidebar-collapsed";
 
-/** `add` / `addCompact`: kenar çubuğu ve telefon üst çubuğundaki araçlar (arama); düzen verir. */
-export default function OrgShell({ user, children, add, addCompact, switcher }: { user: ShellUser; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode }) {
+/**
+ * `add` / `addCompact`: kenar çubuğu ve telefon üst çubuğundaki araçlar (arama); düzen verir.
+ * `support`: menünün altındaki destek bağlantısı (hesapla girenlere; düzen verir).
+ */
+export default function OrgShell({ user, children, add, addCompact, switcher, support }: { user: ShellUser; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     try {
@@ -36,7 +39,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
   const toggleLabel = collapsed ? "Sol menüyü aç" : "Sol menüyü kapat";
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)] print:block">
-      <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} account={!user.staff} />
+      <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} support={support} account={!user.staff} />
       <aside
         data-collapsed={collapsed}
         className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-14 px-2" : "w-52 px-3"}`}
@@ -71,6 +74,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher }: 
           </div>
           <div className="border-t border-rule px-2 pt-2 text-[13px]">
             {user.staff && <Link href="/ogretmen" className="block font-semibold text-brand-700">Derslerim</Link>}
+            {support && <div className="mb-1 font-semibold text-graphite">{support}</div>}
             <div className="leading-snug break-all text-lead">{who}</div>
             <div className="mt-1 flex items-center justify-between gap-2">
               <ThemeToggle className="-my-1 -ml-1 shrink-0" />

@@ -28,6 +28,7 @@ src/
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |
 | `school-administration` | — | catalog, enrollment, schedule, homework, planning, assessment, curriculum, question-bank | Katalog ve sınıf dersi değişiklikleri, sınıf arşivleme ve müfredat kaydı |
 | `transfer` | — | identity, catalog, curriculum, question-bank, enrollment, schedule, planning, assessment | Kurum taşıma: `/admin` → seçili kurum, `/api/admin/institutions/[id]/{export,import}` |
+| `support` | SupportTicket, SupportMessage | identity | `/destek/*` (kurum tarafı), `/admin/destek/*` (platform yöneticisi), `/api/support/*`, `/api/admin/support/*` |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
 
 Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`); `transfer` paketin parçalarını sahibi olan modüllerin `for-transfer.ts` fonksiyonlarıyla okur ve yazar. Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
@@ -154,6 +155,16 @@ Platform yöneticisi bir kurumun ders yapısını ve içeriğini paket (zip) ola
 - **Yıllık planlar:** konu listesi (metin) taşınır, satırlar hedefte `planning > buildSlots` ile hedef yılın takvimine (hedefin tatilleri) yeniden dağıtılır; başlangıç aynı yıl numarasında ve yılın içindeyse korunur, değilse yılın ilk günü olur. Kazanım bağı paketteki konu eşlemesiyle, yoksa adla kurulur. "İşlendi" işaretleri ve yoklama bağı gelmez. Tatiller planlardan önce eklenir: tatillerle birlikte taşınan plan kaynaktaki haftalara düşer. Tatiller tarihleriyle olduğu gibi gelir (başka yıla kaydırılmaz: dini bayramlar her yıl başka güne düşer).
 - **Taşınmayan:** öğrenci, öğretmen, program, tatil dışındaki takvim etkinlikleri ve sınıfa özel tatiller, yoklama, ödev, deneme ve not sonuçları, açılmış değerlendirmeler, genel havuz yayını, öğretmenin kişisel sorusu.
 - **Yeni parça eklerken:** sahibi olan modüle `internal/for-transfer.ts` (`export…Package` / `import…Package(ownerId, input, …, tx)`, girdiyi zod ile doğrular), `transfer/internal/transfer.ts`'te sıraya ekleyin, `package.ts > PART_FILES` ve `eslint.config.mjs > MODULES` güncellenir.
+
+## Destek talepleri (support)
+
+Kurum tarafı platform yöneticisine hata bildirir, soru sorar ya da istekte bulunur; yazışma talebin içinde sürer.
+
+- **Kim açar:** bir kurumda etkin olan hesap (kurum yöneticisi ya da üye). Kurum yöneticisi kurumun bütün taleplerini, üye yalnızca kendi açtıklarını görür. Kişisel giriş linkiyle gelen öğretmen / etüt mesulü açamaz (hesabı yok). Platform yöneticisi bütün kurumların taleplerini `/admin/destek`'te görür.
+- **Durum:** `OPEN` (yöneticinin yanıtı bekleniyor), `ANSWERED` (kurumun yanıtı bekleniyor), `CLOSED`. Yazan taraf karşı tarafı bekler: yönetici yazınca `ANSWERED`, kurum yazınca `OPEN`; "Gönder ve kapat" ya da kapat düğmesi `CLOSED`. Kapalı talebe yazmak yeniden açar.
+- **Okunmadı:** `adminReadAt` / `requesterReadAt`; talebi açınca o tarafın işareti güncellenir. Son mesaj karşı taraftansa ve işaret ondan eskiyse okunmamış sayılır. Menüde sayı: kurum tarafında okunmamış yanıtı olan talepler (`SiteHeader` ve kurum paneli kenar çubuğu), yöneticide yanıt bekleyen talepler (Yönetim düğmesi ve sekmesi).
+- **Sayfa bağlamı:** Destek bağlantısı bulunulan sayfayı `?from=` ile taşır; talep o adresi (`page`, yalnızca site içi yol) kaydeder.
+- **Ekran görüntüleri:** mesaj başına en çok 5, PNG / JPG / WEBP, 5 MB; talebin kurumunun deposuna yazılır, anahtarlar `SupportMessage.images` (JSON). `GET /api/support/tickets/[id]/images/[key]` yalnızca talebi görebilene ve anahtar o talebin mesajındaysa verir.
 
 ## Eğitim yılı
 

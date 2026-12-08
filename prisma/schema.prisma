@@ -18,6 +18,8 @@ model User {
   memberships    InstitutionMembership[]
   platformAdmin  PlatformAdmin?
   questions      PersonalQuestion[]
+  supportTickets  SupportTicket[]
+  supportMessages SupportMessage[]
 }
 
 model Institution {
@@ -27,6 +29,7 @@ model Institution {
   memberships InstitutionMembership[]
   submissions PersonalQuestion[]
   academicYears AcademicYear[]
+  supportTickets SupportTicket[]
 }
 
 /// Bir kurumun tarih aralığı ve çalışma yılı. Aktif yılın tekilliğini SQLite indeksi korur.
@@ -775,4 +778,46 @@ model AssessmentScore {
 
   @@unique([assessmentId, studentId])
   @@index([studentId])
+}
+
+/// Destek talebi: kurum hesabı (kurum yöneticisi ya da üye) platform yöneticisine yazar. Sahibi: support modülü.
+model SupportTicket {
+  id            String           @id @default(cuid())
+  institutionId String
+  institution   Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  /// Talebi açan hesap (hesap silinirse talep kurumda kalır)
+  userId        String?
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subject       String
+  /// BUG (hata) | QUESTION (soru) | REQUEST (istek). Tanımlar: support > TICKET_CATEGORIES
+  category      String           @default("QUESTION")
+  /// OPEN (platform yöneticisinin yanıtı bekleniyor) | ANSWERED (kurumun yanıtı bekleniyor) | CLOSED
+  status        String           @default("OPEN")
+  /// Talebin açıldığı sayfa (ör. /kurum/yoklama); boş = bilinmiyor
+  page          String           @default("")
+  /// Son mesaj zamanı (listeler bu sırayla) ve iki tarafın talebi son açtığı zaman (okunmamış işareti)
+  lastMessageAt DateTime         @default(now())
+  adminReadAt   DateTime?
+  requesterReadAt DateTime?
+  createdAt     DateTime         @default(now())
+  messages      SupportMessage[]
+
+  @@index([institutionId, lastMessageAt])
+  @@index([status, lastMessageAt])
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// Yazan hesap (silinirse mesaj kalır); fromAdmin: platform yöneticisi tarafından mı
+  authorId  String?
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  fromAdmin Boolean       @default(false)
+  body      String
+  /// Ekran görüntüleri: kurumun deposundaki dosya anahtarları (JSON dizi)
+  images    String        @default("[]")
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }
