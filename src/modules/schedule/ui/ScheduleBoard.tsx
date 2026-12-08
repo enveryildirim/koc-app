@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { fmtDateTime } from "@/shared/date";
 import { send } from "@/shared/ui/request";
 import { DAYS, DAYS_SHORT, LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { Opt, SlotRow, TYPE_STYLE } from "../types";
@@ -70,6 +71,7 @@ export default function ScheduleBoard({
     setWarn("");
     const classroomId = defaults.classroomId ?? classrooms[0]?.id ?? "";
     const teacherId = defaults.teacherId ?? teachers[0]?.id ?? "";
+    const hour = fmtDateTime(new Date(), { hour: "2-digit", hourCycle: "h23" });
     setDraft({
       classroomId,
       teacherId,
@@ -79,8 +81,8 @@ export default function ScheduleBoard({
       ...fromCourse(firstCourse(classroomId), teacherId),
       dayOfWeek: day,
       days: [day],
-      startTime: "16:00",
-      endTime: "16:40",
+      startTime: `${hour}:00`,
+      endTime: `${hour}:40`,
     });
   }
 
