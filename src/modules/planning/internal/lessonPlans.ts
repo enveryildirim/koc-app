@@ -102,11 +102,15 @@ async function linkSlots(
   }));
 }
 
-const newRows = (planId: string, slots: Slot[]) =>
+/** Dağıtılmış satırlar → PlanItem kayıtları (ilerleme boş). */
+export const newRows = (planId: string, slots: Slot[]) =>
   slots.map((s) => ({ planId, order: s.order, topic: s.topic, unit: s.unit, week: s.week, endWeek: s.endWeek, curriculumTopicId: s.curriculumTopicId }));
 
-/** Metin + başlangıç → bağlı satırlar. */
-async function buildSlots(ownerId: string, classroomId: string, subject: string, year: number, source: string, startDate: string,
+/**
+ * Metin + başlangıç → bağlı satırlar: konular sınıfın tatillerine göre haftalara dağıtılır, müfredata bağlanır.
+ * `previous`: önceki satırların kazanım bağı (aynı ünite + konu adı korunur; kopya ve kurum taşıma kullanır).
+ */
+export async function buildSlots(ownerId: string, classroomId: string, subject: string, year: number, source: string, startDate: string,
   curriculumLevelId: string | null = null, previous: { topic: string; unit: string; curriculumTopicId: string | null }[] = [],
   db: Prisma.TransactionClient = prisma,
 ) {

@@ -10,6 +10,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [questions, setQuestions] = useState(true);
+  const [classes, setClasses] = useState(false);
   const [busy, setBusy] = useState<"" | "preview" | "apply">("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<TransferReport>();
@@ -58,7 +59,12 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             <Check name="archived" label={QUESTION_OPTIONS.archived} disabled={!questions} />
             <Check name="sources" label={QUESTION_OPTIONS.sources} disabled={!questions} hint="Yeniden kesim için gerekir; paketi büyütür." />
           </div>
-          <Check name="classes" label={TRANSFER_PARTS.classes} hint="Etkin eğitim yılının sınıfları ve dersleri; öğrenci ve öğretmen olmadan." />
+          <Check name="classes" label={TRANSFER_PARTS.classes} hint="Etkin eğitim yılının sınıfları ve dersleri; öğrenci ve öğretmen olmadan."
+            checked={classes} onChange={setClasses} />
+          <div className="pl-6">
+            <Check name="plans" label={TRANSFER_PARTS.plans} disabled={!classes} hint="Konu listesi; haftalar hedef yıla göre yeniden dağıtılır, işlendi bilgisi gelmez." />
+          </div>
+          <Check name="rubrics" label={TRANSFER_PARTS.rubrics} />
           <button className="btn-primary">Paketi indir</button>
         </form>
 

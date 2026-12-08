@@ -8,12 +8,13 @@ import { TRANSFER_FORMAT } from "../index";
  * Paket (zip) düzeni:
  *   manifest.json   biçim, şema sürümü, kaynak kurum, tarih, parçalar
  *   catalog.json    her zaman
- *   curriculum.json / questions.json / classes.json   seçildiyse (classes: eğitim yılı, sınıflar, sınıf dersleri)
+ *   curriculum.json / questions.json / classes.json / plans.json / rubrics.json   seçildiyse
+ *                   (classes: eğitim yılı, sınıflar, sınıf dersleri; plans yalnızca classes ile)
  *   files/<anahtar> soru görselleri, kaynak dosyaları (anahtar = depo anahtarı: <uuid>.<pdf|png|jpg|webp>)
  * Okurken yalnızca bu adlar kabul edilir; dosyaların türü ilk baytlarından doğrulanır, açılmış boyut sınırlıdır.
  */
 
-export const PART_FILES = ["catalog", "curriculum", "questions", "classes"] as const;
+export const PART_FILES = ["catalog", "curriculum", "questions", "classes", "plans", "rubrics"] as const;
 export type PartName = (typeof PART_FILES)[number];
 
 const Manifest = z.object({

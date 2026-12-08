@@ -9,6 +9,8 @@ import { exportCurriculumPackage, importCurriculumPackage } from "@/modules/curr
 import { exportQuestionPackage, importQuestionPackage } from "@/modules/question-bank/server";
 import { classYearChoices, exportClassesPackage, importClassesPackage } from "@/modules/enrollment/server";
 import { exportCoursesPackage, importCoursesPackage } from "@/modules/schedule/server";
+import { exportPlansPackage, importPlansPackage } from "@/modules/planning/server";
+import { exportRubricsPackage, importRubricsPackage } from "@/modules/assessment/server";
 import { TRANSFER_FORMAT, type TransferReport, type TransferRow } from "../index";
 import { buildPackage, readPackage, type Manifest, type PartName } from "./package";
 
@@ -39,9 +41,12 @@ async function institutionOrThrow(id: string) {
 }
 
 const flag = z.preprocess((v) => v === true || v === "1" || v === "true" || v === "on", z.boolean());
-const ExportInput = z.object({ curriculum: flag, questions: flag, archived: flag, sources: flag, classes: flag });
+const ExportInput = z.object({ curriculum: flag, questions: flag, archived: flag, sources: flag, classes: flag, plans: flag, rubrics: flag });
 
-/** Girdi: { curriculum, questions, archived, sources, classes } (sorgu parametreleri: "1" = seçili). */
+/**
+ * Girdi: { curriculum, questions, archived, sources, classes, plans, rubrics } (sorgu parametreleri: "1" = seçili).
+ * plans yalnızca classes ile (plan sınıfa bağlıdır).
+ */
 export async function exportInstitution(institutionId: string, input: unknown) {
   await adminOrThrow();
   const opts = parse(ExportInput, input);
@@ -60,8 +65,11 @@ export async function exportInstitution(institutionId: string, input: unknown) {
   }
   if (opts.classes) {
     const classes = await exportClassesPackage(institutionId);
-    parts.classes = { ...classes, ...(await exportCoursesPackage(institutionId, classes.classrooms.map((c) => c.id))) };
+    const ids = classes.classrooms.map((c) => c.id);
+    parts.classes = { ...classes, ...(await exportCoursesPackage(institutionId, ids)) };
+    if (opts.plans) parts.plans = await exportPlansPackage(institutionId, ids, classes.year?.year ?? null);
   }
+  if (opts.rubrics) parts.rubrics = await exportRubricsPackage(institutionId);
   const manifest: Manifest = {
     app: "derstakip",
     format: TRANSFER_FORMAT,
@@ -140,6 +148,17 @@ export async function importInstitution(institutionId: string, bytes: Uint8Array
         rows.push({ label: "Sınıflar", created: c.created, skipped: c.skipped });
         const k = await importCoursesPackage(institutionId, pkg.parts.classes, c.classroomIds, tx);
         rows.push({ label: "Sınıf dersleri", created: k.created, skipped: k.skipped });
+        if (pkg.parts.plans !== undefined) {
+          const p = await importPlansPackage(institutionId, pkg.parts.plans, { classroomIds: c.classroomIds, topicIds }, tx);
+          rows.push({
+            label: "Yıllık planlar", created: p.created, skipped: p.skipped,
+            ...(p.failed ? { note: `${p.failed} planın konu listesi okunamadı, alınmadı.` } : {}),
+          });
+        }
+      }
+      if (pkg.parts.rubrics !== undefined) {
+        const r = await importRubricsPackage(institutionId, pkg.parts.rubrics, tx);
+        rows.push({ label: "Puan cetvelleri", created: r.created, skipped: r.skipped });
       }
       const report: TransferReport = {
         applied: apply,

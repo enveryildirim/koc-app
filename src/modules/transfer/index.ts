@@ -14,6 +14,8 @@ export const TRANSFER_PARTS = {
   curriculum: "Müfredat",
   questions: "Soru havuzu",
   classes: "Sınıflar ve dersleri",
+  plans: "Yıllık planlar",
+  rubrics: "Puan cetvelleri",
 } as const;
 export type TransferPart = keyof typeof TRANSFER_PARTS;
 
