@@ -72,26 +72,33 @@ export type SetupStep = { key: string; label: string; count: number; unit: strin
 
 /**
  * Kurulum rehberi (Özet sayfası): yeni kurumun sırayla yapacağı tanımlar ve her birinin kayıt sayısı.
- * Sıra kayıtların birbirine bağlılığını izler: sınıf → personel → öğrenci → ders → program → takvim.
- * Hepsinde en az bir kayıt varsa rehber gösterilmez (KROKI.md > Sayfa haritası).
+ * Önce çalışma yılı etkinleştirilir. Takvim adımı o yılın kurum geneli tatillerini sayar.
+ * Bütün adımlar tamamlandığında rehber gösterilmez (KROKI.md > Sayfa haritası).
  */
 export async function setupSteps(ownerId: string): Promise<SetupStep[]> {
   const year = await activeAcademicYear(ownerId);
   const classroom = { academicYearId: year?.id ?? null, archivedAt: null };
-  const [classes, teachers, students, courses, slots, events] = await Promise.all([
+  const [classes, teachers, students, courses, slots, holidays] = await Promise.all([
     prisma.classroom.count({ where: { ownerId, ...classroom } }),
     prisma.teacher.count({ where: { ownerId, archivedAt: null } }),
     prisma.student.count({ where: { ownerId, external: false } }),
     prisma.course.count({ where: { ownerId, archivedAt: null, classroom } }),
     prisma.scheduleSlot.count({ where: { ownerId, classroom } }),
-    prisma.calendarEvent.count({ where: { ownerId } }),
+    year ? prisma.calendarEvent.count({ where: {
+      ownerId,
+      kind: "HOLIDAY",
+      classroomId: null,
+      startDate: { lte: year.endsOn },
+      endDate: { gte: year.startsOn },
+    } }) : 0,
   ]);
   return [
+    { key: "egitim-yili", label: "Eğitim yılı", count: year ? 1 : 0, unit: "aktif yıl", href: "/kurum/egitim-yillari", action: "Eğitim yılını ayarla" },
     { key: "siniflar", label: "Sınıflar", count: classes, unit: "sınıf", href: "/kurum/siniflar?new=1", action: "Sınıf ekle" },
     { key: "personel", label: "Personel", count: teachers, unit: "kişi", href: "/kurum/personel?new=1", action: "Öğretmen ekle" },
-    { key: "ogrenciler", label: "Öğrenciler", count: students, unit: "öğrenci", href: "/kurum/ogrenciler", action: "Öğrenci ekle" },
+    { key: "ogrenciler", label: "Öğrenciler", count: students, unit: "öğrenci", href: "/kurum/ogrenciler?new=1", action: "Öğrenci ekle" },
     { key: "dersler", label: "Dersler", count: courses, unit: "ders", href: "/kurum/dersler?new=1", action: "Ders ekle" },
     { key: "program", label: "Ders programı", count: slots, unit: "saat", href: "/kurum/ders-programi", action: "Programı kur" },
-    { key: "takvim", label: "Takvim", count: events, unit: "kayıt", href: "/kurum/takvim", action: "Tatilleri ekle" },
+    { key: "takvim", label: "Takvim", count: holidays, unit: "tatil", href: year ? `/kurum/takvim?view=year&year=${year.year}` : "/kurum/takvim", action: "Tatilleri ekle" },
   ];
 }

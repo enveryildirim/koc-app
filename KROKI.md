@@ -227,7 +227,7 @@ Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
 **Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?new=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
 
-**Kurulum sırası** (Özet'teki rehber, `reporting > setupSteps`): Sınıflar → Personel → Öğrenciler → Dersler → Ders programı → Takvim.
+Özet'teki kurulum rehberi (`reporting > setupSteps`) eğitim yılı, sınıflar, personel, öğrenciler, dersler, ders programı ve takvim sırasını izler. Eğitim yılı adımı yıl etkinleştirildiğinde, takvim adımı aktif yılın tarih aralığına denk gelen en az bir kurum geneli tatil kaydı olduğunda tamamlanır.
 
 ### Öğretmen ekranı `/ogretmen` (öğretmen, etüt mesulü; telefon öncelikli)
 
