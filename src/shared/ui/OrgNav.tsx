@@ -2,6 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  BookOpen, BookOpenCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, DoorOpen, FileCheck2, GraduationCap,
+  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, UserCheck, type LucideIcon,
+} from "lucide-react";
 import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
@@ -9,7 +13,7 @@ import { LinkPending } from "./LinkPending";
 
 /**
  * Günlük işler üstte, sınavlar ve raporlar kendi gruplarında, kurum tanımları en altta.
- * Aktif madde doldurulmuş bir cevap baloncuğuyla gösterilir.
+ * Her maddenin ikonu var; etkin maddenin ikonu marka renginde.
  */
 export const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: "Bugün", links: [["/kurum", "Özet"], ["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"]] },
@@ -24,6 +28,32 @@ export const GROUPS: { title: string; links: [string, string][] }[] = [
     ],
   },
 ];
+
+/** Menü maddelerinin ikonları (GROUPS'taki adrese göre; arama da GROUPS'u kullandığı için ayrı tutulur). */
+const ICONS: Record<string, LucideIcon> = {
+  "/kurum": LayoutDashboard,
+  "/kurum/yoklama": UserCheck,
+  "/kurum/degerlendirme": NotebookPen,
+  "/kurum/odevler": BookOpenCheck,
+  "/kurum/denemeler": FileCheck2,
+  "/kurum/soru-havuzu": Library,
+  "/kurum/takip": Activity,
+  "/kurum/analiz": ChartColumn,
+  "/kurum/veli-karnesi": MessageSquareText,
+  "/kurum/ders-programi": CalendarClock,
+  "/kurum/takvim": CalendarDays,
+  "/kurum/ogrenciler": GraduationCap,
+  "/kurum/siniflar": DoorOpen,
+  "/kurum/personel": IdCard,
+  "/kurum/dersler": BookOpen,
+  "/kurum/egitim-yillari": CalendarRange,
+  "/kurum/mufredat": ListTree,
+};
+
+function NavIcon({ href, active }: { href: string; active: boolean }) {
+  const Icon = ICONS[href];
+  return <Icon aria-hidden="true" size={17} strokeWidth={1.75} className={`nav-icon shrink-0 ${active ? "text-brand-600" : "text-lead group-hover:text-graphite"}`} />;
+}
 
 /** Menüde ayrı maddesi olmayan sayfalar: hangi maddenin altında sayılır. */
 const ALIASES: Record<string, string[]> = {
@@ -43,13 +73,14 @@ function useIsActive() {
   return { path, isActive };
 }
 
-export default function OrgNav() {
+/** Kenar çubuğu menüsü. `collapsed`: dar şerit, yalnız ikonlar (ad ipucu ve ekran okuyucu için kalır). */
+export default function OrgNav({ collapsed = false }: { collapsed?: boolean }) {
   const { isActive } = useIsActive();
   return (
-    <nav aria-label="Kurum menüsü" className="no-print flex flex-col gap-3">
-      {GROUPS.map((g) => (
-        <div key={g.title} className="flex flex-col gap-0.5">
-          <div className="px-2 pb-0.5 text-xs font-semibold text-lead">{g.title}</div>
+    <nav aria-label="Kurum menüsü" className={`no-print flex flex-col ${collapsed ? "items-center gap-1.5" : "gap-2.5"}`}>
+      {GROUPS.map((g, i) => (
+        <div key={g.title} role="group" aria-label={g.title} className={`flex flex-col gap-px ${collapsed && i > 0 ? "border-t border-rule pt-1.5" : ""}`}>
+          {!collapsed && <div className="px-2 pb-1 text-xs font-semibold text-lead">{g.title}</div>}
           {g.links.map(([href, label]) => {
             const active = isActive(href);
             return (
@@ -57,17 +88,14 @@ export default function OrgNav() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`nav-link group flex shrink-0 items-center gap-2.5 rounded-md px-2 py-[2px] text-[14px] ${
-                  active ? "bg-surface font-semibold text-graphite ring-1 ring-rule" : "text-graphite/80 hover:bg-surface/60 hover:text-graphite"
+                aria-label={collapsed ? label : undefined}
+                title={collapsed ? label : undefined}
+                className={`nav-link group flex shrink-0 items-center rounded-md text-[14px] ${collapsed ? "size-9 justify-center" : "h-[30px] gap-2.5 px-2"} ${
+                  active ? "bg-surface font-semibold text-graphite ring-1 ring-rule" : "text-graphite/85 hover:bg-surface/60 hover:text-graphite"
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`nav-dot size-2 shrink-0 rounded-full border-[1.5px] ${
-                    active ? "border-graphite bg-graphite" : "border-ink/45 group-hover:border-graphite"
-                  }`}
-                />
-                {label}
+                <NavIcon href={href} active={active} />
+                {!collapsed && <span className="truncate">{label}</span>}
                 <LinkPending />
               </Link>
             );
@@ -135,8 +163,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
         <>
           <button type="button" aria-label="Menüyü kapat" onClick={() => setOpen(false)} className="fixed inset-0 top-12 bg-graphite/25" />
           <div id="kurum-mobil-menu" className="absolute inset-x-0 top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-rule bg-sidebar px-3 pt-3 pb-4 shadow-lg">
-            <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>
-            {switcher && <div className="mx-2 mb-3 max-w-xs">{switcher}</div>}
+            {switcher ? <div className="mx-2 mb-3 max-w-xs">{switcher}</div> : <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>}
             <nav aria-label="Kurum menüsü" className="grid grid-cols-2 gap-x-2 gap-y-3.5">
               {GROUPS.map((g) => (
                 <div key={g.title} className="flex flex-col gap-0.5">
@@ -148,12 +175,12 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
                         key={href}
                         href={href}
                         aria-current={active ? "page" : undefined}
-                        className={`nav-link flex min-h-10 items-center gap-2 rounded-md px-2 text-[14px] ${
+                        className={`nav-link group flex min-h-10 items-center gap-2 rounded-md px-2 text-[14px] ${
                           active ? "bg-surface font-semibold ring-1 ring-rule" : "text-graphite/85"
                         }`}
                       >
-                        <span aria-hidden="true" className={`nav-dot size-2 shrink-0 rounded-full border-[1.5px] ${active ? "border-graphite bg-graphite" : "border-ink/45"}`} />
-                        {label}
+                        <NavIcon href={href} active={active} />
+                        <span className="min-w-0">{label}</span>
                         <LinkPending />
                       </Link>
                     );

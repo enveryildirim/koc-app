@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { helpFor, type HelpTopic } from "@/shared/help";
 import Drawer from "./Drawer";
 import HelpVideo from "./HelpVideo";
@@ -35,7 +36,7 @@ export default function HelpButton({ variant, shortcut = false, searchHint = tru
   }, [shortcut, topic, open]);
 
   if (!topic) return null;
-  const label = `Bu sayfa hakkında yardım: ${topic.title}`;
+  const label = `Sayfa yardımı: ${topic.title}`;
   return (
     <>
       <button
@@ -53,14 +54,19 @@ export default function HelpButton({ variant, shortcut = false, searchHint = tru
         <HelpIcon />
         {variant === "sidebar" && (
           <>
-            <span className="flex-1 group-data-[collapsed=true]/sidebar:hidden">Bu sayfa hakkında</span>
-            {shortcut && <kbd className="text-[11px] text-lead group-data-[collapsed=true]/sidebar:hidden">?</kbd>}
+            <span className="flex-1 truncate group-data-[collapsed=true]/sidebar:hidden">Sayfa yardımı</span>
           </>
         )}
       </button>
-      <Drawer open={open} title={topic.title} onClose={() => setOpen(false)} initialFocus="close" placement="sheet">
-        <HelpContent topic={topic} searchHint={searchHint} onNavigate={() => setOpen(false)} />
-      </Drawer>
+      {/* Panel body'ye taşınır: düğme yapışkan (sticky) kenar çubuğunda; orada açılan panel ve video, sayfadaki
+          konumlu öğelerin (soru kartları, başlık düğmeleri) altında kalıyordu. */}
+      {open &&
+        createPortal(
+          <Drawer open title={topic.title} onClose={() => setOpen(false)} initialFocus="close" placement="sheet">
+            <HelpContent topic={topic} searchHint={searchHint} onNavigate={() => setOpen(false)} />
+          </Drawer>,
+          document.body,
+        )}
     </>
   );
 }

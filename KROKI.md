@@ -225,7 +225,7 @@ Yönetim
 
 Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 
-Yardım: kenar çubuğunda “Bu sayfa hakkında” (telefonda üst çubukta ve öğretmen başlığında “?” simgesi, klavyede `?`) açık sayfanın yardımını sağdan açar: amaç, “Nasıl yapılır” adımları, sık sorulanlar, ilgili sayfalar. Metinler `src/shared/help/topics-*.ts` dosyalarındadır; sayfa eklenince ya da düğme adı değişince yardımı da güncellenir (test, yardımı olmayan sayfayı yakalar).
+Yardım: kenar çubuğunda “Sayfa yardımı” (telefonda üst çubukta ve öğretmen başlığında “?” simgesi, klavyede `?`) açık sayfanın yardımını sağdan açar: amaç, “Nasıl yapılır” adımları, sık sorulanlar, varsa kısa video, ilgili sayfalar. Metinler `src/shared/help/topics-*.ts` dosyalarındadır; sayfa eklenince ya da düğme adı değişince yardımı da güncellenir (test, yardımı olmayan sayfayı yakalar).
 
 **Ortak ekleme kalıbı** (Sınıflar, Dersler, Öğrenciler, Personel): başlıkta "+ … ekle" → `?new=1` → yan panel (`shared/ui/Drawer.tsx`; masaüstünde sağdan, telefonda tam ekran; Esc kapatır; Enter kaydeder). "Kaydet" listeye döner ve eklenenleri yeşil vurgular; "Kaydet ve yenisini ekle" panelde kalır. Boş listede ne yapılacağını söyleyen bağlantı.
 

@@ -282,9 +282,8 @@ table,
   background-color: var(--color-mist);
   color: var(--color-graphite);
 }
-.nav-link:has(> .link-pending) .nav-dot {
-  border-color: var(--color-graphite);
-  background-color: var(--color-graphite);
+.nav-link:has(> .link-pending) .nav-icon {
+  color: var(--color-graphite);
   animation: link-pending-pulse 0.9s ease-in-out infinite;
 }
 .nav-dim {
@@ -296,7 +295,7 @@ table,
   transition: opacity 200ms ease 300ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-link:has(> .link-pending) .nav-dot {
+  .nav-link:has(> .link-pending) .nav-icon {
     animation: none;
   }
 }

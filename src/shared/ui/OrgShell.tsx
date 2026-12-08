@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LifeBuoy, LogOut } from "lucide-react";
 import OrgNav, { OrgMobileBar } from "./OrgNav";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
@@ -42,12 +43,13 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
       <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} support={support} account={!user.staff} />
       <aside
         data-collapsed={collapsed}
-        className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-14 px-2" : "w-52 px-3"}`}
+        className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-16 px-2" : "w-60 px-3"}`}
       >
         <div className={`flex items-start ${collapsed ? "justify-center" : "justify-between gap-1"}`}>
           {!collapsed && (
-            <Link href="/kurum" className="min-w-0 px-2">
-              <Logo sub={user.name} />
+            <Link href="/kurum" className="min-w-0 px-2" title={user.name}>
+              {/* Kurum seçici varsa kurum adı orada görünür; burada tekrarlanmaz */}
+              <Logo sub={switcher ? undefined : user.name} wrapSub />
             </Link>
           )}
           <button
@@ -68,22 +70,35 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
         </div>
         {!collapsed && switcher && <div className="px-1">{switcher}</div>}
         {add && <div className={collapsed ? "flex justify-center" : "px-1"}>{add}</div>}
-        <div id="kurum-sol-menu" className={collapsed ? "hidden" : "flex min-h-0 flex-1 flex-col gap-3"}>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <OrgNav />
+        <div id="kurum-sol-menu" className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-px">
+            <OrgNav collapsed={collapsed} />
           </div>
-          <div className="border-t border-rule px-2 pt-2 text-[13px]">
-            {user.staff && <Link href="/ogretmen" className="block font-semibold text-brand-700">Derslerim</Link>}
-            {support && <div className="mb-1 font-semibold text-graphite">{support}</div>}
-            <div className="leading-snug break-all text-lead">{who}</div>
-            <div className="mt-1 flex items-center justify-between gap-2">
-              <ThemeToggle className="-my-1 -ml-1 shrink-0" />
-              <form action="/api/auth/logout" method="post">
-                <button className="shrink-0 font-semibold text-graphite hover:text-ink">Çıkış</button>
-              </form>
+          {!collapsed && (
+            <div className="flex flex-col gap-1.5 border-t border-rule px-2 pt-2.5 text-[13px]">
+              {user.staff && <Link href="/ogretmen" className="font-semibold text-brand-700">Derslerim</Link>}
+              {support && (
+                <div className="flex items-center gap-2.5 text-[14px] font-semibold text-graphite">
+                  <LifeBuoy aria-hidden="true" size={17} strokeWidth={1.75} className="shrink-0 text-lead" />
+                  {support}
+                </div>
+              )}
+              {/* Sağdaki simgenin kutusu 32 px, çizimi 16 px: -mr-2 ile çizim metin kenarına hizalanır */}
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-lead" title={who}>{who}</span>
+                <ThemeToggle className="-my-1.5 -mr-2 shrink-0" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <form action="/api/auth/logout" method="post">
+                  <button className="inline-flex items-center gap-2.5 font-semibold text-graphite hover:text-ink">
+                    <LogOut aria-hidden="true" size={17} strokeWidth={1.75} className="shrink-0 text-lead" />
+                    Çıkış
+                  </button>
+                </form>
+                {!user.staff && <LogoutAllButton className="whitespace-nowrap" />}
+              </div>
             </div>
-            {!user.staff && <LogoutAllButton className="mt-1" />}
-          </div>
+          )}
         </div>
       </aside>
       <div className="min-w-0 px-4 py-4 sm:px-6 xl:py-5 print:p-0">

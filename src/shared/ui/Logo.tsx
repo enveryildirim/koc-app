@@ -19,12 +19,13 @@ export function AnswerRow({ marked = 2, size = 10, className = "" }: { marked?: 
   );
 }
 
-export default function Logo({ sub }: { sub?: string }) {
+/** `wrapSub`: alt satır (kurum adı) kırpılmasın, en çok iki satıra sarılsın. */
+export default function Logo({ sub, wrapSub = false }: { sub?: string; wrapSub?: boolean }) {
   return (
     <span className="flex flex-col gap-1">
       <AnswerRow />
       <span className="font-display text-[1.2rem] leading-none font-semibold [font-stretch:80%]">DersTakip</span>
-      {sub && <span className="truncate text-[13px] leading-snug text-lead">{sub}</span>}
+      {sub && <span className={`text-[13px] leading-snug text-lead ${wrapSub ? "line-clamp-2" : "truncate"}`}>{sub}</span>}
     </span>
   );
 }
