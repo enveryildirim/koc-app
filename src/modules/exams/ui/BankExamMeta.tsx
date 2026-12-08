@@ -3,10 +3,10 @@ import type { BankExamBuilderState } from "./useBankExamBuilder";
 
 /** Deneme bilgileri: ne hazırlandığı, kimin için, ad, tür, tarih, kitapçık. */
 export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
-  const { meta, setMeta, worksheet, courses, suggestedName, changeType, changeCourse } = b;
+  const { meta, setMeta, worksheet, courses, suggestedName, changeType, changeCourse, studentSetup } = b;
   return (
     <div className="card mb-4 flex flex-wrap items-end gap-3 px-4 py-3">
-      <div className="w-full">
+      {!studentSetup && <div className="w-full">
         <span className="label">Ne hazırlıyorsunuz?</span>
         <div className="flex flex-wrap gap-1.5">
           {[["EXAM", "Sınav / deneme (puanlanır)"], ["WORKSHEET", "Çalışma kağıdı (puanlanmaz, yalnızca yazdırılır)"]].map(([k, l]) => (
@@ -20,8 +20,8 @@ export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
             </button>
           ))}
         </div>
-      </div>
-      {courses.length > 0 && (
+      </div>}
+      {!studentSetup && courses.length > 0 && (
         <label>
           <span className="label">Kimin için?</span>
           <select
@@ -41,7 +41,7 @@ export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
         <span className="label">{worksheet ? "Çalışma kağıdı adı" : "Deneme adı"}</span>
         <input className="input" value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} placeholder={suggestedName} title="Boş bırakılırsa gri yazan ad kullanılır" />
       </label>
-      {!worksheet && (
+      {!studentSetup && !worksheet && (
         <label>
           <span className="label">Sınav türü</span>
           <select className="input" value={meta.type} onChange={(e) => changeType(e.target.value)} title="LGS / TYT / AYT: bölümler ve soru sayıları şablondan gelir. Serbest: bölümleri siz belirlersiniz.">
@@ -53,7 +53,7 @@ export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
         <span className="label">Tarih</span>
         <input type="date" className="input" value={meta.date} onChange={(e) => setMeta({ ...meta, date: e.target.value })} />
       </label>
-      {!worksheet && <label>
+      {!studentSetup && !worksheet && <label>
         <span className="label">Kitapçık</span>
         <select className="input" value={meta.booklets} onChange={(e) => setMeta({ ...meta, booklets: Number(e.target.value) })} title="A dışındaki kitapçıklarda sorular bölüm içinde karıştırılır">
           <option value={1}>Tek kitapçık</option>

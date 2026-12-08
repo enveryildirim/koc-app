@@ -49,7 +49,7 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
     }),
     scope.examTypes.length
       ? prisma.exam.findMany({
-          where: { ownerId, date: working ? { gte: startOfDay(working.startsOn), lte: endOfDay(working.endsOn) } : undefined, type: { in: scope.examTypes }, results: { some: {} } },
+          where: { ownerId, targetStudentId: null, date: working ? { gte: startOfDay(working.startsOn), lte: endOfDay(working.endsOn) } : undefined, type: { in: scope.examTypes }, results: { some: {} } },
           select: { sections: true, results: { select: { answers: true, booklet: true } } },
         })
       : Promise.resolve([]),

@@ -80,7 +80,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
       orderBy: { studentNo: "asc" },
     }),
     prisma.examResult.findMany({
-      where: { exam: { ownerId, date: { gte: startOf(examFrom), lte: endOf(asOf) } }, student: { ownerId, external: false } },
+      where: { exam: { ownerId, targetStudentId: null, date: { gte: startOf(examFrom), lte: endOf(asOf) } }, student: { ownerId, external: false } },
       select: { examId: true, studentId: true, student: { select: { classroom } }, exam: { select: { date: true } } },
     }),
   ]);
@@ -107,7 +107,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
   const [results, att, hw] = await Promise.all([
     // Öğrencilerin kendi sonuçları (gelişim için geçmişin tamamı gerekir; kurumun tamamı değil)
     prisma.examResult.findMany({
-      where: { studentId: { in: ids }, exam: { ownerId, date: { lte: endOf(asOf) } } },
+      where: { studentId: { in: ids }, exam: { ownerId, targetStudentId: null, date: { lte: endOf(asOf) } } },
       select: { studentId: true, totalNet: true, score: true, exam: { select: { id: true, name: true, type: true, date: true } } },
     }),
     prisma.attendance.groupBy({

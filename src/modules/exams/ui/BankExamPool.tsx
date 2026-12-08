@@ -10,7 +10,7 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
   return (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
-        <h2 className="card-title">Soru havuzu</h2>
+        <h2 id="sinav-soru-havuzu" tabIndex={-1} className="card-title scroll-mt-4">Soru havuzu</h2>
         <span className="num text-[13px] text-lead">
           {pool.length} soru{addedInPool > 0 ? ` · ${addedInPool} tanesi eklendi` : ""}
         </span>

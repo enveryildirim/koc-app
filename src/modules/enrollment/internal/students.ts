@@ -46,8 +46,8 @@ export async function listStudents(ownerId: string, f: StudentFilter = {}, order
 }
 
 /** Kurumun öğrencisi (sınıfıyla); yoksa / başka kurumunsa null. */
-export async function findStudent(ownerId: string, id: string) {
-  return prisma.student.findFirst({
+export async function findStudent(ownerId: string, id: string, db: Pick<Prisma.TransactionClient, "student"> = prisma) {
+  return db.student.findFirst({
     where: { id, ownerId },
     include: { classroom: true, memberships: { include: { classroom: { select: { id: true, name: true } } } } },
   });

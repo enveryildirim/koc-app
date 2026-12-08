@@ -57,9 +57,9 @@ async function loadPeriod(ownerId: string, students: StudentWithClass[], from: s
       include: { assessment: { select: { date: true, title: true, type: true, course: { select: { name: true } } } } },
       orderBy: { assessment: { date: "desc" } },
     }),
-    prisma.examResult.findMany({ where: { studentId: { in: ids } }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
+    prisma.examResult.findMany({ where: { studentId: { in: ids }, exam: { targetStudentId: null } }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
   ]);
-  const examIds = [...new Set(results.map((r) => r.examId))];
+  const examIds = [...new Set(results.filter((r) => !r.exam.targetStudentId).map((r) => r.examId))];
   const peers = examIds.length
     ? await prisma.examResult.findMany({ where: { examId: { in: examIds } }, select: { examId: true, totalNet: true, stats: true, studentId: true } })
     : [];
@@ -124,6 +124,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
           examId: r.examId,
           name: r.exam.name,
           type: r.exam.type,
+          individual: !!r.exam.targetStudentId,
           date: r.exam.date,
           sections: secs.map((s, i) => ({
             name: s.name,

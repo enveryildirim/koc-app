@@ -37,10 +37,10 @@ export async function calendarFeed(ownerId: string, range: DateRange, classroomI
       end: ymd(x.date),
       classroomId: null,
       classroom: null,
-      note: x.type,
+      note: x.targetStudentId ? "Özel deneme" : x.type,
       href: `/kurum/denemeler/${x.id}`,
       eventId: null,
-      parentVisible: true,
+      parentVisible: !x.targetStudentId,
       subject: null,
     })),
     ...homework.map((h) => ({

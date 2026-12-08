@@ -8,7 +8,7 @@ import type { ParentReport } from "../../internal/parentReport";
 /** Veliye gösterilen dönem karnesi (deneme + sözlü/yazılı + ödev + devam). Hem herkese açık sayfada hem kurum önizlemesinde kullanılır. */
 export default function ParentReport({ r }: { r: ParentReport }) {
   const last = r.exams[r.exams.length - 1];
-  const prev = r.exams.filter((e) => e.type === last?.type).slice(-2)[0];
+  const prev = last?.individual ? undefined : r.exams.filter((e) => !e.individual && e.type === last?.type).slice(-2)[0];
   const trend = last && prev && prev !== last ? last.totalNet - prev.totalNet : null;
 
   return (
@@ -88,13 +88,13 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-paper px-3 py-2">
                   <div>
                     <b>{e.name}</b>
-                    <span className="ml-2 text-xs text-lead">{EXAM_TYPES[e.type]?.label ?? e.type} · {fmtDate(e.date)}</span>
+                    <span className="ml-2 text-xs text-lead">{e.individual ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type} · {fmtDate(e.date)}</span>
                   </div>
                   <div className="text-xs">
                     Net <b className="text-base text-brand-700">{fmtNet(e.totalNet)}</b>
                     <span className="text-lead"> / {e.maxNet}</span>
                     <span className="ml-3">Tahmini puan <b>{fmtNet(e.score)}</b></span>
-                    <span className="ml-3 text-lead">{e.classAvg === null ? "Sınıf ortalaması yok" : `Sınıf ort. ${fmtNet(e.classAvg)}`}</span>
+                    {!e.individual && <span className="ml-3 text-lead">{e.classAvg === null ? "Sınıf ortalaması yok" : `Sınıf ort. ${fmtNet(e.classAvg)}`}</span>}
                     {e.rank !== null && <span className="ml-3 font-semibold">Sınıf sırası {e.rank}/{e.peers}</span>}
                   </div>
                 </div>
@@ -107,7 +107,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                         <th className="px-2 py-1.5 text-right font-medium">Y</th>
                         <th className="px-2 py-1.5 text-right font-medium">B</th>
                         <th className="px-2 py-1.5 text-right font-medium">Net</th>
-                        <th className="px-2 py-1.5 text-right font-medium">Sınıf ort.</th>
+                        {!e.individual && <th className="px-2 py-1.5 text-right font-medium">Sınıf ort.</th>}
                         <th className="w-1/3 px-3 py-1.5" />
                       </tr>
                     </thead>
@@ -119,7 +119,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                           <td className="px-2 py-1.5 text-right text-red-700">{s.y}</td>
                           <td className="px-2 py-1.5 text-right text-lead">{s.b}</td>
                           <td className="px-2 py-1.5 text-right font-bold">{fmtNet(s.net)}</td>
-                          <td className="px-2 py-1.5 text-right text-lead">{s.classAvg === null ? "—" : fmtNet(s.classAvg)}</td>
+                          {!e.individual && <td className="px-2 py-1.5 text-right text-lead">{s.classAvg === null ? "—" : fmtNet(s.classAvg)}</td>}
                           <td className="px-3 py-1.5">
                             <div className="relative h-2 rounded bg-mist">
                               <div className={`h-full rounded ${s.classAvg === null || s.net >= s.classAvg ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${Math.max(0, (s.net / s.count) * 100)}%` }} />

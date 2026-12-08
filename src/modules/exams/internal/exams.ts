@@ -14,12 +14,25 @@ export const bookletFields = (n: number) => ({ bookletB: n > 1, booklets: Math.m
 
 /** Kurumun denemesi (bölümler ayrıştırılmış, puanlama çözülmüş, sonuç sayısıyla); yoksa / başka kurumunsa null. */
 export async function findExam(ownerId: string, id: string, db: Pick<Prisma.TransactionClient, "exam"> = prisma) {
-  const exam = await db.exam.findFirst({ where: { id, ownerId }, include: { _count: { select: { results: true } } } });
+  const exam = await db.exam.findFirst({ where: { id, ownerId }, include: {
+    _count: { select: { results: true } },
+    targetStudent: { select: { id: true, firstName: true, lastName: true, studentNo: true, classroom: { select: { name: true } } } },
+  } });
   if (!exam) return null;
-  const { _count, ...rest } = exam;
+  const { _count, targetStudent: student, ...rest } = exam;
   const secs = parseSections(rest.sections);
   const letters = bookletLetters(bookletCount(rest));
-  return { ...rest, secs, letters, scoringResolved: resolveScoring(rest.type, secs, rest.scoring), resultCount: _count.results };
+  const targetStudent = student ? { id: student.id, name: `${student.firstName} ${student.lastName}`, studentNo: student.studentNo, className: student.classroom?.name ?? "" } : null;
+  return { ...rest, targetStudent, secs, letters, scoringResolved: resolveScoring(rest.type, secs, rest.scoring), resultCount: _count.results };
+}
+
+/** Öğrenci kartındaki kişisel denemeler, sonucu henüz olmayanlar dahil. */
+export async function individualExams(ownerId: string, studentId: string) {
+  return prisma.exam.findMany({
+    where: { ownerId, targetStudentId: studentId },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    select: { id: true, name: true, date: true, results: { select: { id: true, totalNet: true } } },
+  });
 }
 
 /** Kurumun denemesi; yoksa / başka kurumunsa notFound("Bulunamadı."). */
@@ -85,6 +98,7 @@ export async function setExamCourse(ownerId: string, id: string, input: unknown)
   const { courseId } = parse(ExamCourseInput, input);
   const exam = await prisma.exam.findFirst({ where: { id, ownerId } });
   if (!exam) throw notFound();
+  if (exam.targetStudentId) throw invalid("Özel deneme bir sınıf dersine bağlanamaz.");
   await prisma.exam.update({ where: { id: exam.id }, data: { courseId: await examCourse(ownerId, courseId) } });
 }
 

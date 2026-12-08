@@ -4,6 +4,7 @@ import BankExamPool from "./BankExamPool";
 import BankExamPreview from "./BankExamPreview";
 import BankExamSectionTabs from "./BankExamSectionTabs";
 import BankExamSelected from "./BankExamSelected";
+import StudentExamTopicPicker from "./StudentExamTopicPicker";
 import { useBankExamBuilder, type BankExamBuilderProps } from "./useBankExamBuilder";
 
 /** Havuzdan deneme kurma: bölüm seç, havuzdan soru ekle (elle ya da zorluk dağılımıyla rastgele), sırala, oluştur. */
@@ -15,6 +16,7 @@ export default function BankExamBuilder(props: BankExamBuilderProps) {
     <div>
       {/* Deneme bilgileri */}
       <BankExamMeta b={b} />
+      {!!props.studentSetup?.courses.length && <StudentExamTopicPicker b={b} setup={props.studentSetup} similar={props.similar ?? {}} />}
 
       {/* Bölümler */}
       <BankExamSectionTabs b={b} />

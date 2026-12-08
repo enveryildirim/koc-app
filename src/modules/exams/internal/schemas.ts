@@ -116,6 +116,7 @@ export const BankExamInput = z.object({
     .nullish()
     .transform((p) => p ?? "EXAM"),
   courseId: field.optId(),
+  targetStudentId: field.optId(),
   ...bookletShape,
   date: examDate,
   sections: z

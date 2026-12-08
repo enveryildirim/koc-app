@@ -5,6 +5,7 @@ import { classroomsOf, findStudent } from "@/modules/enrollment/server";
 import { HOMEWORK } from "@/modules/homework";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
+import { individualExams } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
@@ -22,18 +23,21 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments] = await Promise.all([
+  const [{ results, homework, attendance }, classes, institution, score, assessments, personal] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
     studentSuccessScore(ownerId, st.id),
     studentAssessments(ownerId, st.id),
+    individualExams(ownerId, st.id),
   ]);
   const period = defaultPeriod();
 
   // Sınav türüne göre gruplanmış sonuçlar (birleştirilmiş karne)
   const byType = new Map<string, typeof results>();
-  for (const r of results) byType.set(r.exam.type, [...(byType.get(r.exam.type) ?? []), r]);
+  for (const r of results) {
+    if (!r.exam.targetStudentId) byType.set(r.exam.type, [...(byType.get(r.exam.type) ?? []), r]);
+  }
 
   const weakTopics = combinedTopics(results)
     .filter((t) => t.rate < 50)
@@ -101,9 +105,31 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         }}
       />
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Girdiği sınavlar</h2>
-        {results.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
+      <section id="sinavlar" className="scroll-mt-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Sınavlar</h2>
+          <Link href={`/kurum/denemeler/havuzdan?student=${st.id}`} className="btn-secondary no-print">Özel deneme hazırla</Link>
+        </div>
+        {personal.length > 0 && (
+          <div className="card mb-4 overflow-hidden">
+            <h3 className="card-title border-b border-rule px-4 py-3">Özel denemeler</h3>
+            <ul className="divide-y divide-rule/70">
+              {personal.map((exam) => (
+                <li key={exam.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                  <div>
+                    <Link href={`/kurum/denemeler/${exam.id}`} className="font-medium hover:text-brand-600">{exam.name}</Link>
+                    <p className="text-xs text-lead">{fmtDate(exam.date)} · {exam.results[0] ? `${fmtNet(exam.results[0].totalNet)} net` : "Sonuç bekleniyor"}</p>
+                  </div>
+                  <div className="no-print flex flex-wrap gap-3">
+                    <Link href={`/kurum/denemeler/${exam.id}/kitapcik`} className="text-brand-600 hover:underline">Kitapçık</Link>
+                    {exam.results[0] && <Link href={`/kurum/denemeler/${exam.id}/karne/${exam.results[0].id}`} className="text-brand-600 hover:underline">Karne</Link>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {results.length === 0 && personal.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
         {[...byType.entries()].map(([type, results]) => {
           const secs = parseSections(results[results.length - 1].exam.sections);
           const stats = results.map((r) => JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[]);

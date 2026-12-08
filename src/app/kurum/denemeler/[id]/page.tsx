@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireOwner } from "@/modules/identity/server";
-import { EXAM_TYPES, fmtDate, sectionsKeyed, totalQuestions } from "@/modules/exams";
+import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
 import { examKeyDrift, examReport, findExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
 import SolutionsToggle from "@/modules/exams/ui/SolutionsToggle";
@@ -22,6 +22,7 @@ import TopicsTab from "./_tabs/TopicsTab";
 import ItemsTab from "./_tabs/ItemsTab";
 import ClassesTab from "./_tabs/ClassesTab";
 import ResultsTab from "./_tabs/ResultsTab";
+import DeleteResult from "@/modules/exams/ui/DeleteResult";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +39,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const keyed = sectionsKeyed(exam.secs, exam.letters.length);
   const multi = exam.letters.length > 1;
   const worksheet = exam.purpose === "WORKSHEET";
-  const tab = worksheet ? "key" : (sp.tab ?? (keyed ? "results" : "key"));
+  const fallbackTab = worksheet || !keyed ? "key" : "results";
   const base = `/kurum/denemeler/${id}`;
   // "Uç değerleri ayır" sekmeler arasında açık kalır
   const uc = outliersOn(sp.outliers);
   const allTabs = [
-    { key: "results", label: "Sıralı liste", href: `${base}?tab=results` },
+    { key: "results", label: exam.targetStudent ? "Sonuç" : "Sıralı liste", href: `${base}?tab=results` },
     { key: "key", label: "Cevap anahtarı", href: `${base}?tab=key` },
     { key: "scan", label: "Optik form tara", href: `${base}?tab=scan` },
     { key: "txt", label: "Okuyucu dosyası (TXT)", href: `${base}?tab=txt` },
@@ -54,8 +55,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     { key: "absent", label: "Girmeyenler", href: `${base}?tab=absent` },
   ];
   // Çalışma kağıdı puanlanmaz: yalnızca cevap anahtarı (isteğe bağlı) ve kitapçık
-  const tabs = (worksheet ? allTabs.filter((t) => t.key === "key") : allTabs).map((t) => ({ ...t, href: withOutliers(t.href, uc) }));
-  const courses = await listCourses(ownerId);
+  const tabs = allTabs.filter((t) => worksheet ? t.key === "key" : !exam.targetStudent || ["results", "key", "scan", "txt"].includes(t.key))
+    .map((t) => ({ ...t, href: withOutliers(t.href, uc) }));
+  const tab = sp.tab && tabs.some((t) => t.key === sp.tab) ? sp.tab : fallbackTab;
+  const courses = exam.targetStudent ? [] : await listCourses(ownerId);
   const fileBase = exam.name;
   const header = (
     <>
@@ -64,12 +67,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         sub={
           worksheet
             ? `Çalışma kağıdı · ${fmtDate(exam.date)} · ${totalQuestions(exam.secs)} soru · puanlanmaz`
-            : `${EXAM_TYPES[exam.type]?.label ?? exam.type} · ${fmtDate(exam.date)} · ${totalQuestions(exam.secs)} soru · ${exam.wrongPer ? `${exam.wrongPer} yanlış 1 doğruyu götürür` : "yanlış doğruyu götürmez"}`
+            : `${exam.targetStudent ? `Özel deneme · ${exam.targetStudent.name}` : EXAM_TYPES[exam.type]?.label ?? exam.type} · ${fmtDate(exam.date)} · ${totalQuestions(exam.secs)} soru · ${exam.wrongPer ? `${exam.wrongPer} yanlış 1 doğruyu götürür` : "yanlış doğruyu götürmez"}`
         }
-        back={{ href: "/kurum/denemeler", label: "Denemeler" }}
+        back={exam.targetStudent ? { href: `/kurum/ogrenciler/${exam.targetStudent.id}#sinavlar`, label: exam.targetStudent.name } : { href: "/kurum/denemeler", label: "Denemeler" }}
         actions={
           <>
-            <ExamCourse examId={id} courseId={exam.courseId} courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))} />
+            {!exam.targetStudent && <ExamCourse examId={id} courseId={exam.courseId} courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))} />}
             {exam.secs.some((s) => s.items?.length) && (
               <SolutionsToggle examId={id} open={exam.solutionsOpen} url={exam.solutionsOpen && exam.solutionToken ? `${await publicOrigin()}/cozum/${exam.solutionToken}` : null} />
             )}
@@ -118,10 +121,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   const report = await examReport(ownerId, id);
   if (!report) notFound();
-  const classes = (await classroomsOf(ownerId)).filter((c) => report.classAvg.has(c.id));
-  const classId = sp.class ?? "";
-  const rows = classId ? report.rows.filter((r) => r.classId === classId) : report.rows;
-
   if (report.rows.length === 0) {
     return (
       <>
@@ -133,6 +132,29 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </>
     );
   }
+
+  if (exam.targetStudent) {
+    const row = report.rows[0];
+    return (
+      <>
+        {header}
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
+          <div>
+            <h2 className="card-title">{row.name}</h2>
+            <p className="num mt-1 text-sm text-lead">{fmtNet(row.totalNet)} net · {fmtNet(row.score)} puan</p>
+          </div>
+          <div className="no-print flex items-center gap-3">
+            <Link href={`${base}/karne/${row.id}`} className="btn-primary">Öğrenci karnesi</Link>
+            <DeleteResult url={`/api/org/exams/${id}/results/${row.id}`} />
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const classes = (await classroomsOf(ownerId)).filter((c) => report.classAvg.has(c.id));
+  const classId = sp.class ?? "";
+  const rows = classId ? report.rows.filter((r) => r.classId === classId) : report.rows;
 
   return (
     <>

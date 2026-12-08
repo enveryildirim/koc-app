@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
+import { findStudent } from "@/modules/enrollment/server";
 import { invalid, notFound } from "@/shared/errors";
 import { bankItemsByIds } from "@/modules/question-bank/server";
 import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
@@ -98,21 +99,35 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
 export async function createExamFromBank(ownerId: string, input: unknown) {
   const body = parse(BankExamInput, input);
   const m = await metaOf(ownerId, body);
-  const sections = await bankSections(ownerId, body, m);
-  const exam = await prisma.exam.create({
-    data: {
-      ownerId,
-      name: m.name,
-      type: m.type,
-      date: m.date,
-      sections: JSON.stringify(sections),
-      ...bookletFields(m.booklets),
-      wrongPer: EXAM_TYPES[m.type].wrongPer,
-      purpose: m.purpose,
-      courseId: m.courseId,
-    },
+  return prisma.$transaction(async (tx) => {
+    if (body.targetStudentId) {
+      const student = await findStudent(ownerId, body.targetStudentId, tx);
+      if (!student) throw notFound("Öğrenci bulunamadı.");
+      assertIndividualExam(m);
+    }
+    const sections = await bankSections(ownerId, body, m, [], tx);
+    return tx.exam.create({
+      data: {
+        ownerId,
+        name: m.name,
+        type: m.type,
+        date: m.date,
+        sections: JSON.stringify(sections),
+        ...bookletFields(m.booklets),
+        wrongPer: EXAM_TYPES[m.type].wrongPer,
+        purpose: m.purpose,
+        courseId: m.courseId,
+        targetStudentId: body.targetStudentId,
+      },
+      select: { id: true },
+    });
   });
-  return { id: exam.id };
+}
+
+function assertIndividualExam(m: Meta) {
+  if (m.purpose !== "EXAM" || m.type !== "SERBEST" || m.courseId) {
+    throw invalid("Özel deneme, öğrencinin adına serbest deneme olarak kaydedilir.");
+  }
 }
 
 /**
@@ -127,6 +142,8 @@ export async function updateExamFromBank(ownerId: string, examId: string, input:
   return prisma.$transaction(async (tx) => {
     const exam = await tx.exam.findFirst({ where: { id: examId, ownerId }, include: { _count: { select: { results: true } } } });
     if (!exam) throw notFound("Deneme bulunamadı.");
+    if (body.targetStudentId && body.targetStudentId !== exam.targetStudentId) throw invalid("Denemenin öğrencisi değiştirilemez.");
+    if (exam.targetStudentId) assertIndividualExam(m);
     const prev = parseSections(exam.sections);
     if (!prev.some((s) => s.items?.length)) throw invalid("Bu deneme soru havuzundan kurulmadığı için soruları buradan değiştirilemez.");
     const sections = await bankSections(ownerId, body, m, prev, tx);

@@ -24,6 +24,13 @@ describe("sectionsReducer", () => {
     const s = sectionsReducer(st([["A", ["1"]], ["B", []]], 1), { type: "add", ids: ["2", "3"] });
     expect(items(sectionsReducer(s, { type: "add", ids: ["2", "4"] }))).toEqual([["1"], ["2", "3", "4"]]);
   });
+  it("özel denemede ders bölümlerini açar ve elle eklenen soruları korur", () => {
+    const s = sectionsReducer(st([["Genel", []]]), { type: "addCourseSections", additions: [{ name: "Matematik", ids: ["1"] }, { name: "Türkçe", ids: ["2"] }] });
+    const next = sectionsReducer(s, { type: "addCourseSections", additions: [{ name: "Türkçe", ids: ["1", "3"] }] });
+    expect(next.secs.map((s) => s.name)).toEqual(["Matematik", "Türkçe"]);
+    expect(items(next)).toEqual([["1"], ["2", "3"]]);
+    expect(next.active).toBe(1);
+  });
   it("çıkarma bütün bölümlerden", () => {
     expect(items(sectionsReducer(st([["A", ["1", "2"]], ["B", ["2"]]]), { type: "remove", id: "2" }))).toEqual([["1"], []]);
   });

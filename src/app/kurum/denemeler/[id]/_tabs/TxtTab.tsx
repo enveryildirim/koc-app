@@ -5,7 +5,7 @@ import { studentsForReading } from "./studentMap";
 import type { Exam } from "./types";
 
 export default async function TxtTab({ ownerId, id, exam }: { ownerId: string; id: string; exam: Exam }) {
-  const { students, map } = await studentsForReading(ownerId);
+  const { students, map } = await studentsForReading(ownerId, exam.targetStudentId);
   return (
     <TxtImport
       examId={id}

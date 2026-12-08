@@ -163,7 +163,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </fieldset>
               {!worksheet && (withForm || preview.id === "optik") && (
                 <div className="border-t border-rule pt-2">
-                  <FormStudentNo examId={id} on={exam.omrStudentNo !== false} label="Optik formda numara kodlama" />
+                  {exam.targetStudent ? <p className="text-xs text-lead">Öğrenci numarası optik formda hazır basılır.</p> : <FormStudentNo examId={id} on={exam.omrStudentNo !== false} label="Optik formda numara kodlama" />}
                 </div>
               )}
               <div className="border-t border-rule pt-2">
@@ -195,9 +195,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <h2 className="text-xl leading-tight font-bold">{exam.name}</h2>
                     <div className="mt-3 grid grid-cols-[auto_1fr_auto_8rem] items-end gap-x-2 text-sm">
                       <span>Adı Soyadı:</span>
-                      <span className="border-b border-dotted border-black" />
+                      <span className={exam.targetStudent ? "font-semibold" : "border-b border-dotted border-black"}>{exam.targetStudent?.name}</span>
                       <span>Numara:</span>
-                      <span className="border-b border-dotted border-black" />
+                      <span className={exam.targetStudent ? "font-semibold" : "border-b border-dotted border-black"}>{exam.targetStudent?.studentNo}</span>
                     </div>
                   </div>
                   {qrUrl && (
@@ -247,7 +247,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {!worksheet && (
                 <div className={`paper omr-sheet booklet-document mx-auto bg-white shadow-sm ring-1 ring-rule ${visibility("optik")}`} style={{ height: "297mm" }}
                   data-booklet-document="optik" data-bulk-print={withForm}>
-                  <FormSvg info={examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, booklet })} style={{ width: "210mm", height: "297mm", display: "block" }} />
+                  <FormSvg info={examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, booklet, personal: exam.targetStudent ?? undefined })} style={{ width: "210mm", height: "297mm", display: "block" }} />
                 </div>
               )}
               {keySection}

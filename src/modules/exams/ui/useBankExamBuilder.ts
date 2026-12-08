@@ -2,11 +2,12 @@ import { useMemo, useReducer, useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
 import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
-import { sameSubject } from "@/modules/catalog";
+import { levelKey, sameSubject } from "@/modules/catalog";
 import { ymd } from "@/shared/date";
 import { choicesFor, EXAM_TYPES, LETTERS } from "../domain";
 import { fold, gradeName, haystack, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
 import { initSections, sectionsReducer } from "./bankExamSections";
+import type { StudentExamCourse, StudentExamSetup } from "./studentExamTopics";
 
 export type BankExamBuilderProps = {
   items: Item[];
@@ -19,12 +20,13 @@ export type BankExamBuilderProps = {
   preset?: { items: string[]; name: string; worksheet: boolean };
   courses?: CourseOpt[];
   initialCourse?: string;
+  studentSetup?: StudentExamSetup;
   /** Var olan denemenin sorularını düzenleme: bilgileri ve bölümleriyle açılır, kaydedince deneme güncellenir */
   edit?: { id: string; name: string; type: string; date: string; booklets: number; purpose: string; courseId: string; sections: { name: string; items: string[] }[] };
 };
 
 /** Havuzdan deneme kurucusunun bütün durumu, türetilmiş değerleri ve işlemleri. */
-export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {}, grades = [], courses = [], initialCourse = "", preset, edit }: BankExamBuilderProps) {
+export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {}, grades = [], courses = [], initialCourse = "", preset, edit, studentSetup }: BankExamBuilderProps) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const byId = useMemo(() => new Map(items.map((q) => [q.id, q])), [items]);
@@ -37,7 +39,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
           name: preset?.name ?? "",
           type: "SERBEST",
           date: ymd(),
-          booklets: preset?.worksheet ? 1 : 2,
+          booklets: preset?.worksheet || studentSetup ? 1 : 2,
           purpose: preset?.worksheet ? "WORKSHEET" : "EXAM",
           courseId: initialCourse,
         },
@@ -180,6 +182,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   /** Bölüme geçiş: bölümün adı bir dersin adıysa (ör. LGS'de "Matematik") havuz o derse geçer. */
   function selectSection(i: number) {
     dispatch({ type: "select", index: i });
+    const subjectCourse = studentSetup?.courses.find((c) => c.name === secs[i].name);
+    if (subjectCourse) return filterForStudentCourse(subjectCourse);
     const match = subjects.find((x) => sameSubject(secs[i].name, x));
     if (match && match !== f.subject) filter({ subject: match, topic: "" });
   }
@@ -187,6 +191,18 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   const renameSection = (name: string) => dispatch({ type: "rename", name });
   const clearSection = () => dispatch({ type: "clear" });
   const deleteSection = () => dispatch({ type: "deleteSection" });
+
+  function filterForStudentCourse(course: StudentExamCourse) {
+    const subject = subjects.find((s) => sameSubject(s, course.subject)) ?? course.subject;
+    const grade = grades.find((g) => levelKey(g) === levelKey(course.grade)) ?? "";
+    filter({ subject, grade, topic: "", difficulty: "", q: "", unused: false });
+  }
+
+  function addStudentCourseSections(additions: { course: StudentExamCourse; ids: string[] }[]) {
+    if (!additions.length) return;
+    dispatch({ type: "addCourseSections", additions: additions.map(({ course, ids }) => ({ name: course.name, ids })) });
+    filterForStudentCourse(additions[0].course);
+  }
 
   /** Yeni bölüm: havuzda seçili ders varsa ve o adla bölüm yoksa dersin adı, yoksa "Bölüm N". */
   function addSection() {
@@ -259,7 +275,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   // Ad boş bırakılırsa kullanılacak öneri: "9-A · İlmihal sınavı · 26.11.2026"
   const chosenSubjects = [...new Set([...chosen].map((id) => byId.get(id)?.subject).filter(Boolean))];
   const who = course ? course.label : chosenSubjects.length === 1 ? chosenSubjects[0] : "Kurum";
-  const suggestedName = `${who} ${worksheet ? "çalışma kağıdı" : course || chosenSubjects.length === 1 ? "sınavı" : "denemesi"} · ${meta.date.split("-").reverse().join(".")}`;
+  const dateLabel = meta.date.split("-").reverse().join(".");
+  const suggestedName = studentSetup ? `Özel deneme · ${dateLabel}` : `${who} ${worksheet ? "çalışma kağıdı" : course || chosenSubjects.length === 1 ? "sınavı" : "denemesi"} · ${dateLabel}`;
 
   // Etkin bölümün özeti: zorluk dağılımı ve konular (müfredat sırasıyla)
   const rankOf = (q: Item | undefined) => (q ? (topicRank[`${q.subject}\t${q.topic}`] ?? Infinity) : Infinity);
@@ -304,6 +321,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
       ...meta,
       name,
       courseId: meta.courseId || null,
+      ...(studentSetup ? { targetStudentId: studentSetup.id } : {}),
       sections: secs.map((s) => ({ name: s.name, items: s.items })),
     });
     if (!r.ok) {
@@ -323,6 +341,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     // Girdi
     courses,
     grades,
+    studentSetup,
     isEdit: !!edit,
     // Deneme bilgileri
     meta,
@@ -339,6 +358,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     sec,
     total,
     selectSection,
+    addStudentCourseSections,
     addSection,
     renameSection,
     clearSection,

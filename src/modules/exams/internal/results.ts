@@ -3,7 +3,7 @@ import { prisma } from "@/shared/db";
 import { ymd } from "@/shared/date";
 import { invalid, notFound } from "@/shared/errors";
 import { classRosterOn, mainClassroomsByDate, studentNoMatcher } from "@/modules/enrollment/server";
-import { gradeExam, LETTERS, maxScore, parseSections, resolveScoring, round2 } from "../domain";
+import { gradeExam, LETTERS, maxScore, normNo, parseSections, resolveScoring, round2 } from "../domain";
 import { getExam } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
 import { parse } from "@/shared/validation";
@@ -49,7 +49,8 @@ export async function importResults(ownerId: string, examId: string, input: unkn
     const skipped: string[] = [];
     const badBooklet: string[] = [];
     for (const r of rows) {
-      const studentId = studentIdOf(r.studentNo);
+      const target = exam.targetStudent;
+      const studentId = target ? (normNo(r.studentNo) === normNo(target.studentNo) ? target.id : undefined) : studentIdOf(r.studentNo);
       if (!studentId) {
         skipped.push(r.studentNo || "(boş)");
         continue;

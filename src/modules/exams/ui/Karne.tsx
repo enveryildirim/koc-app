@@ -10,6 +10,7 @@ type Row = Report["rows"][number];
  */
 export default function Karne({ report, row, solutionUrl }: { report: Report; row: Row; solutionUrl?: string | null }) {
   const { exam, secs, general } = report;
+  const individual = !!exam.targetStudentId;
   const cls = report.classAvg.get(row.classId);
   const classSize = cls?.size ?? 0;
   let offset = 0;
@@ -61,18 +62,18 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
         </table>
       </header>
 
-      <div className="mt-4 grid grid-cols-4 gap-3 text-center">
+      <div className={`mt-4 grid gap-3 text-center ${individual ? "grid-cols-2" : "grid-cols-4"}`}>
         <Box label="Toplam net" value={fmtNet(row.totalNet)} big />
         <Box label="Tahmini puan" value={fmtNet(row.score)} big />
-        <Box label="Sınıf sırası" value={`${row.classRank} / ${classSize}`} />
-        <Box label={`Kurum sırası · ilk %${row.percentile}`} value={`${row.rank} / ${general.n}`} />
+        {!individual && <Box label="Sınıf sırası" value={`${row.classRank} / ${classSize}`} />}
+        {!individual && <Box label={`Kurum sırası · ilk %${row.percentile}`} value={`${row.rank} / ${general.n}`} />}
       </div>
 
       <h2 className="mt-5 mb-1 text-xs font-bold text-lead">Ders analizi</h2>
       <table className="w-full border-collapse text-xs">
         <thead>
           <tr className="bg-graphite text-surface">
-            {["Ders", "Soru", "Doğru", "Yanlış", "Boş", "Net", "Sınıf ort.", "Kurum ort."].map((h, i) => (
+            {["Ders", "Soru", "Doğru", "Yanlış", "Boş", "Net", ...(individual ? [] : ["Sınıf ort.", "Kurum ort."])].map((h, i) => (
               <th key={h} className={`px-2 py-1.5 ${i ? "text-right" : "text-left"}`}>{h}</th>
             ))}
           </tr>
@@ -88,8 +89,8 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
                 <td className="px-2 py-1.5 text-right text-red-700">{st.y}</td>
                 <td className="px-2 py-1.5 text-right text-lead">{st.b}</td>
                 <td className="px-2 py-1.5 text-right font-bold">{fmtNet(st.net)}</td>
-                <td className="px-2 py-1.5 text-right">{fmtNet(cls?.sections[i] ?? 0)}</td>
-                <td className="px-2 py-1.5 text-right">{fmtNet(general.sections[i])}</td>
+                {!individual && <td className="px-2 py-1.5 text-right">{fmtNet(cls?.sections[i] ?? 0)}</td>}
+                {!individual && <td className="px-2 py-1.5 text-right">{fmtNet(general.sections[i])}</td>}
               </tr>
             );
           })}
@@ -100,13 +101,13 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
             <td className="px-2 py-1.5 text-right">{total.y}</td>
             <td className="px-2 py-1.5 text-right">{total.b}</td>
             <td className="px-2 py-1.5 text-right">{fmtNet(row.totalNet)}</td>
-            <td className="px-2 py-1.5 text-right">{fmtNet(cls?.total ?? 0)}</td>
-            <td className="px-2 py-1.5 text-right">{fmtNet(general.total)}</td>
+            {!individual && <td className="px-2 py-1.5 text-right">{fmtNet(cls?.total ?? 0)}</td>}
+            {!individual && <td className="px-2 py-1.5 text-right">{fmtNet(general.total)}</td>}
           </tr>
         </tbody>
       </table>
 
-      <h2 className="mt-5 mb-2 text-xs font-bold text-lead">Net karşılaştırma</h2>
+      {!individual && <><h2 className="mt-5 mb-2 text-xs font-bold text-lead">Net karşılaştırma</h2>
       <div className="space-y-1.5">
         {secs.map((s, i) => (
           <div key={s.name} className="grid grid-cols-[120px_1fr] items-center gap-2 text-xs">
@@ -121,7 +122,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
           <span><i className="mr-1 inline-block h-2 w-3 bg-graphite" />Öğrenci</span>
           <span><i className="mr-1 inline-block h-2 w-3 bg-slate-300" />Kurum ortalaması</span>
         </div>
-      </div>
+      </div></>}
 
       <div className="mt-5 flex items-start gap-4">
         <div className="min-w-0 flex-1">
@@ -168,13 +169,13 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
                   </div>
                   <div className="relative mt-0.5 h-2 rounded bg-mist">
                     <div className={`h-full rounded ${l.rate < 50 ? "bg-red-400" : l.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${l.rate}%` }} />
-                    <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${k}%` }} />
+                    {!individual && <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${k}%` }} />}
                   </div>
                 </div>
               );
             })}
           </div>
-          <p className="pt-1 text-[10px] text-lead">Bilgi: hatırlama · Kavrama: anlama · Uygulama: problem çözme · Analiz: akıl yürütme · siyah çizgi: kurum ortalaması</p>
+          <p className="pt-1 text-[10px] text-lead">Bilgi: hatırlama · Kavrama: anlama · Uygulama: problem çözme · Analiz: akıl yürütme{!individual && " · siyah çizgi: kurum ortalaması"}</p>
         </>
       )}
 
@@ -197,7 +198,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
                       <span className="truncate">{t.topic}</span>
                       <div className="relative h-2 rounded bg-mist">
                         <div className={`h-full rounded ${t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${t.rate}%` }} />
-                        <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${k}%` }} />
+                        {!individual && <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${k}%` }} />}
                       </div>
                       <span className="text-right tabular-nums">%{t.rate}</span>
                     </div>
@@ -206,7 +207,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
               </div>
             ))}
           </div>
-          <p className="pt-1 text-[10px] text-lead">Çubuk: konudaki doğru oranı · siyah çizgi: kurum ortalaması</p>
+          <p className="pt-1 text-[10px] text-lead">Çubuk: konudaki doğru oranı{!individual && " · siyah çizgi: kurum ortalaması"}</p>
         </>
       )}
     </article>

@@ -24,16 +24,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const exam = await findExam(ownerId, id);
   if (!exam) notFound();
-  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo });
+  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined });
   const page = { width: "210mm", height: "297mm" };
 
-  if (!sp.personal) {
+  if (!sp.personal || exam.targetStudent) {
     return (
       <div>
         <div className="no-print mb-4 flex flex-wrap items-center gap-3">
           <PrintButton />
-          <FormStudentNo examId={id} on={exam.omrStudentNo !== false} compact />
-          <span className="text-sm text-lead">A4, kenar boşluğu “yok” ve ölçek %100 olarak yazdırın. Gerekli sayıda fotokopi çekebilirsiniz.</span>
+          {!exam.targetStudent && <FormStudentNo examId={id} on={exam.omrStudentNo !== false} compact />}
+          <span className="text-sm text-lead">A4, kenar boşluğu “yok” ve ölçek %100 olarak yazdırın.{exam.targetStudent ? ` Form ${exam.targetStudent.name} için hazırlandı.` : " Gerekli sayıda fotokopi çekebilirsiniz."}</span>
         </div>
         <div className="paper print-page mx-auto bg-white shadow-lg print:shadow-none" style={page}>
           <FormSvg info={spec} style={{ ...page, display: "block" }} />

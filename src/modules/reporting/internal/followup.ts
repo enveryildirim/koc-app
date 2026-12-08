@@ -191,7 +191,7 @@ export async function attention(ownerId: string, today: string, classIds: string
     });
   }
   const examRows = await prisma.examResult.findMany({
-    where: { studentId: { in: ids }, exam: { ownerId, date: { gte: startOfDay(quietFrom) } } },
+    where: { studentId: { in: ids }, exam: { ownerId, targetStudentId: null, date: { gte: startOfDay(quietFrom) } } },
     select: { id: true, studentId: true, totalNet: true, examId: true, exam: { select: { name: true } }, student: { select: { classroomId: true } } },
   });
   // Deneme: sınıf içinde (sınıfın kapsam dışı öğrencileri de karşılaştırmaya girer)

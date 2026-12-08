@@ -17,7 +17,7 @@ const mean = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / 
 
 /** Kurumda sonucu olan sınav türleri (sabit sırada). */
 export async function examTypesOf(ownerId: string, year?: YearDates | null) {
-  const rows = await prisma.exam.findMany({ where: { ownerId, date: examDates(year), results: { some: {} } }, select: { type: true }, distinct: ["type"] });
+  const rows = await prisma.exam.findMany({ where: { ownerId, targetStudentId: null, date: examDates(year), results: { some: {} } }, select: { type: true }, distinct: ["type"] });
   const set = new Set(rows.map((r) => r.type));
   return TYPE_ORDER.filter((t) => set.has(t)).concat([...set].filter((t) => !TYPE_ORDER.includes(t)));
 }
@@ -28,7 +28,7 @@ export async function examTypesOf(ownerId: string, year?: YearDates | null) {
 export async function classProgress(ownerId: string, type: string, section: string, trim = false, year?: YearDates | null) {
   const exams = (
     await prisma.exam.findMany({
-      where: { ownerId, type, date: examDates(year), results: { some: {} } },
+      where: { ownerId, type, targetStudentId: null, date: examDates(year), results: { some: {} } },
       orderBy: { date: "asc" },
       include: { results: { select: { totalNet: true, score: true, stats: true, studentId: true } } },
     })
@@ -104,7 +104,7 @@ export async function teacherPerformance(ownerId: string) {
   const [slots, exams] = await Promise.all([
     prisma.scheduleSlot.findMany({ where: { ownerId, classroom: { academicYearId: year?.id ?? null, archivedAt: null } }, include: { teacher: true, classroom: true } }),
     prisma.exam.findMany({
-      where: { ownerId, date: examDates(year), results: { some: {} } },
+      where: { ownerId, targetStudentId: null, date: examDates(year), results: { some: {} } },
       orderBy: { date: "asc" },
       include: { results: { select: { stats: true, studentId: true } } },
     }),

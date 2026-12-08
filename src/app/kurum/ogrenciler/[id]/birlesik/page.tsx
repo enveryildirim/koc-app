@@ -19,7 +19,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { type: askedType } = await searchParams;
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [allResults, institution] = await Promise.all([studentResults(ownerId, st.id), institutionName(ownerId)]);
+  const [studentExams, institution] = await Promise.all([studentResults(ownerId, st.id), institutionName(ownerId)]);
+  const allResults = studentExams.filter((result) => !result.exam.targetStudentId);
   const types = [...new Set(allResults.map((r) => r.exam.type))];
   const type = askedType && types.includes(askedType) ? askedType : types[0];
   const results = allResults.filter((r) => r.exam.type === type);

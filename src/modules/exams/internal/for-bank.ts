@@ -24,7 +24,7 @@ export async function bankUsage(ownerId: string, except?: string) {
     await prisma.exam.findMany({
       where: { ownerId, ...(except ? { id: { not: except } } : {}) },
       orderBy: { date: "desc" },
-      select: { id: true, name: true, date: true, type: true, purpose: true, sections: true, courseId: true },
+      select: { id: true, name: true, date: true, type: true, purpose: true, sections: true, courseId: true, targetStudentId: true },
     })
   )
     .map((e) => ({ ...e, secs: parseSections(e.sections) }))
@@ -60,7 +60,7 @@ export async function bankUsage(ownerId: string, except?: string) {
     if (cr) classIds.add(cr);
     for (const r of rs) {
       const h = homes.get(r.studentId);
-      if (h) classIds.add(h);
+      if (h && !e.targetStudentId) classIds.add(h);
     }
     const classes = [...classIds].map((id) => roomName.get(id) ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b, "tr"));
     // Madde analizi bölüm sırasıyla, her bölümde A kitapçığı sırasıyla döner

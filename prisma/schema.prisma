@@ -263,6 +263,7 @@ model Student {
   parentNote     String            @default("")
   createdAt      DateTime          @default(now())
   results        ExamResult[]
+  individualExams Exam[]          @relation("IndividualExamStudent")
   homeworks      HomeworkStatus[]
   attendances    Attendance[]
   dispatches     ParentDispatch[]
@@ -302,6 +303,9 @@ model Exam {
   /// Hocanın kendi sınavıysa bağlı ders (Course); kurum denemesinde boş
   courseId      String?
   course        Course?      @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  /// Öğrenciye özel denemede tek katılımcı.
+  targetStudentId String?
+  targetStudent   Student?     @relation("IndividualExamStudent", fields: [targetStudentId], references: [id], onDelete: Cascade)
   /// Çözüm sayfası (/cozum/<token>, girişsiz): kitapçığa basılan QR'ın anahtarı; ilk gerektiğinde üretilir
   solutionToken String?      @unique
   /// Öğretmen "Çözümleri yayınla" deyince true; kapalıyken QR okutulsa da çözümler görünmez
@@ -310,6 +314,7 @@ model Exam {
   results       ExamResult[]
 
   @@index([ownerId, date])
+  @@index([targetStudentId])
 }
 
 model ExamResult {

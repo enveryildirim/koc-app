@@ -168,6 +168,20 @@ export async function findPlan(ownerId: string, id: string) {
   return { ...plan, holidays: await holidayRanges(ownerId, plan.classroomId, plan.year) };
 }
 
+/** Öğrencinin dersleri için yıllık plan ve işlenme tarihleri. */
+export async function examTopicPlans(ownerId: string, classroomIds: string[], year: number) {
+  if (!classroomIds.length) return [];
+  return prisma.lessonPlan.findMany({
+    where: { ownerId, year, classroomId: { in: classroomIds } },
+    select: {
+      classroomId: true,
+      subject: true,
+      curriculumLevel: { select: { name: true } },
+      items: { orderBy: { order: "asc" }, select: { topic: true, doneDate: true } },
+    },
+  });
+}
+
 async function ownedPlan(ownerId: string, id: string, db: Prisma.TransactionClient = prisma) {
   const p = await db.lessonPlan.findFirst({ where: { id, ownerId }, include: { items: true } });
   if (!p) throw notFound("Plan bulunamadı.");

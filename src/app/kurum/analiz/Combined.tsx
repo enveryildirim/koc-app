@@ -13,7 +13,7 @@ const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a
  */
 export default async function Combined({ ownerId, view, type: askedType, examIds, classId, year }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; view?: string; type?: string; examIds?: string | string[]; classId: string }) {
   const tab = view === "class" ? "class" : "selected";
-  const allExams = await listExams(ownerId, "asc", year);
+  const allExams = (await listExams(ownerId, "asc", year)).filter((exam) => !exam.targetStudentId);
   const types = [...new Set(allExams.map((e) => e.type))];
   const examType = askedType && types.includes(askedType) ? askedType : types[0];
   const exams = allExams.filter((e) => e.type === examType);

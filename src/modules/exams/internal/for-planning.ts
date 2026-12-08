@@ -5,7 +5,7 @@ import { prisma } from "@/shared/db";
 export async function examsBetween(ownerId: string, from: string, to: string) {
   return prisma.exam.findMany({
     where: { ownerId, date: { gte: startOfDay(from), lte: endOfDay(to) } },
-    select: { id: true, name: true, type: true, date: true },
+    select: { id: true, name: true, type: true, date: true, targetStudentId: true },
     orderBy: { date: "asc" },
   });
 }

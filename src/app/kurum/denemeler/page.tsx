@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     selected ? listExams(ownerId) : null,
   ]);
   // Birleştirilmiş karne (Analiz) aynı türde sonucu girilmiş en az iki deneme varsa anlamlı; bağlantı o zaman görünür
-  const withResults = exams.filter((e) => e.resultCount > 0).map((e) => e.type);
+  const withResults = exams.filter((e) => !e.targetStudentId && e.resultCount > 0).map((e) => e.type);
   const combinedType = withResults.find((t) => withResults.filter((x) => x === t).length >= 2);
   const courseLabel = new Map(courses.map((c) => [c.id, `${c.classroomName} · ${c.name}`]));
   return (
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                       <span className="num shrink-0 font-semibold">{e.avgNet === null ? "—" : fmtNet(e.avgNet)}<span className="ml-1 text-xs font-normal text-lead">net</span></span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-lead">
-                      <span className="badge badge-plain bg-mist text-graphite">{EXAM_TYPES[e.type]?.label ?? e.type}</span>
+                      <span className="badge badge-plain bg-mist text-graphite">{e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
                       <span>{fmtDate(e.date)}</span>
                       <span>{e.resultCount} katılım</span>
                       {keyed ? <span className="badge bg-emerald-50 text-emerald-700">Anahtar hazır</span> : <span className="badge bg-amber-50 text-amber-700">Anahtar eksik</span>}
@@ -94,7 +94,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                         {e.purpose === "WORKSHEET" ? (
                           <span className="badge badge-plain bg-sky-50 text-sky-800">Çalışma kağıdı</span>
                         ) : (
-                          <span className="badge badge-plain bg-mist text-graphite">{EXAM_TYPES[e.type]?.label ?? e.type}</span>
+                          <span className="badge badge-plain bg-mist text-graphite">{e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
                         )}
                         <span className="ml-1 text-xs text-lead">{total} soru</span>
                       </td>

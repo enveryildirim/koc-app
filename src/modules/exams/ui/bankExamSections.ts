@@ -7,6 +7,8 @@ export type SectionsAction =
   | { type: "select"; index: number }
   /** Etkin bölüme ekler; bölümde zaten olanlar atlanır */
   | { type: "add"; ids: string[] }
+  /** Adlandırılmış ders bölümlerini açar veya soruları bu bölümlere ekler. */
+  | { type: "addCourseSections"; additions: { name: string; ids: string[] }[] }
   /** Soruyu hangi bölümdeyse oradan çıkarır. */
   | { type: "remove"; id: string }
   | { type: "move"; index: number; delta: number }
@@ -37,6 +39,18 @@ export function sectionsReducer(st: SectionsState, a: SectionsAction): SectionsS
       return { ...st, active: a.index };
     case "add":
       return updateActive(st, (s) => ({ ...s, items: [...s.items, ...a.ids.filter((id) => !s.items.includes(id))] }));
+    case "addCourseSections": {
+      const secs = st.secs.filter((s) => st.secs.length !== 1 || s.name !== "Genel" || s.items.length);
+      const chosen = new Set(secs.flatMap((s) => s.items));
+      for (const entry of a.additions) {
+        const ids = entry.ids.filter((id) => !chosen.has(id));
+        ids.forEach((id) => chosen.add(id));
+        const index = secs.findIndex((s) => s.name === entry.name);
+        if (index < 0) secs.push({ name: entry.name, target: 0, items: ids });
+        else secs[index] = { ...secs[index], items: [...secs[index].items, ...ids] };
+      }
+      return { secs, active: Math.max(0, secs.findIndex((s) => s.name === a.additions[0]?.name)) };
+    }
     case "remove":
       return { ...st, secs: st.secs.map((s) => ({ ...s, items: s.items.filter((x) => x !== a.id) })) };
     case "move":
