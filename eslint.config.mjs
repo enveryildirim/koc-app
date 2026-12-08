@@ -30,6 +30,7 @@ const MODULES = {
   reporting: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
   transfer: ["identity", "catalog", "curriculum", "question-bank", "enrollment", "schedule", "planning", "assessment"],
   support: ["identity"],
+  sample: ["identity", "catalog", "enrollment", "schedule", "planning", "curriculum", "homework", "exams", "assessment"],
 };
 const DB_IN_APP = "error";
 

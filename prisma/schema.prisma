@@ -30,6 +30,16 @@ model Institution {
   submissions PersonalQuestion[]
   academicYears AcademicYear[]
   supportTickets SupportTicket[]
+  sample      SampleInstitution?
+}
+
+/// Örnek kurum işareti (sample modülü): platform yöneticisinin demo ve tanıtım için açtığı sahte verili kurum.
+/// refreshedAt: yoklama ve ödevlerin en son getirildiği an ("Bugüne getir").
+model SampleInstitution {
+  institutionId String      @id
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  refreshedAt   DateTime    @default(now())
 }
 
 /// Bir kurumun tarih aralığı ve çalışma yılı. Aktif yılın tekilliğini SQLite indeksi korur.
