@@ -7,7 +7,7 @@ import { send } from "@/shared/ui/request";
  * Sınavın optik form ayarı: öğrenci numarası alanı var / yok. Kitapçık, form sayfası ve okuyucu aynı ayarı kullanır.
  * Numara yoksa okuturken her formun öğrencisi listeden seçilir; kişisel formda numara her durumda şeritten okunur.
  */
-export default function FormStudentNo({ examId, on, compact = false }: { examId: string; on: boolean; compact?: boolean }) {
+export default function FormStudentNo({ examId, on, compact = false, label = "Öğrenci numarası alanı" }: { examId: string; on: boolean; compact?: boolean; label?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -24,8 +24,8 @@ export default function FormStudentNo({ examId, on, compact = false }: { examId:
     `px-2.5 py-1 text-[13px] ${active ? "bg-graphite font-semibold text-surface" : "text-lead hover:text-graphite"} ${busy ? "opacity-60" : ""}`;
   return (
     <div className={compact ? "inline-flex items-center gap-2" : ""}>
-      <span className={compact ? "text-[13px] text-lead" : "label"}>Öğrenci numarası alanı</span>
-      <div className="inline-flex overflow-hidden rounded-md ring-1 ring-rule" role="group" aria-label="Öğrenci numarası alanı">
+      <span className={compact ? "text-[13px] text-lead" : "label"}>{label}</span>
+      <div className="inline-flex overflow-hidden rounded-md ring-1 ring-rule" role="group" aria-label={label}>
         <button type="button" aria-pressed={on} className={pill(on)} onClick={() => set(true)}>Var</button>
         <button type="button" aria-pressed={!on} className={pill(!on)} onClick={() => set(false)}>Yok</button>
       </div>
