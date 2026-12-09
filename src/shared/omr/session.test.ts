@@ -34,7 +34,7 @@ describe("seri okutma kontrolü", () => {
   it("çift form ve mevcut sonucu ayırır, onayı doğru sürüme bağlar", () => {
     const reviewed = { ...example, reviewed: [0, 1] };
     const duplicate = { ...context, versions: { "23": "current" }, counts: new Map([["23", 2]]) };
-    expect(reviewIssues({ ...reviewed, replace: "earlier" }, duplicate)).toEqual(["Aynı öğrenciye ait birden fazla form var", "Mevcut sonuç için onay gerekiyor"]);
+    expect(reviewIssues({ ...reviewed, replace: "earlier" }, duplicate)).toEqual(["Aynı öğrenciye ait birden fazla form var", "Kayıtlı sonuç var"]);
     expect(reviewIssues({ ...reviewed, replace: "current" }, { ...duplicate, counts: new Map([["23", 1]]) })).toEqual([]);
   });
 

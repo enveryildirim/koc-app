@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export default function ScanCamera({ onCapture, retry, onCancelRetry }: { onCapture: (image: Blob, retry?: number) => void; retry?: number; onCancelRetry: () => void }) {
+export default function ScanCamera({ onCapture, retry, onCancelRetry, fileAction }: { onCapture: (image: Blob, retry?: number) => void; retry?: number; onCancelRetry: () => void; fileAction: ReactNode }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const request = useRef(0);
@@ -92,6 +92,7 @@ export default function ScanCamera({ onCapture, retry, onCancelRetry }: { onCapt
             <button type="button" className="btn-secondary" onClick={stop}>Kamerayı kapat</button>
           </>
         )}
+        {fileAction}
         {retry && <button type="button" className="btn-secondary" onClick={onCancelRetry}>Tekrar çekmeyi iptal et</button>}
       </div>
       {retry && <p className="mt-2 text-sm text-lead">{retry}. form için kameradan yeni görüntü alın veya bir görüntü yükleyin.</p>}

@@ -8,7 +8,7 @@ export type ScanOutcome =
 export type Sheet = {
   number: number;
   fileName: string;
-  status: "queued" | "reading" | "done" | "retry" | "saved";
+  status: "queued" | "reading" | "done" | "retry" | "saved" | "kept";
   image?: { url: string; width: number; height: number };
   scan?: ScanResult;
   studentNo: string;
@@ -43,7 +43,7 @@ export function reviewIssues(sheet: Sheet, options: { students: Record<string, s
   const pending = pendingQuestions(sheet).length;
   if (pending) issues.push(`${pending} soruyu kontrol edin`);
   if ((options.counts.get(no) ?? 0) > 1) issues.push("Aynı öğrenciye ait birden fazla form var");
-  if (options.versions[no] && options.versions[no] !== sheet.replace) issues.push("Mevcut sonuç için onay gerekiyor");
+  if (options.versions[no] && options.versions[no] !== sheet.replace) issues.push("Kayıtlı sonuç var");
   if (sheet.error) issues.push(sheet.error);
   return issues;
 }

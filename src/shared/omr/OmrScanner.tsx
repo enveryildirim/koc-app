@@ -25,7 +25,7 @@ type Job = { number: number; image: Blob };
 const MAX_DIM = 1800;
 const labels = {
   queued: "Sırada", reading: "Okunuyor", ready: "Kayda hazır",
-  review: "Kontrol gerekli", retry: "Tekrar çekilecek", saved: "Kaydedildi",
+  review: "Kontrol gerekli", retry: "Tekrar çekilecek", saved: "Kaydedildi", kept: "Kayıtlı sonuç korundu",
 };
 const issueText = {
   student: "Öğrenci eşleşmesi değişmiş. Öğrenci numarasını kontrol edin.",
@@ -79,9 +79,12 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   });
   const ready = queue.filter((entry) => entry.state === "ready");
   const totals = queue.reduce((total, entry) => ({ ...total, [entry.state]: total[entry.state] + 1 }), {
-    queued: 0, reading: 0, ready: 0, review: 0, retry: 0, saved: 0,
+    queued: 0, reading: 0, ready: 0, review: 0, retry: 0, saved: 0, kept: 0,
   });
-  const open = sheets.find((sheet) => sheet.number === selected);
+  const current = queue.find(({ sheet }) => sheet.number === selected);
+  const toReview = queue.filter(({ state }) => state === "review" || state === "retry");
+  const nextReview = toReview.find(({ sheet }) => selected !== undefined && sheet.number > selected) ?? toReview.find(({ sheet }) => sheet.number !== selected);
+  const open = current?.sheet;
 
   function patch(number: number, value: Partial<Sheet>) {
     setSheets((previous) => previous.map((sheet) => sheet.number === number ? { ...sheet, ...value } : sheet));
@@ -221,45 +224,41 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   }
 
   const visible = queue.filter((entry) => filter === "all" || filter === entry.state);
+  const filters = ["ready", "review", "retry", "saved", "kept"] as const;
 
   return (
-    <div className="space-y-4">
-      <section aria-labelledby="optik-okutma-baslik" className="card p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="optik-okutma-baslik" className="card-title">Optik formları okut</h2>
-            <p className="mt-1 text-sm text-lead">Kamerayı açık tutup formları sırayla okutabilirsiniz.</p>
-          </div>
-          <button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>Dosya yükle</button>
-          <input ref={fileInput} type="file" accept="image/*" multiple={!retry} hidden onChange={(event) => {
+    <div className="space-y-3">
+      <section aria-label="Optik okutma" className="card px-4 py-3">
+        <input ref={fileInput} type="file" accept="image/*" multiple={!retry} hidden onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = "";
             enqueue(files.map((file) => ({ fileName: file.name, image: file })), retry);
-          }} />
-        </div>
-        <ScanCamera retry={retry} onCancelRetry={() => setRetry(undefined)} onCapture={(image, replace) => enqueue([{ fileName: "Kamera görüntüsü", image }], replace)} />
-        <p className="mt-3 min-h-5 text-sm font-medium" role="status">{status}</p>
+        }} />
+        <ScanCamera retry={retry} onCancelRetry={() => setRetry(undefined)} onCapture={(image, replace) => enqueue([{ fileName: "Kamera görüntüsü", image }], replace)}
+          fileAction={<button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>Dosya yükle</button>} />
+        <p className={status ? "mt-2 text-sm text-lead" : "sr-only"} role="status">{status}</p>
       </section>
       {sheets.length > 0 && (
         <section className="card" aria-label="Okutulan formlar">
-          <div className="flex flex-wrap items-center gap-2 border-b border-rule p-3">
-            {([{ key: "all", title: "Tüm formlar", count: sheets.length }, ...(["ready", "review", "retry", "saved"] as const).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
-              <button type="button" key={key} aria-pressed={filter === key} className={filter === key ? "btn-primary" : "btn-secondary"} onClick={() => setFilter(key as typeof filter)}>{title} <span className="num">{count}</span></button>
+          <div className="flex flex-wrap items-center gap-1 border-b border-rule px-3 py-2">
+            {([{ key: "all", title: "Tümü", count: sheets.length }, ...filters.filter((key) => totals[key] || filter === key).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
+              <button type="button" key={key} aria-pressed={filter === key} className={`btn min-h-8 px-2.5 py-1 text-xs ${filter === key ? "bg-mist text-graphite" : "text-lead hover:bg-paper"}`} onClick={() => setFilter(key)}>{title} <span className="num">{count}</span></button>
             ))}
             {totals.queued + totals.reading > 0 && <span className="px-1 text-sm text-lead">{totals.queued + totals.reading} form işleniyor</span>}
           </div>
           {visible.length === 0 && <p className="px-4 py-5 text-sm text-lead">Bu durumda form yok.</p>}
           <ol className="divide-y divide-rule">
             {visible.map(({ sheet, state, issues }) => (
-              <li key={sheet.number} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+              <li key={sheet.number} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
                 <span className="num min-w-7 pt-1 text-sm font-semibold text-lead">{sheet.number}.</span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold" title={sheet.fileName}>{students[scanNumber(sheet.studentNo)] ?? sheet.fileName}</p>
-                  <p className={state === "retry" || state === "review" ? "mt-0.5 text-xs text-amber-800 dark:text-amber-300" : "mt-0.5 text-xs text-lead"}>{labels[state]}{issues.length ? ` · ${issues.join(" · ")}` : sheet.error ? ` · ${sheet.error}` : ""}</p>
+                  <p className={state === "retry" || state === "review" ? "mt-0.5 text-xs text-amber-800 dark:text-amber-300" : "mt-0.5 text-xs text-lead"}>{issues.length ? issues.join(" · ") : sheet.error || labels[state]}</p>
                 </div>
                 <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
                   {state === "retry" && <button type="button" className="btn-secondary" onClick={() => requestRetry(sheet.number)}>Tekrar çek</button>}
                   {(["ready", "review"].includes(state) || (state === "retry" && sheet.image)) && <button type="button" className="btn-secondary" disabled={saving} onClick={() => setSelected(sheet.number)}>İncele<span className="sr-only"> · {sheet.number}. form</span></button>}
+                  {state === "kept" && <button type="button" className="btn-secondary" disabled={saving} onClick={() => patch(sheet.number, { status: "done" })}>Geri al<span className="sr-only"> · {sheet.number}. form</span></button>}
                   {state !== "saved" && state !== "queued" && state !== "reading" && <button type="button" className="link-danger" disabled={saving} onClick={() => remove(sheet.number)}>Kaldır<span className="sr-only"> · {sheet.number}. form</span></button>}
                 </div>
               </li>
@@ -267,13 +266,18 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
           </ol>
           <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-lg border-t border-rule bg-surface px-4 py-3">
             {totals.saved > 0 ? <Link href={resultsHref} className="text-sm font-semibold underline">Sonuçları görüntüle</Link> : <span className="text-sm text-lead">{ready.length} form kayda hazır</span>}
-            <button type="button" className="btn-primary" disabled={saving || ready.length === 0} onClick={saveReady}>{saving ? "Kaydediliyor…" : `Hazır olanları kaydet (${ready.length})`}</button>
+            <div className="flex flex-wrap gap-2">
+              {toReview.length > 0 && <button type="button" className={ready.length ? "btn-secondary" : "btn-primary"} disabled={saving} onClick={() => setSelected(toReview[0].sheet.number)}>Kontrole başla</button>}
+              {(ready.length > 0 || saving) && <button type="button" className="btn-primary" disabled={saving} onClick={saveReady}>{saving ? "Kaydediliyor…" : `${ready.length} formu kaydet`}</button>}
+            </div>
             {saveError && <p role="alert" className="w-full text-sm text-red-700 dark:text-red-300">{saveError}</p>}
           </div>
         </section>
       )}
       {open && <ScanReview key={open.number} sheet={open} spec={spec} keyItems={keys[open.booklet] ?? keys.A}
         students={studentOptions} version={versions[scanNumber(open.studentNo)]} duplicate={(counts.get(scanNumber(open.studentNo)) ?? 0) > 1} wrongPer={wrongPer}
+        ready={current?.state === "ready"} nextNumber={nextReview?.sheet.number} onNext={() => setSelected(nextReview?.sheet.number)}
+        onKeep={() => { patch(open.number, { status: "kept", replace: undefined }); setSelected(nextReview?.sheet.number); }}
         onEdit={(update) => patch(open.number, { error: undefined, ...update })} onClose={() => setSelected(undefined)}
         onRetry={() => { setSelected(undefined); requestRetry(open.number); }} />}
     </div>
