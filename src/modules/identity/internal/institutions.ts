@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
-import { forbidden, notFound, unauthorized } from "@/shared/errors";
+import { conflict, forbidden, notFound, unauthorized } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { createSession, getSession } from "./session";
 
@@ -80,8 +80,11 @@ export async function changeMembership(institutionId: string, input: unknown) {
     return;
   }
   const { role, email } = parse(SetMemberInput, input);
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
   if (!user) throw notFound("Bu e-postayla kayıtlı bir hesap bulunamadı.");
+  // Şifresi henüz belirlenmemiş hesabın davet bağlantısı başka bir kurumda (onu açan kurumda) durur; o bağlantı
+  // ortak şifreyi belirleyeceği için hesap önce etkinleşmeden yeni bir kuruma bağlanmaz
+  if (!user.passwordHash) throw conflict("Bu hesap henüz şifresini belirlemedi. Kişi önce davetini kabul etsin, sonra kuruma bağlayın.");
   const membership = { userId: user.id, institutionId };
   // Etüt mesulü üyeliği personel kaydına bağlıdır ve kurum yöneticisinin Personel ekranından açılır; burada
   // OWNER / MEMBER verilince mesul bağı kalkar

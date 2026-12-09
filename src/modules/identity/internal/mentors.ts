@@ -25,7 +25,25 @@ async function issueInvite(userId: string, institutionId: string) {
   return token;
 }
 
-export type MentorAccount = { email: string; status: "active" | "invited"; inviteExpiresAt: string | null };
+/**
+ * Hesap (User) kurumlar arasında ortaktır; şifresi de ortaktır. Bir kurum yalnızca tümüyle kendisine ait bir hesaba
+ * şifre belirleme bağlantısı verebilir: platform yöneticisi değil, başka kurumda üyeliği yok ve (istenirse) başka
+ * kurumdan bekleyen daveti yok. Yoksa A kurumu, B'nin daveti bekleyen hesabına kendi davetini alıp B'ye girebilir.
+ */
+async function soleAccountOf(userId: string, institutionId: string, opts: { pendingInvites: boolean }) {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      platformAdmin: { select: { id: true } },
+      memberships: { where: { institutionId: { not: institutionId } }, select: { institutionId: true }, take: 1 },
+      invites: { where: { institutionId: { not: institutionId }, usedAt: null, expiresAt: { gt: new Date() } }, select: { id: true }, take: 1 },
+    },
+  });
+  if (!u || u.platformAdmin || u.memberships.length) return false;
+  return !(opts.pendingInvites && u.invites.length);
+}
+
+export type MentorAccount ={ email: string; status: "active" | "invited"; inviteExpiresAt: string | null };
 
 /** Kurumun mesul hesapları, personel kimliğine göre. "invited": şifre henüz belirlenmedi. */
 export async function mentorAccountsOf(ownerId: string) {
@@ -61,6 +79,10 @@ export async function openMentorAccount(ownerId: string, teacher: { id: string; 
   const membership = await prisma.institutionMembership.findUnique({ where: { userId_institutionId: { userId: user.id, institutionId: ownerId } } });
   if (membership?.role === "OWNER") throw conflict("Bu e-posta kurumun yöneticisine ait.");
   if (membership?.role === "MENTOR") throw conflict("Bu e-posta başka bir etüt mesulüne bağlı.");
+  // Şifresi olmayan hesaba davet verilecek: hesap başka bir kurumla paylaşılıyorsa (ya da orada davet bekliyorsa) verilmez
+  if (!user.passwordHash && !(await soleAccountOf(user.id, ownerId, { pendingInvites: true }))) {
+    throw conflict("Bu e-postaya başka bir kurum davet göndermiş. Kişi önce o daveti kabul edip şifresini belirlesin, sonra buradan bağlayın.");
+  }
 
   const key = { userId: user.id, institutionId: ownerId };
   await prisma.institutionMembership.upsert({
@@ -79,14 +101,14 @@ export async function openMentorAccount(ownerId: string, teacher: { id: string; 
 export async function renewMentorInvite(ownerId: string, teacherId: string) {
   const m = await prisma.institutionMembership.findFirst({
     where: { institutionId: ownerId, teacherId, role: "MENTOR" },
-    select: { user: { select: { id: true, passwordHash: true, platformAdmin: { select: { id: true } }, _count: { select: { memberships: true } } } } },
+    select: { userId: true },
   });
   if (!m) throw notFound("Bu etüt mesulünün hesabı yok.");
-  const { user } = m;
-  if (user.passwordHash && (user.platformAdmin || user._count.memberships > 1)) {
+  // Şifre belirlenmiş olsun olmasın: hesap başka kurumla paylaşılıyorsa bu kurum şifre bağlantısı veremez
+  if (!(await soleAccountOf(m.userId, ownerId, { pendingInvites: true }))) {
     throw conflict("Bu hesap başka bir kurumda da kullanılıyor; şifresini yalnızca sahibi değiştirebilir.");
   }
-  return { token: await issueInvite(user.id, ownerId) };
+  return { token: await issueInvite(m.userId, ownerId) };
 }
 
 /** Mesul hesabının bu kurumdaki üyeliğini ve davetini kaldırır; kişinin bu kurumdaki oturumu bir sonraki istekte kapanır. */
@@ -125,6 +147,11 @@ export async function acceptInvite(input: unknown) {
   const invite = await prisma.invite.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!invite || invite.usedAt || invite.expiresAt < new Date()) {
     throw invalid("Bu davet bağlantısı geçersiz ya da süresi dolmuş. Kurum yöneticinizden yeni bağlantı isteyin.");
+  }
+  // Davet verildikten sonra hesap başka bir kuruma bağlandıysa (ya da önceden verilmiş bir davetse) bu kurumun
+  // bağlantısı ortak şifreyi belirleyemez
+  if (!(await soleAccountOf(invite.userId, invite.institutionId, { pendingInvites: false }))) {
+    throw invalid("Bu hesap başka bir kurumda da kullanılıyor; bu bağlantıyla şifre belirlenemez. Kurum yöneticinize başvurun.");
   }
   const passwordHash = await bcrypt.hash(password, 10);
   // Aynı bağlantının iki kez kullanılmasını önler: yalnız kullanılmamış davet işaretlenir

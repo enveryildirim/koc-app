@@ -63,8 +63,11 @@ export type TicketDetail = TicketSummary & {
   messages: SupportMessageView[];
 };
 
-/** Talep açılan sayfanın adresi: yalnızca site içi yol, sorgu ve parça olmadan. */
+/**
+ * Talep açılan sayfanın adresi: yalnızca site içi yol, sorgu ve parça olmadan. "//alan.com" tarayıcıda başka siteye
+ * gider (şemasız adres); ikinci karakter "/" olamaz.
+ */
 export function cleanPage(v: unknown) {
   const s = typeof v === "string" ? v.trim() : "";
-  return /^\/[A-Za-z0-9/_\-ğüşıöçĞÜŞİÖÇ.]{0,199}$/.test(s) && !s.startsWith("/destek") ? s : "";
+  return /^\/(?!\/)[A-Za-z0-9/_\-ğüşıöçĞÜŞİÖÇ.]{0,199}$/.test(s) && !s.startsWith("/destek") ? s : "";
 }
