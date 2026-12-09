@@ -26,11 +26,15 @@ const FILTERS: { key: Filter; label: string }[] = [
 
 const tone = (p: number | null) => (p === null ? "" : p < 50 ? "text-red-700" : p < 70 ? "text-amber-700" : "text-emerald-700");
 
+/** Planda hiç işaret yokken haftası geçen konu: kırmızı "Gecikti" yerine sakin rozet (uyarı sayfanın üstünde bir kez söylenir). */
+const UNMARKED = { label: "İşaretlenmedi", cls: "bg-mist text-lead" };
+
 /**
  * Konu takibi tablosu: hafta sırasıyla plan konuları, durumları, işlendiği ders, değerlendirme ve deneme.
  * "İşlendi" kutusu anında kaydedilir. Üniteli planlarda ünite süzgeci çıkar.
+ * `unmarked`: planda hiç işaretli konu yok (yıl ortasında kurulan plan); geciken konular kırmızıyla dolmaz.
  */
-export default function TopicTracking({ rows, holidays, today, startDate }: { rows: TopicRow[]; holidays: Range[]; today: string; startDate: string }) {
+export default function TopicTracking({ rows, holidays, today, startDate, unmarked = false }: { rows: TopicRow[]; holidays: Range[]; today: string; startDate: string; unmarked?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -113,11 +117,13 @@ export default function TopicTracking({ rows, holidays, today, startDate }: { ro
                   <Row
                     key={l.row.id}
                     r={l.row}
+                    weeks={teachingWeeks(l.row.week, l.row.endWeek, holidays)}
                     first={l.first}
                     current={l.row.week <= thisWeek && thisWeek <= l.row.endWeek}
                     pending={pending === l.row.id}
                     onToggle={() => toggle(l.row)}
                     showUnit={units.length > 0 && !unit}
+                    calm={unmarked}
                   />
                 ),
               )}
@@ -129,8 +135,15 @@ export default function TopicTracking({ rows, holidays, today, startDate }: { ro
   );
 }
 
-function Row({ r, first, current, pending, onToggle, showUnit }: { r: TopicRow; first: boolean; current: boolean; pending: boolean; onToggle: () => void; showUnit: boolean }) {
-  const st = STATE[r.state];
+/** Konunun sürdüğü ders haftası sayısı (araya giren tatil haftaları sayılmaz; plan editöründeki "hf" ile aynı). */
+function teachingWeeks(from: string, to: string, holidays: Range[]) {
+  let n = 0;
+  for (let w = from; w <= to; w = addDays(w, 7)) if (!isHolidayWeek(w, holidays)) n++;
+  return n;
+}
+
+function Row({ r, weeks, first, current, pending, onToggle, showUnit, calm }: { r: TopicRow; weeks: number; first: boolean; current: boolean; pending: boolean; onToggle: () => void; showUnit: boolean; calm: boolean }) {
+  const st = calm && r.state === "late" ? UNMARKED : STATE[r.state];
   return (
     <tr className={`align-top ${current ? "bg-brand-50/50" : ""}`}>
       <td className={`whitespace-nowrap px-3 py-1.5 ${current ? "font-medium text-brand-700" : "text-lead"}`}>
@@ -146,7 +159,7 @@ function Row({ r, first, current, pending, onToggle, showUnit }: { r: TopicRow; 
           <span>
             {showUnit && <span className="mr-1.5 text-xs text-lead">{r.unit} ·</span>}
             <span className={r.doneDate ? "text-lead line-through decoration-slate-300" : ""}>{r.topic}</span>
-            {r.endWeek > r.week && <span className="ml-1.5 text-xs text-lead">({Math.round((Date.parse(r.endWeek) - Date.parse(r.week)) / 604800000) + 1} hf)</span>}
+            {weeks > 1 && <span className="ml-1.5 text-xs text-lead">({weeks} hf)</span>}
             {r.curriculum?.code && <span className="ml-1.5 font-mono text-xs text-lead">{r.curriculum.code}</span>}
             {!r.curriculum && (
               <span className="badge ml-1.5 bg-amber-50 text-amber-800" title="Bu konu müfredatta yok; müfredat takibinde sayılmaz.">

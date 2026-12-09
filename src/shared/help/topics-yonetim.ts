@@ -129,14 +129,16 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/takvim/plan", "/kurum/takvim/plan/yeni"],
     title: "Yıllık ders planı",
     purpose: "Her sınıf ve ders için konuları haftalara dağıtır; hangi dersin plana göre geride kaldığını gösterir.",
+    video: HELP_VIDEOS.curriculumPlan,
     tasks: [
       {
         title: "Yeni plan hazırlamak",
         steps: [
           "“+ Yeni plan” düğmesine basın ya da tablodaki satırda “Plan oluştur” bağlantısını seçin.",
           "“Sınıf”, “Ders” ve “İlk hafta” alanlarını seçin.",
-          "“Müfredattan doldur” düğmesiyle konuları getirin ya da “Konular” kutusuna her satıra bir konu yazın.",
-          "Sağdaki “Önizleme”yi kontrol edip “Planı oluştur” düğmesine basın.",
+          "“Müfredattan doldur” düğmesiyle konuları getirin; her satır bir ders haftasıdır, tatil haftaları araya kendiliğinden girer.",
+          "Süreyi − + ile, sırayı ↑ ↓ ile değiştirin; “aynı hf” konuyu öncekiyle aynı haftaya alır.",
+          "“Planı oluştur” düğmesine basın.",
         ],
       },
       {
@@ -149,8 +151,12 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     ],
     faq: [
       {
-        q: "Konuları nasıl yazmalıyım?",
-        a: "Her satıra bir konu yazın; birkaç hafta sürecekse sonuna | ve hafta sayısını ekleyin (Üslü Sayılar | 3). # ile başlayan satır ünite başlığıdır, + ile başlayan konu önceki konuyla aynı haftaya düşer.",
+        q: "Konuları metin olarak yazabilir miyim?",
+        a: "Evet, “Metin” sekmesinde. Her satıra bir konu yazın; birkaç hafta sürecekse sonuna | ve hafta sayısını ekleyin (Üslü Sayılar | 3). # ile başlayan satır ünite başlığıdır, + ile başlayan konu önceki konuyla aynı haftaya düşer. Excel'den iki sütun da yapıştırabilirsiniz.",
+      },
+      {
+        q: "Plan hangi müfredata bağlanır?",
+        a: "Sınıfın düzeyine uyan müfredata; bağlı müfredat “Konular” başlığının yanında yazar. Birden çok müfredat uyuyorsa (8. sınıf ve LGS gibi) “Müfredattan doldur”da seçtiğiniz müfredata bağlanır.",
       },
       {
         q: "Konular elle yazılınca ne olur?",
@@ -181,13 +187,13 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Planı değiştirmek",
         steps: [
           "“Düzenle” düğmesine basın.",
-          "Konuları ya da “İlk hafta” alanını değiştirip “Kaydet” düğmesine basın.",
+          "Konuların süresini ya da sırasını, ya da “İlk hafta” alanını değiştirip “Kaydet” düğmesine basın.",
         ],
       },
       {
         title: "Planı başka sınıflara kopyalamak",
         steps: [
-          "“Diğer sınıflara kopyala” düğmesine basın.",
+          "Başlıktaki ⋯ menüsünden “Diğer sınıflara kopyala”yı seçin.",
           "Sınıfları seçip “Kopyala” düğmesine basın; zaten planı olan sınıflar atlanır.",
         ],
       },
@@ -200,6 +206,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         q: "Kopyalanan planda işaretler gelir mi?",
         a: "Gelmez. Aynı konular, seçilen sınıfların tatillerine göre yeniden dağıtılır.",
+      },
+      {
+        q: "Plan yıl ortasında kuruldu, bütün konular geride görünüyor. Ne yapmalıyım?",
+        a: "Hiç işaretlenmemiş planda üstte bir uyarı çıkar. Konular işlendiyse “Bugüne kadarkileri işlendi say”, işlenmediyse “Konuları … haftasından başlat” düğmesine basın. İkisi de “Geri al” ile geri alınır.",
       },
     ],
     related: [
@@ -526,12 +536,13 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/mufredat"],
     title: "Müfredat",
     purpose: "Ders ve düzeye göre ünite, konu ve kazanımlar; yıllık plan, soru havuzu ve denemeler bu konu adlarını kullanır.",
+    video: HELP_VIDEOS.curriculumPlan,
     tasks: [
       {
         title: "Excel'den müfredat yüklemek",
         steps: [
-          "“Şablon indir” ile örnek dosyayı alıp Ders, Düzey ve Konu sütunlarını doldurun.",
-          "“Excel'den yükle” düğmesine basıp “Dosya seç (.xlsx, .csv)” ile dosyayı seçin.",
+          "“Excel” menüsünden “Boş şablon indir”i seçip Ders, Düzey ve Konu sütunlarını doldurun.",
+          "“Excel” menüsünden “Excel'den yükle”yi seçip “Dosya seç (.xlsx, .csv)” ile dosyayı seçin.",
           "Var olan setler için “Dosyadakiyle değiştir” ya da “Sonuna ekle” seçeneğini seçip “İçe aktar” düğmesine basın.",
         ],
       },
@@ -547,7 +558,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Konuların durumunu izlemek",
         steps: [
           "Soldaki listeden bir müfredat seçin.",
-          "“Takip” sekmesinde sınıfların planda nerede olduğunu ve konuların ölçülüp ölçülmediğini görün.",
+          "“Sınıflarda durum” sekmesinde sınıfların planda nerede olduğunu ve konuların ölçülüp ölçülmediğini görün.",
         ],
       },
     ],
@@ -559,6 +570,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         q: "Müfredat neden hiçbir sınıfla eşleşmiyor?",
         a: "Ders adı Dersler'deki adla aynı olmalı ve sınıfın düzeyi müfredatın düzeyine uymalıdır.",
+      },
+      {
+        q: "Müfredattan yıllık planı nasıl oluştururum?",
+        a: "Müfredatı seçip “Yıllık plan oluştur” bağlantısına basın. Planı olmayan sınıflar işaretli gelir; “İlk hafta”yı seçip “Planı oluştur” deyin. Konular müfredattaki sırayla haftalara dağıtılır, tatil haftaları atlanır.",
       },
     ],
     related: [

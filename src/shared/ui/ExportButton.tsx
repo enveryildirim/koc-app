@@ -13,12 +13,15 @@ export default function ExportButton({
   rows,
   label = "⬇ Excel'e aktar",
   sheet = "Rapor",
+  className = "btn-secondary no-print",
 }: {
   fileName: string;
   headers: string[];
   rows: ExportCell[][];
   label?: string;
   sheet?: string;
+  /** Menü içinde kullanılırken menü satırı sınıfı (`menuItem`) verilir. */
+  className?: string;
 }) {
   const [busy, setBusy] = useState(false);
   async function run() {
@@ -43,7 +46,7 @@ export default function ExportButton({
     setBusy(false);
   }
   return (
-    <button className="btn-secondary no-print" disabled={busy || rows.length === 0} onClick={run}>
+    <button type="button" className={className} disabled={busy || rows.length === 0} onClick={run}>
       {busy ? "Hazırlanıyor…" : label}
     </button>
   );

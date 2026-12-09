@@ -33,6 +33,8 @@ export default function CurriculumEditor({
   const [rows, setRows] = useState<Row[]>(initial.length ? initial : [{ unit: "", topic: "", code: "", outcome: "", weeks: 1 }]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Kazanım kodu kullanmayan setlerde (ör. Seviye-2) hep boş sütun yer kaplamasın; istenince açılır
+  const [showCode, setShowCode] = useState(() => initial.some((r) => r.code.trim()));
 
   const set = (i: number, p: Partial<Row>) => setRows((l) => l.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const move = (i: number, d: number) =>
@@ -114,10 +116,10 @@ export default function CurriculumEditor({
           <thead className="border-b border-rule">
             <tr className="text-left text-[12.5px] text-lead">
               <th className="w-8 px-2 py-1.5" />
-              <th className="px-2 py-1.5 font-semibold">Ünite</th>
+              <th className="w-[17%] px-2 py-1.5 font-semibold">Ünite</th>
               <th className="px-2 py-1.5 font-semibold">Konu</th>
-              <th className="w-28 px-2 py-1.5 font-semibold">Kazanım kodu</th>
-              <th className="px-2 py-1.5 font-semibold">Kazanım</th>
+              {showCode && <th className="w-28 px-2 py-1.5 font-semibold">Kazanım kodu</th>}
+              <th className="w-[32%] px-2 py-1.5 font-semibold">Kazanım</th>
               <th className="w-16 px-2 py-1.5 font-semibold" title="Konunun kaç ders haftası süreceği (tarih değil). Tarihleri yıllık plan verir.">Süre (hf)</th>
               <th className="w-20 px-2 py-1.5" />
             </tr>
@@ -132,11 +134,20 @@ export default function CurriculumEditor({
                 <td className="px-1 py-1">
                   <input className="input px-2 py-1 font-medium" value={r.topic} onChange={(e) => set(i, { topic: e.target.value })} aria-label={`${i + 1}. satır konu`} />
                 </td>
+                {showCode && (
+                  <td className="px-1 py-1">
+                    <input className="input px-2 py-1 font-mono text-xs" value={r.code} onChange={(e) => set(i, { code: e.target.value })} aria-label={`${i + 1}. satır kazanım kodu`} />
+                  </td>
+                )}
                 <td className="px-1 py-1">
-                  <input className="input px-2 py-1 font-mono text-xs" value={r.code} onChange={(e) => set(i, { code: e.target.value })} aria-label={`${i + 1}. satır kazanım kodu`} />
-                </td>
-                <td className="px-1 py-1">
-                  <textarea rows={1} className="input min-h-8 px-2 py-1 text-xs" value={r.outcome} onChange={(e) => set(i, { outcome: e.target.value })} aria-label={`${i + 1}. satır kazanım`} />
+                  {/* Metin kadar uzar (en çok 6 satır); iki satırda kesilip okunmaz kalmasın */}
+                  <textarea
+                    rows={Math.min(6, Math.max(1, Math.ceil(r.outcome.length / 48)))}
+                    className="input min-h-8 resize-y px-2 py-1 text-xs leading-snug"
+                    value={r.outcome}
+                    onChange={(e) => set(i, { outcome: e.target.value })}
+                    aria-label={`${i + 1}. satır kazanım`}
+                  />
                 </td>
                 <td className="px-1 py-1">
                   <input type="number" min={1} max={20} className="input px-2 py-1 text-center" value={r.weeks} onChange={(e) => set(i, { weeks: Number(e.target.value) || 1 })} aria-label={`${i + 1}. satır süre (hafta)`} />
@@ -158,6 +169,9 @@ export default function CurriculumEditor({
         </button>
         <button className="btn-primary" disabled={busy} onClick={save}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
+        {!showCode && (
+          <button type="button" className="text-[13px] text-lead hover:text-graphite" onClick={() => setShowCode(true)}>Kazanım kodu sütununu göster</button>
+        )}
         {!isNew && <button className="btn-danger ml-auto" onClick={removeSet}>Bu müfredatı sil</button>}
       </div>
       <p className="mt-2 text-xs text-lead">

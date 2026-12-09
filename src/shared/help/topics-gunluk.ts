@@ -162,8 +162,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         title: "Kâğıtla puanlamak",
         steps: [
-          "“Kâğıt form” düğmesiyle sınıf listesini yazdırıp derste doldurun.",
-          "Puanları sonra “Puan gir” ekranından girin ya da “Formu okut” ile fotoğraftan okutun.",
+          "“Kâğıt” menüsünden “Kâğıt form”u seçip sınıf listesini yazdırın, derste doldurun.",
+          "Puanları sonra “Puan gir” ekranından girin ya da “Kâğıt” menüsündeki “Formu okut” ile fotoğraftan okutun.",
         ],
       },
     ],
@@ -197,7 +197,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Fotoğraftan okutulacak cetvel hazırlamak",
         steps: [
           "“Okutulabilir cetvel” düğmesine basın ve açılan cetveli yazdırın.",
-          "Doldurduktan sonra değerlendirme sayfasındaki “Formu okut” ekranında fotoğrafını yükleyin.",
+          "Doldurduktan sonra değerlendirme sayfasında “Kâğıt” menüsünden “Formu okut”u seçip fotoğrafını yükleyin.",
         ],
       },
     ],

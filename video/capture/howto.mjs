@@ -420,6 +420,49 @@ const FLOWS = {
     await print.waitFor();
     await shot(page, "sinav-kitapcik", { print, views: page.getByText("Cevap anahtarı", { exact: true }).first() });
   },
+
+  /** Yönetici müfredattan yıllık plan oluşturur, hafta çizelgesinde süreyi değiştirip kaydeder (örnek veride 12-A'nın Fizik planı yok). */
+  "mufredattan-plan": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/mufredat?${new URLSearchParams({ subject: "Fizik", grade: "12" })}`);
+    const set = page.locator("main a[href*='subject=Fizik']").first();
+    const classRow = () => page.locator("main tr", { hasText: "12-A" }).first();
+    const create = page.getByRole("button", { name: /Yıllık plan oluştur/ });
+    await shot(page, "plan-mufredat", { set, classRow: classRow(), create });
+
+    await create.click();
+    const drawer = page.getByRole("dialog");
+    const thisWeek = drawer.getByRole("button", { name: /bu haftayı/ });
+    await thisWeek.click();
+    const submit = drawer.getByRole("button", { name: "Planı oluştur" });
+    await shot(page, "plan-olustur", { drawer, classes: drawer.locator("fieldset"), start: drawer.locator("input[type=date]"), submit }, { settle: 600 });
+    await submit.click();
+    await drawer.waitFor({ state: "hidden" });
+    const track = classRow().getByRole("link", { name: /Konu takibi/ });
+    await track.waitFor();
+    await shot(page, "plan-olusturuldu", { classRow: classRow(), track });
+
+    await track.click();
+    await page.waitForURL(/\/kurum\/takvim\/plan\/[^/?]+$/);
+    const edit = page.getByRole("link", { name: "Düzenle", exact: true });
+    await shot(page, "plan-takip", { edit, table: page.locator("main table").first() });
+
+    await edit.click();
+    await page.waitForURL(/edit=1/);
+    const grid = page.getByRole("list", { name: "Ders haftaları" });
+    const plus = page.getByRole("button", { name: "Basit Harmonik Hareket: süreyi uzat" });
+    const row = (topic) => grid.locator("[data-plan-row]", { hasText: topic }).first();
+    await shot(page, "plan-cizelge", { grid, plus, row: row("Basit Harmonik Hareket"), next: row("Dalga Mekaniği") });
+    await plus.click();
+    const save = page.getByRole("button", { name: "Kaydet", exact: true });
+    const holiday = grid.getByText("Tatil haftası").first();
+    await holiday.waitFor();
+    await shot(page, "plan-cizelge-uzun", { row: row("Basit Harmonik Hareket"), holiday, next: row("Dalga Mekaniği") });
+    await save.scrollIntoViewIfNeeded();
+    await shot(page, "plan-kaydet", { save });
+    await save.click();
+    await page.waitForURL((u) => !u.search.includes("edit"));
+    await shot(page, "plan-kaydedildi", { table: page.locator("main table").first(), first: page.locator("main tbody tr").first() });
+  },
 };
 
 /**

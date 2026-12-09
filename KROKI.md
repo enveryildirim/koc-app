@@ -126,7 +126,7 @@ Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: O
 |---|---|
 | Oluşur | Yönetim → **Müfredat** → "+ Müfredat ekle" (ders ve düzey Ders kataloğundan seçilir) · Excel'den yükle (katalogda olmayan ad / düzey uyarılır, aktarılınca kataloğa eklenir) · örnek müfredat |
 | Görüntülenir | Set başlığında "Kullanan sınıflar"; eşleşme yoksa sarı uyarı |
-| Kullanılır | Yıllık plan şablonu (sınıfın düzeyine uyan setler) ve plan satırlarının bağı (`PlanItem.curriculumTopicId`), Soru havuzu ve deneme kazanımları (kimlik ile), Müfredat → Takip |
+| Kullanılır | Yıllık plan şablonu (sınıfın düzeyine uyan setler) ve plan satırlarının bağı (`PlanItem.curriculumTopicId`), Soru havuzu ve deneme kazanımları (kimlik ile), Müfredat → Sınıflarda durum |
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/curriculum/` (`curriculumGradeOptions`, `gradeScope`, `curriculumForClass`) · `app/kurum/mufredat/page.tsx` |
 
@@ -137,14 +137,14 @@ Düzey seçenekleri: sınıf düzeyleri + 8 varsa LGS, 11 / 12 varsa TYT ve AYT 
 ### Yıllık plan (`LessonPlan`, `PlanItem`)
 | | |
 |---|---|
-| Oluşur | Takvim ve planlar → Yıllık ders planı → "+ Yeni plan" ("Müfredattan doldur") · "Haftalık planı içe aktar" (CSV) · başka sınıftan kopyala · Müfredat → Takip → "Plan oluştur" |
-| Görüntülenir | **Konu takibi** = plan sayfası (`/kurum/takvim/plan/[id]`): durum, işlendiği ders, değerlendirme, deneme; Müfredat → Takip'teki sınıf satırından da açılır |
-| İşlendi işareti | Öğretmen ders ekranı / yoklama → "Bu derste işlenen konu" · konu takibi sayfası |
+| Oluşur | Takvim ve planlar → Yıllık ders planı → "+ Yeni plan" ("Müfredattan doldur", hafta çizelgesi) · "Haftalık planı içe aktar" (CSV) · başka sınıftan kopyala (⋯ menüsü) · Müfredat → "Yıllık plan oluştur" (düzeyin planı olmayan sınıflarına tek adımda) · Müfredat → Sınıflarda durum → "Plan oluştur" |
+| Görüntülenir | **Konu takibi** = plan sayfası (`/kurum/takvim/plan/[id]`): durum, işlendiği ders, değerlendirme, deneme; Müfredat → Sınıflarda durum'daki sınıf satırından da açılır |
+| İşlendi işareti | Öğretmen ders ekranı / yoklama → "Bu derste işlenen konu" · konu takibi sayfası · hiç işaretlenmemiş planda "Bugüne kadarkileri işlendi say" (geri alınır) |
 | Kim | Plan: yönetici, etüt mesulü. İşaret: öğretmen de |
 | Kod | `modules/planning/internal/lessonPlans.ts` · `weeklyImport.ts` · `plan.ts` (`parsePlan`, `layoutPlan`) · `reporting/internal/topicTracking.ts` + `reporting/ui/TopicTracking.tsx` |
 
 Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir. Haftalık plan içe aktarmada (CSV) ad tutmazsa uyarı verilir, kayıt yine yapılır.
-Plan metninde `# Ünite` satırı ünite başlığıdır; üniteler art arda işlenir (paralel ünite yok, bilinçli olarak basit tutuldu). Plan, seçilen müfredatı saklar. Örneğin 12-A planında AYT seçilirse plan satırları AYT kazanımlarına bağlanır. Otomatik seçim sınıf düzeyine göre yapılır. Bağsız satır konu takibinde "müfredatta yok" görünür. Plan düzenlenince satırlar yerinde güncellenir; işlendi bilgisi, yoklama bağı ve konuya bağlı değerlendirmeler korunur.
+Plan editörü hafta çizelgesidir (satır = konu + ders haftası + tarih; süre − +, sıra ↑ ↓, "aynı hf", kaldır; tatil haftası araya girer). "Metin" sekmesi aynı planın metnidir ve kayıt biçimi metin kalır (`formatPlan` ↔ `parsePlan`). Plan metninde `# Ünite` satırı ünite başlığıdır; üniteler art arda işlenir (paralel ünite yok, bilinçli olarak basit tutuldu). Plan, doldurulduğu müfredatı saklar. Örneğin 12-A planı AYT'den doldurulursa plan satırları AYT kazanımlarına bağlanır. Doldurulmamışsa bağ sınıf düzeyine göre kendiliğinden kurulur; ayrı "müfredat seti" seçimi yoktur. Bağsız satır konu takibinde "müfredatta yok" görünür. Plan düzenlenince satırlar yerinde güncellenir; işlendi bilgisi, yoklama bağı ve konuya bağlı değerlendirmeler korunur.
 
 ### Puan cetveli (`Rubric`)
 | | |

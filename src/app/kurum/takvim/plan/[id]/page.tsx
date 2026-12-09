@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
-import { schoolYearLabel } from "@/modules/planning";
+import { mondayOf, schoolYearLabel } from "@/modules/planning";
 import { findPlan, planEditorData } from "@/modules/planning/server";
 import PlanActions from "@/modules/planning/ui/PlanActions";
+import PlanCatchUp from "@/modules/planning/ui/PlanCatchUp";
 import PlanEditor from "@/modules/planning/ui/PlanEditor";
 import { planTemplatesByClass } from "@/modules/curriculum/server";
 import { planTopicTracking } from "@/modules/reporting/server";
@@ -67,11 +68,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           hint={t.linked === total ? "hepsi müfredat takibinde" : `${total - t.linked} konu müfredatta yok`}
         />
       </div>
+      <PlanCatchUp planId={plan.id} show={p.done === 0 && p.late > 0} startDate={plan.startDate} due={p.due} thisWeek={mondayOf(today)} />
       <p className="mb-3 text-[13px] text-lead">
         Konular yoklama alınırken işaretlenir; buradan da işaretleyebilirsiniz. Sözlü / yazılı değerlendirme bir konuya bağlanınca
         &quot;Değerlendirme&quot; sütununda, konusu girilmiş denemeler &quot;Deneme&quot; sütununda görünür.
       </p>
-      <TopicTracking rows={t.rows} holidays={t.holidays} today={today} startDate={plan.startDate} />
+      <TopicTracking rows={t.rows} holidays={t.holidays} today={today} startDate={plan.startDate} unmarked={p.done === 0} />
     </div>
   );
 }

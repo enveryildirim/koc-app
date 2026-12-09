@@ -6,6 +6,7 @@ import { ASSESSMENT_TYPES, assessmentSheet, fmtPercent, percentTone } from "@/mo
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import ScoreEntry from "@/modules/assessment/ui/ScoreEntry";
 import DeleteAssessment from "@/modules/assessment/ui/DeleteAssessment";
+import ActionMenu, { menuItem } from "@/shared/ui/ActionMenu";
 import { OutlierToggle, withOutliers } from "@/shared/ui/Outliers";
 import { outliersOn, splitOutliers } from "@/shared/stats";
 
@@ -41,14 +42,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         sub={`${ASSESSMENT_TYPES[a.type]?.label} · ${course.name} · ${course.classroom} · ${dateLabel}${a.planTopic ? ` · Konu: ${a.planTopic}` : ""}`}
         back={{ href: "/kurum/degerlendirme", label: "Sözlü ve yazılı" }}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/kurum/degerlendirme/${a.id}/form`} className="btn-secondary">Kâğıt form</Link>
-            <Link href={`/kurum/degerlendirme/${a.id}/okut`} className="btn-secondary">Formu okut</Link>
-            <div className="ml-auto flex shrink-0 gap-2">
-              <Link href={entry ? `/kurum/degerlendirme/${a.id}` : `/kurum/degerlendirme/${a.id}?entry=1`} className="btn-primary">{entry ? "Sonuç tablosu" : "Puan gir"}</Link>
-              <DeleteAssessment id={a.id} backHref="/kurum/degerlendirme" inMenu />
-            </div>
-          </div>
+          <>
+            <ActionMenu label="Kâğıt">
+              <Link href={`/kurum/degerlendirme/${a.id}/form`} className={menuItem}>Kâğıt form</Link>
+              <Link href={`/kurum/degerlendirme/${a.id}/okut`} className={menuItem}>Formu okut</Link>
+            </ActionMenu>
+            <Link href={entry ? `/kurum/degerlendirme/${a.id}` : `/kurum/degerlendirme/${a.id}?entry=1`} className="btn-primary">{entry ? "Sonuç tablosu" : "Puan gir"}</Link>
+            <ActionMenu>
+              <DeleteAssessment id={a.id} backHref="/kurum/degerlendirme" asMenuItem />
+            </ActionMenu>
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">

@@ -3,8 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { send, type Method } from "@/shared/ui/request";
+import ActionMenu, { menuDivider, menuItem, menuItemDanger } from "@/shared/ui/ActionMenu";
 
-/** Plan sayfası düğmeleri: düzenle, başka sınıflara kopyala, sil. */
+/** Plan sayfası düğmeleri: "Düzenle" görünür; başka sınıflara kopyalama ve silme ⋯ menüsünde. */
 export default function PlanActions({ planId, classrooms }: { planId: string; classrooms: { id: string; name: string }[] }) {
   const router = useRouter();
   const [copyOpen, setCopyOpen] = useState(false);
@@ -43,8 +44,11 @@ export default function PlanActions({ planId, classrooms }: { planId: string; cl
   return (
     <>
       <Link href={`/kurum/takvim/plan/${planId}?edit=1`} className="btn-secondary">Düzenle</Link>
-      <button className="btn-secondary" onClick={() => setCopyOpen(true)} disabled={!classrooms.length}>Diğer sınıflara kopyala</button>
-      <button className="btn-danger" onClick={remove} disabled={busy}>Sil</button>
+      <ActionMenu>
+        <button type="button" className={menuItem} onClick={() => setCopyOpen(true)} disabled={!classrooms.length}>Diğer sınıflara kopyala</button>
+        <div className={menuDivider} />
+        <button type="button" className={menuItemDanger} onClick={remove} disabled={busy}>Planı sil</button>
+      </ActionMenu>
       {copyOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setCopyOpen(false)}>
           <div className="card w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>

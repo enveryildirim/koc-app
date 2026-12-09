@@ -51,6 +51,93 @@ export function parsePlan(source: string): { lines: PlanLine[]; errors: string[]
   return { lines, errors };
 }
 
+/**
+ * `parsePlan`'in tersi: satırlardan plan metni. Ünite değişince "# Ünite" yazılır; ünitesiz satıra geçerken tek başına "#".
+ * `formatPlan(parsePlan(m).lines)` aynı planı verir (hafta çizelgesi metni bu yolla üretir, kayıt biçimi değişmez).
+ */
+export function formatPlan(lines: PlanLine[]): string {
+  const out: string[] = [];
+  let unit = "";
+  lines.forEach((l) => {
+    if (l.unit !== unit) out.push(l.unit ? `# ${l.unit}` : "#");
+    unit = l.unit;
+    out.push(l.sameWeek ? `+ ${l.topic}` : l.weeks > 1 ? `${l.topic} | ${l.weeks}` : l.topic);
+  });
+  return out.join("\n");
+}
+
+/**
+ * "+" (önceki konuyla aynı hafta) planın ya da ünitenin ilk konusunda olamaz (`parsePlan` reddeder). Sıra değişince
+ * böyle kalan satır kendi haftasına alınır.
+ */
+export function fixSameWeek(lines: PlanLine[]): PlanLine[] {
+  return lines.map((l, i) => (l.sameWeek && !lines.slice(0, i).some((p) => p.unit === l.unit) ? { ...l, sameWeek: false, weeks: 1 } : l));
+}
+
+/** Hafta çizelgesindeki düzenlemeler. */
+export type PlanEdit =
+  | { kind: "weeks"; index: number; delta: number }
+  | { kind: "move"; index: number; delta: -1 | 1 }
+  | { kind: "sameWeek"; index: number }
+  | { kind: "remove"; index: number }
+  | { kind: "add"; line: { topic: string; unit: string; weeks: number }; at?: number };
+
+/** Düzenlemeyi uygular; süre 1–20 hafta arasında kalır, geçersiz "+" satırları düzeltilir. */
+export function editPlan(lines: PlanLine[], e: PlanEdit): PlanLine[] {
+  const next = [...lines];
+  if (e.kind === "add") {
+    const line = { topic: e.line.topic.trim().slice(0, 200), unit: e.line.unit, weeks: Math.min(20, Math.max(1, e.line.weeks)), sameWeek: false };
+    if (!line.topic) return lines;
+    next.splice(e.at === undefined ? next.length : Math.max(0, Math.min(next.length, e.at)), 0, line);
+    return fixSameWeek(next);
+  }
+  const l = next[e.index];
+  if (!l) return lines;
+  if (e.kind === "weeks") {
+    if (l.sameWeek) return lines;
+    next[e.index] = { ...l, weeks: Math.min(20, Math.max(1, l.weeks + e.delta)) };
+  } else if (e.kind === "move") {
+    const j = e.index + e.delta;
+    if (j < 0 || j >= next.length) return lines;
+    [next[e.index], next[j]] = [next[j], next[e.index]];
+  } else if (e.kind === "sameWeek") {
+    next[e.index] = l.sameWeek ? { ...l, sameWeek: false, weeks: 1 } : { ...l, sameWeek: true, weeks: 0 };
+  } else {
+    next.splice(e.index, 1);
+  }
+  return fixSameWeek(next);
+}
+
+/** Hafta çizelgesinin satırı: tatil haftası ya da konu (dağıtıldığı haftalar ve ders haftası numaraları, 1 = ilk ders haftası). */
+export type PlanRow =
+  | { kind: "holiday"; week: string }
+  | { kind: "topic"; index: number; line: PlanLine; week: string; endWeek: string; from: number; to: number };
+
+/**
+ * Konuları haftalara dağıtır (`layoutPlan`) ve çizelge satırlarını verir: konular sırayla, tatil haftaları tarih
+ * sırasında ayrı satır (birkaç haftalık konunun içine düşen tatil o konudan sonra). Ders haftası numarası tatilleri saymaz (kurumun "Ders haftası: 2/45" sayacı gibi).
+ */
+export function planRows(lines: PlanLine[], startDate: string, holidays: Range[]): PlanRow[] {
+  const slots = layoutPlan(lines, startDate, holidays);
+  if (!slots.length) return [];
+  const first = mondayOf(startDate);
+  const last = slots.reduce((a, s) => (s.endWeek > a ? s.endWeek : a), slots[0].endWeek);
+  const num = new Map<string, number>();
+  let n = 0;
+  for (let w = first; w <= last; w = addDays(w, 7)) if (!isHolidayWeek(w, holidays)) num.set(w, ++n);
+  const rows: PlanRow[] = [];
+  let i = 0;
+  // Konu takibindeki gibi tarih sırası: birkaç haftalık konunun içine düşen tatil, o konunun satırından sonra gelir
+  for (let w = first; w <= last; w = addDays(w, 7)) {
+    if (!num.has(w)) rows.push({ kind: "holiday", week: w });
+    for (; i < slots.length && slots[i].week <= w; i++) {
+      const s = slots[i];
+      rows.push({ kind: "topic", index: i, line: lines[i], week: s.week, endWeek: s.endWeek, from: num.get(s.week) ?? 0, to: num.get(s.endWeek) ?? 0 });
+    }
+  }
+  return rows;
+}
+
 /** Hafta içinin (Pzt–Cum) tamamı tatilse o hafta ders haftası sayılmaz. */
 export function isHolidayWeek(monday: string, holidays: Range[]) {
   for (let i = 0; i < 5; i++) {

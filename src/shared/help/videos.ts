@@ -17,4 +17,5 @@ export const HELP_VIDEOS = {
   parentReport: video("veli-raporu-gondermek", "Haftalık veli raporunu göndermek", 30),
   pdfQuestions: video("pdf-den-soru", "PDF'den soru havuzuna soru eklemek", 31),
   poolExam: video("havuzdan-sinav", "Havuzdan sınav hazırlamak", 25),
+  curriculumPlan: video("mufredattan-plan", "Müfredattan yıllık plan oluşturmak", 31),
 } satisfies Record<string, HelpVideo>;

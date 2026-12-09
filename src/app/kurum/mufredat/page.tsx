@@ -1,24 +1,32 @@
 import Link from "next/link";
 import { requireManager } from "@/modules/identity/server";
-import { CURRICULUM_COLUMNS, curriculumGradeOptions, gradeLabel, gradeScope, normGrade, subjectKey } from "@/modules/curriculum";
+import { CURRICULUM_COLUMNS, curriculumGradeOptions, gradeLabel, gradeScope, normGrade, planSourceOf, subjectKey } from "@/modules/curriculum";
 import { unlinkedTopics } from "@/modules/question-bank/server";
 import { allCurriculum, curriculumSets, curriculumTopics } from "@/modules/curriculum/server";
-import { classroomsOf } from "@/modules/enrollment/server";
+import { activeAcademicYear, classroomsOf } from "@/modules/enrollment/server";
 import { listCourses } from "@/modules/schedule/server";
 import { catalogNames } from "@/modules/catalog/server";
 import { sameSubject } from "@/modules/catalog";
 import { curriculumTracking } from "@/modules/reporting/server";
+import { defaultPlanStart, mondayOf, schoolYearOf } from "@/modules/planning";
+import { planningYearRange } from "@/modules/planning/server";
+import PlanFromCurriculum from "@/modules/planning/ui/PlanFromCurriculum";
 import CurriculumEditor from "@/modules/curriculum/ui/CurriculumEditor";
 import CurriculumImport from "@/modules/curriculum/ui/CurriculumImport";
+import ActionMenu, { menuItem } from "@/shared/ui/ActionMenu";
 import ExportButton from "@/shared/ui/ExportButton";
+import { ymd } from "@/shared/date";
 import { Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ subject?: string; grade?: string; tab?: string; new?: string }>;
+type SP = Promise<{ subject?: string; grade?: string; tab?: string; new?: string; upload?: string }>;
 
-const q = (p: Record<string, string>) => `/kurum/mufredat?${new URLSearchParams(p)}`;
+const q = (p: Record<string, string>) => {
+  const s = new URLSearchParams(p).toString();
+  return s ? `/kurum/mufredat?${s}` : "/kurum/mufredat";
+};
 
 /** Müfredat setini kullanan sınıflar: düzeyi uyan ve bu dersi (aynı katalog dersi) alan sınıflar. */
 type ClassUse = { id: string; name: string; level: string; courses: string[] };
@@ -76,14 +84,22 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   );
 
   const exportRows = all.map((r) => [r.subject, gradeLabel(r.grade), r.unit, r.topic, r.code, r.outcome, r.weeks]);
+  // Excel'den yükle paneli adresle açılır (?upload=1); açıkken seçili set ve sekme korunur
+  const here: Record<string, string> = {
+    ...(sp.new ? { new: "1" } : current ? { subject: current.subject, grade: current.grade } : {}),
+    ...(sp.tab === "edit" ? { tab: "edit" } : {}),
+  };
   const header = (
     <PageHeader
       title="Müfredat"
       sub="Ders ve düzeye göre ünite, konu ve kazanımlar. Yıllık plan, soru havuzu ve denemeler bu konu adlarını kullanır."
       actions={
         <>
-          <ExportButton fileName="müfredat şablonu" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={[["Matematik", "8. sınıf", "1. Ünite: Sayılar ve İşlemler", "Çarpanlar ve Katlar", "M.8.1.1", "Pozitif tam sayıların çarpanlarını bulur.", 3]]} label="Şablon indir" sheet="Müfredat" />
-          {all.length > 0 && <ExportButton fileName="müfredat" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={exportRows} label="Excel'e aktar" sheet="Müfredat" />}
+          <ActionMenu label="Excel">
+            <Link href={q({ ...here, upload: "1" })} scroll={false} className={menuItem}>Excel&apos;den yükle</Link>
+            {all.length > 0 && <ExportButton className={menuItem} fileName="müfredat" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={exportRows} label="Excel'e aktar" sheet="Müfredat" />}
+            <ExportButton className={menuItem} fileName="müfredat şablonu" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={[["Matematik", "8. sınıf", "1. Ünite: Sayılar ve İşlemler", "Çarpanlar ve Katlar", "M.8.1.1", "Pozitif tam sayıların çarpanlarını bulur.", 3]]} label="Boş şablon indir" sheet="Müfredat" />
+          </ActionMenu>
           <Link href={q({ new: "1" })} className="btn-primary">+ Müfredat ekle</Link>
         </>
       }
@@ -100,7 +116,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             eşleşir. Aşağıdan Excel dosyası ya da örnek müfredat yükleyebilir veya elle girebilirsiniz.
           </FirstUse>
         </div>
-        <CurriculumImport hasData={false} courseNames={subjectNames} grades={grades} existing={sets} />
+        <CurriculumImport courseNames={subjectNames} grades={grades} existing={sets} />
         {missingNote}
       </div>
     );
@@ -117,9 +133,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <div>
       {header}
-      <div className="mb-3 flex justify-end">
-        <CurriculumImport hasData courseNames={subjectNames} grades={grades} existing={sets} />
-      </div>
+      {sp.upload && <CurriculumImport closeHref={q(here)} courseNames={subjectNames} grades={grades} existing={sets} />}
       {missingNote}
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Müfredat setleri" className="flex flex-col gap-3">
@@ -163,20 +177,16 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { ownerId: string; subject: string; grade: string; tab: string; users: ClassUse[]; isCourse: boolean }) {
   const base = { subject, grade };
   const tabs = [
-    { key: "tracking", label: "Takip", href: q(base) },
+    { key: "tracking", label: "Sınıflarda durum", href: q(base) },
     { key: "edit", label: "Konuları düzenle", href: q({ ...base, tab: "edit" }) },
   ];
-  const title = (
+  const editorHref = (classId?: string) => `/kurum/takvim/plan/yeni?${new URLSearchParams({ subject, grade, ...(classId ? { class: classId } : {}) })}`;
+  const title = (action: React.ReactNode) => (
     <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
       <h2 className="text-lg font-semibold">
         {subject} <span className="font-normal text-lead">· {gradeLabel(grade)}</span>
       </h2>
-      <Link
-        href={`/kurum/takvim/plan/yeni?${new URLSearchParams({ subject, grade, ...(users[0] ? { class: users[0].id } : {}) })}`}
-        className="text-[13px] text-lead hover:text-graphite"
-      >
-        Bu müfredattan yıllık plan oluştur ›
-      </Link>
+      {action}
       <p className="basis-full text-[13px]">
         {users.length ? (
           <span className="text-lead">
@@ -198,14 +208,19 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
       </p>
     </div>
   );
+  const editorLink = (
+    <Link href={editorHref(users[0]?.id)} className="text-[13px] text-lead hover:text-graphite">
+      Bu müfredattan yıllık plan oluştur ›
+    </Link>
+  );
 
+  const setRows = await curriculumTopics(ownerId, subject, grade);
   if (tab === "edit") {
-    const rows = await curriculumTopics(ownerId, subject, grade);
     return (
       <>
-        {title}
+        {title(editorLink)}
         <Tabs tabs={tabs} active="edit" />
-        <CurriculumEditor key={`${subject}|${grade}`} subject={subject} grade={grade} rows={rows.map((r) => ({ unit: r.unit, topic: r.topic, code: r.code, outcome: r.outcome, weeks: r.weeks }))} />
+        <CurriculumEditor key={`${subject}|${grade}`} subject={subject} grade={grade} rows={setRows.map((r) => ({ unit: r.unit, topic: r.topic, code: r.code, outcome: r.outcome, weeks: r.weeks }))} />
       </>
     );
   }
@@ -222,6 +237,38 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
   const measured = t.rows.filter((r) => r.exam.rate !== null);
   const weak = measured.filter((r) => r.exam.rate !== null && r.exam.rate < 50).length;
   const units = [...new Set(t.rows.map((r) => r.unit))];
+  // Hep boş sütunlar gizlenir: kazanım kodu girilmemiş setlerde "Kod", hiçbir konusunda soru olmayan setlerde "Havuz"
+  // (soru kullanılmayan derslerde her satırda sarı 0 gürültü olur; eksik bir kez özet sayısında söylenir).
+  const hasCode = t.rows.some((r) => r.code);
+  const showBank = noBank < n;
+  const cols = 4 + (hasCode ? 1 : 0) + (showBank ? 1 : 0) + (hasExams ? 1 : 0);
+
+  // Tek adımda plan: düzeyin planı olmayan (başka sete bağlı planı da olmayan) sınıfları
+  const creatable = noPlan
+    .filter((c) => !t.otherPlans.some((p) => p.classroomId === c.id))
+    .map((c) => ({ id: c.id, name: c.name, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject }));
+  let action: React.ReactNode = users.length ? null : editorLink;
+  if (creatable.length && setRows.length) {
+    const today = ymd();
+    const year = (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
+    const range = await planningYearRange(ownerId, year);
+    const suggested = defaultPlanStart(year);
+    action = (
+      <PlanFromCurriculum
+        setName={`${subject} · ${gradeLabel(grade)}`}
+        topics={setRows.length}
+        source={planSourceOf(setRows)}
+        levelId={setRows.find((r) => r.levelId)?.levelId ?? null}
+        classes={creatable}
+        year={year}
+        range={range}
+        defaultStart={suggested >= range.from && suggested <= range.to ? suggested : range.from}
+        thisWeek={mondayOf(today)}
+        editorHref={editorHref(creatable[0]?.id)}
+      />
+    );
+  }
+
   const bar = (v: number, cls: string) => (
     <div className="h-1.5 w-full overflow-hidden rounded bg-mist">
       <div className={`h-full ${cls}`} style={{ width: `${Math.max(0, Math.min(100, v))}%` }} />
@@ -235,7 +282,7 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
 
   return (
     <>
-      {title}
+      {title(action)}
       <Tabs tabs={tabs} active="tracking" />
       <div className="mb-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
         <Kpi label="Planda işlenen" value={`${doneTopics}/${n}`} hint={t.classes ? `${t.classes} sınıfın planı · ${plannedTopics} konu planlı` : "Bu düzeyde yıllık plan yok"} />
@@ -249,64 +296,72 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
       </div>
 
       {(t.classPlans.length > 0 || noPlan.length > 0) && (
-        <div className="card mb-3 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-rule">
-              <tr>
-                <th className={th}>Sınıf</th>
-                <th className={`${th} w-48`}>İşlenen</th>
-                <th className={th}>Durum</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule/70">
-              {t.classPlans.map((c) => (
-                <tr key={c.planId}>
-                  <td className={`${td} font-medium`}>{c.classroom}</td>
-                  <td className={td}>
-                    <div className="flex items-center gap-2">
-                      {bar(c.linked ? (c.done / c.linked) * 100 : 0, "bg-emerald-500")}
-                      <span className="num shrink-0 text-xs text-lead">{c.done}/{c.linked}</span>
-                    </div>
-                  </td>
-                  <td className={td}>
-                    {c.late ? <span className="badge bg-red-50 text-red-700">{c.late} konu gecikti</span> : <span className="badge bg-emerald-50 text-emerald-700">Plana uygun</span>}
-                    {c.linked < c.total && <span className="ml-2 text-xs text-amber-700">{c.total - c.linked} plan konusu müfredatta yok</span>}
-                  </td>
-                  <td className={`${td} text-right`}>
-                    <Link href={`/kurum/takvim/plan/${c.planId}`} className="text-brand-700 hover:underline">Konu takibi ›</Link>
-                  </td>
+        <>
+          <div className="card mb-1.5 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-rule">
+                <tr>
+                  <th className={th}>Sınıf</th>
+                  <th className={`${th} w-48`}>İşlenen</th>
+                  <th className={th}>Durum</th>
+                  <th />
                 </tr>
-              ))}
-              {noPlan.map((c) => {
-                const other = t.otherPlans.find((p) => p.classroomId === c.id);
-                const href = other ? `/kurum/takvim/plan/${other.id}?edit=1`
-                  : `/kurum/takvim/plan/yeni?${new URLSearchParams({ class: c.id, grade, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`;
-                return (
-                  <tr key={c.id}>
-                    <td className={`${td} font-medium`}>{c.name}</td>
-                    <td className={`${td} text-lead`} colSpan={2}>{other ? "Plan başka bir müfredat setine bağlı." : "Yıllık plan yok."}</td>
+              </thead>
+              <tbody className="divide-y divide-rule/70">
+                {t.classPlans.map((c) => (
+                  <tr key={c.planId}>
+                    <td className={`${td} font-medium`}>{c.classroom}</td>
+                    <td className={td}>
+                      <div className="flex items-center gap-2">
+                        {bar(c.linked ? (c.done / c.linked) * 100 : 0, "bg-emerald-500")}
+                        <span className="num shrink-0 text-xs text-lead">{c.done}/{c.linked}</span>
+                      </div>
+                    </td>
+                    <td className={td}>
+                      {c.late ? <span className="badge bg-red-50 text-red-700">{c.late} konu gecikti</span> : <span className="badge bg-emerald-50 text-emerald-700">Plana uygun</span>}
+                      {c.linked < c.total && <span className="ml-2 text-xs text-amber-700">{c.total - c.linked} plan konusu müfredatta yok</span>}
+                    </td>
                     <td className={`${td} text-right`}>
-                      <Link href={href} className="text-brand-700 hover:underline">{other ? "Planı düzenle ›" : "Plan oluştur ›"}</Link>
+                      <Link href={`/kurum/takvim/plan/${c.planId}`} className="text-brand-700 hover:underline">Konu takibi ›</Link>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                ))}
+                {noPlan.map((c) => {
+                  const other = t.otherPlans.find((p) => p.classroomId === c.id);
+                  const href = other ? `/kurum/takvim/plan/${other.id}?edit=1`
+                    : `/kurum/takvim/plan/yeni?${new URLSearchParams({ class: c.id, grade, subject: c.courses.find((x) => sameSubject(x, subject)) ?? subject })}`;
+                  return (
+                    <tr key={c.id}>
+                      <td className={`${td} font-medium`}>{c.name}</td>
+                      <td className={`${td} text-lead`} colSpan={2}>{other ? "Plan başka bir müfredat setine bağlı." : "Yıllık plan yok."}</td>
+                      <td className={`${td} text-right`}>
+                        <Link href={href} className="text-brand-700 hover:underline">{other ? "Planı düzenle ›" : "Düzenleyerek oluştur ›"}</Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {t.classPlans.length > 0 && (
+            <p className="mb-3 text-[12.5px] text-lead">
+              Bu sayfa düzeydeki bütün sınıfları birlikte gösterir. Konuyu işlendi olarak işaretlemek için sınıfın konu takibini açın; öğretmenler
+              yoklamada da işaretler.
+            </p>
+          )}
+        </>
       )}
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-rule">
             <tr>
-              <th className={`${th} w-24`}>Kod</th>
+              {hasCode && <th className={`${th} w-24`}>Kod</th>}
               <th className={th}>Konu</th>
               <th className={`${th} text-right`} title="Konunun kaç ders haftası süreceği; tarihleri yıllık plan verir">Süre (hf)</th>
               <th className={`${th} w-36`}>Yıllık plan</th>
               <th className={`${th} w-28`}>Değerlendirme</th>
-              <th className={`${th} text-right`}>Havuz</th>
+              {showBank && <th className={`${th} text-right`}>Havuz</th>}
               {hasExams && <th className={`${th} w-44`}>Deneme başarısı</th>}
             </tr>
           </thead>
@@ -314,14 +369,14 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
             <tbody key={u} className="divide-y divide-rule/70 border-b border-rule">
               {u && (
                 <tr>
-                  <td colSpan={hasExams ? 7 : 6} className="bg-paper px-3 py-1 text-[12.5px] font-semibold text-lead">{u}</td>
+                  <td colSpan={cols} className="bg-paper px-3 py-1 text-[12.5px] font-semibold text-lead">{u}</td>
                 </tr>
               )}
               {t.rows
                 .filter((r) => r.unit === u)
                 .map((r) => (
                   <tr key={r.id} className="align-top">
-                    <td className={`${td} font-mono text-xs text-lead`}>{r.code || "—"}</td>
+                    {hasCode && <td className={`${td} font-mono text-xs text-lead`}>{r.code || "—"}</td>}
                     <td className={td}>
                       <div className="font-medium">{r.topic}</div>
                       {r.outcome && <div className="max-w-[60ch] text-xs text-lead">{r.outcome}</div>}
@@ -349,15 +404,17 @@ async function SetView({ ownerId, subject, grade, tab, users, isCourse }: { owne
                         <span className="text-lead">—</span>
                       )}
                     </td>
-                    <td className={`${td} num text-right`}>
-                      {r.bank ? (
-                        <Link href={`/kurum/soru-havuzu?subject=${encodeURIComponent(subject)}&topic=${encodeURIComponent(r.topic)}`} className="underline decoration-rule underline-offset-2 hover:decoration-graphite">
-                          {r.bank}
-                        </Link>
-                      ) : (
-                        <span className="text-amber-700">0</span>
-                      )}
-                    </td>
+                    {showBank && (
+                      <td className={`${td} num text-right`}>
+                        {r.bank ? (
+                          <Link href={`/kurum/soru-havuzu?subject=${encodeURIComponent(subject)}&topic=${encodeURIComponent(r.topic)}`} className="underline decoration-rule underline-offset-2 hover:decoration-graphite">
+                            {r.bank}
+                          </Link>
+                        ) : (
+                          <span className="text-amber-700">0</span>
+                        )}
+                      </td>
+                    )}
                     {hasExams && (
                       <td className={td}>
                         {r.exam.rate === null ? (

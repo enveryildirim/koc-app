@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
+import { addDays } from "@/shared/date";
 import { academicYearByNumber, academicYearForDate, activeAcademicYear, classroomsOf, getClassroom } from "@/modules/enrollment/server";
 import { listCourses, listSlots, prepareClassProgramme, teachesSubject, writeClassProgramme } from "@/modules/schedule/server";
 import { topicKey } from "@/modules/curriculum";
@@ -308,6 +309,30 @@ export async function setTopicDone(ownerId: string, itemId: string, input: unkno
     where: { id: item.id },
     data: done ? { doneDate: date, sessionId } : { doneDate: null, sessionId: null },
   });
+}
+
+/**
+ * Yıl ortasında kurulan ya da hiç işaretlenmemiş plan için: son haftası geçmiş, işaretlenmemiş konuları işlendi sayar.
+ * İşlendiği gün, konunun son haftasının Cuma'sıdır (bugünü geçmez). Geri almak için dönen kimlikler `undoTopicsDone`'a verilir.
+ */
+export async function markPastTopicsDone(ownerId: string, id: string, today: string) {
+  const plan = await ownedPlan(ownerId, id);
+  const thisWeek = mondayOf(today);
+  const due = plan.items.filter((i) => !i.doneDate && i.endWeek < thisWeek);
+  await prisma.$transaction(due.map((i) => {
+    const friday = addDays(i.endWeek, 4);
+    return prisma.planItem.update({ where: { id: i.id }, data: { doneDate: friday < today ? friday : today } });
+  }));
+  return { ids: due.map((i) => i.id) };
+}
+
+const UndoDoneInput = z.object({ ids: field.ids("Geri alınacak konu yok.") });
+
+/** `markPastTopicsDone`'u geri alır: verilen konuların işaretini kaldırır (yalnız bu planın konuları). */
+export async function undoTopicsDone(ownerId: string, id: string, input: unknown) {
+  const { ids } = parse(UndoDoneInput, input);
+  const plan = await ownedPlan(ownerId, id);
+  await prisma.planItem.updateMany({ where: { planId: plan.id, id: { in: ids } }, data: { doneDate: null, sessionId: null } });
 }
 
 /**

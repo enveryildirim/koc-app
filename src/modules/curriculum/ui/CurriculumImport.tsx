@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
 import { CURRICULUM_COLUMNS, gradeLabel, normGrade, parseCurriculumTable, subjectKey, type CurriculumRow } from "../index";
@@ -14,21 +15,21 @@ function parseDelimited(text: string): string[][] {
 /**
  * Excel / CSV'den müfredat içe aktarma: dosyayı tarayıcıda okur, özet gösterir, seçilen kipte kaydeder.
  * Ders kataloğunda olmayan ders adı ya da düzey uyarılır (aktarılınca kataloğa eklenir; yazım farkıysa dosya düzeltilmeli).
+ * Panel sayfada açık gelir; müfredat varken başlıktaki "Excel" menüsünden açılır, `closeHref` "Kapat" bağlantısıdır.
  */
 export default function CurriculumImport({
-  hasData,
+  closeHref,
   courseNames = [],
   grades = [],
   existing = [],
 }: {
-  hasData: boolean;
+  closeHref?: string;
   courseNames?: string[];
   grades?: string[];
   /** Kurumda var olan setler: { subject, grade, topics } */
   existing?: { subject: string; grade: string; topics: number }[];
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(!hasData);
   const [file, setFile] = useState("");
   const [parsed, setParsed] = useState<{ rows: CurriculumRow[]; errors: string[]; missing: string[] } | null>(null);
   const [mode, setMode] = useState<"replace" | "append">("replace");
@@ -98,18 +99,11 @@ export default function CurriculumImport({
   const unknownSubjects = [...new Set((parsed?.rows ?? []).map((r) => r.subject))].filter((x) => !courseNames.some((c) => subjectKey(c) === subjectKey(x)));
   const unknownGrades = [...new Set((parsed?.rows ?? []).map((r) => r.grade))].filter((g) => !grades.includes(normGrade(g)));
 
-  if (!open)
-    return (
-      <button className="btn-secondary" onClick={() => setOpen(true)}>
-        Excel&apos;den yükle
-      </button>
-    );
-
   return (
     <div className="card mb-4 w-full px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="card-title">Excel&apos;den müfredat yükle</h2>
-        {hasData && <button className="text-[13px] text-lead hover:text-graphite" onClick={() => setOpen(false)}>Kapat</button>}
+        {closeHref && <Link href={closeHref} scroll={false} className="text-[13px] text-lead hover:text-graphite">Kapat</Link>}
       </div>
       <p className="mt-1 text-[13px] text-lead">
         Sütunlar: {CURRICULUM_COLUMNS.map((c) => (c.required ? <b key={c.key}>{c.label}</b> : c.label)).reduce<React.ReactNode[]>((a, x, i) => (i ? [...a, ", ", x] : [x]), [])}. Kalın
