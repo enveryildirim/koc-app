@@ -33,7 +33,20 @@ const CreateInput = z.object({
 });
 
 /** Yeni örnek kurum. Girdi: { name?, addMe? } (addMe: yöneticinin hesabı kuruma "kurum yöneticisi" olarak eklenir). */
+/**
+ * Örnek kurum yayında kapalıdır (gerçek kurumların yanında sahte veri istenmiyor); geliştirmede ve video çekiminde açıktır.
+ * Yayında gerekirse SAMPLE_INSTITUTIONS=1 ile açılır.
+ */
+export function samplesEnabled() {
+  return process.env.NODE_ENV !== "production" || process.env.SAMPLE_INSTITUTIONS === "1";
+}
+
+function requireSamples() {
+  if (!samplesEnabled()) throw notFound("Örnek kurum bu ortamda kapalı.");
+}
+
 export async function createSampleInstitution(input: unknown) {
+  requireSamples();
   const admin = await adminOrThrow();
   const { name, addMe } = parse(CreateInput, input ?? {});
   return exclusive(async () => {
@@ -50,6 +63,7 @@ export async function createSampleInstitution(input: unknown) {
 
 /** "Bugüne getir": son getirmeden bu yana yoklamalar ve ödevler (en fazla son dört hafta). */
 export async function refreshSampleInstitution(id: string) {
+  requireSamples();
   await adminOrThrow();
   const sample = await prisma.sampleInstitution.findUnique({ where: { institutionId: id } });
   if (!sample) throw notFound("Örnek kurum bulunamadı.");

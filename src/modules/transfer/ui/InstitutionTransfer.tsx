@@ -2,10 +2,43 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { send } from "@/shared/ui/request";
 import { QUESTION_OPTIONS, TRANSFER_MAX_MB, TRANSFER_PARTS, type TransferReport } from "../index";
 
 /** Yönetim paneli → seçili kurum: paketi indirme (dışa aktar) ve paket yükleme (önizle → uygula). */
+type Stage =
+  | { kind: "idle" }
+  | { kind: "sending"; apply: boolean; percent: number }
+  | { kind: "preview"; report: TransferReport }
+  | { kind: "done"; report: TransferReport }
+  | { kind: "error"; message: string };
+
+/** Paketi yükleme yüzdesini bildirerek gönderir (fetch yüzde vermez). Hata iletisi sunucunun ya da anlaşılır bir karşılığı. */
+function postWithProgress(url: string, body: FormData, onProgress: (percent: number) => void) {
+  return new Promise<{ ok: true; data: TransferReport } | { ok: false; error: string }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onerror = () => resolve({ ok: false, error: "Bağlantı koptu; paket sunucuya ulaşmadı. İnternet bağlantınızı kontrol edip yeniden deneyin." });
+    xhr.onload = () => {
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) return resolve({ ok: true, data: data as unknown as TransferReport });
+      if (typeof data.error === "string" && data.error) return resolve({ ok: false, error: data.error });
+      if (xhr.status === 413) return resolve({ ok: false, error: "Sunucu bu büyüklükte dosyayı kabul etmedi. Paketi kaynak PDF'leri olmadan yeniden indirip deneyin." });
+      if (xhr.status === 504 || xhr.status === 502) return resolve({ ok: false, error: "Sunucu zamanında yanıt vermedi. Birkaç dakika sonra kurumun içeriğine bakın; eklenmediyse yeniden deneyin." });
+      resolve({ ok: false, error: `Paket işlenemedi (sunucu yanıtı ${xhr.status}). Yeniden deneyin.` });
+    };
+    xhr.send(body);
+  });
+}
+
+function formatSize(bytes: number) {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** Yönetim paneli → seçili kurum: paketi indirme (dışa aktar) ve paket yükleme (seç → önizleme → ekle → sonuç). */
 export default function InstitutionTransfer({ institution }: { institution: { id: string; name: string } }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -13,36 +46,47 @@ export default function InstitutionTransfer({ institution }: { institution: { id
   const [classes, setClasses] = useState(false);
   const [plans, setPlans] = useState(false);
   const [holidays, setHolidays] = useState(false);
-  const [busy, setBusy] = useState<"" | "preview" | "apply">("");
-  const [error, setError] = useState("");
-  const [report, setReport] = useState<TransferReport>();
+  const [file, setFile] = useState<File | null>(null);
+  const [stage, setStage] = useState<Stage>({ kind: "idle" });
+  const [dragging, setDragging] = useState(false);
   /** Sınıfların ekleneceği eğitim yılı; boş = sunucunun varsayılan seçimi */
   const [yearId, setYearId] = useState("");
   const base = `/api/admin/institutions/${institution.id}`;
+  const sending = stage.kind === "sending";
 
-  async function upload(apply: boolean, year = yearId) {
-    const file = fileRef.current?.files?.[0];
-    if (!file) return setError("Paket dosyasını seçin.");
-    if (file.size > TRANSFER_MAX_MB * 1024 * 1024) return setError(`Paket en fazla ${TRANSFER_MAX_MB} MB olabilir.`);
+  async function upload(target: File, apply: boolean, year = yearId) {
+    if (target.size > TRANSFER_MAX_MB * 1024 * 1024) return setStage({ kind: "error", message: `Paket en fazla ${TRANSFER_MAX_MB} MB olabilir; bu dosya ${formatSize(target.size)}.` });
     const body = new FormData();
-    body.set("file", file);
+    body.set("file", target);
     if (apply) body.set("apply", "1");
     if (year) body.set("yearId", year);
-    setBusy(apply ? "apply" : "preview");
-    setError("");
-    const r = await send<TransferReport>(`${base}/import`, "POST", body);
-    setBusy("");
-    if (!r.ok) {
-      setReport(undefined);
-      return setError(r.error);
-    }
-    setReport(r.data);
+    setStage({ kind: "sending", apply, percent: 0 });
+    const r = await postWithProgress(`${base}/import`, body, (percent) => setStage({ kind: "sending", apply, percent }));
+    if (!r.ok) return setStage({ kind: "error", message: r.error });
     setYearId(r.data.years?.selected ?? "");
-    if (apply) {
-      if (fileRef.current) fileRef.current.value = "";
-      router.refresh();
-    }
+    setStage({ kind: apply ? "done" : "preview", report: r.data });
+    if (apply) router.refresh();
   }
+
+  /** Dosya seçilince önizleme kendiliğinden başlar; onaylanmadan hiçbir şey eklenmez. */
+  function pick(next: File | undefined) {
+    if (!next || sending) return;
+    if (!/\.zip$/i.test(next.name)) return setStage({ kind: "error", message: "Paket .zip dosyası olmalı (Dışa aktar'dan indirilen dosya)." });
+    setFile(next);
+    setYearId("");
+    void upload(next, false, "");
+  }
+
+  function reset() {
+    setFile(null);
+    setYearId("");
+    setStage({ kind: "idle" });
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  const report = stage.kind === "preview" || stage.kind === "done" ? stage.report : undefined;
+  const nothingNew = report?.rows.every((r) => !r.created) ?? false;
+  const step = stage.kind === "done" || (stage.kind === "sending" && stage.apply) ? 3 : file ? 2 : 1;
 
   return (
     <section className="mt-8 border-t border-rule pt-6" aria-labelledby="transfer-title">
@@ -73,66 +117,121 @@ export default function InstitutionTransfer({ institution }: { institution: { id
           <button className="btn-primary">Paketi indir</button>
         </form>
 
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-3">
           <h4 className="text-sm font-semibold">İçe aktar</h4>
-          <p className="text-xs text-lead">
-            Paketteki kayıtlar <b>{institution.name}</b> kurumuna eklenir. Var olan kayıtlar silinmez ya da değişmez; aynısı olanlar atlanır.
-          </p>
-          <input ref={fileRef} type="file" accept=".zip,application/zip" className="block w-full text-sm" aria-label="Paket dosyası"
-            onChange={() => { setReport(undefined); setError(""); setYearId(""); }} />
-          <button type="button" className="btn-secondary" disabled={!!busy} onClick={() => upload(false)}>
-            {busy === "preview" ? "Paket okunuyor…" : "Önizle"}
-          </button>
-        </div>
-      </div>
+          <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Adımlar">
+            {["Paketi seçin", "Kontrol edin", "Ekleyin"].map((label, i) => (
+              <li key={label} aria-current={step === i + 1 ? "step" : undefined}
+                className={step === i + 1 ? "font-semibold text-graphite" : step > i + 1 ? "text-lead line-through decoration-rule" : "text-lead"}>
+                {i + 1}. {label}
+              </li>
+            ))}
+          </ol>
+          <input ref={fileRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-hidden="true"
+            onChange={(e) => pick(e.target.files?.[0])} />
 
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-      {report && (
-        <div className="mt-4" role="status">
-          <p className="text-sm">
-            {report.applied ? <b>Paket eklendi.</b> : <b>Önizleme: henüz hiçbir şey eklenmedi.</b>}{" "}
-            <span className="text-lead">Kaynak: {report.source.institution}, {new Date(report.source.exportedAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}</span>
-          </p>
-          {report.years && !report.applied && (
-            report.years.options.length ? (
-              <label className="mt-3 block max-w-xl text-sm">
-                Sınıflar hangi eğitim yılına eklensin?
-                <select className="input mt-1 w-full" value={yearId} disabled={!!busy}
-                  onChange={(e) => { setYearId(e.target.value); void upload(false, e.target.value); }}>
-                  {report.years.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              </label>
-            ) : <p className="mt-3 text-sm text-lead">Kurumda eğitim yılı yok; sınıflar yılsız açılır.</p>
+          {!file ? (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files[0]); }}
+              className={`flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-6 text-center text-sm ${dragging ? "border-graphite bg-paper" : "border-rule hover:border-graphite/50"}`}
+            >
+              <span className="font-semibold">Paket seçin</span>
+              <span className="text-xs text-lead">ya da .zip dosyasını buraya sürükleyin. İçeriği önce gösterilir; onaylamadan hiçbir şey eklenmez.</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-3 rounded-lg bg-paper px-3 py-2 ring-1 ring-rule">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium" title={file.name}>{file.name}</span>
+                <span className="text-xs text-lead">{formatSize(file.size)}</span>
+              </span>
+              {!sending && stage.kind !== "done" && <button type="button" className="text-xs text-lead underline hover:text-graphite" onClick={reset}>Başka dosya</button>}
+            </div>
           )}
-          <table className="mt-2 w-full max-w-xl text-sm">
-            <thead className="text-left text-xs text-lead">
-              <tr>
-                <th className="py-1.5 pr-3 font-medium">Kısım</th>
-                <th className="py-1.5 pr-3 text-right font-medium">{report.applied ? "Eklendi" : "Eklenecek"}</th>
-                <th className="py-1.5 text-right font-medium">{report.applied ? "Zaten vardı" : "Zaten var"}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule/70">
-              {report.rows.map((r) => (
-                <tr key={r.label}>
-                  <td className="py-1.5 pr-3">{r.label}{r.note && <span className="block text-xs text-amber-700">{r.note}</span>}</td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{r.created}</td>
-                  <td className="py-1.5 text-right tabular-nums text-lead">{r.skipped}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!report.applied && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-primary" disabled={!!busy || report.rows.every((r) => !r.created)} onClick={() => upload(true)}>
-                {busy === "apply" ? "Ekleniyor…" : "Uygula"}
-              </button>
-              <button type="button" className="btn-secondary" disabled={!!busy} onClick={() => setReport(undefined)}>Vazgeç</button>
-              {report.rows.every((r) => !r.created) && <p className="self-center text-sm text-lead">Eklenecek yeni kayıt yok.</p>}
+
+          {stage.kind === "sending" && (
+            <div role="status" className="space-y-1.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-mist" aria-hidden="true">
+                <div className={`h-full rounded-full bg-graphite transition-[width] ${stage.percent >= 100 ? "w-full animate-pulse" : ""}`}
+                  style={stage.percent < 100 ? { width: `${stage.percent}%` } : undefined} />
+              </div>
+              <p className="text-sm text-lead">
+                {stage.percent < 100
+                  ? `Yükleniyor… %${stage.percent}`
+                  : stage.apply ? `${institution.name} kurumuna ekleniyor… Büyük paketlerde bir dakika sürebilir.` : "Paket inceleniyor…"}
+              </p>
+            </div>
+          )}
+
+          {stage.kind === "error" && (
+            <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
+              <p>{stage.message}</p>
+              <div className="mt-2 flex gap-3">
+                {file && <button type="button" className="font-semibold underline" onClick={() => upload(file, false, "")}>Yeniden dene</button>}
+                <button type="button" className="underline" onClick={reset}>Başka dosya seç</button>
+              </div>
+            </div>
+          )}
+
+          {report && (
+            <div role="status" className="space-y-3">
+              {stage.kind === "done" ? (
+                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
+                  <b>Eklendi.</b> Paketteki kayıtlar artık {institution.name} kurumunda; kurum panelinden görebilirsiniz.
+                </p>
+              ) : (
+                <p className="text-sm"><b>Önizleme.</b> <span className="text-lead">Henüz hiçbir şey eklenmedi.</span></p>
+              )}
+              <p className="text-xs text-lead">
+                Kaynak: {report.source.institution}, {new Date(report.source.exportedAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}
+              </p>
+              {report.years && stage.kind === "preview" && file && (
+                report.years.options.length ? (
+                  <label className="block text-sm">
+                    Sınıflar hangi eğitim yılına eklensin?
+                    <select className="input mt-1 w-full" value={yearId} disabled={sending}
+                      onChange={(e) => { setYearId(e.target.value); void upload(file, false, e.target.value); }}>
+                      {report.years.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    </select>
+                  </label>
+                ) : <p className="text-sm text-lead">Kurumda eğitim yılı yok; sınıflar yılsız açılır.</p>
+              )}
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-lead">
+                  <tr>
+                    <th className="py-1.5 pr-3 font-medium">Kısım</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">{stage.kind === "done" ? "Eklendi" : "Eklenecek"}</th>
+                    <th className="py-1.5 text-right font-medium">{stage.kind === "done" ? "Zaten vardı" : "Zaten var"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule/70">
+                  {report.rows.map((r) => (
+                    <tr key={r.label}>
+                      <td className="py-1.5 pr-3">{r.label}{r.note && <span className="block text-xs text-amber-700">{r.note}</span>}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.created}</td>
+                      <td className="py-1.5 text-right tabular-nums text-lead">{r.skipped}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {stage.kind === "preview" && file && (
+                nothingNew ? (
+                  <p className="text-sm text-lead">Paketteki her şey bu kurumda zaten var; eklenecek yeni kayıt yok.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="btn-primary" onClick={() => upload(file, true)}>{institution.name} kurumuna ekle</button>
+                    <button type="button" className="btn-secondary" onClick={reset}>Vazgeç</button>
+                  </div>
+                )
+              )}
+              {stage.kind === "done" && <button type="button" className="btn-secondary" onClick={reset}>Başka paket yükle</button>}
             </div>
           )}
         </div>
-      )}
+      </div>
     </section>
   );
 }
