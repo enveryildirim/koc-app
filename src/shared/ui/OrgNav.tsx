@@ -163,7 +163,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
         <>
           <button type="button" aria-label="Menüyü kapat" onClick={() => setOpen(false)} className="fixed inset-0 top-12 bg-graphite/25" />
           <div id="kurum-mobil-menu" className="absolute inset-x-0 top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-rule bg-sidebar px-3 pt-3 pb-4 shadow-lg">
-            {switcher ? <div className="mx-2 mb-3 max-w-xs">{switcher}</div> : <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>}
+            {switcher ? <div className="mb-3 max-w-xs">{switcher}</div> : <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>}
             <nav aria-label="Kurum menüsü" className="grid grid-cols-2 gap-x-2 gap-y-3.5">
               {GROUPS.map((g) => (
                 <div key={g.title} className="flex flex-col gap-0.5">

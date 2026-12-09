@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LifeBuoy, LogOut } from "lucide-react";
+import { LifeBuoy } from "lucide-react";
 import OrgNav, { OrgMobileBar } from "./OrgNav";
 import Logo from "./Logo";
-import ThemeToggle from "./ThemeToggle";
-import { LogoutAllButton } from "./LogoutAllButton";
+import AccountMenu from "./AccountMenu";
 
 /**
  * Kurum panelinin çerçevesi: solda gruplu kenar çubuğu, sağda sayfa. 1024 pikselden dar ekranda
@@ -45,10 +44,11 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
         data-collapsed={collapsed}
         className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-16 px-2" : "w-60 px-3"}`}
       >
+        {/* Başlık: logo ve altında kurum adı (birden çok kurum varsa kurum menüsü). Bütün satırlar aynı sol hizada:
+            kutunun 8 px iç boşluğu + ikon/yazı başlangıcı (menü maddeleriyle aynı). */}
         <div className={`flex items-start ${collapsed ? "justify-center" : "justify-between gap-1"}`}>
           {!collapsed && (
-            <Link href="/kurum" className="min-w-0 px-2" title={user.name}>
-              {/* Kurum seçici varsa kurum adı orada görünür; burada tekrarlanmaz */}
+            <Link href="/kurum" className="min-w-0 rounded-md px-2 pt-1" title="Özet">
               <Logo sub={switcher ? undefined : user.name} wrapSub />
             </Link>
           )}
@@ -68,35 +68,23 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
             </svg>
           </button>
         </div>
-        {!collapsed && switcher && <div className="px-1">{switcher}</div>}
-        {add && <div className={collapsed ? "flex justify-center" : "px-1"}>{add}</div>}
+        {/* Kurum menüsü kendi satırında, kenar çubuğunun tam genişliğinde */}
+        {!collapsed && switcher && <div className="-mt-2">{switcher}</div>}
+        {add && <div className={collapsed ? "flex justify-center" : ""}>{add}</div>}
         <div id="kurum-sol-menu" className="flex min-h-0 flex-1 flex-col gap-3">
-          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-px">
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-px">
             <OrgNav collapsed={collapsed} />
           </div>
           {!collapsed && (
-            <div className="flex flex-col gap-1.5 border-t border-rule px-2 pt-2.5 text-[13px]">
-              {user.staff && <Link href="/ogretmen" className="font-semibold text-brand-700">Derslerim</Link>}
+            <div className="flex flex-col gap-1 border-t border-rule pt-2 text-[13px]">
+              {user.staff && <Link href="/ogretmen" className="px-2 font-semibold text-brand-700">Derslerim</Link>}
               {support && (
-                <div className="flex items-center gap-2.5 text-[14px] font-semibold text-graphite">
+                <div className="flex h-[30px] items-center gap-2.5 px-2 text-[14px] font-semibold text-graphite">
                   <LifeBuoy aria-hidden="true" size={17} strokeWidth={1.75} className="shrink-0 text-lead" />
                   {support}
                 </div>
               )}
-              {/* Sağdaki simgenin kutusu 32 px, çizimi 16 px: -mr-2 ile çizim metin kenarına hizalanır */}
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-lead" title={who}>{who}</span>
-                <ThemeToggle className="-my-1.5 -mr-2 shrink-0" />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <form action="/api/auth/logout" method="post">
-                  <button className="inline-flex items-center gap-2.5 font-semibold text-graphite hover:text-ink">
-                    <LogOut aria-hidden="true" size={17} strokeWidth={1.75} className="shrink-0 text-lead" />
-                    Çıkış
-                  </button>
-                </form>
-                {!user.staff && <LogoutAllButton className="whitespace-nowrap" />}
-              </div>
+              <AccountMenu who={who} logoutAll={!user.staff} />
             </div>
           )}
         </div>

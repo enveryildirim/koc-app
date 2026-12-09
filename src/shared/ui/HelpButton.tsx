@@ -48,7 +48,7 @@ export default function HelpButton({ variant, shortcut = false, searchHint = tru
         className={
           variant === "icon"
             ? "inline-flex size-10 shrink-0 items-center justify-center rounded-md text-graphite hover:bg-surface"
-            : "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-lead hover:bg-surface hover:text-graphite group-data-[collapsed=true]/sidebar:size-9 group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:p-0"
+            : "group flex h-[30px] w-full items-center gap-2.5 rounded-md px-2 text-left text-[14px] text-graphite/85 hover:bg-surface/60 hover:text-graphite [&>svg]:text-lead [&:hover>svg]:text-graphite group-data-[collapsed=true]/sidebar:size-9 group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:p-0"
         }
       >
         <HelpIcon />

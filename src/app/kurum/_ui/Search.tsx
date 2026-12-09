@@ -135,10 +135,10 @@ export default function Search({ compact = false }: { compact?: boolean }) {
         className={
           compact
             ? "inline-flex size-10 items-center justify-center rounded-md text-graphite hover:bg-surface"
-            : "flex w-full items-center gap-2 rounded-md bg-surface px-2.5 py-1.5 text-left text-sm text-lead ring-1 ring-rule hover:ring-graphite group-data-[collapsed=true]/sidebar:size-9 group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:p-0"
+            : "flex h-[32px] w-full items-center gap-2.5 rounded-md bg-surface px-2 text-left text-[14px] text-lead ring-1 ring-rule hover:ring-graphite/40 hover:text-graphite group-data-[collapsed=true]/sidebar:size-9 group-data-[collapsed=true]/sidebar:justify-center group-data-[collapsed=true]/sidebar:p-0"
         }
       >
-        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" className="shrink-0">
           <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
           <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
         </svg>

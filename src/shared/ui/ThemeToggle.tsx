@@ -25,6 +25,7 @@ function readPref(): Pref {
   }
 }
 
+/** `withLabel`: menü satırı (hesap menüsü); görünüşü tamamen `className` verir. */
 export default function ThemeToggle({ className = "", withLabel = false }: { className?: string; withLabel?: boolean }) {
   const [pref, setPref] = useState<Pref | null>(null);
   useEffect(() => setPref(readPref()), []);
@@ -46,9 +47,10 @@ export default function ThemeToggle({ className = "", withLabel = false }: { cla
       onClick={next}
       title={`${LABEL[shown]} (değiştirmek için tıklayın)`}
       aria-label={`${LABEL[shown]}; değiştir`}
-      className={`inline-flex items-center gap-1.5 rounded-md text-lead hover:text-graphite ${withLabel ? "" : "size-8 justify-center"} ${className}`}
+      role={withLabel ? "menuitem" : undefined}
+      className={withLabel ? className : `inline-flex size-8 items-center justify-center rounded-md text-lead hover:text-graphite ${className}`}
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className={withLabel ? "shrink-0 text-lead" : undefined} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
         {shown === "light" && (
           <>
             <circle cx="8" cy="8" r="3" />

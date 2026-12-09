@@ -7,7 +7,7 @@ import Search from "./Search";
  */
 export function SidebarTools() {
   return (
-    <div className="flex flex-col gap-1 group-data-[collapsed=true]/sidebar:items-center">
+    <div className="flex flex-col gap-1.5 group-data-[collapsed=true]/sidebar:items-center">
       <Search />
       <HelpButton variant="sidebar" shortcut />
     </div>
