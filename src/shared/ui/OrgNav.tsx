@@ -29,6 +29,14 @@ export const GROUPS: { title: string; links: [string, string][] }[] = [
   },
 ];
 
+/** Yalnız kurum yöneticisinin gördüğü sayfalar (etüt mesulü menüde ve aramada görmez; sayfalar da yönlendirir). */
+export const MANAGER_ONLY = new Set(["/kurum/personel", "/kurum/egitim-yillari", "/kurum/mufredat"]);
+
+/** Kullanıcının göreceği menü grupları. */
+export function navGroups(manager: boolean) {
+  return manager ? GROUPS : GROUPS.map((g) => ({ ...g, links: g.links.filter(([href]) => !MANAGER_ONLY.has(href)) }));
+}
+
 /** Menü maddelerinin ikonları (GROUPS'taki adrese göre; arama da GROUPS'u kullandığı için ayrı tutulur). */
 const ICONS: Record<string, LucideIcon> = {
   "/kurum": LayoutDashboard,
@@ -74,11 +82,12 @@ function useIsActive() {
 }
 
 /** Kenar çubuğu menüsü. `collapsed`: dar şerit, yalnız ikonlar (ad ipucu ve ekran okuyucu için kalır). */
-export default function OrgNav({ collapsed = false }: { collapsed?: boolean }) {
+export default function OrgNav({ collapsed = false, manager = true }: { collapsed?: boolean; manager?: boolean }) {
   const { isActive } = useIsActive();
+  const groups = navGroups(manager);
   return (
     <nav aria-label="Kurum menüsü" className={`no-print flex flex-col ${collapsed ? "items-center gap-1.5" : "gap-2.5"}`}>
-      {GROUPS.map((g, i) => (
+      {groups.map((g, i) => (
         <div key={g.title} role="group" aria-label={g.title} className={`flex flex-col gap-px ${collapsed && i > 0 ? "border-t border-rule pt-1.5" : ""}`}>
           {!collapsed && <div className="px-2 pb-1 text-xs font-semibold text-lead">{g.title}</div>}
           {g.links.map(([href, label]) => {
@@ -110,8 +119,9 @@ export default function OrgNav({ collapsed = false }: { collapsed?: boolean }) {
  * Dar ekranlarda kurum adı, bulunulan sayfa ve gruplu listeyi açan menü düğmesi.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function OrgMobileBar({ org, email, add, switcher, support, account = false }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean }) {
+export function OrgMobileBar({ org, email, add, switcher, support, account = false, manager = true }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean; manager?: boolean }) {
   const { path, isActive } = useIsActive();
+  const groups = navGroups(manager);
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -129,7 +139,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
       document.body.style.overflow = overflow;
     };
   }, [open]);
-  const current = GROUPS.flatMap((g) => g.links).find(([href]) => isActive(href))?.[1];
+  const current = groups.flatMap((g) => g.links).find(([href]) => isActive(href))?.[1];
 
   return (
     <div className="no-print sticky top-0 z-30 lg:hidden">
@@ -165,7 +175,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
           <div id="kurum-mobil-menu" className="absolute inset-x-0 top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-rule bg-sidebar px-3 pt-3 pb-4 shadow-lg">
             {switcher ? <div className="mb-3 max-w-xs">{switcher}</div> : <div className="px-2 pb-3 text-[13px] text-lead">{org}</div>}
             <nav aria-label="Kurum menüsü" className="grid grid-cols-2 gap-x-2 gap-y-3.5">
-              {GROUPS.map((g) => (
+              {groups.map((g) => (
                 <div key={g.title} className="flex flex-col gap-0.5">
                   <div className="px-2 pb-0.5 text-xs font-semibold text-lead">{g.title}</div>
                   {g.links.map(([href, label]) => {

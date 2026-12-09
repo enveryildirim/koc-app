@@ -107,7 +107,7 @@ export default function AdminInstitutions({ institutions, renderDetail }: { inst
               {active.memberships.map(({ role, user }) => (
                 <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={user.id}>
                   <div><p className="font-medium">{user.name}</p><p className="break-all text-lead">{user.email}</p></div>
-                  <span className="ml-auto text-lead">{role === "OWNER" ? "Kurum yöneticisi" : "Üye"}</span>
+                  <span className="ml-auto text-lead">{role === "OWNER" ? "Kurum yöneticisi" : role === "MENTOR" ? "Etüt mesulü" : "Üye"}</span>
                   <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => {
                     if (confirm(`${user.name} bu kurumdan çıkarılsın mı?`)) void send(`/api/admin/institutions/${active.id}/members`, { action: "remove", userId: user.id }, "Üyelik kaldırıldı.");
                   }}>Üyeliği kaldır</button>

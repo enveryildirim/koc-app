@@ -29,14 +29,15 @@ export async function login(input: unknown) {
     where: { email },
     include: { platformAdmin: { select: { id: true } }, memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], take: 1 } },
   });
-  const ok = await bcrypt.compare(password, user?.passwordHash ?? (await dummy()));
-  if (!user || !ok) {
+  // Davetle açılmış ama şifresi henüz belirlenmemiş hesabın özeti boştur: girişe kapalı
+  const ok = await bcrypt.compare(password, user?.passwordHash || (await dummy()));
+  if (!user || !user.passwordHash || !ok) {
     throw unauthorized("E-posta veya şifre hatalı.");
   }
   const first = user.memberships[0];
   await createSession(user.id, first?.institutionId);
   if (user.platformAdmin?.id === 1) return { redirectTo: "/admin" };
-  return { redirectTo: first?.role === "OWNER" ? "/kurum" : "/sorular" };
+  return { redirectTo: first?.role === "OWNER" || first?.role === "MENTOR" ? "/kurum" : "/sorular" };
 }
 
 const NAME_MSG = "1–120 karakterlik bir ad soyad girin.";

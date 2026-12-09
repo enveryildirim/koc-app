@@ -12,7 +12,7 @@ export default async function Page() {
     return (
       <div className="max-w-3xl">
         <PageHeader title="Yapay zekâ bağlantısı" back={{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }} />
-        <p className="text-sm text-lead">API anahtarlarını yalnızca kurum hesabı oluşturup yönetebilir.</p>
+        <p className="text-sm text-lead">API anahtarlarını yalnızca kurum yöneticisi oluşturup yönetebilir.</p>
       </div>
     );
   }

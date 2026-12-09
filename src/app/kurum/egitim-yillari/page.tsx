@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isAccountOwner, requireOwner } from "@/modules/identity/server";
+import { isAccountOwner, requireManager } from "@/modules/identity/server";
 import { academicYearDeletionBlocker, classroomsOf, listAcademicYears, previewAcademicYearTransfer } from "@/modules/enrollment/server";
 import { academicYearLabel, defaultAcademicYear } from "@/modules/enrollment/academicYear";
 import { AcademicYearActions, AcademicYearCreate, AcademicYearTransferForm } from "@/modules/enrollment/ui/AcademicYearManager";
@@ -9,7 +9,7 @@ import { PageHeader } from "@/shared/ui/kurum";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
-  const ownerId = await requireOwner();
+  const ownerId = await requireManager();
   const [years, { year }, canManage] = await Promise.all([listAcademicYears(ownerId), searchParams, isAccountOwner()]);
   const active = years.find((y) => y.active);
   const selected = years.find((y) => y.id === year) ?? active ?? years[0];

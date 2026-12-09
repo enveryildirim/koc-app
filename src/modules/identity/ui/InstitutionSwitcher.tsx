@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { send } from "@/shared/ui/request";
 
-type Choice = { id: string; name: string; role: "OWNER" | "MEMBER" };
+type Choice = { id: string; name: string; role: "OWNER" | "MENTOR" | "MEMBER" };
 
 /** Seçilen kuruma geçer; başarılıysa sayfayı yeniden açar, değilse hata iletisini döndürür. */
 async function switchTo(institutionId: string, fromPanel: boolean): Promise<string | null> {
   const r = await send<{ role?: string }>("/api/auth/institution", "POST", { institutionId });
   if (!r.ok) return r.error;
-  window.location.assign(fromPanel && r.data.role === "OWNER" ? "/kurum" : "/sorular?view=org");
+  window.location.assign(fromPanel && (r.data.role === "OWNER" || r.data.role === "MENTOR") ? "/kurum" : "/sorular?view=org");
   return null;
 }
 
@@ -135,7 +135,7 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
               >
                 <span className="min-w-0 flex-1">
                   <span className={current ? "font-semibold" : ""}>{i.name}</span>
-                  {i.role === "MEMBER" && <span className="block text-[12px] text-lead">Üye</span>}
+                  {i.role !== "OWNER" && <span className="block text-[12px] text-lead">{i.role === "MENTOR" ? "Etüt mesulü" : "Üye"}</span>}
                   {busyId === i.id && <span className="block text-[12px] text-lead">Geçiliyor…</span>}
                 </span>
                 {current && <Check aria-hidden="true" size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-brand-600" />}

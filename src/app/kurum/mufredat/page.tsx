@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireOwner } from "@/modules/identity/server";
+import { requireManager } from "@/modules/identity/server";
 import { CURRICULUM_COLUMNS, curriculumGradeOptions, gradeLabel, gradeScope, normGrade, subjectKey } from "@/modules/curriculum";
 import { unlinkedTopics } from "@/modules/question-bank/server";
 import { allCurriculum, curriculumSets, curriculumTopics } from "@/modules/curriculum/server";
@@ -30,7 +30,7 @@ const usersOf = (classes: ClassUse[], subject: string, grade: string) =>
  * KROKI.md > Müfredat konusu). Excel'den gelen ve katalogda olmayan ders / düzey kataloğa eklenir.
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const ownerId = await requireOwner();
+  const ownerId = await requireManager();
   const sp = await searchParams;
   const [sets, all, classrooms, courses, unlinked, catalog] = await Promise.all([
     curriculumSets(ownerId),

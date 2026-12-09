@@ -2,7 +2,7 @@ import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { DAYS } from "@/modules/schedule";
-import { requireOwner } from "@/modules/identity/server";
+import { requireUser } from "@/modules/identity/server";
 import { lessonsOn, listCourses, listSlots, listTeachers } from "@/modules/schedule/server";
 import { holidaysOn } from "@/modules/planning/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
@@ -14,7 +14,8 @@ import LessonDay from "@/modules/schedule/ui/LessonDay";
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const ownerId = await requireOwner();
+  const user = await requireUser();
+  const ownerId = user.id;
   const { date: asked } = await searchParams;
   const today = ymd();
   const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today;
@@ -31,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const rows = lessons.map((l) => {
     const holiday = l.taken ? undefined : holidayFor(l.classroomId);
     return {
+      mine: !!user.staff && l.teacherId === user.staff.teacherId,
       key: l.key,
       href: l.extra ? `/kurum/yoklama/al?session=${l.sessionId}` : `/kurum/yoklama/al?slot=${l.slotId}&date=${date}`,
       startTime: l.startTime,
@@ -99,7 +101,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <Empty>Bu gün için programda ders yok. Etüt veya özel ders için &quot;Ek ders ekle&quot; ile yoklama alabilirsiniz.</Empty>
         )
       ) : (
-        <LessonDay lessons={rows} />
+        <>
+          {/* Etüt mesulünün kendi dersleri üstte ayrıca */}
+          {rows.some((r) => r.mine) && (
+            <>
+              <h2 className="mb-2 text-sm font-semibold text-lead">Derslerim</h2>
+              <LessonDay lessons={rows.filter((r) => r.mine)} />
+              <h2 className="mt-6 mb-2 text-sm font-semibold text-lead">Bütün dersler</h2>
+            </>
+          )}
+          <LessonDay lessons={rows} />
+        </>
       )}
     </div>
   );

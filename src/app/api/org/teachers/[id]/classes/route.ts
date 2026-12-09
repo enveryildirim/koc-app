@@ -1,12 +1,12 @@
 import { api, type Params } from "@/shared/http";
 import { invalid, notFound } from "@/shared/errors";
-import { ownerOrThrow } from "@/modules/identity/server";
+import { accountOwnerOrThrow } from "@/modules/identity/server";
 import { setMentorClasses } from "@/modules/enrollment/server";
 import { findTeacher } from "@/modules/schedule/server";
 
 /** Etüt mesulünün sınıfları. Gövde: { classroomIds: string[] } — verilenler ona atanır, diğerleri bırakılır. */
 export const PUT = api<Params<{ id: string }>>(async (req, ctx) => {
-  const ownerId = await ownerOrThrow();
+  const ownerId = await accountOwnerOrThrow();
   const { id } = await ctx.params;
   const t = await findTeacher(ownerId, id);
   if (!t) throw notFound();

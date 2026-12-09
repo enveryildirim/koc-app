@@ -378,31 +378,33 @@ export const TOPICS_YONETIM: HelpTopic[] = [
   {
     paths: ["/kurum/personel", "/kurum/ogretmenler"],
     title: "Personel",
-    purpose: "Öğretmenler ve etüt mesulleri; telefondan şifresiz, kişisel giriş linkiyle girerler.",
+    purpose: "Öğretmenler kişisel giriş linkiyle şifresiz girer; etüt mesulleri e-posta ve şifreyle kurum paneline girer.",
     video: HELP_VIDEOS.teachers,
     tasks: [
       {
-        title: "Öğretmen eklemek",
+        title: "Eklemek, düzenlemek, kaldırmak",
         steps: [
-          "“Öğretmenler” sekmesinde “+ Öğretmen ekle” düğmesine basın.",
-          "“Ad Soyad”ı yazın (“Branş” isteğe bağlı) ve “Kaydet” düğmesine basın.",
+          "“Öğretmenler” sekmesinde “+ Öğretmen ekle” düğmesine basın; “Ad Soyad”ı yazın (“Branş” isteğe bağlı) ve kaydedin.",
           "Etüt mesulü için “Etüt mesulleri” sekmesinde “+ Etüt mesulü ekle” ile sorumlu olduğu sınıfları seçin.",
+          "Rolü ya da bilgileri değiştirmek için satırdaki “Düzenle”yi kullanın. Etüt mesulü öğretmen yapılırsa hesabı kapanır.",
+          "Kaldırmak için “Sil” düğmesine basın; programdaki saatleri de kaldırılır.",
         ],
       },
       {
         title: "Giriş linkini göndermek",
         steps: [
-          "Kişinin satırındaki “Giriş linki” sütununda “Link oluştur” düğmesine basın.",
+          "Öğretmenin satırındaki “Giriş linki” sütununda “Link oluştur” düğmesine basın.",
           "“WhatsApp” ile hazır mesajı gönderin ya da “Kopyala” ile linki alıp kendiniz iletin.",
           "Kişi linke dokununca şifresiz olarak kendi ekranına girer; “Son giriş” tarihi burada görünür.",
         ],
       },
       {
-        title: "Rolü değiştirmek ya da kaldırmak",
+        title: "Etüt mesulüne hesap açmak",
         steps: [
-          "Satırdaki “Düzenle” bağlantısına tıklayın.",
-          "“Rol” alanını değiştirip “Kaydet” düğmesine basın; giriş linki aynı kalır.",
-          "Kaldırmak için “Sil” düğmesini kullanın; programdaki saatleri de kaldırılır.",
+          "“Etüt mesulleri” sekmesinde kişinin “Hesap” sütunundaki “Hesap aç” düğmesine basın.",
+          "E-postasını yazıp “Hesap aç” deyin; davet bağlantısını “Kopyala” ya da “WhatsApp” ile gönderin.",
+          "Kişi bağlantıyı açıp şifresini belirler ve kurum paneline girer. Bağlantı 7 gün geçerlidir, bir kez kullanılır.",
+          "Şifresini unutursa “Şifre sıfırlama bağlantısı” ile yenisini gönderin.",
         ],
       },
     ],
@@ -412,8 +414,8 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         a: "“Yenile” ile yeni link oluşturup kişiye gönderin; eski link artık çalışmaz. “Kaldır” ise linki siler ve açık oturumu kapatır.",
       },
       {
-        q: "Neden “Yalnızca kurum hesabı” yazıyor?",
-        a: "Giriş linklerini yalnızca kurum hesabı (yönetici) görür ve yönetir. Etüt mesulleri bu sütunu göremez.",
+        q: "Etüt mesulü panelde neleri göremez?",
+        a: "Personel, Eğitim yılları, Müfredat, ders kataloğu ve kurum ayarları (başarı skoru ağırlıkları, kurulum rehberi) yalnız kurum yöneticisindedir. Geri kalan her şeyi kullanır; kendi dersleri Özet'te “Derslerim” başlığında görünür.",
       },
       {
         q: "Yoklama almış bir öğretmeni silince ne olur?",

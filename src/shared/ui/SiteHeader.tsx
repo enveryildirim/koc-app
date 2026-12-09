@@ -31,10 +31,10 @@ export default async function SiteHeader() {
               )}
               {unread !== null && <SupportLink count={unread} className="btn whitespace-nowrap" />}
               {/* Kişisel linkle giren öğretmen ve etüt mesulü soru havuzunu kullanmaz */}
-              {session.active?.role !== "OWNER" && !session.staff && (
+              {session.active?.role !== "OWNER" && session.active?.role !== "MENTOR" && !session.staff && (
                 <Link href="/sorular" className="btn-secondary whitespace-nowrap">Soru havuzu</Link>
               )}
-              {(session.active?.role === "OWNER" || session.staff) && <Link href={session.staff?.role === "TEACHER" ? "/ogretmen" : "/kurum"} className="btn whitespace-nowrap">Panel</Link>}
+              {(session.active?.role === "OWNER" || session.active?.role === "MENTOR" || session.staff) && <Link href={session.staff?.role === "TEACHER" ? "/ogretmen" : "/kurum"} className="btn whitespace-nowrap">Panel</Link>}
               <form action="/api/auth/logout" method="post">
                 <button className="btn whitespace-nowrap text-lead hover:text-graphite">Çıkış</button>
               </form>

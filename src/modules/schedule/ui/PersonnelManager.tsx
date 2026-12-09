@@ -7,6 +7,7 @@ import { send, type Method } from "@/shared/ui/request";
 import { TeacherRow } from "../types";
 import { TEACHER_ROLES, TEACHER_ROLE_KEYS } from "../labels";
 import AccessLinkPanel from "./AccessLinkPanel";
+import MentorAccountPanel from "./MentorAccountPanel";
 import FirstUse from "@/shared/ui/FirstUse";
 
 type Role = "TEACHER" | "MENTOR";
@@ -18,10 +19,11 @@ const empty = (role: Role): Form => ({ name: "", role, branch: "", classroomIds:
 /**
  * Personel: bir rolün listesi (Öğretmenler ya da Etüt mesulleri sekmesi) ve o rolün formu.
  * Öğretmen: ad + branş (isteğe bağlı). Etüt mesulü: ad + sorumlu olduğu sınıflar (branşı yoktur).
- * Ekleme `?new=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer;
- * giriş linki korunur. Eklenenler listede vurgulanır.
+ * Ekleme `?new=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer.
+ * Öğretmen kişisel linkle girer (öğretmen ekranı); etüt mesulü hesapla (e-posta + şifre) kurum paneline girer.
+ * Eklenenler listede vurgulanır.
  */
-/** `canManageLinks`: giriş linklerini yalnızca kurum hesabı görür ve yönetir; etüt mesulüne gizlenir. */
+/** `canManageLinks`: giriş linkleri ve mesul hesapları yalnız kurum yöneticisinde (Personel zaten yalnız ona açık). */
 export default function PersonnelManager({ role, people, classes, open, canManageLinks }: { role: Role; people: TeacherRow[]; classes: ClassOpt[]; open: boolean; canManageLinks: boolean }) {
   const router = useRouter();
   const path = usePathname();
@@ -168,9 +170,8 @@ export default function PersonnelManager({ role, people, classes, open, canManag
       )}
       <p className="text-[12.5px] text-lead">
         {f.role === "MENTOR"
-          ? "Etüt mesulü sınıflarının sorumlusudur; yönetici yetkisiyle öğretmenin yaptığı her şeyi yapabilir."
-          : "Öğretmen telefondan kendi derslerinin yoklamasını, konusunu, sözlü / yazılısını ve ödevini girer."}{" "}
-        Giriş linki listeden oluşturulur.
+          ? "Etüt mesulü kurum panelini kullanır (yönetim sayfaları hariç). Hesabı listeden e-postasıyla açılır."
+          : "Öğretmen telefondan kendi derslerinin yoklamasını, konusunu, sözlü / yazılısını ve ödevini girer. Giriş linki listeden oluşturulur."}
       </p>
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
     </div>
@@ -181,7 +182,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
 
   const firstUse = isMentor ? (
     <FirstUse title="Etüt mesullerini ekleyin" actions={<Link href={addHref} scroll={false} className="btn-primary">Etüt mesulü ekle</Link>}>
-      Etüt mesulü sorumlu olduğu sınıfları takip eder; yönetici yetkisiyle öğretmenin yaptığı her şeyi yapabilir. Hesap açması gerekmez, kişisel giriş linkiyle girer.
+      Etüt mesulü sınıflarının sorumlusudur ve kurum panelini kullanır; Personel, Eğitim yılları, Müfredat ve kurum ayarları yalnız sizdedir. Ekledikten sonra listeden “Hesap aç” ile e-postasını girin, davet bağlantısını gönderin; şifresini kendisi belirler.
     </FirstUse>
   ) : (
     <FirstUse
@@ -192,6 +193,12 @@ export default function PersonnelManager({ role, people, classes, open, canManag
       Öğretmen telefondan kendi derslerinin yoklamasını, konusunu, sözlü / yazılısını ve ödevini girer. Hesap açması gerekmez: kişisel giriş linkiyle girer.
     </FirstUse>
   );
+
+  /** Satırdaki giriş: öğretmende kişisel link, etüt mesulünde hesap */
+  const access = (t: TeacherRow) =>
+    !canManageLinks ? <span className="text-sm text-lead">Yalnızca kurum yöneticisi</span>
+      : isMentor ? <MentorAccountPanel teacherId={t.id} name={t.name} account={t.account ?? null} legacyLink={!!t.link} />
+      : <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} />;
 
   return (
     <>
@@ -205,7 +212,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
               <span className="shrink-0 text-[13px] text-lead">Haftada {t.slotCount} ders</span>
             </div>
             <div className="text-[13px] text-lead">{sub(t)}</div>
-            {canManageLinks ? <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} /> : <span className="text-sm text-lead">Yalnızca kurum hesabı</span>}
+            {access(t)}
             <button className="text-sm text-lead hover:text-brand-600" onClick={() => startEdit(t)}>Düzenle</button>
           </li>
         ))}
@@ -219,7 +226,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
               <th className="px-4 py-3">{isMentor ? "Sınıfları" : "Branş"}</th>
               {!isMentor && <th className="whitespace-nowrap px-4 py-3">Dersleri</th>}
               <th className="whitespace-nowrap px-4 py-3">Haftalık ders</th>
-              <th className="px-4 py-3">Giriş linki</th>
+              <th className="px-4 py-3">{isMentor ? "Hesap" : "Giriş linki"}</th>
               <th />
             </tr>
           </thead>
@@ -233,7 +240,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
                 <td className={`px-4 py-3 ${isMentor && !t.classes?.length ? "text-amber-700" : ""}`}>{sub(t)}</td>
                 {!isMentor && <td className="num px-4 py-3 text-lead">{t.courseCount ?? 0}</td>}
                 <td className="num px-4 py-3 text-lead">{t.slotCount}</td>
-                <td className="px-4 py-3">{canManageLinks ? <AccessLinkPanel teacherId={t.id} name={t.name} link={t.link ?? null} /> : <span className="text-sm text-lead">Yalnızca kurum hesabı</span>}</td>
+                <td className="px-4 py-3">{access(t)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
                   <button className="text-sm text-lead hover:text-brand-600" onClick={() => startEdit(t)}>Düzenle</button>
                 </td>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { accessLinksOf, getUser, isAccountOwner, requireOwner } from "@/modules/identity/server";
+import { accessLinksOf, getUser, isAccountOwner, mentorAccountsOf, requireManager } from "@/modules/identity/server";
 import ArchiveList from "@/shared/ui/ArchiveList";
 import { listCourses, listTeachers } from "@/modules/schedule/server";
 import { PageHeader, Tabs } from "@/shared/ui/kurum";
@@ -12,18 +12,20 @@ type SP = Promise<{ role?: string; new?: string }>;
 
 /**
  * Personel: kuruma girişi olan kişiler, role göre sekmelerde (KROKI.md > Roller).
- * Öğretmenler (ad + branş) · Etüt mesulleri (ad + sorumlu olduğu sınıflar, branşı yok) · Yönetici (kurum hesabı).
+ * Öğretmenler (ad + branş, kişisel link) · Etüt mesulleri (ad + sınıfları, hesapla giriş) · Yönetici (kurum hesabı).
+ * Yalnız kurum yöneticisine açık.
  * Öğrenciler ayrı sayfadadır (Öğrenciler); öğrenci ve veli girişi kişisel link / veli linkiyle.
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const ownerId = await requireOwner();
+  const ownerId = await requireManager();
   const { role = "teacher", new: adding } = await searchParams;
   const tab = role === "mentor" || role === "admin" ? role : "teacher";
   const accountOwner = await isAccountOwner();
   // Giriş linkleri (token) yalnızca kurum hesabına gönderilir; etüt mesulü başkasının linkiyle giremesin
-  const [teachers, links, classrooms, courses, user, archived] = await Promise.all([
+  const [teachers, links, accounts, classrooms, courses, user, archived] = await Promise.all([
     listTeachers(ownerId),
     accountOwner ? accessLinksOf(ownerId) : new Map<string, never>(),
+    mentorAccountsOf(ownerId),
     classroomsOf(ownerId),
     listCourses(ownerId),
     getUser(),
@@ -39,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       role: t.role,
       slotCount: t.slotCount,
       link: l ? { token: l.token, lastUsedAt: l.lastUsedAt?.toISOString() ?? null } : null,
+      account: accounts.get(t.id) ?? null,
       classes: classrooms.filter((c) => c.mentorId === t.id).map((c) => ({ id: c.id, name: c.name })),
       courseCount: courses.filter((c) => c.teacherId === t.id).length,
     };
@@ -58,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     <>
       <PageHeader
         title="Personel"
-        sub="Öğretmenler ve etüt mesulleri; telefondan kişisel linkle girerler"
+        sub={tab === "mentor" ? "Etüt mesulleri e-posta ve şifreyle kurum paneline girer; yönetim ekranları hariç her şeyi yapar" : "Öğretmenler telefondan kişisel linkle girer"}
         actions={tab !== "admin" ? <Link href={`?${new URLSearchParams({ ...(tab === "mentor" ? { role: "mentor" } : {}), new: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link> : undefined}
       />
       <Tabs tabs={tabs} active={tab} />
@@ -70,8 +73,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             <div className="text-sm text-lead">{user?.email} · kurum hesabı</div>
           </div>
           <p className="text-sm text-lead">
-            Yönetici kurum hesabıdır; e-posta ve şifreyle girer, her şeyi yapabilir. Etüt mesulleri de yönetim panelini aynı yetkiyle kullanır
-            (varsayılan olarak kendi sınıflarını görür). Birden fazla yönetici hesabı sonraki adımda.
+            Yönetici kurum hesabıdır; e-posta ve şifreyle girer, her şeyi yapabilir. Etüt mesulleri de kurum panelini kullanır, ama Personel,
+            Eğitim yılları, Müfredat ve kurum ayarları yalnız yöneticidedir. Birden fazla yönetici hesabı sonraki adımda.
           </p>
         </div>
       ) : (

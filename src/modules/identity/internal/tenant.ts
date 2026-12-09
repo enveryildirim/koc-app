@@ -22,18 +22,17 @@ export async function ownerOrThrow() {
 }
 
 /**
- * Yalnızca kurum hesabı (OWNER); etüt mesulü 403 alır. Giriş bağlantıları, API anahtarları ve etüt mesulü atama gibi
- * kalıcı erişim veren işlemler içindir: mesulün yetkisi kendi bağlantısına bağlıdır, bağlantısı iptal edilince
- * oluşturduğu erişimler de geride kalmamalı.
+ * Yalnızca kurum yöneticisi (OWNER); etüt mesulü 403 alır. Yönetim işleri içindir: personel, eğitim yılları, müfredat,
+ * kurum ayarları; giriş bağlantıları, API anahtarları ve hesap açma gibi kalıcı erişim veren işlemler.
  */
 export async function accountOwnerOrThrow() {
   const s = await getSession();
   if (!s) throw unauthorized();
-  if (!s.account || s.active?.role !== "OWNER") throw forbidden("Bu işlemi yalnızca kurum hesabı yapabilir.");
+  if (!s.account || s.active?.role !== "OWNER") throw forbidden("Bu işlemi yalnızca kurum yöneticisi yapabilir.");
   return s.active.id;
 }
 
-/** Sayfalar için: oturum kurum hesabının mı (etüt mesulü değil)? */
+/** Sayfalar için: oturum kurum yöneticisinin mi (etüt mesulü değil)? */
 export async function isAccountOwner() {
   const s = await getSession();
   return !!s?.account && s.active?.role === "OWNER";
@@ -52,14 +51,28 @@ export async function actorOrThrow(): Promise<Actor> {
   const s = await getSession();
   if (!s) throw unauthorized();
   if (s.staff) return { ownerId: s.ownerId, teacherId: s.staff.teacherId, role: s.staff.role };
+  if (s.active?.role === "MENTOR" && s.active.teacherId) return { ownerId: s.active.id, teacherId: s.active.teacherId, role: "MENTOR" };
   if (s.active?.role !== "OWNER") throw unauthorized();
   return { ownerId: s.active.id, teacherId: null, role: "OWNER" };
 }
 
-/** Öğretmen ekranı (/ogretmen) için: kişisel linkle girilmiş oturum. Kurum hesabı panele, girişsiz kullanıcı girişe gider. */
+/**
+ * Kurum yönetimi sayfaları (personel, eğitim yılları, müfredat) için: yalnız kurum yöneticisi.
+ * Etüt mesulü panelin özetine döner.
+ */
+export async function requireManager() {
+  const user = await requireUser();
+  if (!user.manager) redirect("/kurum");
+  return user.id;
+}
+
+/**
+ * Öğretmen ekranı (/ogretmen) için: öğretmenin kişisel linkiyle girilmiş oturum. Etüt mesulü ve kurum hesabı panele,
+ * girişsiz kullanıcı girişe gider.
+ */
 export async function requireStaff() {
   const s = await getSession();
   if (!s) redirect("/giris");
-  if (!s.staff) redirect("/kurum");
+  if (!s.staff || s.staff.role !== "TEACHER") redirect("/kurum");
   return { ownerId: s.ownerId, ...s.staff };
 }

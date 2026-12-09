@@ -5,7 +5,7 @@ import HelpButton from "@/shared/ui/HelpButton";
 import ThemeToggle from "@/shared/ui/ThemeToggle";
 import TeacherNav from "./TeacherNav";
 
-/** Öğretmen ekranı çerçevesi: telefona göre dar sütun, üstte kim olduğu ve çıkış. */
+/** Öğretmen ekranı çerçevesi (yalnız öğretmen; etüt mesulü kurum panelini kullanır): telefona göre dar sütun, üstte kim olduğu ve çıkış. */
 export default async function OgretmenLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const org = await institutionName(me.ownerId);
@@ -18,11 +18,8 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
           </Link>
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate font-semibold">{me.name}</div>
-            <div className="truncate text-[12.5px] text-lead">{me.role === "MENTOR" ? "Etüt mesulü" : "Öğretmen"} · {org}</div>
+            <div className="truncate text-[12.5px] text-lead">Öğretmen · {org}</div>
           </div>
-          {me.role === "MENTOR" && (
-            <Link href="/kurum/takip" className="btn-secondary px-2.5 py-1 text-[13px]">Haftalık takip</Link>
-          )}
           <HelpButton variant="icon" shortcut searchHint={false} />
           <ThemeToggle />
           <form action="/api/auth/logout" method="post">

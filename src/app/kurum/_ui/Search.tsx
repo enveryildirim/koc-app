@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GROUPS } from "@/shared/ui/OrgNav";
+import { GROUPS, MANAGER_ONLY } from "@/shared/ui/OrgNav";
 import { startNavProgress } from "@/shared/ui/NavProgress";
 import { send } from "@/shared/ui/request";
 
@@ -41,7 +41,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/kurum/veli-karnesi": "veli karnesi",
 };
 
-function search(index: Index | null, q: string): Hit[] {
+function search(index: Index | null, q: string, manager: boolean): Hit[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const match = (text: string) => {
@@ -69,11 +69,11 @@ function search(index: Index | null, q: string): Hit[] {
         .map((t) => ({ key: `t${t.id}`, label: t.name, sub: t.branch, href: `/kurum/ders-programi/ogretmen/${t.id}`, group: "Personel" })),
     );
   }
-  out.push(...PAGES.filter((p) => match(`${p.label} ${PAGE_KEYWORDS[p.href] ?? ""}`)).slice(0, 4));
+  out.push(...PAGES.filter((p) => (manager || !MANAGER_ONLY.has(p.href)) && match(`${p.label} ${PAGE_KEYWORDS[p.href] ?? ""}`)).slice(0, 4));
   return out;
 }
 
-export default function Search({ compact = false }: { compact?: boolean }) {
+export default function Search({ compact = false, manager = true }: { compact?: boolean; manager?: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ export default function Search({ compact = false }: { compact?: boolean }) {
       void send<Index>("/api/org/search", "GET").then((r) => (r.ok ? setIndex(r.data) : setError("Arama dizini yüklenemedi.")));
   }, [open, index]);
 
-  const hits = useMemo(() => search(index, q), [index, q]);
+  const hits = useMemo(() => search(index, q, manager), [index, q, manager]);
   useEffect(() => setSel(0), [q]);
 
   function go(h: Hit | undefined) {

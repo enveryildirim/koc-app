@@ -50,7 +50,7 @@ function activeInstitution(session: Session, expected?: unknown) {
 }
 
 export function mayReviewShares(session: Session) {
-  return session.active?.role === "OWNER" || session.staff?.role === "MENTOR";
+  return session.active?.role === "OWNER" || session.active?.role === "MENTOR" || session.staff?.role === "MENTOR";
 }
 
 function requireReviewer(session: Session, expected: unknown) {

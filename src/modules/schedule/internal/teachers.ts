@@ -2,7 +2,7 @@ import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { TEACHER_ROLE_KEYS } from "../labels";
-import { revokeAccessLink, syncAccessLink } from "@/modules/identity/server";
+import { removeMentorAccount, revokeAccessLink, syncAccessLink } from "@/modules/identity/server";
 import { setMentorClasses } from "@/modules/enrollment/server";
 
 /** Kurumun öğretmenleri (ada göre), her biri programdaki haftalık ders sayısıyla. `archived`: yalnızca arşivdekiler. */
@@ -47,12 +47,14 @@ export async function updateTeacher(ownerId: string, id: string, input: unknown)
   const data = parse(TeacherInput(t.role), input);
   await prisma.teacher.update({ where: { id: t.id }, data });
   await syncAccessLink(ownerId, { id: t.id, name: data.name, role: data.role });
+  // Öğretmene dönen kişinin etüt mesulü hesabı kapanır (panel yetkisi kalmasın)
+  if (data.role !== "MENTOR") await removeMentorAccount(ownerId, t.id);
 }
 
 /**
  * Öğretmeni kaldırır. Geçmiş ders oturumu (yoklama) varsa silinmez, arşivlenir: oturumlar ve yoklamalar korunur;
  * programdaki saatleri silinir, sorumlu olduğu derslerden ve etüt mesulü olduğu sınıflardan çıkarılır. Geçmişi yoksa silinir.
- * Her iki durumda giriş linki iptal edilir.
+ * Her iki durumda giriş linki iptal edilir, etüt mesulünün hesabı bu kurumdan çıkarılır.
  */
 export async function deleteTeacher(ownerId: string, id: string) {
   const t = await ownedTeacher(ownerId, id);
@@ -68,6 +70,7 @@ export async function deleteTeacher(ownerId: string, id: string) {
     await prisma.teacher.delete({ where: { id: t.id } });
   }
   await revokeAccessLink(ownerId, t.id);
+  await removeMentorAccount(ownerId, t.id);
   return { archived: sessions > 0, sessions };
 }
 

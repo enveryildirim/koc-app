@@ -83,9 +83,11 @@ export async function changeMembership(institutionId: string, input: unknown) {
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (!user) throw notFound("Bu e-postayla kayıtlı bir hesap bulunamadı.");
   const membership = { userId: user.id, institutionId };
+  // Etüt mesulü üyeliği personel kaydına bağlıdır ve kurum yöneticisinin Personel ekranından açılır; burada
+  // OWNER / MEMBER verilince mesul bağı kalkar
   await prisma.institutionMembership.upsert({
     where: { userId_institutionId: membership },
     create: { ...membership, role },
-    update: { role },
+    update: { role, teacherId: null },
   });
 }

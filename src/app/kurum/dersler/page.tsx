@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { classroomsOf, listAcademicYears } from "@/modules/enrollment/server";
 import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
-import { requireOwner } from "@/modules/identity/server";
+import { requireUser } from "@/modules/identity/server";
 import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/server";
 import ArchiveList from "@/shared/ui/ArchiveList";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
@@ -20,12 +20,14 @@ export const dynamic = "force-dynamic";
  * - `?view=catalog`: ders kataloğu ve düzey listesi. Ad ve kod orada değişir, her yere yansır.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; new?: string; course?: string; view?: string; year?: string }> }) {
-  const ownerId = await requireOwner();
+  const user = await requireUser();
+  const ownerId = user.id;
   const [{ class: classId = "", new: adding, course: courseId, view, year }, years] = await Promise.all([searchParams, listAcademicYears(ownerId)]);
   const selected = years.find((y) => y.id === year) ?? years.find((y) => y.active);
   const academicYearId = selected?.id;
   const href = (params: Record<string, string> = {}) => `/kurum/dersler?${new URLSearchParams({ ...(academicYearId ? { year: academicYearId } : {}), ...params })}`;
-  const tabs = (catalog: boolean) => (
+  // Ders kataloğu (ad, kod, düzey) kurum tanımıdır: yalnız kurum yöneticisi görür
+  const tabs = (catalog: boolean) => user.manager && (
     <Tabs
       active={catalog ? "catalog" : "classes"}
       tabs={[
@@ -34,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       ]}
     />
   );
-  if (view === "catalog") {
+  if (view === "catalog" && user.manager) {
     const cat = await catalogOverview(ownerId);
     return (
       <>

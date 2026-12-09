@@ -4,7 +4,11 @@ import { seeOther } from "@/shared/http";
 
 type Ctx = { params: Promise<{ token: string }> };
 
-const signIn = async (token: string) => seeOther((await signInWithAccessLink(token)) ? "/ogretmen" : "/giris?link=gecersiz");
+/** Öğretmen kendi ekranına, etüt mesulü (hesabı açılmamışsa, geçiş dönemi) kurum paneline gider. */
+const signIn = async (token: string) => {
+  const role = await signInWithAccessLink(token);
+  return seeOther(!role ? "/giris?link=gecersiz" : role === "MENTOR" ? "/kurum" : "/ogretmen");
+};
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireOwner } from "@/modules/identity/server";
+import { requireUser } from "@/modules/identity/server";
 import { institutionDashboard, setupSteps, successScores } from "@/modules/reporting/server";
 import SetupGuide from "@/modules/reporting/ui/SetupGuide";
 import { SCORE_RULES } from "@/modules/reporting";
@@ -19,7 +19,8 @@ const dayMonth = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "nume
 
 /** Bugünün kokpiti: günün dersleri ve yoklaması, önümüzdeki hafta, dikkat isteyenler. */
 export default async function Page() {
-  const ownerId = await requireOwner();
+  const user = await requireUser();
+  const ownerId = user.id;
   // Her şey birlikte yüklenir (önce özet, sonra geri kalanı diye bekleme yok); "bugün" özetle aynı hesaptır
   const today = ymd();
   const year = (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
@@ -29,7 +30,7 @@ export default async function Page() {
     holidaysOn(ownerId, today),
     planOverview(ownerId, year, today),
     successScores(ownerId),
-    setupSteps(ownerId),
+    user.manager ? setupSteps(ownerId) : null,
   ]);
   const { dow, exams, attendance, homework } = d;
   const lastExam = exams[0];
@@ -37,6 +38,22 @@ export default async function Page() {
   const behind = plans.flatMap(({ plan, ...p }) => (plan && plan.progress.behindWeeks > 0 ? [{ ...p, plan }] : []));
   const takenCount = d.todaySlots.filter((s) => s.taken).length;
   const holidayFor = (classroomId: string) => holidays.find((h) => !h.classroomId || h.classroomId === classroomId);
+  const lesson = (s: (typeof d.todaySlots)[number]) => {
+    const holiday = !s.taken && holidayFor(s.classroomId);
+    return {
+      key: s.id,
+      href: `/kurum/yoklama/al?slot=${s.id}&date=${today}`,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      classroom: s.classroom.name,
+      subject: s.subject,
+      teacher: s.teacher.name,
+      lessonType: s.lessonType,
+      state: (s.taken ? "taken" : holiday ? "holiday" : "pending") as "taken" | "holiday" | "pending",
+      detail: holiday ? "tatil" : undefined,
+    };
+  };
+  const mine = user.staff ? d.todaySlots.filter((s) => s.teacherId === user.staff?.teacherId) : [];
 
 
   return (
@@ -52,7 +69,7 @@ export default async function Page() {
         }
       />
 
-      <SetupGuide steps={setup} />
+      {setup && <SetupGuide steps={setup} />}
 
       <div className="mb-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Kpi label="Öğrenci" value={d.studentCount} hint={`${d.classCount} sınıfta`} />
@@ -84,23 +101,17 @@ export default async function Page() {
               Bugün programda ders yok. Etüt veya ek ders için <Link href="/kurum/yoklama" className="font-semibold text-graphite underline decoration-ink/40 underline-offset-4">yoklama sayfasını</Link> kullanabilirsiniz.
             </p>
           ) : (
-            <LessonDay
-              lessons={d.todaySlots.map((s) => {
-                const holiday = !s.taken && holidayFor(s.classroomId);
-                return {
-                  key: s.id,
-                  href: `/kurum/yoklama/al?slot=${s.id}&date=${today}`,
-                  startTime: s.startTime,
-                  endTime: s.endTime,
-                  classroom: s.classroom.name,
-                  subject: s.subject,
-                  teacher: s.teacher.name,
-                  lessonType: s.lessonType,
-                  state: s.taken ? "taken" : holiday ? "holiday" : "pending",
-                  detail: holiday ? "tatil" : undefined,
-                };
-              })}
-            />
+            <>
+              {/* Etüt mesulünün kendi dersleri üstte ayrıca */}
+              {mine.length > 0 && (
+                <>
+                  <h3 className="mb-2 text-sm font-semibold text-lead">Derslerim</h3>
+                  <LessonDay lessons={mine.map(lesson)} />
+                  <h3 className="mt-6 mb-2 text-sm font-semibold text-lead">Bütün dersler</h3>
+                </>
+              )}
+              <LessonDay lessons={d.todaySlots.map(lesson)} />
+            </>
           )}
 
           <h2 className="mt-10 mb-3 text-xl font-semibold">Son denemeler</h2>

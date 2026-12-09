@@ -16,7 +16,8 @@ const LEVEL_FILTERS = [
   { key: "GOOD", label: LEVELS.GOOD.label },
 ];
 
-export default async function Score({ ownerId, classId, level }: { ownerId: string; classId: string; level: string }) {
+/** `manager`: ağırlık ve eşik ayarları yalnız kurum yöneticisine açık. */
+export default async function Score({ ownerId, classId, level, manager }: { ownerId: string; classId: string; level: string; manager: boolean }) {
   const classes = await classroomsOf(ownerId);
   const cls = classes.find((c) => c.id === classId)?.id ?? "";
   const r = await successScores(ownerId, { classroomId: cls || undefined });
@@ -132,7 +133,7 @@ export default async function Score({ ownerId, classId, level }: { ownerId: stri
             <li>Toplam skor, boyutların ağırlıklı ortalamasıdır. Bir boyutta veri yoksa o boyut hesaba katılmaz, kalan ağırlıklar oranlanır. Değişim sütunu aynı hesabın {SCORE_RULES.trendDays} gün önceki verilerle yapılmış hâline göredir.</li>
             <li>Skor kurum içi bir izleme aracıdır; veli karnesinde gösterilmez.</li>
           </ul>
-          <ScoreSettingsForm initial={r.settings} dims={r.rows.map((x) => x.dims)} />
+          {manager && <ScoreSettingsForm initial={r.settings} dims={r.rows.map((x) => x.dims)} />}
         </div>
       </details>
     </div>

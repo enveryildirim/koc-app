@@ -1,0 +1,136 @@
+import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "crypto";
+import { prisma } from "@/shared/db";
+import { conflict, invalid, notFound } from "@/shared/errors";
+import { parse, z } from "@/shared/validation";
+import { revokeAccessLink } from "./access";
+import { createSession } from "./session";
+
+/*
+ * Etüt mesulü hesabı: mesul, kurum yöneticisi gibi e-posta ve şifreyle girer (kişisel link yerine).
+ * Hesabı kurum yöneticisi Personel ekranından açar; mesul şifresini tek kullanımlık davet bağlantısıyla belirler.
+ * Üyelik (role = MENTOR) personel kaydına (Teacher.id, schedule) bağlıdır; kayıt silinir ya da öğretmene dönerse üyelik kalkar.
+ */
+
+const INVITE_DAYS = 7;
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Yeni davet bağlantısı; aynı kişinin bu kurumdaki eski daveti silinir. Düz anahtarı döndürür (yalnız bir kez gösterilir). */
+async function issueInvite(userId: string, institutionId: string) {
+  const token = randomBytes(24).toString("base64url");
+  await prisma.invite.deleteMany({ where: { userId, institutionId } });
+  await prisma.invite.create({
+    data: { userId, institutionId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000) },
+  });
+  return token;
+}
+
+export type MentorAccount = { email: string; status: "active" | "invited"; inviteExpiresAt: string | null };
+
+/** Kurumun mesul hesapları, personel kimliğine göre. "invited": şifre henüz belirlenmedi. */
+export async function mentorAccountsOf(ownerId: string) {
+  const rows = await prisma.institutionMembership.findMany({
+    where: { institutionId: ownerId, role: "MENTOR", teacherId: { not: null } },
+    select: { teacherId: true, user: { select: { email: true, passwordHash: true, invites: { where: { institutionId: ownerId, usedAt: null }, select: { expiresAt: true } } } } },
+  });
+  return new Map<string, MentorAccount>(
+    rows.flatMap((r) => r.teacherId ? [[
+      r.teacherId,
+      { email: r.user.email, status: r.user.passwordHash ? "active" : "invited", inviteExpiresAt: r.user.invites[0]?.expiresAt.toISOString() ?? null },
+    ] as const] : []),
+  );
+}
+
+const EMAIL_MSG = "Geçerli bir e-posta girin.";
+const AccountInput = z.object({
+  email: z.string(EMAIL_MSG).trim().toLowerCase().max(254, EMAIL_MSG).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, EMAIL_MSG),
+});
+
+/**
+ * Etüt mesulüne hesap açar ya da var olan hesabı mesul olarak kuruma bağlar. Mesulün kişisel linki kaldırılır.
+ * Hesabın şifresi yoksa davet bağlantısı döner (`token`); şifresi olan hesap kendi şifresiyle girer (`token: null`).
+ */
+export async function openMentorAccount(ownerId: string, teacher: { id: string; name: string; role: string }, input: unknown) {
+  if (teacher.role !== "MENTOR") throw invalid("Hesap yalnızca etüt mesulüne açılır.");
+  const { email } = parse(AccountInput, input ?? {});
+  const linked = await prisma.institutionMembership.findFirst({ where: { institutionId: ownerId, teacherId: teacher.id }, select: { userId: true } });
+  if (linked) throw conflict("Bu etüt mesulünün hesabı zaten var.");
+
+  const user = (await prisma.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } }))
+    ?? (await prisma.user.create({ data: { name: teacher.name, email, passwordHash: "" }, select: { id: true, passwordHash: true } }));
+  const membership = await prisma.institutionMembership.findUnique({ where: { userId_institutionId: { userId: user.id, institutionId: ownerId } } });
+  if (membership?.role === "OWNER") throw conflict("Bu e-posta kurumun yöneticisine ait.");
+  if (membership?.role === "MENTOR") throw conflict("Bu e-posta başka bir etüt mesulüne bağlı.");
+
+  const key = { userId: user.id, institutionId: ownerId };
+  await prisma.institutionMembership.upsert({
+    where: { userId_institutionId: key },
+    create: { ...key, role: "MENTOR", teacherId: teacher.id },
+    update: { role: "MENTOR", teacherId: teacher.id },
+  });
+  await revokeAccessLink(ownerId, teacher.id);
+  return { token: user.passwordHash ? null : await issueInvite(user.id, ownerId) };
+}
+
+/**
+ * Davet bağlantısını yeniler (şifre unutulduğunda sıfırlama da budur). Hesap başka bir kurumda da kullanılıyorsa
+ * ya da platform yöneticisiyse şifresi buradan sıfırlanamaz: bir kurum başkasının hesabını ele geçiremesin.
+ */
+export async function renewMentorInvite(ownerId: string, teacherId: string) {
+  const m = await prisma.institutionMembership.findFirst({
+    where: { institutionId: ownerId, teacherId, role: "MENTOR" },
+    select: { user: { select: { id: true, passwordHash: true, platformAdmin: { select: { id: true } }, _count: { select: { memberships: true } } } } },
+  });
+  if (!m) throw notFound("Bu etüt mesulünün hesabı yok.");
+  const { user } = m;
+  if (user.passwordHash && (user.platformAdmin || user._count.memberships > 1)) {
+    throw conflict("Bu hesap başka bir kurumda da kullanılıyor; şifresini yalnızca sahibi değiştirebilir.");
+  }
+  return { token: await issueInvite(user.id, ownerId) };
+}
+
+/** Mesul hesabının bu kurumdaki üyeliğini ve davetini kaldırır; kişinin bu kurumdaki oturumu bir sonraki istekte kapanır. */
+export async function removeMentorAccount(ownerId: string, teacherId: string) {
+  const m = await prisma.institutionMembership.findFirst({ where: { institutionId: ownerId, teacherId, role: "MENTOR" }, select: { userId: true } });
+  if (!m) return;
+  await prisma.$transaction([
+    prisma.invite.deleteMany({ where: { userId: m.userId, institutionId: ownerId } }),
+    prisma.institutionMembership.delete({ where: { userId_institutionId: { userId: m.userId, institutionId: ownerId } } }),
+  ]);
+}
+
+/** Herkese açık: davet bağlantısının sahibi ve kurumu; geçersiz, kullanılmış ya da süresi dolmuşsa null. */
+export async function lookupInvite(token: string) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const invite = await prisma.invite.findUnique({
+    where: { tokenHash: hashToken(token) },
+    select: { usedAt: true, expiresAt: true, user: { select: { name: true, email: true, passwordHash: true } }, institution: { select: { name: true } } },
+  });
+  if (!invite || invite.usedAt || invite.expiresAt < new Date()) return null;
+  return { name: invite.user.name, email: invite.user.email, institution: invite.institution.name, reset: !!invite.user.passwordHash };
+}
+
+const PASSWORD_MSG = "Şifre en az 8 karakter olmalı.";
+const AcceptInput = z.object({
+  token: z.string("Bağlantı geçersiz.").regex(/^[A-Za-z0-9_-]{20,64}$/, "Bağlantı geçersiz."),
+  password: z.string(PASSWORD_MSG).min(8, PASSWORD_MSG).refine((p) => !bcrypt.truncates(p), "Şifre 72 baytı geçmemeli."),
+});
+
+/**
+ * Herkese açık: davetle şifre belirler, oturum açar. Bağlantı tek kullanımlıktır; hesabın başka cihazlardaki
+ * oturumları kapanır (şifre sıfırlamada eski oturumlar kalmasın).
+ */
+export async function acceptInvite(input: unknown) {
+  const { token, password } = parse(AcceptInput, input ?? {});
+  const invite = await prisma.invite.findUnique({ where: { tokenHash: hashToken(token) } });
+  if (!invite || invite.usedAt || invite.expiresAt < new Date()) {
+    throw invalid("Bu davet bağlantısı geçersiz ya da süresi dolmuş. Kurum yöneticinizden yeni bağlantı isteyin.");
+  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  // Aynı bağlantının iki kez kullanılmasını önler: yalnız kullanılmamış davet işaretlenir
+  const used = await prisma.invite.updateMany({ where: { id: invite.id, usedAt: null }, data: { usedAt: new Date() } });
+  if (!used.count) throw invalid("Bu davet bağlantısı zaten kullanıldı.");
+  await prisma.user.update({ where: { id: invite.userId }, data: { passwordHash, sessionVersion: { increment: 1 } } });
+  await createSession(invite.userId, invite.institutionId);
+  return { redirectTo: "/kurum" };
+}

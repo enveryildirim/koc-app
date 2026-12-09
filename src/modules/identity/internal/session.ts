@@ -8,8 +8,10 @@ import { authSecret, secureCookies } from "./config";
 const COOKIE = "sk_session";
 
 export type Staff = { teacherId: string; name: string; role: "TEACHER" | "MENTOR"; linkId: string };
-export type MembershipRole = "OWNER" | "MEMBER";
-type InstitutionChoice = { id: string; name: string; role: MembershipRole };
+/** OWNER: kurum yöneticisi. MENTOR: etüt mesulü (kurum paneli, yönetim ekranları hariç). MEMBER: soru havuzu. */
+export type MembershipRole = "OWNER" | "MENTOR" | "MEMBER";
+/** `teacherId`: MENTOR üyeliğinde mesulün personel kaydı */
+type InstitutionChoice = { id: string; name: string; role: MembershipRole; teacherId?: string };
 type Account = { id: string; name: string; email: string };
 type AccountSession = {
   account: Account;
@@ -57,15 +59,17 @@ async function accountSession(userId: string, requested: unknown, version: unkno
     select: {
       id: true, name: true, email: true, sessionVersion: true,
       platformAdmin: { select: { id: true } },
-      memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], select: { role: true, institution: { select: { id: true, name: true } } } },
+      memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], select: { role: true, teacherId: true, institution: { select: { id: true, name: true } } } },
     },
   });
   // Sürümü olmayan eski token'lar 0 sayılır: ilk "Tüm cihazlardan çık" ile onlar da kapanır
   if (!user || (typeof version === "number" ? version : 0) !== user.sessionVersion) return null;
   const { memberships, platformAdmin } = user;
   const account = { id: user.id, name: user.name, email: user.email };
-  const institutions = memberships.flatMap<InstitutionChoice>(({ institution, role }) =>
-    role === "OWNER" || role === "MEMBER" ? [{ ...institution, role }] : [],
+  const institutions = memberships.flatMap<InstitutionChoice>(({ institution, role, teacherId }) =>
+    role === "OWNER" || role === "MEMBER" ? [{ ...institution, role }]
+      : role === "MENTOR" && teacherId ? [{ ...institution, role, teacherId }]
+      : [],
   );
   const active = typeof requested === "string" ? institutions.find((institution) => institution.id === requested) ?? null : institutions[0] ?? null;
   return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1 };
@@ -93,16 +97,26 @@ export const getSession = cache(async (): Promise<Session | null> => {
   }
 });
 
-/** Kurum panelindeki mevcut çağrılar için id, aktif kurumun kimliğidir. */
-export async function getUser(session?: Session | null) {
+/**
+ * Kurum paneline giren kişi; id aktif kurumun kimliğidir.
+ * - Kurum yöneticisi (OWNER): `manager: true`, `staff: null`.
+ * - Etüt mesulü hesabı (MENTOR üyeliği): `staff` mesulün personel kaydı; yönetim ekranları kapalı.
+ * - Etüt mesulü linki (geçiş dönemi, hesabı açılmamış mesul): hesap e-postası yok (`email: ""`).
+ */
+export type PanelUser = { id: string; name: string; email: string; staff: { teacherId: string; name: string } | null; manager: boolean };
+
+export async function getUser(session?: Session | null): Promise<PanelUser | null> {
   const s = session === undefined ? await getSession() : session;
   if (!s) return null;
   if (s.account && s.active?.role === "OWNER") {
-    return { id: s.active.id, name: s.active.name, email: s.account.email, staff: null };
+    return { id: s.active.id, name: s.active.name, email: s.account.email, staff: null, manager: true };
+  }
+  if (s.account && s.active?.role === "MENTOR" && s.active.teacherId) {
+    return { id: s.active.id, name: s.active.name, email: s.account.email, staff: { teacherId: s.active.teacherId, name: s.account.name }, manager: false };
   }
   if (!s.ownerId || s.staff?.role !== "MENTOR") return null;
   const institution = await prisma.institution.findUnique({ where: { id: s.ownerId }, select: { id: true, name: true } });
-  return institution ? { ...institution, email: "", staff: s.staff } : null;
+  return institution ? { ...institution, email: "", staff: { teacherId: s.staff.teacherId, name: s.staff.name }, manager: false } : null;
 }
 
 export async function requireUser(session?: Session | null) {

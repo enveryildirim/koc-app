@@ -20,6 +20,7 @@ model User {
   questions      PersonalQuestion[]
   supportTickets  SupportTicket[]
   supportMessages SupportMessage[]
+  invites         Invite[]
 }
 
 model Institution {
@@ -31,6 +32,7 @@ model Institution {
   academicYears AcademicYear[]
   supportTickets SupportTicket[]
   sample      SampleInstitution?
+  invites     Invite[]
 }
 
 /// Örnek kurum işareti (sample modülü): platform yöneticisinin demo ve tanıtım için açtığı sahte verili kurum.
@@ -70,13 +72,16 @@ model AcademicYearExclusion {
 model InstitutionMembership {
   userId        String
   institutionId String
-  /// OWNER: kurum yönetimi. MEMBER: kurumun soru havuzu.
+  /// OWNER: kurum yönetimi. MENTOR: etüt mesulü (kurum paneli, yönetim ekranları hariç). MEMBER: kurumun soru havuzu.
   role          String      @default("MEMBER")
+  /// MENTOR üyeliğinde etüt mesulünün personel kaydı (Teacher.id, schedule). Kurum içinde tekil; diğer rollerde boş
+  teacherId     String?
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   createdAt     DateTime    @default(now())
 
   @@id([userId, institutionId])
+  @@unique([institutionId, teacherId])
   @@index([institutionId, role])
 }
 
@@ -126,6 +131,22 @@ model ApiKey {
   revokedAt  DateTime?
 
   @@index([ownerId])
+}
+
+/// Davet bağlantısı (identity): hesabın sahibi şifresini bununla belirler ve kuruma girer. Tek kullanımlık, süreli.
+/// Bağlantının kendisi saklanmaz, SHA-256 özeti tutulur. Yenilenince eski bağlantı silinir.
+model Invite {
+  id            String      @id @default(cuid())
+  tokenHash     String      @unique
+  userId        String
+  institutionId String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  expiresAt     DateTime
+  usedAt        DateTime?
+
+  @@unique([userId, institutionId])
 }
 
 /// Kişisel giriş linki (öğretmen / etüt mesulü). identity modülünündür; ad ve rol schedule'dan eşitlenir.

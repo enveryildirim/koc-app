@@ -1,5 +1,5 @@
 import { api } from "@/shared/http";
-import { ownerOrThrow } from "@/modules/identity/server";
+import { accountOwnerOrThrow } from "@/modules/identity/server";
 import { uploadCurriculum } from "@/modules/school-administration/server";
 
-export const POST = api(async (req) => uploadCurriculum(await ownerOrThrow(), await req.json()));
+export const POST = api(async (req) => uploadCurriculum(await accountOwnerOrThrow(), await req.json()));
