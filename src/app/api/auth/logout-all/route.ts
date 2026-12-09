@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
 import { revokeAllSessions } from "@/modules/identity/server";
+import { seeOther } from "@/shared/http";
 
 /** Bütün cihazlardaki oturumları kapatır (çalınan çerez dahil) ve açılış sayfasına döner. */
-export async function POST(req: Request) {
+export async function POST() {
   await revokeAllSessions();
-  return NextResponse.redirect(new URL("/", req.url), 303);
+  return seeOther("/");
 }

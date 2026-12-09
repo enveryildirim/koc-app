@@ -47,6 +47,12 @@ export function api<Ctx = unknown>(handler: (req: Request, ctx: Ctx) => Promise<
 /** Oluşturma yanıtı: 201 + oluşan kayıt (en azından `id`). */
 export const created = (body: unknown) => NextResponse.json(body, { status: 201 });
 
+/**
+ * Aynı sitedeki bir sayfaya 303 ile yönlendirir. Adres göreli verilir: tarayıcı, kullanıcının açtığı alan adında kalır.
+ * `new URL(path, req.url)` kullanılmaz: container içinde isteğin adresi `http://0.0.0.0:3000` olur ve yönlendirme oraya gider.
+ */
+export const seeOther = (path: string) => new NextResponse(null, { status: 303, headers: { location: path } });
+
 /** Next 15 dinamik route parametreleri için bağlam tipi. */
 export type Params<P extends Record<string, string>> = { params: Promise<P> };
 
