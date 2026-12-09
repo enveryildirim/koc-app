@@ -127,4 +127,24 @@ describe("optik form tarama (sentetik görüntü)", () => {
     expect(r.questions[1].status).toBe("uncertain");
     expect(r.questions[2].status).toBe("blank");
   });
+
+  it("dolu cevabın yanında ikinci bir iz varsa öğretmene kontrol bırakır", () => {
+    const image = render(buildForm(spec, L), [
+      { ...L.questions[0][0], r: L.r * 0.9 }, { ...L.questions[0][1], r: L.r * 0.36 },
+    ]);
+    const result = scanForm(image, layoutFor);
+    expect(result.questions[0].marked).toEqual([0]);
+    expect(result.questions[0].status).toBe("uncertain");
+  });
+
+  it("aralıklı numarayı ve ikinci iz taşıyan kitapçığı doğrulanmış kabul etmez", () => {
+    const image = render(buildForm(spec, L), [
+      { ...L.student[0][2], r: L.r * 0.9 }, { ...L.student[2][3], r: L.r * 0.9 },
+      { ...L.booklet[0], r: L.r * 0.9 }, { ...L.booklet[1], r: L.r * 0.36 },
+    ]);
+    const result = scanForm(image, layoutFor);
+    expect(result.studentNo).toBe("23");
+    expect(result.studentIssue).toBe("grid");
+    expect(result.booklet).toBe("");
+  });
 });

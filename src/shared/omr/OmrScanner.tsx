@@ -1,449 +1,300 @@
 "use client";
+
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
-import { CHOICES, computeLayout, FormSpec, type FormVersion } from "./layout";
-import { scanForm, ScanResult } from "./scan";
-import { renderSampleScan } from "./draw";
-import { qrMatrix } from "./qr";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { send } from "@/shared/ui/request";
+import type { FormSpec } from "./layout";
+import { readPhoto, type PhotoReaderReply } from "./read-photo";
+import ScanCamera from "./ScanCamera";
+import ScanReview, { type KeyItem } from "./ScanReview";
+import { reviewIssues, scanNumber, type ScanOutcome, type Sheet } from "./session";
 
-export type KeyItem = { points: number; correct: number[]; number: number; section?: string };
-
-type Sheet = {
-  key: string;
-  fileName: string;
-  imageUrl: string;
-  status: "processing" | "done" | "error";
-  error?: string;
-  scan?: ScanResult;
-  overlay?: string;
-  name: string;
-  studentNo: string;
-  booklet: string;
-  answers: number[][];
-};
+export type { KeyItem } from "./ScanReview";
 
 type Props = {
   spec: FormSpec;
-  /** Kitapçık türüne göre cevap anahtarı. Kitapçık alanı yoksa yalnızca A kullanılır. */
   keys: { A: KeyItem[] } & Partial<Record<string, KeyItem[]>>;
   saveUrl: string;
   resultsHref: string;
-  /** "exam": öğrenci numarasıyla eşleştirme + net gösterimi */
-  mode?: "test" | "exam";
-  /** normalize edilmiş öğrenci no → görünen ad (exam modu) */
-  students?: Record<string, string>;
-  wrongPer?: number;
+  students: Record<string, string>;
+  existing: Record<string, string>;
+  wrongPer: number;
 };
 
+type Job = { number: number; image: Blob };
 const MAX_DIM = 1800;
-const SAMPLE_NAMES = ["Ali Vural", "Büşra Kılıç", "Cem Aksoy", "Dilara Tan", "Eren Uçar", "Gizem Oral"];
-const norm = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "") || "0";
+const labels = {
+  queued: "Sırada", reading: "Okunuyor", ready: "Kayda hazır",
+  review: "Kontrol gerekli", retry: "Tekrar çekilecek", saved: "Kaydedildi",
+};
+const issueText = {
+  student: "Öğrenci eşleşmesi değişmiş. Öğrenci numarasını kontrol edin.",
+  booklet: "Kitapçık kabul edilmedi. Kitapçığı yeniden seçin.",
+  answers: "Cevap sayısı veya seçenekler sınavla uyuşmuyor. Formu tekrar okutun.",
+  duplicate: "Bu öğrenciye aynı kayıtta birden fazla form gönderildi.",
+};
+type Status = keyof typeof labels;
 
-export default function OmrScanner({ spec, keys, saveUrl, resultsHref, mode = "test", students = {}, wrongPer = 0 }: Props) {
-  // Okuyucu kâğıttaki sürüm işaretine göre düzeni seçer (eski basılı formlar da okunur)
-  const layoutFor = useMemo(() => {
-    const cache = new Map<FormVersion, ReturnType<typeof computeLayout>>();
-    return (v: FormVersion) => {
-      let layout = cache.get(v);
-      if (!layout) cache.set(v, (layout = computeLayout({ ...spec, version: v })));
-      return layout;
-    };
-  }, [spec]);
+export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students, existing, wrongPer }: Props) {
   const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [versions, setVersions] = useState(existing);
+  const [retry, setRetry] = useState<number>();
+  const [selected, setSelected] = useState<number>();
+  const [filter, setFilter] = useState<"all" | Status>("all");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<{ n: number; skipped: string[]; badBooklet: string[] } | null>(null);
-  // Örnek üretme seçenekleri (test için): kişisel form (kimlik şeridi + QR) ve rastgele yön (ters / yan)
-  const [samplePersonal, setSamplePersonal] = useState(false);
-  const [sampleRotate, setSampleRotate] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+  const nextNumber = useRef(1);
+  const pending = useRef<Job[]>([]);
+  const processing = useRef(false);
+  const mounted = useRef(false);
+  const previewUrls = useRef(new Map<number, string>());
+  const worker = useRef<Worker | null>(null);
 
-  const patch = (key: string, p: Partial<Sheet>) => setSheets((s) => s.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  useEffect(() => {
+    mounted.current = true;
+    const previews = previewUrls.current;
+    return () => {
+      mounted.current = false;
+      for (const url of previews.values()) URL.revokeObjectURL(url);
+      previews.clear();
+      worker.current?.terminate();
+      worker.current = null;
+    };
+  }, []);
 
-  /** hintNo: örnek formlarda numara alanı yoksa öğrencinin önceden seçilmesi için (gerçek taramada yok) */
-  async function addImage(fileName: string, imageUrl: string, hintNo = "") {
-    const key = `${Date.now()}-${Math.random()}`;
-    setSaved(null);
-    setSheets((s) => [...s, { key, fileName, imageUrl, status: "processing", name: "", studentNo: "", booklet: "A", answers: [] }]);
-    await new Promise((r) => setTimeout(r, 30));
-    try {
-      const img = await loadImage(imageUrl);
-      const ratio = Math.min(1, MAX_DIM / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * ratio);
-      canvas.height = Math.round(img.height * ratio);
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) throw new Error("Görüntü işlenemedi.");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const scan = scanForm(ctx.getImageData(0, 0, canvas.width, canvas.height), layoutFor);
-      patch(key, {
-        status: "done",
-        scan,
-        overlay: drawOverlay(canvas, scan),
-        studentNo: scan.studentNo || hintNo,
-        booklet: scan.booklet || "A",
-        answers: scan.questions.map((q) => q.marked),
-      });
-    } catch (e) {
-      patch(key, { status: "error", error: e instanceof Error ? e.message : "Görüntü işlenemedi." });
-    }
+  const studentOptions = useMemo(() => Object.entries(students).sort((a, b) => a[1].localeCompare(b[1], "tr")), [students]);
+  const counts = new Map<string, number>();
+  for (const sheet of sheets) {
+    const number = scanNumber(sheet.studentNo);
+    if (number && sheet.status === "done") counts.set(number, (counts.get(number) ?? 0) + 1);
+  }
+  const booklets = spec.booklets ?? ["A"];
+  const queue = sheets.map((sheet) => {
+    const issues = sheet.status === "done" ? reviewIssues(sheet, { students, booklets, versions, counts, personal: !!spec.personal }) : [];
+    if (sheet.status === "done" && retry === sheet.number) issues.push("Yeni görüntü bekleniyor");
+    const state: Status = sheet.status === "done" ? (issues.length ? "review" : "ready") : sheet.status;
+    return { sheet, issues, state };
+  });
+  const ready = queue.filter((entry) => entry.state === "ready");
+  const totals = queue.reduce((total, entry) => ({ ...total, [entry.state]: total[entry.state] + 1 }), {
+    queued: 0, reading: 0, ready: 0, review: 0, retry: 0, saved: 0,
+  });
+  const open = sheets.find((sheet) => sheet.number === selected);
+
+  function patch(number: number, value: Partial<Sheet>) {
+    setSheets((previous) => previous.map((sheet) => sheet.number === number ? { ...sheet, ...value } : sheet));
   }
 
-  async function onFiles(files: FileList | null) {
-    if (!files) return;
-    for (const f of Array.from(files)) await addImage(f.name, URL.createObjectURL(f));
-    if (fileRef.current) fileRef.current.value = "";
+  function releasePreview(number: number) {
+    const url = previewUrls.current.get(number);
+    if (url) URL.revokeObjectURL(url);
+    previewUrls.current.delete(number);
   }
 
-  async function addSamples(n: number) {
-    const known = Object.entries(students);
-    for (let i = 0; i < n; i++) {
-      const skill = 0.35 + Math.random() * 0.6;
-      const letters = spec.booklets ?? ["A"];
-      const booklet = letters[Math.floor(Math.random() * letters.length)];
-      const key = keys[booklet] ?? keys.A;
-      const answers = key.map((k, q) => {
-        const cc = spec.questions[q].choiceCount;
-        const r = Math.random();
-        if (r < 0.08) return [];
-        if (r < 0.095) return [0, 1];
-        if (Math.random() < skill) return k.correct.slice(0, 1);
-        return [Math.floor(Math.random() * cc)];
-      });
-      let studentNo: string;
-      let name: string;
-      let className = "";
-      if (mode === "exam" && known.length) {
-        const [no, display] = known[Math.floor(Math.random() * known.length)];
-        studentNo = no.padStart(6, "0");
-        name = display.split(" (")[0];
-        className = display.match(/\(([^)]*)\)$/)?.[1] ?? "";
-      } else {
-        studentNo = String(100000 + Math.floor(Math.random() * 899999));
-        name = SAMPLE_NAMES[Math.floor(Math.random() * SAMPLE_NAMES.length)];
+  async function processQueue() {
+    if (processing.current) return;
+    processing.current = true;
+    while (mounted.current) {
+      const job = pending.current.shift();
+      if (!job) break;
+      patch(job.number, { status: "reading" });
+      setStatus(`${job.number}. form okunuyor…`);
+      try {
+        const canvas = await photoCanvas(job.image);
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("Görüntü işlenemedi.");
+        const image = context.getImageData(0, 0, canvas.width, canvas.height);
+        const preview = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+        if (!mounted.current) break;
+        if (preview) {
+          releasePreview(job.number);
+          const url = URL.createObjectURL(preview);
+          previewUrls.current.set(job.number, url);
+          patch(job.number, { image: { url, width: image.width, height: image.height } });
+        }
+        const scan = await readInWorker(image);
+        if (!mounted.current) break;
+        patch(job.number, {
+          status: "done",
+          scan,
+          studentNo: scan.studentNo,
+          booklet: booklets.length === 1 ? booklets[0] : scan.booklet,
+          answers: scan.questions.map((question) => question.marked),
+          reviewed: [],
+        });
+        const needsReview = !Object.hasOwn(students, scanNumber(scan.studentNo)) || scan.studentIssue || !scan.oriented ||
+          (spec.personal && scan.studentSource !== "id") || (booklets.length > 1 && !scan.booklet) ||
+          scan.questions.some((question) => question.status === "multiple" || question.status === "uncertain");
+        setStatus(`${job.number}. form ${needsReview ? "kontrole ayrıldı" : "okundu"}. Sıradaki formu koyun.`);
+      } catch (failure) {
+        if (!mounted.current) break;
+        patch(job.number, { status: "retry", error: failure instanceof Error ? failure.message : "Form okunamadı." });
+        setStatus(`${job.number}. form okunamadı. Tekrar çekebilir veya sıradaki forma geçebilirsiniz.`);
       }
-      const multi = letters.length > 1;
-      const personal = samplePersonal && mode === "exam";
-      const rotation = sampleRotate ? ([0, 90, 180, 270] as const)[Math.floor(Math.random() * 4)] : 0;
-      const sheetSpec: FormSpec = personal
-        ? { ...spec, personal: { studentNo: norm(studentNo), name, className, qr: qrMatrix(`örnek ${norm(studentNo)}`) } }
-        : spec;
-      const url = renderSampleScan(sheetSpec, { answers, studentNo, name, booklet: multi ? booklet : undefined, rotation });
-      const tags = [name, multi ? booklet : "", personal ? "kişisel" : "", rotation ? `${rotation}°` : ""].filter(Boolean).join(" · ");
-      await addImage(`örnek-${norm(studentNo)}.jpg (${tags})`, url, spec.studentNumber === false && !personal ? studentNo : "");
     }
+    processing.current = false;
   }
 
-  function toggle(sheetKey: string, q: number, c: number) {
-    setSheets((s) =>
-      s.map((x) => {
-        if (x.key !== sheetKey) return x;
-        return { ...x, answers: x.answers.map((a, i) => (i === q ? (a.includes(c) ? a.filter((v) => v !== c) : [c]) : a)) };
-      }),
-    );
+  async function readInWorker(image: ImageData) {
+    const reply = await new Promise<PhotoReaderReply | null>((resolve) => {
+      try {
+        const reader = worker.current ?? (worker.current = new Worker(new URL("./read-photo.worker.ts", import.meta.url)));
+        reader.onmessage = (event: MessageEvent<PhotoReaderReply>) => resolve(event.data);
+        reader.onerror = () => {
+          reader.terminate();
+          worker.current = null;
+          resolve(null);
+        };
+        reader.postMessage({ image, spec });
+      } catch {
+        resolve(null);
+      }
+    });
+    if (reply && "error" in reply) throw new Error(reply.error);
+    return reply?.scan ?? readPhoto(image, spec);
   }
 
-  const ready = sheets.filter((s) => s.status === "done");
-  const unmatched = mode === "exam" ? ready.filter((s) => !students[norm(s.studentNo)]).length : 0;
+  function enqueue(images: { fileName: string; image: Blob }[], replace?: number) {
+    if (!images.length) return;
+    const added = images.map(({ fileName, image }, index) => ({
+      image, sheet: { number: index === 0 && replace ? replace : nextNumber.current++, fileName, status: "queued", studentNo: "", booklet: "", answers: [], reviewed: [] } satisfies Sheet,
+    }));
+    if (replace) {
+      releasePreview(replace);
+      setRetry(undefined);
+      setSelected(undefined);
+    }
+    setSheets((previous) => {
+      const changed = new Map(added.map(({ sheet }) => [sheet.number, sheet]));
+      const previousNumbers = new Set(previous.map((sheet) => sheet.number));
+      return [...previous.map((sheet) => changed.get(sheet.number) ?? sheet), ...added.filter(({ sheet }) => !previousNumbers.has(sheet.number)).map(({ sheet }) => sheet)];
+    });
+    pending.current.push(...added.map(({ image, sheet }) => ({ image, number: sheet.number })));
+    void processQueue();
+  }
 
-  async function saveAll() {
+  function remove(number: number) {
+    releasePreview(number);
+    if (retry === number) setRetry(undefined);
+    setSheets((previous) => previous.filter((sheet) => sheet.number !== number));
+  }
+
+  async function saveReady() {
+    if (!ready.length || saving) return;
     setSaving(true);
-    const r = await send<{ saved?: number; ids?: string[]; skipped?: string[]; badBooklet?: string[] }>(saveUrl, "POST", {
-      sheets: ready.map((s) => ({ name: s.name, studentNo: s.studentNo, booklet: s.booklet, answers: s.answers })),
+    setSelected(undefined);
+    setSaveError("");
+    const result = await send<{ outcomes: ScanOutcome[] }>(saveUrl, "POST", {
+      sheets: ready.map(({ sheet }) => ({
+        key: String(sheet.number), studentNo: sheet.studentNo, booklet: sheet.booklet, answers: sheet.answers, replace: sheet.replace,
+        paperStudentNo: sheet.scan?.studentSource === "id" ? sheet.scan.studentNo : undefined,
+      })),
     });
     setSaving(false);
-    if (!r.ok) return alert(r.error);
-    const json = r.data;
-    setSaved({ n: json.saved ?? json.ids?.length ?? ready.length, skipped: json.skipped ?? [], badBooklet: json.badBooklet ?? [] });
-    setSheets((s) => s.filter((x) => x.status !== "done"));
+    if (!result.ok) return setSaveError(result.error);
+    const byId = new Map(result.data.outcomes.map((outcome) => [Number(outcome.key), outcome]));
+    const updated = ready.flatMap(({ sheet }) => {
+      const outcome = byId.get(sheet.number);
+      return outcome && "version" in outcome ? [[scanNumber(sheet.studentNo), outcome.version] as const] : [];
+    });
+    setVersions((previous) => ({ ...previous, ...Object.fromEntries(updated) }));
+    for (const [number, outcome] of byId) {
+      if (outcome.status === "saved") releasePreview(number);
+    }
+    setSheets((previous) => previous.map((sheet) => {
+      const outcome = byId.get(sheet.number);
+      if (!outcome) return sheet;
+      if (outcome.status === "saved") return { ...sheet, status: "saved", image: undefined, scan: undefined };
+      if (outcome.status === "existing") return { ...sheet, replace: undefined };
+      if (outcome.status === "answers") return { ...sheet, status: "retry", error: issueText.answers };
+      return { ...sheet, error: issueText[outcome.status] };
+    }));
+    const saved = result.data.outcomes.filter((outcome) => outcome.status === "saved").length;
+    setStatus(`${saved} form kaydedildi.${saved < ready.length ? ` Kalan ${ready.length - saved} formu kontrol edin.` : ""}`);
   }
+
+  function requestRetry(number: number) {
+    setRetry(number);
+    document.getElementById("optik-kamera")?.scrollIntoView({ block: "start" });
+  }
+
+  const visible = queue.filter((entry) => filter === "all" || filter === entry.state);
 
   return (
     <div className="space-y-4">
-      <div className="card p-5">
-        <h2 className="card-title">Doldurulmuş formları tarayın</h2>
-        <p className="mt-1 text-sm text-lead">
-          Tarayıcıdan aldığınız görüntüleri veya telefonla çektiğiniz fotoğrafları yükleyin. Birden fazla dosya seçebilirsiniz.
-          İşleme tamamen tarayıcınızda yapılır.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <label className="btn-primary cursor-pointer">
-            Görüntü yükle / fotoğraf çek
-            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
-          </label>
-          <button className="btn-secondary" onClick={() => addSamples(1)}>🧪 Örnek taranmış form üret</button>
-          <button className="btn-secondary" onClick={() => addSamples(5)}>🧪 5 örnek üret</button>
+      <section aria-labelledby="optik-okutma-baslik" className="card p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="optik-okutma-baslik" className="card-title">Optik formları okut</h2>
+            <p className="mt-1 text-sm text-lead">Kamerayı açık tutup formları sırayla okutabilirsiniz.</p>
+          </div>
+          <button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>Dosya yükle</button>
+          <input ref={fileInput} type="file" accept="image/*" multiple={!retry} hidden onChange={(event) => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            enqueue(files.map((file) => ({ fileName: file.name, image: file })), retry);
+          }} />
         </div>
-        <div className="mt-2 flex flex-wrap gap-4 text-xs text-lead">
-          {mode === "exam" && (
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={samplePersonal} onChange={(e) => setSamplePersonal(e.target.checked)} />
-              Örnekler kişisel form olsun (kimlik şeridi ve QR)
-            </label>
-          )}
-          <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={sampleRotate} onChange={(e) => setSampleRotate(e.target.checked)} />
-            Rastgele yön (ters ya da yan çekilmiş fotoğraf)
-          </label>
-        </div>
-        <p className="mt-2 text-xs text-lead">
-          “Örnek” düğmeleri test içindir: rastgele doldurulmuş, hafif döndürülmüş ve gürültülü sahte bir tarama üretip okuyucuya verir.
-          {mode === "exam" && " Örnekler kayıtlı öğrencilerin numaralarıyla doldurulur."}
-        </p>
-      </div>
-
-      {saved && (
-        <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200">
-          {saved.n} form kaydedildi.{" "}
-          {saved.skipped.length > 0 && <span className="text-amber-700">Eşleşmeyen numaralar atlandı: {saved.skipped.join(", ")}. </span>}
-          {saved.badBooklet.length > 0 && <span className="text-red-700">Kitapçık türü geçersiz olduğu için kaydedilmedi: {saved.badBooklet.join(", ")}. </span>}
-          <Link href={resultsHref} className="font-semibold underline">Sonuçları görüntüle</Link>
-        </div>
+        <ScanCamera retry={retry} onCancelRetry={() => setRetry(undefined)} onCapture={(image, replace) => enqueue([{ fileName: "Kamera görüntüsü", image }], replace)} />
+        <p className="mt-3 min-h-5 text-sm font-medium" role="status">{status}</p>
+      </section>
+      {sheets.length > 0 && (
+        <section className="card" aria-label="Okutulan formlar">
+          <div className="flex flex-wrap items-center gap-2 border-b border-rule p-3">
+            {([{ key: "all", title: "Tüm formlar", count: sheets.length }, ...(["ready", "review", "retry", "saved"] as const).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
+              <button type="button" key={key} aria-pressed={filter === key} className={filter === key ? "btn-primary" : "btn-secondary"} onClick={() => setFilter(key as typeof filter)}>{title} <span className="num">{count}</span></button>
+            ))}
+            {totals.queued + totals.reading > 0 && <span className="px-1 text-sm text-lead">{totals.queued + totals.reading} form işleniyor</span>}
+          </div>
+          {visible.length === 0 && <p className="px-4 py-5 text-sm text-lead">Bu durumda form yok.</p>}
+          <ol className="divide-y divide-rule">
+            {visible.map(({ sheet, state, issues }) => (
+              <li key={sheet.number} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+                <span className="num min-w-7 pt-1 text-sm font-semibold text-lead">{sheet.number}.</span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold" title={sheet.fileName}>{students[scanNumber(sheet.studentNo)] ?? sheet.fileName}</p>
+                  <p className={state === "retry" || state === "review" ? "mt-0.5 text-xs text-amber-800 dark:text-amber-300" : "mt-0.5 text-xs text-lead"}>{labels[state]}{issues.length ? ` · ${issues.join(" · ")}` : sheet.error ? ` · ${sheet.error}` : ""}</p>
+                </div>
+                <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
+                  {state === "retry" && <button type="button" className="btn-secondary" onClick={() => requestRetry(sheet.number)}>Tekrar çek</button>}
+                  {(["ready", "review"].includes(state) || (state === "retry" && sheet.image)) && <button type="button" className="btn-secondary" disabled={saving} onClick={() => setSelected(sheet.number)}>İncele<span className="sr-only"> · {sheet.number}. form</span></button>}
+                  {state !== "saved" && state !== "queued" && state !== "reading" && <button type="button" className="link-danger" disabled={saving} onClick={() => remove(sheet.number)}>Kaldır<span className="sr-only"> · {sheet.number}. form</span></button>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-lg border-t border-rule bg-surface px-4 py-3">
+            {totals.saved > 0 ? <Link href={resultsHref} className="text-sm font-semibold underline">Sonuçları görüntüle</Link> : <span className="text-sm text-lead">{ready.length} form kayda hazır</span>}
+            <button type="button" className="btn-primary" disabled={saving || ready.length === 0} onClick={saveReady}>{saving ? "Kaydediliyor…" : `Hazır olanları kaydet (${ready.length})`}</button>
+            {saveError && <p role="alert" className="w-full text-sm text-red-700 dark:text-red-300">{saveError}</p>}
+          </div>
+        </section>
       )}
-
-      {sheets.map((s) => (
-        <SheetCard
-          key={s.key}
-          sheet={s}
-          spec={spec}
-          keys={keys}
-          mode={mode}
-          wrongPer={wrongPer}
-          matched={students[norm(s.studentNo)]}
-          students={students}
-          onPatch={(p) => patch(s.key, p)}
-          onToggle={(q, c) => toggle(s.key, q, c)}
-          onRemove={() => setSheets((x) => x.filter((y) => y.key !== s.key))}
-        />
-      ))}
-
-      {ready.length > 0 && (
-        <div className="sticky bottom-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-graphite p-4 text-surface shadow-lg">
-          <span className="text-sm">
-            {ready.length} form kaydedilmeye hazır
-            {unmatched > 0 && <span className="ml-2 text-amber-300">· {unmatched} formda öğrenci seçilmedi ya da numara kayıtlı öğrenciyle eşleşmiyor (atlanacak)</span>}
-          </span>
-          <button className="btn bg-surface text-graphite hover:bg-mist" disabled={saving} onClick={saveAll}>
-            {saving ? "Kaydediliyor…" : "Tümünü sonuçlara kaydet"}
-          </button>
-        </div>
-      )}
+      {open && <ScanReview key={open.number} sheet={open} spec={spec} keyItems={keys[open.booklet] ?? keys.A}
+        students={studentOptions} version={versions[scanNumber(open.studentNo)]} duplicate={(counts.get(scanNumber(open.studentNo)) ?? 0) > 1} wrongPer={wrongPer}
+        onEdit={(update) => patch(open.number, { error: undefined, ...update })} onClose={() => setSelected(undefined)}
+        onRetry={() => { setSelected(undefined); requestRetry(open.number); }} />}
     </div>
   );
 }
 
-function SheetCard({
-  sheet: s,
-  spec,
-  keys,
-  mode,
-  wrongPer,
-  matched,
-  students,
-  onPatch,
-  onToggle,
-  onRemove,
-}: {
-  sheet: Sheet;
-  spec: FormSpec;
-  keys: Props["keys"];
-  mode: "test" | "exam";
-  wrongPer: number;
-  matched?: string;
-  students: Record<string, string>;
-  onPatch: (p: Partial<Sheet>) => void;
-  onToggle: (q: number, c: number) => void;
-  onRemove: () => void;
-}) {
-  const [zoom, setZoom] = useState(false);
-  const key = keys[s.booklet] ?? keys.A;
-  let score = 0, max = 0, d = 0, y = 0, b = 0;
-  key.forEach((k, i) => {
-    max += k.points;
-    const a = s.answers[i] ?? [];
-    if (a.length === 0) b++;
-    else if (a.length === k.correct.length && a.every((v) => k.correct.includes(v))) {
-      score += k.points;
-      d++;
-    } else y++;
-  });
-  const net = wrongPer > 0 ? d - y / wrongPer : d;
-  const scan = s.scan;
-  const problems = s.scan?.questions.filter((q) => q.status === "multiple" || q.status === "uncertain").length ?? 0;
-
-  return (
-    <div className="card overflow-hidden">
-      <div className="flex items-center justify-between border-b border-rule/70 px-4 py-2 text-sm">
-        <span className="truncate font-medium">{s.fileName}</span>
-        <button className="link-danger" onClick={onRemove}>✕ Kaldır</button>
-      </div>
-      {s.status === "processing" && <div className="p-6 text-sm text-lead">Form okunuyor…</div>}
-      {s.status === "error" && (
-        <div className="flex gap-4 p-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.imageUrl} alt="" className="h-40 rounded object-contain ring-1 ring-rule" />
-          <p className="text-sm text-red-700">{s.error}</p>
-        </div>
-      )}
-      {s.status === "done" && scan && (
-        <div className="grid gap-4 p-4 md:grid-cols-[220px_1fr]">
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={s.overlay} alt="Okunan form" onClick={() => setZoom(true)} className="w-full cursor-zoom-in rounded ring-1 ring-rule" />
-            <p className="mt-1 text-center text-xs text-lead">Büyütmek için tıklayın</p>
-          </div>
-          <div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {mode === "test" ? (
-                <div className="sm:col-span-2">
-                  <label className="label">Ad Soyad</label>
-                  <input className="input" placeholder="Formdaki adı yazın" value={s.name} onChange={(e) => onPatch({ name: e.target.value })} />
-                </div>
-              ) : (
-                <div className="sm:col-span-2">
-                  <label className="label">{spec.studentNumber === false && !s.scan?.studentNo ? "Öğrenci (listeden seçin)" : "Öğrenci"}</label>
-                  {/* Numara okunduysa eşleşen öğrenci seçili gelir; numarasız formda ya da yanlış okumada listeden seçilir */}
-                  <select
-                    className={`input ${matched ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}
-                    value={matched ? norm(s.studentNo) : ""}
-                    onChange={(e) => onPatch({ studentNo: e.target.value })}
-                  >
-                    <option value="">{s.studentNo ? `Kayıtlı öğrenci yok (${s.studentNo}) — seçin` : "— Öğrenci seçin —"}</option>
-                    {studentOptions(students).map(([no, label]) => (
-                      <option key={no} value={no}>{label} · {no}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="label">Öğrenci no {spec.studentNumber === false ? "" : "(okunan)"}</label>
-                <input className="input num" value={s.studentNo} onChange={(e) => onPatch({ studentNo: e.target.value })} />
-              </div>
-            </div>
-            <p className="mt-1.5 text-xs text-lead">
-              {scan.studentSource === "id"
-                ? "Numara kişisel formun kimlik şeridinden okundu."
-                : scan.studentSource === "invalid"
-                  ? <span className="text-red-700">Kimlik şeridi okunamadı (kirli ya da katlanmış olabilir); numarayı elle girin.</span>
-                  : spec.studentNumber === false
-                    ? "Bu formda numara alanı yok; öğrenciyi listeden seçin."
-                    : "Numara kodlama alanından okundu."}
-              {scan.rotation !== 0 && ` Form ${scan.rotation}° dönük çekilmiş; düzeltilerek okundu.`}
-              {!scan.oriented && " Formda yön işareti yok (eski form); düz çekildiği varsayıldı."}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-              {spec.booklets && spec.booklets.length > 1 && (
-                <span className="flex items-center gap-1">
-                  Kitapçık:
-                  {spec.booklets.map((k) => (
-                    <button
-                      key={k}
-                      onClick={() => onPatch({ booklet: k })}
-                      className={`h-7 w-7 rounded-full text-xs font-bold ${s.booklet === k ? "bg-graphite text-surface" : "ring-1 ring-rule"}`}
-                    >
-                      {k}
-                    </button>
-                  ))}
-                  {!scan.booklet && <span className="text-xs text-amber-700">(okunamadı)</span>}
-                </span>
-              )}
-              <span className="badge bg-mist px-3 py-1 text-sm text-graphite">
-                {mode === "exam" ? `${d}D ${y}Y ${b}B · ${net.toFixed(2)} net` : `${score}/${max} puan · ${d} doğru`}
-              </span>
-              {problems > 0 ? (
-                <span className="badge bg-amber-50 px-3 py-1 text-sm text-amber-700">{problems} soruyu kontrol edin</span>
-              ) : (
-                <span className="badge bg-emerald-50 px-3 py-1 text-sm text-emerald-700">✓ Tüm sorular net okundu</span>
-              )}
-            </div>
-            <div className="mt-3 grid max-h-96 grid-cols-1 gap-x-6 gap-y-1 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3">
-              {spec.questions.map((fq, qi) => {
-                const read = scan.questions[qi];
-                const a = s.answers[qi] ?? [];
-                const flag = read.status === "multiple" || read.status === "uncertain";
-                const k = key[qi];
-                const newSection = k?.section && k.section !== key[qi - 1]?.section;
-                return (
-                  <div key={qi} className="contents">
-                    {newSection && <div className="col-span-full mt-2 text-xs font-bold text-lead">{k.section}</div>}
-                    <div className={`flex items-center gap-1 rounded px-1 py-0.5 ${flag ? "bg-amber-50" : ""}`}>
-                      <span className="w-7 text-right text-xs font-semibold text-lead">{k?.number}.</span>
-                      {CHOICES.slice(0, fq.choiceCount).map((c, ci) => {
-                        const on = a.includes(ci);
-                        const isKey = k?.correct.includes(ci);
-                        return (
-                          <button
-                            key={c}
-                            onClick={() => onToggle(qi, ci)}
-                            className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${
-                              on ? (isKey ? "bg-emerald-600 text-surface" : "bg-red-500 text-surface") : isKey ? "text-emerald-700 ring-1 ring-emerald-400" : "text-lead ring-1 ring-rule"
-                            }`}
-                          >
-                            {c}
-                          </button>
-                        );
-                      })}
-                      {flag && <span className="text-[10px] text-amber-700">{read.status === "multiple" ? "çift" : "belirsiz"}</span>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="mt-2 text-xs text-lead">
-              Okunan cevabı değiştirmek için şıkka tıklayın. Yeşil halka = doğru cevap, kırmızı = yanlış işaretleme.
-            </p>
-          </div>
-        </div>
-      )}
-      {zoom && s.overlay && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={() => setZoom(false)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.overlay} alt="" className="max-h-full max-w-full rounded bg-surface" />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
+async function photoCanvas(file: Blob) {
+  const url = URL.createObjectURL(file);
+  try {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Görüntü yüklenemedi."));
-    img.src = src;
-  });
-}
-
-/** Okunan sonucu görüntünün üzerine çizer: köşe işaretleri ve işaretli baloncuklar. */
-function drawOverlay(src: HTMLCanvasElement, scan: ScanResult) {
-  const c = document.createElement("canvas");
-  c.width = src.width;
-  c.height = src.height;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("Görüntü işlenemedi.");
-  ctx.drawImage(src, 0, 0);
-  ctx.lineWidth = Math.max(2, c.width / 450);
-  for (const [x, y] of scan.markers) {
-    ctx.strokeStyle = "#2563eb";
-    ctx.beginPath();
-    ctx.arc(x, y, c.width / 40, 0, Math.PI * 2);
-    ctx.stroke();
+    img.src = url;
+    await img.decode().catch(() => { throw new Error("Görüntü açılamadı. JPEG veya PNG olarak tekrar yükleyin."); });
+    const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Görüntü işlenemedi.");
+    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
   }
-  const all = [
-    ...scan.studentBubbles.map((b) => ({ b, warn: false })),
-    ...scan.questions.flatMap((q) => q.bubbles.map((b) => ({ b, warn: q.status === "multiple" || q.status === "uncertain" }))),
-  ];
-  for (const { b, warn } of all) {
-    if (!b.marked && !warn) continue;
-    ctx.strokeStyle = warn ? "#f59e0b" : "#16a34a";
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r * 1.35, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  return c.toDataURL("image/jpeg", 0.85);
-}
-
-/** Öğrenci seçim listesi: ada göre (Türkçe), görünen ad "Ad Soyad (Sınıf)". */
-function studentOptions(students: Record<string, string>) {
-  return Object.entries(students).sort((a, b) => a[1].localeCompare(b[1], "tr"));
 }

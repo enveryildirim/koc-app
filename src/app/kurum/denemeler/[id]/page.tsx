@@ -10,7 +10,6 @@ import { publicOrigin } from "@/shared/origin";
 import { Empty, PageHeader, Tabs } from "@/shared/ui/kurum";
 import ExamCourse from "@/modules/exams/ui/ExamCourse";
 import { listCourses } from "@/modules/schedule/server";
-import PrintButton from "@/shared/ui/PrintButton";
 import { LinkPending } from "@/shared/ui/LinkPending";
 import { withOutliers } from "@/shared/ui/Outliers";
 import { outliersOn } from "@/shared/stats";
@@ -84,16 +83,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             : `${exam.targetStudent ? `Özel deneme · ${exam.targetStudent.name}` : EXAM_TYPES[exam.type]?.label ?? exam.type} · ${fmtDate(exam.date)} · ${totalQuestions(exam.secs)} soru · ${exam.wrongPer ? `${exam.wrongPer} yanlış 1 doğruyu götürür` : "yanlış doğruyu götürmez"}`
         }
         back={exam.targetStudent ? { href: `/kurum/ogrenciler/${exam.targetStudent.id}#sinavlar`, label: exam.targetStudent.name } : { href: "/kurum/denemeler", label: "Denemeler" }}
-        actions={
-          <>
-            {!worksheet && hasBankItems && ["analysis", "results"].includes(activeSection.key) && (
-              <Link href={`${base}/benzer${sp.class ? `?${new URLSearchParams({ class: sp.class })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan soruların havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
-                Yanlışlara benzer soru
-              </Link>
-            )}
-            <PrintButton />
-          </>
-        }
+        actions={!worksheet && hasBankItems && ["analysis", "results"].includes(activeSection.key) && (
+          <Link href={`${base}/benzer${sp.class ? `?${new URLSearchParams({ class: sp.class })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan soruların havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
+            Yanlışlara benzer soru
+          </Link>
+        )}
       />
       {sections.length > 1 && (
         <nav aria-label="Deneme bölümleri">
@@ -146,7 +140,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     return (
       <>
         {header}
-        {tab === "txt" ? <TxtTab ownerId={ownerId} id={id} exam={exam} /> : <ScanTab ownerId={ownerId} id={id} exam={exam} base={base} multi={multi} />}
+        {tab === "txt" ? <TxtTab ownerId={ownerId} id={id} exam={exam} /> : <ScanTab ownerId={ownerId} id={id} exam={exam} base={base} />}
       </>
     );
   }

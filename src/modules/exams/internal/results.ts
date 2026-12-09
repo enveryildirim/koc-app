@@ -16,6 +16,11 @@ export function marksToAnswers(marks: number[][]) {
   return marks.map((m) => (m.length === 0 ? " " : m.length > 1 ? "*" : LETTERS[m[0]] ?? " ")).join("");
 }
 
+export function examResultData(exam: Awaited<ReturnType<typeof getExam>>, answers: string, booklet: string, source: string) {
+  const grade = gradeExam(exam.secs, answers, booklet, exam.wrongPer, exam.scoringResolved);
+  return { booklet, answers, stats: JSON.stringify(grade.stats), totalNet: grade.totalNet, score: grade.score, source };
+}
+
 /** Bir aktarımda en fazla satır (bir kurumun bir denemesi için fazlasıyla yeter; aşırı büyük isteği erken reddeder). */
 const MAX_IMPORT_ROWS = 5000;
 
@@ -62,8 +67,7 @@ export async function importResults(ownerId: string, examId: string, input: unkn
         continue;
       }
       const answers = r.answers.toUpperCase().padEnd(total, " ").slice(0, total);
-      const g = gradeExam(exam.secs, answers, booklet, exam.wrongPer, exam.scoringResolved);
-      const data = { booklet, answers, stats: JSON.stringify(g.stats), totalNet: g.totalNet, score: g.score, source };
+      const data = examResultData(exam, answers, booklet, source);
       await tx.examResult.upsert({
         where: { examId_studentId: { examId: exam.id, studentId } },
         create: { examId: exam.id, studentId, ...data },

@@ -37,6 +37,7 @@ export type ScanResult = {
    * "invalid": şerit var ama sağlama tutmadı; numara boş bırakılır, elle girilmeli.
    */
   studentSource: "id" | "grid" | "invalid";
+  studentIssue: "strip" | "grid" | null;
   questions: QuestionRead[];
   /** Kâğıttaki sürüm işaretinden okunan düzen sürümü */
   version: FormVersion;
@@ -87,6 +88,7 @@ export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) =
     let status: QuestionRead["status"] = "ok";
     if (marked.length > 1) status = "multiple";
     else if (marked.length === 0) status = maxFill >= UNSURE_T ? "uncertain" : "blank";
+    else if (bubbles.some((bubble, index) => index !== marked[0] && bubble.fill >= UNSURE_T)) status = "uncertain";
     return { marked, status, bubbles };
   });
 
@@ -101,7 +103,9 @@ export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) =
   const fromStrip = hasStrip ? decodeStudentId(idCells.map((c) => c.marked)) : null;
 
   let studentNo = "";
+  let studentIssue: ScanResult["studentIssue"] = hasStrip && !fromStrip ? "strip" : null;
   const sBubbles: BubbleState[] = [];
+  const digits: string[] = [];
   for (const sc of hasStrip ? [] : layout.student) {
     const col = sc.map((b) => measure(b.x, b.y));
     sBubbles.push(...col);
@@ -109,12 +113,16 @@ export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) =
     col.forEach((b, d) => {
       if (b.marked && (best < 0 || b.fill > col[best].fill)) best = d;
     });
-    studentNo += best >= 0 ? String(best) : "";
+    if (col.some((bubble, digit) => digit !== best && bubble.fill >= UNSURE_T)) studentIssue = "grid";
+    digits.push(best >= 0 ? String(best) : " ");
   }
+  if (digits.join("").trim().includes(" ")) studentIssue = "grid";
+  studentNo = digits.join("").replace(/ /g, "");
 
   const bk = layout.booklet.map((b) => measure(b.x, b.y));
   const bkMarked = bk.filter((b) => b.marked);
-  const booklet = bkMarked.length === 1 ? layout.booklet[bk.indexOf(bkMarked[0])].label : "";
+  const booklet = bkMarked.length === 1 && !bk.some((bubble) => bubble !== bkMarked[0] && bubble.fill >= UNSURE_T)
+    ? layout.booklet[bk.indexOf(bkMarked[0])].label : "";
   sBubbles.push(...bk);
 
   if (hasStrip) {
@@ -131,5 +139,6 @@ export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) =
     version: layout.version,
     oriented,
     studentSource: hasStrip ? (fromStrip ? "id" : "invalid") : "grid",
+    studentIssue,
   };
 }
