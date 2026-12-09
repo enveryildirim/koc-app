@@ -23,7 +23,7 @@ async function ownedTeacher(ownerId: string, id: string) {
 
 /**
  * Rol gönderilmezse `fallbackRole` kalır (düzenlemede mevcut rol korunur).
- * Etüt mesulünün branşı yoktur: boş kaydedilir. Öğretmende branş zorunludur.
+ * Etüt mesulünün branşı yoktur: boş kaydedilir. Öğretmende branş isteğe bağlıdır.
  */
 const TeacherInput = (fallbackRole: string) =>
   z
@@ -36,8 +36,7 @@ const TeacherInput = (fallbackRole: string) =>
         .refine((r) => TEACHER_ROLE_KEYS.includes(r), "Geçersiz rol."),
       branch: field.optText(200),
     })
-    .transform((t) => ({ ...t, branch: t.role === "MENTOR" ? "" : t.branch }))
-    .refine((t) => t.role === "MENTOR" || !!t.branch, "Öğretmenin branşı gerekli.");
+    .transform((t) => ({ ...t, branch: t.role === "MENTOR" ? "" : t.branch }));
 
 export async function createTeacher(ownerId: string, input: unknown) {
   return prisma.teacher.create({ data: { ownerId, ...parse(TeacherInput("TEACHER"), input) } });

@@ -385,7 +385,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Öğretmen eklemek",
         steps: [
           "“Öğretmenler” sekmesinde “+ Öğretmen ekle” düğmesine basın.",
-          "“Ad Soyad” ve “Branş” alanlarını doldurup “Kaydet” düğmesine basın.",
+          "“Ad Soyad”ı yazın (“Branş” isteğe bağlı) ve “Kaydet” düğmesine basın.",
           "Etüt mesulü için “Etüt mesulleri” sekmesinde “+ Etüt mesulü ekle” ile sorumlu olduğu sınıfları seçin.",
         ],
       },

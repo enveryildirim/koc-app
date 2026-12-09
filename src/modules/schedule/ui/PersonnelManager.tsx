@@ -17,7 +17,7 @@ const empty = (role: Role): Form => ({ name: "", role, branch: "", classroomIds:
 
 /**
  * Personel: bir rolün listesi (Öğretmenler ya da Etüt mesulleri sekmesi) ve o rolün formu.
- * Öğretmen: ad + branş. Etüt mesulü: ad + sorumlu olduğu sınıflar (branşı yoktur).
+ * Öğretmen: ad + branş (isteğe bağlı). Etüt mesulü: ad + sorumlu olduğu sınıflar (branşı yoktur).
  * Ekleme `?new=1` ile, düzenleme satırdaki "Düzenle" ile yan panelde. Rol değişince kişi öbür sekmeye geçer;
  * giriş linki korunur. Eklenenler listede vurgulanır.
  */
@@ -101,7 +101,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
     setEdit({ id: t.id, name: t.name, role: t.role === "MENTOR" ? "MENTOR" : "TEACHER", branch: t.role === "MENTOR" ? "" : t.branch, classroomIds: (t.classes ?? []).map((c) => c.id) });
   };
 
-  const valid = (f: Form) => !!f.name.trim() && (f.role === "MENTOR" || !!f.branch.trim());
+  const valid = (f: Form) => !!f.name.trim();
   const isNew = (id: string) => added.includes(id);
   const editing = edit ? people.find((p) => p.id === edit.id) : undefined;
 
@@ -162,7 +162,7 @@ export default function PersonnelManager({ role, people, classes, open, canManag
         classPicker(f, set)
       ) : (
         <div>
-          <label className="label" htmlFor="p-branch">Branş</label>
+          <label className="label" htmlFor="p-branch">Branş (isteğe bağlı)</label>
           <input id="p-branch" className="input" placeholder="Matematik" value={f.branch} onChange={(e) => set({ ...f, branch: e.target.value })} />
         </div>
       )}

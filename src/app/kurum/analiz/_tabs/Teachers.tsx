@@ -40,7 +40,7 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
         <div key={t.id} className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 bg-paper px-4 py-3">
             <div>
-              <b>{t.name}</b> <span className="text-sm text-lead">· {t.branch}</span>
+              <b>{t.name}</b>{t.branch && <span className="text-sm text-lead"> · {t.branch}</span>}
             </div>
             <div className="flex flex-wrap gap-4 text-xs text-lead">
               <span>Ort. gelişim: {t.avgChange === null ? "—" : <Signed v={t.avgChange} />}</span>
