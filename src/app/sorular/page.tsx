@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<BankSearch> }) {
   const session = await getSession();
   if (!session) redirect("/giris");
+  // Kişisel linkle giren öğretmen ve etüt mesulü soru havuzunu kullanmaz; kendi ekranına döner
+  if (session.staff) redirect(session.staff.role === "TEACHER" ? "/ogretmen" : "/kurum");
   const search = await searchParams;
   const managed = mayReviewShares(session);
   const requested = BANK_TABS.find(({ key }) => key === search.view)?.key;

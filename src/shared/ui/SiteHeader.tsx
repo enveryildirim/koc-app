@@ -30,7 +30,8 @@ export default async function SiteHeader() {
                 </Link>
               )}
               {unread !== null && <SupportLink count={unread} className="btn whitespace-nowrap" />}
-              {session.active?.role !== "OWNER" && session.staff?.role !== "MENTOR" && (
+              {/* Kişisel linkle giren öğretmen ve etüt mesulü soru havuzunu kullanmaz */}
+              {session.active?.role !== "OWNER" && !session.staff && (
                 <Link href="/sorular" className="btn-secondary whitespace-nowrap">Soru havuzu</Link>
               )}
               {(session.active?.role === "OWNER" || session.staff) && <Link href={session.staff?.role === "TEACHER" ? "/ogretmen" : "/kurum"} className="btn whitespace-nowrap">Panel</Link>}
