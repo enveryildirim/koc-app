@@ -4,8 +4,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BookOpen, BookOpenCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, DoorOpen, FileCheck2, GraduationCap,
-  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, UserCheck, type LucideIcon,
+  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, type LucideIcon,
 } from "lucide-react";
+import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
@@ -17,7 +18,7 @@ import { LinkPending } from "./LinkPending";
  */
 export const GROUPS: { title: string; links: [string, string][] }[] = [
   { title: "Bugün", links: [["/kurum", "Özet"], ["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"]] },
-  { title: "Sınavlar", links: [["/kurum/denemeler", "Denemeler"], ["/kurum/soru-havuzu", "Soru havuzu"]] },
+  { title: "Sınavlar", links: [["/kurum/denemeler", "Denemeler"], ["/kurum/soru-havuzu", "Soru havuzu"], [MCP_SETTINGS_PATH, "Yapay zekâ bağlantısı"]] },
   { title: "Takip ve raporlar", links: [["/kurum/takip", "Haftalık takip"], ["/kurum/analiz", "Raporlar"], ["/kurum/veli-karnesi", "Veli raporları"]] },
   { title: "Planlama", links: [["/kurum/ders-programi", "Ders programı"], ["/kurum/takvim", "Takvim ve yıllık plan"]] },
   {
@@ -45,6 +46,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/kurum/odevler": BookOpenCheck,
   "/kurum/denemeler": FileCheck2,
   "/kurum/soru-havuzu": Library,
+  [MCP_SETTINGS_PATH]: PlugZap,
   "/kurum/takip": Activity,
   "/kurum/analiz": ChartColumn,
   "/kurum/veli-karnesi": MessageSquareText,
@@ -60,7 +62,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 function NavIcon({ href, active }: { href: string; active: boolean }) {
   const Icon = ICONS[href];
-  return <Icon aria-hidden="true" size={17} strokeWidth={1.75} className={`nav-icon shrink-0 ${active ? "text-brand-600" : "text-lead group-hover:text-graphite"}`} />;
+  return <Icon aria-hidden="true" size={17} strokeWidth={1.75} className={`nav-icon shrink-0 ${active || href === MCP_SETTINGS_PATH ? "text-brand-600" : "text-lead group-hover:text-graphite"}`} />;
 }
 
 /** Menüde ayrı maddesi olmayan sayfalar: hangi maddenin altında sayılır. */

@@ -128,39 +128,34 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
   },
   {
-    paths: ["/kurum/soru-havuzu/baglanti"],
+    paths: ["/kurum/yapay-zeka"],
     title: "Yapay zekâ bağlantısı",
-    purpose: "Claude, Cursor gibi bir yapay zekâ aracını anahtarla soru havuzuna bağlar; araç soru yazıp aktarabilir.",
+    purpose: "Yapay zekâ aracınızı Ders Takip’e bağlayıp soru havuzuna soru yazdırabilir veya aktartabilirsiniz.",
     tasks: [
       {
-        title: "Bağlantı anahtarı oluşturmak",
+        title: "Promptla bağlantı kurmak",
         steps: [
-          "“Ad” alanına anahtarı kimin, hangi araçta kullanacağını yazın.",
-          "“Anahtar oluştur” düğmesine basın.",
-          "Anahtarı hemen “Kopyala” ile alın; sayfadan ayrılınca bir daha gösterilmez.",
+          "Sol menüden “Yapay zekâ bağlantısı” sayfasını açın.",
+          "“Promptu kopyala” düğmesine basıp metni yapay zekâ aracınıza yapıştırın.",
+          "Ders Takip izin ekranı açıldığında kurum yöneticisi hesabıyla bağlantıyı onaylayın.",
         ],
       },
       {
-        title: "Yapay zekâ aracını bağlamak",
+        title: "Elle bağlantı kurmak veya kaldırmak",
         steps: [
-          "“Bağlanma” bölümünde kullandığınız araca uygun komutu ya da ayarı bulun.",
-          "“Kopyala” ile alıp aracın ayarlarına yapıştırın.",
-          "Araçla eklenen soruları havuzdaki “Onay bekleyen” bölümünden inceleyip onaylayın.",
+          "“Aracınıza göre kurulum” altında kendi aracınızı açın ve adımları izleyin.",
+          "Bir aracın erişimini kesmek için “Bağlantıları yönet” listesinden “Bağlantıyı kaldır”a basın.",
         ],
       },
     ],
     faq: [
       {
-        q: "Bir anahtarı geri alabilir miyim?",
-        a: "Evet. “Anahtarlar” listesinde “İptal et” düğmesine basın; o anahtarla bağlanan araçlar artık havuza erişemez.",
-      },
-      {
         q: "Yapay zekânın eklediği sorular hemen kullanılır mı?",
-        a: "Hayır. Her soru siz onaylayana kadar havuzda ve sınav kurarken görünmez.",
+        a: "Sorular “Onay bekleyen” bölümüne gelir. Onayladığınız sorular sınava eklenebilir.",
       },
       {
-        q: "Bu sayfayı neden yönetemiyorum?",
-        a: "API anahtarlarını yalnızca kurum hesabı oluşturup yönetebilir.",
+        q: "API anahtarı nereden alınır?",
+        a: "Kurum yöneticileri “Bağlantıları yönet” altındaki “API anahtarları” bölümünden anahtar oluşturabilir ve iptal edebilir.",
       },
     ],
     related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],

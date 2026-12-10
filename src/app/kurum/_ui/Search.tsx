@@ -1,5 +1,6 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
+import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GROUPS, MANAGER_ONLY } from "@/shared/ui/OrgNav";
@@ -36,6 +37,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/kurum": "bugün ana sayfa",
   "/kurum/degerlendirme": "değerlendirme uygulama",
   "/kurum/denemeler": "optik okuma sınav",
+  [MCP_SETTINGS_PATH]: "mcp ai agent claude claude code codex chatgpt antigravity gemini",
   "/kurum/analiz": "analiz",
   "/kurum/raporlar": "devam raporları",
   "/kurum/veli-karnesi": "veli karnesi",

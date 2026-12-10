@@ -27,7 +27,7 @@ async function main() {
     localFiles: true,
   });
   await server.connect(new StdioServerTransport());
-  console.error(`rea-question-bank MCP ready for ${owner.name}`);
+  console.error(`Ders Takip MCP ready for ${owner.name}`);
 }
 
 main().catch((e) => {

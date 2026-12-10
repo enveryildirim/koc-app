@@ -8,4 +8,5 @@ export * from "./internal/accounts";
 export * from "./internal/access";
 export * from "./internal/mentors";
 export * from "./internal/api-keys";
+export * from "./internal/mcp-oauth";
 export * from "./internal/institutions";

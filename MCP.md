@@ -1,4 +1,4 @@
-# Yapay zekâ bağlantısı (MCP)
+# Ders Takip yapay zekâ bağlantısı (MCP)
 
 Öğretmenin kullandığı yapay zekâ agent'ı (Claude Code, Claude Desktop, Cursor ve MCP destekleyen diğerleri) soru havuzuna bağlanır. Agent soruları:
 
@@ -14,34 +14,16 @@ Bu belge iki okuyucu için: bağlantıyı kuran öğretmen / yönetici (1–5) v
 
 ### Uzaktan (önerilen)
 
-Uygulama nerede çalışıyorsa agent oradan bağlanır: `https://<uygulama adresi>/api/mcp`.
+1. Kurum panelinin sol menüsünden **Yapay zekâ bağlantısı** sayfasını açın (`/kurum/yapay-zeka`).
+2. **Promptu kopyala** ile kurulum metnini yapay zekâ aracınıza gönderin. Elle kurmak için aynı sayfada Claude, Claude Code, Codex, ChatGPT, Google Antigravity ve Gemini adımlarını açın.
+3. Ders Takip izin ekranı açıldığında kurum yöneticisi hesabınızla giriş yapıp bağlantıyı onaylayın.
+4. Bağlantıyı kapatmak için sayfanın **Bağlantıları yönet** bölümünü kullanın.
 
-1. **Soru havuzu → Yapay zekâ bağlantısı** sayfasını açın (`/kurum/soru-havuzu/baglanti`).
-2. Anahtara bir ad verin (ör. "Ayşe hoca · Cursor") ve **Anahtar oluştur**'a basın.
-3. Anahtarı hemen kopyalayın. Sayfadan ayrılınca bir daha gösterilmez; kaybolursa yenisini oluşturun.
-4. Sayfadaki hazır komutu ya da ayarı kullanın (anahtar içine yazılmış gelir):
+Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP, istemcideki adı **Ders Takip**, yapılandırma kimliği `ders-takip`. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde OAuth adresleri ve MCP uç noktası için `MCP_APP_URL` veya `APP_URL` olarak aynı dış HTTPS adresini kullanın.
 
-**Claude Code**
+API anahtarıyla bağlanan araçlar için **Bağlantıları yönet → API anahtarları** bölümünde bir anahtar oluşturup hemen kopyalayın. İstemcinin HTTP ayarında `Authorization: Bearer <ANAHTAR>` başlığını kullanın. Daha önce oluşturulan anahtarlar aynı uç noktada çalışır.
 
-```bash
-claude mcp add --transport http rea-question-bank https://<adres>/api/mcp --header "Authorization: Bearer rqb_…"
-```
-
-**Claude Desktop, Cursor ve JSON ayarı kullananlar**
-
-```json
-{
-  "mcpServers": {
-    "rea-question-bank": {
-      "type": "http",
-      "url": "https://<adres>/api/mcp",
-      "headers": { "Authorization": "Bearer rqb_…" }
-    }
-  }
-}
-```
-
-Uzaktan bağlantıda görseller dosya yolu olarak değil, base64 olarak gönderilir. Agent bunu kendisi yapar.
+Uzaktan bağlantıda agent görselleri base64 olarak gönderir.
 
 ### Yerel (veritabanının olduğu bilgisayarda)
 
@@ -50,7 +32,7 @@ Anahtar gerekmez. Proje klasöründeki `.mcp.json` Claude Code'a sunucuyu tanıt
 ```json
 {
   "mcpServers": {
-    "rea-question-bank": { "command": "npm", "args": ["--prefix", "/proje/yolu", "run", "--silent", "mcp"] }
+    "ders-takip": { "command": "npm", "args": ["--prefix", "/proje/yolu", "run", "--silent", "mcp"] }
   }
 }
 ```
@@ -71,7 +53,7 @@ Agent'a doğal dille yazmanız yeterli. Örnekler:
 
 Agent eksik bilgiyi tek mesajda sorar: ders, sınıf düzeyi; yeni yazmada konu, sayı ve tür. Seçenekleri havuzdan alır.
 
-**Hazır tarifler.** Claude Code'da `/mcp__rea-question-bank__<ad>` ile çağrılır:
+**Hazır tarifler.** Claude Code'da `/mcp__ders-takip__<ad>` ile çağrılır:
 
 | Tarif | Ne yapar |
 |---|---|
@@ -124,11 +106,11 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 ## 5. Güvenlik
 
 - **Anahtar:** Anahtar kurumun bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma). **Önemli eksik:** anahtarın yetkisi daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3). Kişiye özel anahtar oluşturun; kullanılmayanı **İptal et** ile kapatın. İptal edilen anahtarla bağlanılamaz. Listede son kullanım zamanı görünür.
+- **OAuth:** Kurum yöneticisi bağlantıya izin verir veya panelden kaldırır. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci kullanıldığında değiştirilir.
 - **Saklama:** Uygulama anahtarın kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
 - **Sizin sorumluluğunuzda olanlar:**
   - Uzaktan bağlantı yalnızca HTTPS ile yayına alınmalı.
-  - İstek sınırı (rate limit) henüz yok.
   - Agent'ın kullandığı model sağlayıcısına (Anthropic, OpenAI…) gönderilen içerik o sağlayıcının koşullarına tabidir. Kitap sayfası aktarırken telif sorumluluğu kurumdadır; agent talimatı bu yüzden her soruda kaynak ve sayfa (kaynak notu) ister.
 
 ## 6. Geliştirici notları
@@ -137,7 +119,8 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 |---|---|
 | `src/mcp/bank-server.ts` | Araçlar ve tarifler (`createBankServer`); iki giriş noktası da bunu kullanır |
 | `src/mcp/server.ts` | Yerel giriş (stdio, `npm run mcp`); kurum `MCP_OWNER_EMAIL` ya da tek hesap |
-| `src/app/api/mcp/route.ts` | Uzak giriş (Streamable HTTP, durumsuz, JSON yanıt); kurum API anahtarından |
+| `src/app/api/mcp/route.ts` | Uzak giriş (Streamable HTTP, durumsuz, JSON yanıt); kurum OAuth izninden veya API anahtarından |
+| `src/modules/identity/internal/mcp-oauth.ts` | İstemci kaydı, OAuth izinleri ve belirteçlerin doğrulanması |
 | `src/mcp/guide.ts` | Agent talimatları (İngilizce): sunucu talimatı ve tarif metinleri |
 | `src/mcp/rules/institution.md` | Kuruma özel kurallar; her çağrıda okunur, sunucu yeniden başlatılmadan değişir |
 | `src/modules/identity/internal/api-keys.ts` | Anahtar oluşturma / doğrulama / iptal (`ApiKey` tablosu, SHA-256 özeti) |

@@ -79,6 +79,7 @@ model InstitutionMembership {
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   createdAt     DateTime    @default(now())
+  mcpGrants     McpOAuthGrant[]
 
   @@id([userId, institutionId])
   @@unique([institutionId, teacherId])
@@ -131,6 +132,38 @@ model ApiKey {
   revokedAt  DateTime?
 
   @@index([ownerId])
+}
+
+model McpOAuthClient {
+  id           String          @id @default(cuid())
+  name         String
+  redirectUris String
+  authMethod   String
+  secretHash   String?
+  grants       McpOAuthGrant[]
+}
+
+model McpOAuthGrant {
+  id              String                @id @default(cuid())
+  clientId        String
+  client          McpOAuthClient        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId          String
+  ownerId         String
+  membership      InstitutionMembership @relation(fields: [userId, ownerId], references: [userId, institutionId], onDelete: Cascade)
+  resource        String
+  redirectUri     String
+  challenge       String
+  codeHash        String?               @unique
+  accessHash      String?               @unique
+  accessExpiresAt DateTime?
+  refreshVersion  Int                   @default(0)
+  expiresAt       DateTime
+  createdAt       DateTime              @default(now())
+  lastUsedAt      DateTime?
+
+  @@index([ownerId, createdAt])
+  @@index([clientId])
+  @@index([expiresAt])
 }
 
 /// Davet bağlantısı (identity): hesabın sahibi şifresini bununla belirler ve kuruma girer. Tek kullanımlık, süreli.

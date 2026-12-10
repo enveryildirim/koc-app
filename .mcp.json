@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "rea-question-bank": {
+    "ders-takip": {
       "command": "npm",
       "args": ["run", "--silent", "mcp"]
     }

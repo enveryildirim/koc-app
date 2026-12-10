@@ -17,6 +17,7 @@ import { existsSync, readFileSync } from "fs";
 import { readFile, stat } from "fs/promises";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { MCP_ID, MCP_NAME } from "@/shared/mcp";
 import { importQuestionsPrompt, INSTRUCTIONS, maintainQuestionsPrompt, transcribeQuestionsPrompt, writeQuestionsPrompt } from "./guide";
 
 /** Institution rules (layer 2–3), read on every call so edits apply without restarting. Relative to the repo root (cwd). */
@@ -92,7 +93,12 @@ export async function createBankServer(opts: BankServerOptions) {
     return { summary, outcomes, subjects, grades };
   }
 
-  const server = new McpServer({ name: "rea-question-bank", version: "0.6.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({
+    name: MCP_ID,
+    title: MCP_NAME,
+    version: "0.7.0",
+    icons: [{ src: new URL("/ders-takip-mcp.svg", opts.appUrl).href, mimeType: "image/svg+xml", sizes: ["any"] }],
+  }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "get_bank_context",

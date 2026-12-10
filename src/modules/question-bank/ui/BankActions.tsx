@@ -44,12 +44,6 @@ export default function BankActions() {
           <Link className={entry} onClick={close} href={`${MANAGED_BANK}/kaynaklar`}>PDF veya fotoğraftan kes</Link>
         </div>
       </details>
-      <details name="soru-havuzu-eylemleri" className="relative">
-        <summary aria-label="Diğer işlemler" title="Diğer işlemler" className="btn-secondary cursor-pointer list-none px-2.5 [&::-webkit-details-marker]:hidden">…</summary>
-        <div className={menu}>
-          <Link className={entry} onClick={close} href={`${MANAGED_BANK}/baglanti`}>Yapay zekâ bağlantısı</Link>
-        </div>
-      </details>
     </div>
   );
 }

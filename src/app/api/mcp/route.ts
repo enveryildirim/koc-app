@@ -1,19 +1,21 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { ownerFromApiKey } from "@/modules/identity/server";
+import { MCP_SCOPE, ownerFromApiKey, ownerFromMcpToken } from "@/modules/identity/server";
 import { createBankServer } from "@/mcp/bank-server";
+import { mcpAddress, MCP_RESOURCE_METADATA } from "@/mcp/endpoint";
 import { clientIp, hit } from "@/shared/rateLimit";
+import { MCP_ID } from "@/shared/mcp";
 
 /**
  * Uzaktan MCP (Streamable HTTP, durumsuz): soru havuzu araçları (src/mcp/bank-server.ts).
- * Kimlik: `Authorization: Bearer rqb_…` (Soru havuzu → Yapay zekâ bağlantısı sayfasında oluşturulan kurum anahtarı).
+ * Kimlik: OAuth erişim belirteci veya Yapay zekâ bağlantısı sayfasında oluşturulan kurum anahtarı.
  * Her istek için yeni sunucu + transport (oturum tutulmaz). Görsel yalnızca base64 kabul edilir.
  */
 export const dynamic = "force-dynamic";
 
-const unauthorized = () =>
+const unauthorized = (issuer: string, invalid: boolean) =>
   Response.json(
-    { jsonrpc: "2.0", error: { code: -32001, message: "Geçersiz ya da eksik API anahtarı (Authorization: Bearer rqb_…)." }, id: null },
-    { status: 401, headers: { "WWW-Authenticate": 'Bearer realm="rea-question-bank"' } },
+    { jsonrpc: "2.0", error: { code: -32001, message: "Geçerli bağlantı izni veya API anahtarı gerekli." }, id: null },
+    { status: 401, headers: { "WWW-Authenticate": `Bearer realm="${MCP_ID}", resource_metadata="${issuer}${MCP_RESOURCE_METADATA}", scope="${MCP_SCOPE}"${invalid ? ', error="invalid_token"' : ""}` } },
   );
 
 const tooMany = (retryAfter: number) =>
@@ -28,16 +30,18 @@ async function handle(req: Request) {
   const rate = hit(`mcp:${ip}`, 300, 60_000);
   if (!rate.ok) return tooMany(rate.retryAfter);
   const auth = req.headers.get("authorization") ?? "";
-  const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1];
-  const owner = await ownerFromApiKey(token);
+  const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim() ?? "";
+  const { issuer, resource } = await mcpAddress();
+  const owner = token.startsWith("dt_access_") ? await ownerFromMcpToken(token, resource) : await ownerFromApiKey(token);
   if (!owner) {
+    if (!auth) return unauthorized(issuer, false); // OAuth keşfi için ilk istek kimlik bilgisi içermez.
     const bad = hit(`mcp:bad:${ip}`, 20, 10 * 60_000);
-    return bad.ok ? unauthorized() : tooMany(bad.retryAfter);
+    return bad.ok ? unauthorized(issuer, true) : tooMany(bad.retryAfter);
   }
   const server = await createBankServer({
     // Anahtar her istekte yeniden çözülür; istek içinde kurum değişmez
     ownerId: async () => owner.id,
-    appUrl: process.env.MCP_APP_URL ?? new URL(req.url).origin,
+    appUrl: issuer,
     localFiles: false,
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

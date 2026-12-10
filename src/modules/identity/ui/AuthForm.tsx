@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { send } from "@/shared/ui/request";
+import { MCP_CONSENT_PATH } from "@/shared/mcp";
 
 export default function AuthForm() {
   const router = useRouter();
@@ -20,7 +21,8 @@ export default function AuthForm() {
     const r = await send<{ redirectTo?: string }>("/api/auth/login", "POST", { email, password });
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    router.push(r.data.redirectTo ?? "/sorular");
+    const consent = params.get("mcp");
+    router.push(consent?.startsWith(`${MCP_CONSENT_PATH}?`) ? consent : r.data.redirectTo ?? "/sorular");
     router.refresh();
   }
 

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { fmtDateTime } from "@/shared/date";
 import { send } from "@/shared/ui/request";
+import CopyButton from "@/shared/ui/CopyButton";
 
 type Key = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 
@@ -10,22 +11,21 @@ const API = "/api/org/api-keys";
 // Sunucu ve tarayıcı aynı metni üretsin diye uygulamanın saat dilimiyle
 const fmt = (iso: string) => fmtDateTime(iso, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: undefined });
 
-/** Kurum API anahtarları: oluştur (bir kez gösterilir), listele, iptal et; bağlantı komutu anahtarla birlikte hazırlanır. */
-export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: string }) {
+/** Kurum API anahtarlarını oluşturur, listeler ve iptal eder. Yeni anahtar bir kez gösterilir. */
+export default function ApiKeys({ keys }: { keys: Key[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [fresh, setFresh] = useState<{ name: string; key: string } | null>(null);
-  const [copied, setCopied] = useState("");
+  const [fresh, setFresh] = useState<{ id: string; name: string; key: string } | null>(null);
 
   async function create() {
     setBusy(true);
     setMsg(null);
-    const r = await send<{ key: string }>(API, "POST", { name });
+    const r = await send<{ id: string; key: string }>(API, "POST", { name });
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
-    setFresh({ name, key: r.data.key });
+    setFresh({ ...r.data, name: name.trim() });
     setName("");
     router.refresh();
   }
@@ -34,62 +34,32 @@ export default function ApiKeys({ keys, endpoint }: { keys: Key[]; endpoint: str
     if (!confirm(`“${k.name}” anahtarı iptal edilsin mi? Bu anahtarla bağlanan agent'lar artık havuza erişemez.`)) return;
     const r = await send(`${API}/${k.id}`, "DELETE");
     if (!r.ok) return setMsg({ ok: false, text: r.error });
+    if (fresh?.id === k.id) setFresh(null);
     setMsg({ ok: true, text: "Anahtar iptal edildi." });
     router.refresh();
   }
-
-  const copy = (label: string, text: string) => {
-    navigator.clipboard?.writeText(text).then(() => setCopied(label), () => setCopied(""));
-  };
-  const key = fresh?.key ?? "<ANAHTAR>";
-  const commands = [
-    { label: "Claude Code", text: `claude mcp add --transport http rea-question-bank ${endpoint} --header "Authorization: Bearer ${key}"` },
-    {
-      label: "JSON ayarı (Claude Desktop, Cursor ve diğerleri)",
-      text: JSON.stringify({ mcpServers: { "rea-question-bank": { type: "http", url: endpoint, headers: { Authorization: `Bearer ${key}` } } } }, null, 2),
-    },
-  ];
 
   return (
     <div className="space-y-6">
       <section>
         <h2 className="mb-2 card-title">Yeni anahtar</h2>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-64 flex-1">
+          <label className="min-w-0 flex-1 basis-48">
             <span className="label">Ad <span className="font-normal text-lead">(kim, hangi araçta kullanacak)</span></span>
-            <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ör. Ahmet hoca · Claude Code" onKeyDown={(e) => e.key === "Enter" && !busy && create()} />
+            <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Ör. Ahmet öğretmen, Claude Code" onKeyDown={(e) => e.key === "Enter" && !busy && create()} />
           </label>
           <button className="btn-primary" disabled={busy || !name.trim()} onClick={create}>{busy ? "Oluşturuluyor…" : "Anahtar oluştur"}</button>
         </div>
         {fresh && (
           <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950" role="status">
-            <p className="font-semibold">“{fresh.name}” anahtarı oluşturuldu. Şimdi kopyalayın: bu sayfadan ayrılınca bir daha gösterilmez.</p>
-            <div className="mt-2 flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-[13px] ring-1 ring-amber-200">{fresh.key}</code>
-              <button type="button" className="btn-secondary py-1" onClick={() => copy("key", fresh.key)}>{copied === "key" ? "Kopyalandı" : "Kopyala"}</button>
+            <p className="font-semibold">“{fresh.name}” anahtarı oluşturuldu. Sayfadan ayrılmadan önce kopyalayın.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 rounded bg-amber-100 px-2 py-1 font-mono text-[13px] [overflow-wrap:anywhere] ring-1 ring-amber-200">{fresh.key}</code>
+              <CopyButton value={fresh.key} label="Anahtarı kopyala" />
             </div>
           </div>
         )}
         {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
-      </section>
-
-      <section>
-        <h2 className="mb-2 card-title">Bağlanma</h2>
-        <p className="mb-2 text-sm text-lead">
-          Adres: <code className="font-mono text-[13px] text-graphite">{endpoint}</code>. {fresh ? "Komutlarda yeni anahtar hazır." : "Komutta <ANAHTAR> yerine anahtarınızı yazın."}
-        </p>
-        <div className="space-y-3">
-          {commands.map((c) => (
-            <div key={c.label}>
-              <div className="mb-1 flex items-center gap-2 text-xs text-lead">
-                {c.label}
-                <button type="button" className="ml-auto text-graphite hover:underline" onClick={() => copy(c.label, c.text)}>{copied === c.label ? "Kopyalandı" : "Kopyala"}</button>
-              </div>
-              <pre className="overflow-x-auto rounded-md bg-mist/60 px-3 py-2 font-mono text-[12.5px] whitespace-pre-wrap break-all">{c.text}</pre>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-lead">Uzaktan bağlantıda görseller dosya yolu olarak değil, base64 olarak gönderilir; agent bunu kendisi yapar.</p>
       </section>
 
       <section>
