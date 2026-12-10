@@ -59,7 +59,7 @@ export async function curriculumTopicNames(ownerId: string) {
  * korunur (önce benzersiz kazanım kodu, sonra ünite + konu adı), çünkü yıllık plan satırları konuya kimlikle bağlıdır. Yeni konular
  * eklenir, listede olmayanlar silinir (bağlı plan satırları konu metniyle kalır, bağı boşalır).
  */
-async function writeSets(ownerId: string, input: CurriculumRow[], tx: Prisma.TransactionClient) {
+async function writeSets(ownerId: string, input: CurriculumRow[], tx: Prisma.TransactionClient, mode: "replace" | "append" = "replace") {
   // Ders ve düzey kataloğa bağlanır; ad katalogdaki yazılış olur ("T.C. İnkılap Tarihi" → "İnkılap Tarihi", "8. sınıf" → "8")
   const catalog = await catalogResolver(ownerId, tx);
   const rows = input.map((r) => {
@@ -78,8 +78,15 @@ async function writeSets(ownerId: string, input: CurriculumRow[], tx: Prisma.Tra
   }
   for (const list of sets.values()) {
     const { subject, grade, subjectId, levelId } = list[0];
+    const where = { ownerId, OR: [{ subject, grade }, ...(levelId ? [{ subjectId, levelId }] : [])] };
+    if (mode === "append") {
+      const last = await tx.curriculumTopic.findFirst({ where, orderBy: { order: "desc" }, select: { order: true } });
+      const start = (last?.order ?? -1) + 1;
+      await tx.curriculumTopic.createMany({ data: list.map((row, index) => ({ ...row, ownerId, order: start + index })) });
+      continue;
+    }
     const existing = await tx.curriculumTopic.findMany({
-      where: { ownerId, OR: [{ subject, grade }, ...(levelId ? [{ subjectId, levelId }] : [])] },
+      where,
       orderBy: [{ order: "asc" }, { id: "asc" }],
       select: { id: true, unit: true, topic: true, code: true },
     });
@@ -137,22 +144,11 @@ export async function saveCurriculumSet(ownerId: string, input: unknown, tx: Pri
 }
 
 /**
- * Excel içe aktarma. mode "replace": dosyada geçen her (ders, sınıf) setinin yerine dosyadaki konular yazılır;
- * "append": var olan setin sonuna eklenir. Dosyada geçmeyen setlere dokunulmaz.
+ * Tablo içe aktarma. mode "replace" ilgili setleri değiştirir; "append" konuları mevcut setlerin sonuna ekler.
  */
 export async function importCurriculum(ownerId: string, input: unknown, tx: Prisma.TransactionClient) {
   const { rows: clean, mode } = parse(ImportInput, input);
-  let final = clean;
-  if (mode === "append") {
-    const keys = [...new Set(clean.map((r) => `${r.subject}\u0000${r.grade}`))];
-    const existing = await tx.curriculumTopic.findMany({
-      where: { ownerId, OR: keys.map((k) => ({ subject: k.split("\u0000")[0], grade: k.split("\u0000")[1] })) },
-      orderBy: { order: "asc" },
-      select: { subject: true, grade: true, unit: true, topic: true, code: true, outcome: true, weeks: true },
-    });
-    final = [...existing, ...clean];
-  }
-  const { sets, subjects } = await writeSets(ownerId, final, tx);
+  const { sets, subjects } = await writeSets(ownerId, clean, tx, mode);
   return { rows: clean.length, sets, subjects };
 }
 

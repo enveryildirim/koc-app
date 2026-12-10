@@ -15,7 +15,12 @@ export const menuDivider = "my-1 border-t border-rule";
  * Bağlantıya ya da düğmeye basınca menü kapanır; işi sürerken menüde kalması gereken düğme `data-stay` taşır.
  * Esc ve dışarı tıklama kapatır, odak düğmeye döner.
  */
-export default function ActionMenu({ label, title = "Diğer işlemler", children }: { label?: string; title?: string; children: React.ReactNode }) {
+export default function ActionMenu({ label, title = "Diğer işlemler", alignOnMobile = "right", children }: {
+  label?: string;
+  title?: string;
+  alignOnMobile?: "left" | "right";
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -64,7 +69,7 @@ export default function ActionMenu({ label, title = "Diğer işlemler", children
         <div
           ref={panel}
           id={id}
-          className="absolute right-0 top-full z-30 mt-1 min-w-52 rounded-md bg-surface p-1 shadow-lg ring-1 ring-rule"
+          className={`absolute top-full z-30 mt-1 min-w-52 rounded-md bg-surface p-1 shadow-lg ring-1 ring-rule ${alignOnMobile === "left" ? "left-0 sm:right-0 sm:left-auto" : "right-0"}`}
           onClick={(e) => {
             const hit = (e.target as HTMLElement).closest("a[href], button");
             if (hit && !hit.hasAttribute("data-stay")) setOpen(false);

@@ -539,11 +539,12 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     video: HELP_VIDEOS.curriculumPlan,
     tasks: [
       {
-        title: "Excel'den müfredat yüklemek",
+        title: "Excel veya Markdown’dan müfredat yüklemek",
         steps: [
-          "“Excel” menüsünden “Boş şablon indir”i seçip Ders, Düzey ve Konu sütunlarını doldurun.",
-          "“Excel” menüsünden “Excel'den yükle”yi seçip “Dosya seç (.xlsx, .csv)” ile dosyayı seçin.",
-          "Var olan setler için “Dosyadakiyle değiştir” ya da “Sonuna ekle” seçeneğini seçip “İçe aktar” düğmesine basın.",
+          "“Aktar” menüsünden “Boş şablon indir”i seçip Ders, Düzey ve Konu sütunlarını doldurun.",
+          "“Aktar” menüsünden “Excel'den yükle”yi seçip “Dosya seç (.xlsx, .csv)” ile dosyayı seçin.",
+          "Markdown için “Aktar” menüsünden “Markdown’dan yükle”yi seçin. Tabloyu ders ve seviye başlığıyla yapıştırın veya .md dosyası seçin.",
+          "Önizlemeyi kontrol edin. Müfredat zaten varsa değiştirme ya da sonuna ekleme seçeneğini belirleyip “İçe aktar”a basın.",
         ],
       },
       {
@@ -557,8 +558,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "Konuların durumunu izlemek",
         steps: [
-          "Soldaki listeden bir müfredat seçin.",
-          "“Sınıflarda durum” sekmesinde sınıfların planda nerede olduğunu ve konuların ölçülüp ölçülmediğini görün.",
+          "Ders veya seviye arayarak bir müfredat seçin. Telefonda listeyi “Müfredat seç” düğmesi açar.",
+          "“Konular” sekmesi ünite ve kazanımları gösterir. Değişiklik yapmak için “Konuları düzenle”ye basın.",
+          "“Sınıf takibi” sekmesinde ilerlemeyi görün. Bir konuyu işlendi olarak işaretlemek için sınıfın satırındaki “Planı aç” bağlantısını kullanın.",
+          "Değerlendirme, soru havuzu ve deneme bilgileri için “Konu bazında takip” bölümünü açın.",
         ],
       },
     ],
@@ -573,7 +576,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       },
       {
         q: "Müfredattan yıllık planı nasıl oluştururum?",
-        a: "Müfredatı seçip “Yıllık plan oluştur” bağlantısına basın. Planı olmayan sınıflar işaretli gelir; “İlk hafta”yı seçip “Planı oluştur” deyin. Konular müfredattaki sırayla haftalara dağıtılır, tatil haftaları atlanır.",
+        a: "Müfredatı seçip “Sınıf takibi” sekmesinde “Yıllık plan oluştur”a basın. Planı olmayan sınıflar işaretli gelir; “İlk hafta”yı seçip “Planı oluştur” deyin. Konular müfredattaki sırayla haftalara dağıtılır, tatil haftaları atlanır.",
       },
     ],
     related: [

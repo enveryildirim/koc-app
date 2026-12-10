@@ -145,7 +145,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
 
   return (
     <div className="no-print sticky top-0 z-30 lg:hidden">
-      <div className="flex h-12 items-center gap-3 border-b border-rule bg-sidebar/95 px-4 backdrop-blur">
+      <div className="flex h-12 items-center gap-2 border-b border-rule bg-sidebar/95 px-4 backdrop-blur min-[375px]:gap-3">
         <Link href="/kurum" aria-label="DersTakip ana sayfa" className="flex items-center gap-2">
           <AnswerRow size={8} />
           <span className="font-display text-[1.05rem] leading-none font-semibold [font-stretch:80%]">DersTakip</span>
