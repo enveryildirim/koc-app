@@ -13,11 +13,12 @@
  */
 import path from "path";
 import os from "os";
-import { existsSync, readFileSync } from "fs";
-import { readFile, stat } from "fs/promises";
+import { constants, existsSync, readFileSync } from "fs";
+import { open } from "fs/promises";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MCP_ID, MCP_NAME } from "@/shared/mcp";
+import { AppError, invalid } from "@/shared/errors";
 import { importQuestionsPrompt, INSTRUCTIONS, maintainQuestionsPrompt, transcribeQuestionsPrompt, writeQuestionsPrompt } from "./guide";
 
 /** Institution rules (layer 2–3), read on every call so edits apply without restarting. Relative to the repo root (cwd). */
@@ -27,6 +28,7 @@ const institutionRules = () => {
 };
 
 const IMAGE_MAX = 5 * 1024 * 1024;
+const IMAGE_BATCH_MAX = 12 * 1024 * 1024;
 
 /**
  * Image bytes from a local path or base64 (data: URL prefix allowed). Format and size are checked again by the bank;
@@ -35,20 +37,42 @@ const IMAGE_MAX = 5 * 1024 * 1024;
 async function imageBytes(img: { path?: string; base64?: string } | undefined, label: string, localFiles: boolean) {
   if (!img) return null;
   const at = label ? `${label}: ` : "";
-  if (img.path && !localFiles) throw new Error(`${at}image.path works only with the local server; send the image as base64.`);
+  if (img.path && !localFiles) throw invalid(`${at}image.path works only with the local server; send the image as base64.`);
   if (img.path) {
     const p = path.resolve(img.path.replace(/^~(?=$|\/)/, os.homedir()));
-    const st = await stat(p).catch(() => null);
-    if (!st?.isFile()) throw new Error(`${at}image file not found: ${p}`);
-    if (st.size > IMAGE_MAX) throw new Error(`${at}image is larger than 5 MB.`);
-    return new Uint8Array(await readFile(p));
+    const file = await open(p, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW).catch(() => null);
+    if (!file) throw invalid(`${at}image file cannot be opened.`);
+    try {
+      const info = await file.stat();
+      if (!info.isFile()) throw invalid(`${at}image must be a regular file.`);
+      if (info.size > IMAGE_MAX) throw invalid(`${at}image is larger than 5 MB.`);
+      const buffer = Buffer.allocUnsafe(info.size + 1);
+      let length = 0;
+      while (length < buffer.length) {
+        const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
+        if (!bytesRead) break;
+        length += bytesRead;
+      }
+      if (length !== info.size) throw invalid(`${at}image changed while being read. Try again.`);
+      return buffer.subarray(0, length);
+    } finally {
+      await file.close();
+    }
   }
   if (img.base64) {
+    if (img.base64.length > 4 * Math.ceil(IMAGE_MAX / 3) + 128) throw invalid(`${at}image is larger than 5 MB.`);
     const b = Buffer.from(img.base64.replace(/^data:[^;]+;base64,/, ""), "base64");
-    if (!b.length) throw new Error(`${at}image base64 is empty or invalid.`);
-    return new Uint8Array(b);
+    if (!b.length) throw invalid(`${at}image base64 is empty or invalid.`);
+    if (b.length > IMAGE_MAX) throw invalid(`${at}image is larger than 5 MB.`);
+    return b;
   }
-  throw new Error(`${at}image needs path or base64.`);
+  throw invalid(`${at}image needs path or base64.`);
+}
+
+function toolError(error: unknown) {
+  const message = error instanceof AppError ? error.message : "The operation couldn't finish. Try again.";
+  if (!(error instanceof AppError)) console.error("MCP tool failed", error instanceof Error ? error.name : typeof error);
+  return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
 }
 
 /** Tool result as JSON text; module errors (AppError) go back to the agent as readable messages so it can fix and retry. */
@@ -57,8 +81,7 @@ async function run(fn: () => Promise<unknown>) {
     const data = await fn();
     return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true };
+    return toolError(e);
   }
 }
 
@@ -98,12 +121,13 @@ export async function createBankServer(opts: BankServerOptions) {
     title: MCP_NAME,
     version: "0.7.0",
     icons: [{ src: new URL("/ders-takip-mcp.svg", opts.appUrl).href, mimeType: "image/svg+xml", sizes: ["any"] }],
-  }, { instructions: INSTRUCTIONS });
+  }, { instructions: INSTRUCTIONS, maxToolInputElements: 4_096 });
 
   server.registerTool(
     "get_bank_context",
     {
       title: "Question bank context",
+      annotations: { readOnlyHint: true, openWorldHint: false },
       description:
         "Call this first; without arguments it lists subjects and grades to offer the user. Returns the institution's subjects, grades, question types with exact answer formats, difficulty and cognitive levels, " +
         "and curriculum topics / learning outcomes. Pass subject (and grade) to get that curriculum's units, topics and outcomes. " +
@@ -163,6 +187,7 @@ export async function createBankServer(opts: BankServerOptions) {
     "search_questions",
     {
       title: "Search the question bank",
+      annotations: { readOnlyHint: true, openWorldHint: false },
       description:
         "Two modes. (1) similarTo: give a draft question (and subject); returns bank questions that are the same question (kind 'same': likely duplicate) " +
         "or a sibling (kind 'sibling': same pattern, different numbers), including pending and archived ones. Use it before saving to catch duplicates even when the wording differs. " +
@@ -187,7 +212,7 @@ export async function createBankServer(opts: BankServerOptions) {
     ({ similarTo, query, subject, topic, type, limit }) =>
       run(async () => {
         if (similarTo) {
-          if (!subject) throw new Error("similarTo needs subject.");
+          if (!subject) throw invalid("similarTo needs subject.");
           const [r] = await similarForDrafts(await ownerId(), [{ subject, content: { stem: similarTo.stem, options: similarTo.options }, type: similarTo.type, answer: similarTo.answer }], { top: Math.min(limit, 10) });
           return {
             similar: r.bank.map((q) => ({
@@ -270,6 +295,7 @@ export async function createBankServer(opts: BankServerOptions) {
     "add_questions",
     {
       title: "Add questions to the bank",
+      annotations: { destructiveHint: false, openWorldHint: false },
       description:
         "Saves questions to the bank (transcribed, adapted or original; with an optional image). They wait for a teacher's approval before appearing in the bank or in exams. " +
         "Follow the server instructions: record basis and sourceNote, self-check adapted and original questions (explanation required for them), put doubts in agentNote. " +
@@ -288,11 +314,18 @@ export async function createBankServer(opts: BankServerOptions) {
           if (q.confirmedNew) return;
           const at = many ? `${i + 1}. soru: ` : "";
           if (!subjectKeys.has(subjectKey(q.subject)))
-            throw new Error(`${at}unknown subject "${q.subject}". Use one of: ${k.subjects.join(", ")}. If the user wants a new subject, confirm with them and set confirmedNew: true.`);
+            throw invalid(`${at}unknown subject "${q.subject}". Use one of: ${k.subjects.join(", ")}. If the user wants a new subject, confirm with them and set confirmedNew: true.`);
           if (!gradeKeys.has(levelKey(q.grade)))
-            throw new Error(`${at}unknown grade "${q.grade}". Use one of: ${k.grades.join(", ")}. If the user wants a new grade, confirm with them and set confirmedNew: true.`);
+            throw invalid(`${at}unknown grade "${q.grade}". Use one of: ${k.grades.join(", ")}. If the user wants a new grade, confirm with them and set confirmedNew: true.`);
         });
-        const images = await Promise.all(questions.map((q, i) => imageBytes(q.image, many ? `${i + 1}. soru` : "", opts.localFiles)));
+        const images = [];
+        let totalBytes = 0;
+        for (const [i, q] of questions.entries()) {
+          const image = await imageBytes(q.image, many ? `${i + 1}. soru` : "", opts.localFiles);
+          totalBytes += image?.length ?? 0;
+          if (totalBytes > IMAGE_BATCH_MAX) throw invalid("Images total more than 12 MB. Split the questions into smaller batches.");
+          images.push(image);
+        }
         const r = await createWrittenItems(
           id,
           questions.map((q) => ({ ...tidy({ ...q, image: undefined, confirmedNew: undefined, answerSource: undefined }), answerBy: q.answerSource === "key" ? "key" : q.answerSource === "solved" ? "agent" : undefined })),
@@ -320,6 +353,7 @@ export async function createBankServer(opts: BankServerOptions) {
     "list_questions",
     {
       title: "List bank questions that need work",
+      annotations: { readOnlyHint: true, openWorldHint: false },
       description:
         "Work list for maintaining questions already in the bank (approved and pending review; archived excluded), newest first. " +
         "status picks what is missing: " +
@@ -350,13 +384,13 @@ export async function createBankServer(opts: BankServerOptions) {
           if (subject) {
             const wanted = subjectKey(subject);
             const match = k.subjects.find((s) => subjectKey(s) === wanted);
-            if (!match) throw new Error(`unknown subject "${subject}". Use one of: ${k.subjects.join(", ")}.`);
+            if (!match) throw invalid(`unknown subject "${subject}". Use one of: ${k.subjects.join(", ")}.`);
             subject = match;
           }
           if (grade) {
             const wanted = levelKey(grade);
             const match = k.grades.find((g) => levelKey(g) === wanted);
-            if (!match) throw new Error(`unknown grade "${f.grade}". Use one of: ${k.grades.join(", ")}.`);
+            if (!match) throw invalid(`unknown grade "${f.grade}". Use one of: ${k.grades.join(", ")}.`);
             grade = match;
           }
         }
@@ -379,7 +413,7 @@ export async function createBankServer(opts: BankServerOptions) {
           ],
         };
       } catch (e) {
-        return { content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
+        return toolError(e);
       }
     },
   );
@@ -388,6 +422,7 @@ export async function createBankServer(opts: BankServerOptions) {
     "update_questions",
     {
       title: "Fill missing fields of bank questions",
+      annotations: { destructiveHint: true, openWorldHint: false },
       description:
         "Fills EMPTY fields of existing questions (from list_questions): answer, explanation, topic, learning outcome (by code or curriculum topic), cognitive level, and for cut questions the text read from the image. " +
         "A field that already has a value is never changed (returned in kept); if you think it is wrong, say so in note instead. " +

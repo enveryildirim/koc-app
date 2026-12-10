@@ -19,11 +19,11 @@ Bu belge iki okuyucu için: bağlantıyı kuran öğretmen / yönetici (1–5) v
 3. Ders Takip izin ekranı açıldığında kurum yöneticisi hesabınızla giriş yapıp bağlantıyı onaylayın.
 4. Bağlantıyı kapatmak için sayfanın **Bağlantıları yönet** bölümünü kullanın.
 
-Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP, istemcideki adı **Ders Takip**, yapılandırma kimliği `ders-takip`. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde OAuth adresleri ve MCP uç noktası için `MCP_APP_URL` veya `APP_URL` olarak aynı dış HTTPS adresini kullanın.
+Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP, istemcideki adı **Ders Takip**, yapılandırma kimliği `ders-takip`. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde MCP, `MCP_APP_URL` veya `APP_URL` ile geçerli bir dış HTTPS adresi tanımlandığında çalışır.
 
 API anahtarıyla bağlanan araçlar için **Bağlantıları yönet → API anahtarları** bölümünde bir anahtar oluşturup hemen kopyalayın. İstemcinin HTTP ayarında `Authorization: Bearer <ANAHTAR>` başlığını kullanın. Daha önce oluşturulan anahtarlar aynı uç noktada çalışır.
 
-Uzaktan bağlantıda agent görselleri base64 olarak gönderir.
+Uzaktan bağlantıda agent görselleri base64 olarak gönderir. HTTP isteği en fazla 8 MiB olabilir. Birden fazla büyük görseli ayrı çağrılara bölün.
 
 ### Yerel (veritabanının olduğu bilgisayarda)
 
@@ -106,7 +106,7 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 ## 5. Güvenlik
 
 - **Anahtar:** Anahtar kurumun bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma). **Önemli eksik:** anahtarın yetkisi daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3). Kişiye özel anahtar oluşturun; kullanılmayanı **İptal et** ile kapatın. İptal edilen anahtarla bağlanılamaz. Listede son kullanım zamanı görünür.
-- **OAuth:** Kurum yöneticisi bağlantıya izin verir veya panelden kaldırır. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci kullanıldığında değiştirilir.
+- **OAuth:** Kurum yöneticisi bağlantıya izin verir veya panelden kaldırır. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
 - **Saklama:** Uygulama anahtarın kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
 - **Sizin sorumluluğunuzda olanlar:**

@@ -135,12 +135,15 @@ model ApiKey {
 }
 
 model McpOAuthClient {
-  id           String          @id @default(cuid())
-  name         String
-  redirectUris String
-  authMethod   String
-  secretHash   String?
-  grants       McpOAuthGrant[]
+  id                    String          @id @default(cuid())
+  name                  String
+  redirectUris          String
+  authMethod            String
+  secretHash            String?
+  registrationExpiresAt DateTime?
+  grants                McpOAuthGrant[]
+
+  @@index([registrationExpiresAt])
 }
 
 model McpOAuthGrant {

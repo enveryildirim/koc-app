@@ -1,9 +1,11 @@
-import { mcpAddress } from "@/mcp/endpoint";
+import { mcpAddress, mcpUnavailable } from "@/mcp/endpoint";
 import { MCP_SCOPE, OAUTH_METHODS } from "@/modules/identity/server";
 import { MCP_CONSENT_PATH } from "@/shared/mcp";
 
 export async function GET() {
-  const { issuer } = await mcpAddress();
+  const endpoint = await mcpAddress();
+  if (!endpoint) return mcpUnavailable();
+  const { issuer } = endpoint;
   return Response.json({
     issuer,
     authorization_endpoint: issuer + MCP_CONSENT_PATH,

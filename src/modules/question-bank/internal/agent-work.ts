@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
-import { invalid, notFound } from "@/shared/errors";
+import { conflict, invalid, notFound } from "@/shared/errors";
 import { getFile } from "@/shared/storage";
 import { normalizeLevel } from "@/shared/cognitive";
 import { foldName, levelKey, subjectKey } from "@/modules/catalog";
@@ -140,8 +140,10 @@ export type AgentEdit = {
 export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
   if (!Array.isArray(list) || !list.length) throw invalid("Düzenleme yok.");
   if (list.length > LIMITS.batch) throw invalid(`Tek seferde en fazla ${LIMITS.batch} soru.`);
+  const ids = list.map((x) => String(x.id));
+  if (new Set(ids).size !== ids.length) throw invalid("Her soru bir düzenleme listesinde yalnızca bir kez yer alabilir.");
   const rows = await prisma.questionItem.findMany({
-    where: { ownerId, id: { in: list.map((x) => String(x.id)) }, archivedAt: null, withdrawnByAuthorAt: null },
+    where: { ownerId, id: { in: ids }, archivedAt: null, withdrawnByAuthorAt: null },
     select: {
       id: true, type: true, content: true, transcript: true, imageKey: true, answer: true, explanation: true, topic: true, level: true,
       subject: true, grade: true, text: true, sourceNote: true, agentNote: true, curriculumTopicId: true, transcriptBy: true,
@@ -239,28 +241,39 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
     return { r, data, filled, kept, topic, transcript, outcome, noted: !!x.note?.trim() };
   });
 
-  const canon = plans.some((p) => p.topic || p.transcript) ? await canonizer(ownerId) : null;
-  const writes = plans.map((p) => {
-    const data = { ...p.data };
-    let tags = { subject: p.r.subject, topic: p.r.topic };
-    if (p.outcome) {
-      Object.assign(data, { curriculumTopicId: p.outcome.id, ...(p.topic ? { topic: p.topic } : {}) });
-      if (p.topic) tags = { subject: p.r.subject, topic: p.topic };
-    } else if (p.topic && canon) {
-      const c = canon({ subject: p.r.subject, grade: p.r.grade, topic: p.topic });
-      Object.assign(data, { topic: c.topic, curriculumTopicId: c.curriculumTopicId });
-      tags = { subject: c.subject, topic: c.topic };
+  await prisma.$transaction(async (tx) => {
+    const canon = plans.some((p) => p.topic || p.transcript) ? await canonizer(ownerId, tx) : null;
+    const writes = plans.map((p) => {
+      const data = { ...p.data };
+      let tags = { subject: p.r.subject, topic: p.r.topic };
+      if (p.outcome) {
+        Object.assign(data, { curriculumTopicId: p.outcome.id, ...(p.topic ? { topic: p.topic } : {}) });
+        if (p.topic) tags = { subject: p.r.subject, topic: p.topic };
+      } else if (p.topic && canon) {
+        const c = canon({ subject: p.r.subject, grade: p.r.grade, topic: p.topic, curriculumTopicId: p.r.curriculumTopicId });
+        Object.assign(data, { topic: c.topic, curriculumTopicId: p.r.curriculumTopicId ?? c.curriculumTopicId });
+        tags = { subject: c.subject, topic: c.topic };
+      }
+      let text = p.r.text;
+      if (p.transcript) {
+        text = plainText(p.transcript);
+        Object.assign(data, { transcript: JSON.stringify(p.transcript), transcriptBy: "AI", text });
+      }
+      if (p.topic || p.transcript) data.searchText = searchOf(tags, text, p.r.sourceNote);
+      return { snapshot: p.r, data };
+    });
+
+    await canon?.flush();
+    for (const { snapshot, data } of writes) {
+      if (!Object.keys(data).length) continue;
+      // Kimlik, kurum ve bakım planının dayandığı alanlar yazma anında da aynı olmalı.
+      const changed = await tx.questionItem.updateMany({
+        where: { ...snapshot, ownerId, archivedAt: null, withdrawnByAuthorAt: null },
+        data,
+      });
+      if (!changed.count) throw conflict("Sorulardan biri bu sırada değişti. Listeyi yenileyip tekrar deneyin.");
     }
-    let text = p.r.text;
-    if (p.transcript) {
-      text = plainText(p.transcript);
-      Object.assign(data, { transcript: JSON.stringify(p.transcript), transcriptBy: "AI", text });
-    }
-    if (p.topic || p.transcript) data.searchText = searchOf(tags, text, p.r.sourceNote);
-    return { id: p.r.id, data };
   });
-  await canon?.flush();
-  await prisma.$transaction(writes.filter((w) => Object.keys(w.data).length).map((w) => prisma.questionItem.update({ where: { id: w.id }, data: w.data })));
 
   return {
     updated: plans.filter((p) => p.filled.length || p.noted).length,

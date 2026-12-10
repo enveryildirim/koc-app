@@ -1,4 +1,5 @@
 import { clientIp, hit } from "@/shared/rateLimit";
+import { readRequestBody } from "@modelcontextprotocol/sdk/server/requestBody.js";
 
 export function oauthResponse(data: unknown, status = 200, headers: Record<string, string> = {}) {
   return Response.json(data, { status, headers: { ...headers, "Cache-Control": "no-store", Pragma: "no-cache" } });
@@ -11,19 +12,10 @@ export function oauthRateLimit(req: Request, route: string, limit: number, windo
 
 export async function oauthBody(req: Request, type: string) {
   if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== type) return null;
-  const reader = req.body?.getReader();
-  if (!reader) return null;
-  const decoder = new TextDecoder();
-  let size = 0;
-  let value = "";
-  while (true) {
-    const chunk = await reader.read();
-    if (chunk.done) return value + decoder.decode();
-    size += chunk.value.byteLength;
-    if (size > 16_384) {
-      void reader.cancel();
-      return null;
-    }
-    value += decoder.decode(chunk.value, { stream: true });
+  try {
+    const body = await readRequestBody(req, 16_384);
+    return body.tooLarge ? null : body.text;
+  } catch {
+    return null;
   }
 }

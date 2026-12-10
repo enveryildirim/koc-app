@@ -22,11 +22,13 @@ const ApiKeyInput = z.object({
 /** Gövde: { name } */
 export async function createApiKey(ownerId: string, input: unknown) {
   const { name: n } = parse(ApiKeyInput, input ?? {});
-  const active = await prisma.apiKey.count({ where: { ownerId, revokedAt: null } });
-  if (active >= 20) throw invalid("En fazla 20 etkin anahtar olabilir; kullanılmayanları iptal edin.");
   const key = PREFIX + randomBytes(32).toString("base64url");
-  const row = await prisma.apiKey.create({ data: { ownerId, name: n, hash: hashOf(key), prefix: key.slice(0, 8) }, select: { id: true } });
-  return { id: row.id, key };
+  return prisma.$transaction(async (tx) => {
+    const active = await tx.apiKey.count({ where: { ownerId, revokedAt: null } });
+    if (active >= 20) throw invalid("En fazla 20 etkin anahtar olabilir; kullanılmayanları iptal edin.");
+    const row = await tx.apiKey.create({ data: { ownerId, name: n, hash: hashOf(key), prefix: key.slice(0, 8) }, select: { id: true } });
+    return { id: row.id, key };
+  });
 }
 
 /** Kurumun anahtarları (iptal edilenler dahil, yeniden eskiye). */
@@ -49,11 +51,14 @@ export async function revokeApiKey(ownerId: string, id: string) {
  */
 export async function ownerFromApiKey(key: string | null | undefined) {
   const k = String(key ?? "").trim();
-  if (!k.startsWith(PREFIX) || k.length < 20) return null;
+  if (!/^rqb_[\w-]{43}$/.test(k)) return null;
   const row = await prisma.apiKey.findUnique({ where: { hash: hashOf(k) }, select: { id: true, ownerId: true, revokedAt: true, lastUsedAt: true } });
   if (!row || row.revokedAt) return null;
   const institution = await prisma.institution.findUnique({ where: { id: row.ownerId }, select: { id: true, name: true } });
   if (!institution) return null;
-  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) await prisma.apiKey.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60_000) {
+    const touched = await prisma.apiKey.updateMany({ where: { id: row.id, revokedAt: null }, data: { lastUsedAt: new Date() } });
+    if (!touched.count) return null;
+  }
   return institution;
 }

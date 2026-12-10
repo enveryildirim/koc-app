@@ -8,10 +8,12 @@ export const OAUTH_METHODS = ["none", "client_secret_basic", "client_secret_post
 const ACCESS_SECONDS = 60 * 60;
 const GRANT_MS = 90 * 24 * 60 * 60_000;
 const CODE_MS = 5 * 60_000;
+const REGISTRATION_MS = 24 * 60 * 60_000;
 const hash = (value: string) => createHash("sha256").update(value).digest("base64url");
 const randomToken = (prefix: string) => prefix + randomBytes(32).toString("base64url");
 const pkceVerifier = /^[A-Za-z0-9._~-]{43,128}$/;
 const ownerMembership = { role: "OWNER" };
+const activeRegistration = (now: Date) => ({ OR: [{ registrationExpiresAt: null }, { registrationExpiresAt: { gt: now } }] });
 
 function validRedirect(uri: string) {
   if (/[\\\s#]/.test(uri)) return false;
@@ -38,8 +40,13 @@ export async function registerMcpClient(input: unknown) {
   if (!parsed.success || !parsed.data.grant_types.includes("authorization_code") || !parsed.data.response_types.includes("code")) return null;
   const { client_name, redirect_uris, token_endpoint_auth_method } = parsed.data;
   const secret = token_endpoint_auth_method === "none" ? null : randomToken("dt_client_");
+  const now = new Date();
+  await prisma.mcpOAuthClient.deleteMany({ where: { registrationExpiresAt: { lte: now } } });
   const client = await prisma.mcpOAuthClient.create({
-    data: { name: client_name, redirectUris: JSON.stringify(redirect_uris), authMethod: token_endpoint_auth_method, secretHash: secret && hash(secret) },
+    data: {
+      name: client_name, redirectUris: JSON.stringify(redirect_uris), authMethod: token_endpoint_auth_method,
+      secretHash: secret && hash(secret), registrationExpiresAt: new Date(now.getTime() + REGISTRATION_MS),
+    },
   });
   return {
     client_id: client.id,
@@ -60,7 +67,9 @@ export async function readMcpAuthorization(params: URLSearchParams, resource: st
   if (!clientId || !redirectUri || !challenge || !/^[\w-]{43}$/.test(challenge) || (state && state.length > 1024) ||
     params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" ||
     !matchesResource(params, resource) || (params.has("scope") && params.get("scope") !== MCP_SCOPE)) return null;
-  const client = await prisma.mcpOAuthClient.findUnique({ where: { id: clientId }, select: { id: true, name: true, redirectUris: true } });
+  const client = await prisma.mcpOAuthClient.findUnique({
+    where: { id: clientId, ...activeRegistration(new Date()) }, select: { name: true, redirectUris: true },
+  });
   if (!client || !(JSON.parse(client.redirectUris) as string[]).includes(redirectUri)) return null;
   return { clientId, clientName: client.name, redirectUri, challenge, state, resource };
 }
@@ -70,14 +79,24 @@ type Authorization = NonNullable<Awaited<ReturnType<typeof readMcpAuthorization>
 export async function approveMcpAuthorization(auth: Authorization, userId: string, ownerId: string) {
   const now = new Date();
   const code = randomToken("dt_code_");
-  await prisma.mcpOAuthGrant.deleteMany({ where: { expiresAt: { lte: now } } });
-  await prisma.mcpOAuthGrant.create({
-    data: {
-      clientId: auth.clientId, resource: auth.resource, redirectUri: auth.redirectUri, challenge: auth.challenge,
-      userId, ownerId, codeHash: hash(code), expiresAt: new Date(now.getTime() + CODE_MS),
-    },
+  return prisma.$transaction(async (tx) => {
+    const membership = await tx.institutionMembership.findUnique({
+      where: { userId_institutionId: { userId, institutionId: ownerId }, ...ownerMembership }, select: { userId: true },
+    });
+    if (!membership) return null;
+    const client = await tx.mcpOAuthClient.updateMany({
+      where: { id: auth.clientId, ...activeRegistration(now) }, data: { registrationExpiresAt: null },
+    });
+    if (!client.count) return null;
+    await tx.mcpOAuthGrant.deleteMany({ where: { expiresAt: { lte: now } } });
+    await tx.mcpOAuthGrant.create({
+      data: {
+        clientId: auth.clientId, resource: auth.resource, redirectUri: auth.redirectUri, challenge: auth.challenge,
+        userId, ownerId, codeHash: hash(code), expiresAt: new Date(now.getTime() + CODE_MS),
+      },
+    });
+    return code;
   });
-  return code;
 }
 
 function matchesResource(params: URLSearchParams, resource: string) {
@@ -164,7 +183,13 @@ export async function exchangeMcpToken(params: URLSearchParams, authorization: s
       expiresAt: grantType === "authorization_code" ? new Date(now.getTime() + GRANT_MS) : grant.expiresAt,
     },
   });
-  if (!updated.count) return { error: "invalid_grant" } as const;
+  if (!updated.count) {
+    // Two exchanges may read the same version. The losing exchange must also revoke the winner's token.
+    if (grantType === "refresh_token") await prisma.mcpOAuthGrant.deleteMany({
+      where: { ...eligible, id: grant.id, refreshVersion: { gt: grant.refreshVersion } },
+    });
+    return { error: "invalid_grant" } as const;
+  }
   return {
     access_token: accessToken,
     token_type: "Bearer",
@@ -183,7 +208,10 @@ export async function ownerFromMcpToken(token: string, resource: string) {
   });
   if (!grant) return null;
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() > 60_000) {
-    await prisma.mcpOAuthGrant.updateMany({ where: { id: grant.id }, data: { lastUsedAt: now } });
+    const touched = await prisma.mcpOAuthGrant.updateMany({
+      where: { id: grant.id, accessHash: hash(token), membership: ownerMembership }, data: { lastUsedAt: now },
+    });
+    if (!touched.count) return null;
   }
   return grant.membership.institution;
 }

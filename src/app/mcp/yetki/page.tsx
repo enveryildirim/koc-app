@@ -20,7 +20,9 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { issuer, resource } = await mcpAddress();
+  const endpoint = await mcpAddress();
+  if (!endpoint) return <Notice>MCP bağlantısı için uygulamanın HTTPS adresi yapılandırılmalı.</Notice>;
+  const { issuer, resource } = endpoint;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(await searchParams)) {
     if (Array.isArray(value)) return <Notice>Bağlantı isteği geçersiz. Kurulumu yapay zekâ aracınızdan tekrar başlatın.</Notice>;
@@ -50,11 +52,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     if (request.state !== null) target.searchParams.set("state", request.state);
     target.searchParams.set("iss", issuer);
     if (form.get("decision") !== "allow" || Date.now() > consentExpiresAt || current?.account?.id !== userId ||
-      current.active?.id !== ownerId || current.active.role !== "OWNER" || endpoint.resource !== request.resource) {
+      current.active?.id !== ownerId || current.active.role !== "OWNER" || endpoint?.resource !== request.resource) {
       target.searchParams.set("error", "access_denied");
     } else {
       const code = await approveMcpAuthorization(request, userId, ownerId);
-      target.searchParams.set("code", code);
+      if (code) target.searchParams.set("code", code);
+      else target.searchParams.set("error", "access_denied");
     }
     redirect(target.toString());
   }
@@ -64,8 +67,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Plug aria-hidden="true" className="size-7 text-ink" />
       <h1 className="text-2xl font-semibold">Bağlantı izni</h1>
       <p className="text-sm text-lead">
-        <strong className="text-graphite">{request.clientName}</strong> ({new URL(request.redirectUri).host}), {MCP_NAME} üzerinden <strong className="text-graphite">{institution.name}</strong> kurumunun soru havuzuna erişmek istiyor.
+        <bdi className="font-semibold text-graphite">{request.clientName}</bdi>, {MCP_NAME} üzerinden <strong className="text-graphite">{institution.name}</strong> kurumunun soru havuzuna erişmek istiyor.
       </p>
+      <p className="text-sm text-lead">Bağlantı adresi <bdi className="font-mono text-graphite [overflow-wrap:anywhere]">{new URL(request.redirectUri).origin}</bdi></p>
       <p className="text-sm text-lead">Bu bağlantı soru ve müfredatı okuyabilir, onaya soru gönderebilir ve soruların eksik alanlarını doldurabilir.</p>
       <form action={finish} className="flex flex-wrap justify-end gap-2 border-t border-rule pt-4">
         <button name="decision" value="deny" className="btn-secondary">Vazgeç</button>
