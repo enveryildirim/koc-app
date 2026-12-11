@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { requireOwner } from "@/modules/identity/server";
+import { requireUser } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
 import { examKeyDrift, examReport, findExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
@@ -22,11 +22,12 @@ import TopicsTab from "./_tabs/TopicsTab";
 import ItemsTab from "./_tabs/ItemsTab";
 import ClassesTab from "./_tabs/ClassesTab";
 import ResultsTab from "./_tabs/ResultsTab";
+import AnswerSimilarityTab from "./_tabs/AnswerSimilarityTab";
 import DeleteResult from "@/modules/exams/ui/DeleteResult";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; class?: string; booklet?: string; outliers?: string }>;
+type SP = Promise<{ tab?: string; class?: string; booklet?: string; outliers?: string; page?: string; student?: string }>;
 
 const EXAM_SECTIONS = [
   { key: "preparation", label: "Hazırlık", tabs: [{ key: "key", label: "Cevap anahtarı" }] },
@@ -41,22 +42,25 @@ const EXAM_SECTIONS = [
   { key: "analysis", label: "Analiz", tabs: [
     { key: "topics", label: "Konu analizi" },
     { key: "items", label: "Soru analizi" },
+    { key: "similarity", label: "Cevap benzerliği" },
     { key: "classes", label: "Sınıf ortalamaları" },
     { key: "plan", label: "Plan uyumu" },
   ] },
 ];
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
-  const ownerId = await requireOwner();
+  const { id: ownerId, manager } = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
   const exam = await findExam(ownerId, id);
   if (!exam) notFound();
+  const worksheet = exam.purpose === "WORKSHEET";
+  const canViewSimilarity = manager && !worksheet && !exam.targetStudentId;
+  if (sp.tab === "similarity" && !canViewSimilarity) notFound();
   // Havuzda cevabı sonradan değişen sorular (anahtar kurulurken kopyalanır)
   const drift = exam.secs.some((s) => s.items?.length) ? await examKeyDrift(ownerId, id) : [];
   const keyed = sectionsKeyed(exam.secs, exam.letters.length);
   const multi = exam.letters.length > 1;
-  const worksheet = exam.purpose === "WORKSHEET";
   const fallbackTab = worksheet || !keyed ? "key" : "results";
   const base = `/kurum/denemeler/${id}`;
   // "Uç değerleri ayır" sekmeler arasında açık kalır
@@ -65,7 +69,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Çalışma kağıdı puanlanmaz: yalnızca cevap anahtarı (isteğe bağlı) ve kitapçık
   const sections = EXAM_SECTIONS.map((section) => ({
     ...section,
-    tabs: section.tabs.filter((t) => worksheet ? t.key === "key" : !exam.targetStudent || ["results", "key", "scan", "txt"].includes(t.key)),
+    tabs: section.tabs.filter((t) => {
+      if (t.key === "similarity") return canViewSimilarity;
+      if (worksheet) return t.key === "key";
+      return !exam.targetStudent || ["results", "key", "scan", "txt"].includes(t.key);
+    }),
   })).filter((section) => section.tabs.length > 0);
   const requestedSection = sections.find((section) => section.tabs.some((t) => t.key === sp.tab));
   const tab = requestedSection && sp.tab ? sp.tab : fallbackTab;
@@ -97,7 +105,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {activeSection.tabs.length > 1 && (
         <nav aria-label={activeSection.label} className="no-print mb-4 flex flex-wrap gap-x-4 gap-y-1 border-b border-rule">
           {activeSection.tabs.map(({ key, label }) => (
-            <Link key={key} href={tabHref(key)} aria-current={tab === key ? "page" : undefined}
+            <Link key={key} href={tabHref(key)} prefetch={key === "similarity" ? false : undefined} aria-current={tab === key ? "page" : undefined}
               className={`nav-link inline-flex min-h-9 items-center gap-1 border-b-2 px-1 py-1.5 text-sm ${tab === key ? "border-graphite font-semibold text-graphite" : "border-transparent text-lead hover:text-graphite"}`}>
               {label}
               <LinkPending />
@@ -174,6 +182,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <DeleteResult url={`/api/org/exams/${id}/results/${row.id}`} />
           </div>
         </div>
+      </>
+    );
+  }
+
+  if (tab === "similarity") {
+    return (
+      <>
+        {header}
+        <AnswerSimilarityTab ownerId={ownerId} report={report} base={base} classId={sp.class ?? ""}
+          page={Number(sp.page)} studentNo={typeof sp.student === "string" ? sp.student.trim() : ""} />
       </>
     );
   }

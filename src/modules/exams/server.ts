@@ -8,3 +8,4 @@ export * from "./internal/from-bank";
 export * from "./internal/for-bank";
 export * from "./internal/for-practice";
 export * from "./internal/solutions";
+export * from "./internal/answer-similarity";
