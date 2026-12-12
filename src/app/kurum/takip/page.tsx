@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { behindTone } from "@/modules/planning";
-import { fmtDay, ymd } from "@/shared/date";
+import { addDays, fmtDay, ymd } from "@/shared/date";
 import { requireUser } from "@/modules/identity/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { attention, classComparison, courseAnalysis, teacherActivity, FOLLOW_RULES } from "@/modules/reporting/server";
@@ -187,7 +187,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                 <th className={`${th} text-right`}>Yoklaması alınan</th>
                 <th className={`${th} text-right`}>İşaretlenen konu</th>
                 <th className={`${th} text-right`}>Sözlü/yazılı</th>
-                <th className={th}>Son giriş</th>
+                <th className={th}>Son yoklama/değerlendirme</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule/70">
@@ -222,8 +222,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {header}
       <Tabs tabs={tabs} active={tab} />
       {scope}
+      <nav aria-label="Takip özeti" className="mb-3 flex flex-wrap gap-2 lg:hidden">
+        <a href="#takip-ogrenciler" className="btn-secondary">Öğrenciler · {a.students.length}</a>
+        <a href="#takip-yoklama" className="btn-secondary">Eksik yoklama · {a.entries.reduce((total, entry) => total + entry.count, 0)}</a>
+        <a href="#takip-plan" className="btn-secondary">Geride plan · {a.plans.length}</a>
+      </nav>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <section className="card">
+        <section id="takip-ogrenciler" className="card scroll-mt-20">
           <div className="border-b border-rule/70 px-3.5 py-2.5">
             <h2 className="card-title">Öğrenciler <span className="font-normal text-lead">({a.students.length} / {a.scopeSize})</span></h2>
             <p className="text-[12.5px] text-lead">
@@ -233,9 +238,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           <ul className="divide-y divide-rule/70">
             {a.students.map((s) => (
               <li key={s.id}>
-                <Link href={`/kurum/ogrenciler/${s.id}`} className="block px-3.5 py-2.5 hover:bg-paper active:bg-paper">
+                <div className="px-3.5 py-2.5">
                   <span className="flex items-baseline gap-2">
-                    <span className="font-medium">{s.name}</span>
+                    <Link href={`/kurum/ogrenciler/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
                     <span className="text-[13px] text-lead">{s.classroom}</span>
                   </span>
                   <span className="mt-0.5 flex flex-col gap-0.5">
@@ -243,10 +248,15 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                       <span key={i} className="text-[13px]">
                         <span className={`badge mr-1.5 ${KIND_CLS[r.kind]}`}>{KIND_LABEL[r.kind]}</span>
                         {r.text}
+                        {r.kind === "attendance" && (
+                          <Link className="ml-2 underline" href={`/kurum/raporlar?${new URLSearchParams({
+                            report: "absentees", student: s.id, from: addDays(today, -R.absentDays), to: addDays(today, -1),
+                          })}`}>Devam kayıtlarını aç</Link>
+                        )}
                       </span>
                     ))}
                   </span>
-                </Link>
+                </div>
               </li>
             ))}
             {a.students.length === 0 && <li className="px-3.5 py-4 text-sm text-lead">Bu kapsamda dikkat isteyen öğrenci yok.</li>}
@@ -254,20 +264,35 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         </section>
 
         <div className="space-y-4">
-          <section className="card">
+          <section id="takip-yoklama" className="card scroll-mt-20">
             <h2 className="border-b border-rule/70 px-3.5 py-2.5 card-title">Girişi eksik ({R.entryDays} gün)</h2>
             <ul className="divide-y divide-rule/70">
               {a.entries.map((t) => (
                 <li key={t.teacherId} className="px-3.5 py-2">
                   <Link href={`/kurum/ders-programi/ogretmen/${t.teacherId}`} className="font-medium hover:underline">{t.teacher}</Link>
                   <span className="text-[13px] text-amber-700"> · {t.count} dersin yoklaması yok</span>
-                  <div className="text-[12.5px] text-lead">{t.lessons.join(" · ")}{t.count > t.lessons.length ? " …" : ""}</div>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {t.lessons.map((lesson) => {
+                      const params = new URLSearchParams({ followClass: sp.class ?? "", followScope: sp.scope ?? "" });
+                      if (lesson.sessionId) params.set("session", lesson.sessionId);
+                      else if (lesson.slotId) {
+                        params.set("slot", lesson.slotId);
+                        params.set("date", lesson.date);
+                      }
+                      return (
+                        <li key={`${lesson.sessionId ?? lesson.slotId}-${lesson.date}`} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                          <span className="text-lead">{shortDate(lesson.date)} · {lesson.startTime} · {lesson.classroom} · {lesson.subject}</span>
+                          <Link href={`/kurum/yoklama/al?${params}`} className="font-medium underline">Yoklamayı aç</Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </li>
               ))}
               {a.entries.length === 0 && <li className="px-3.5 py-3 text-sm text-lead">Bütün yoklamalar girilmiş.</li>}
             </ul>
           </section>
-          <section className="card">
+          <section id="takip-plan" className="card scroll-mt-20">
             <h2 className="border-b border-rule/70 px-3.5 py-2.5 card-title">Plana göre geride</h2>
             <ul className="divide-y divide-rule/70">
               {a.plans.map((p) => (

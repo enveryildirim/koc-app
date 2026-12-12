@@ -8,7 +8,7 @@
 export const SCORE_DIMS = {
   ACADEMIC: { label: "Akademik düzey", short: "Akademik", hint: "Son denemedeki tahmini puanın kurum içi yüzdeliği" },
   GROWTH: { label: "Gelişim", short: "Gelişim", hint: "Aynı türdeki son denemelerde netin gidişi" },
-  PARTICIPATION: { label: "Deneme katılımı", short: "Katılım", hint: "Sınıfının girdiği denemelerden kaçına girdiği (60 gün)" },
+  PARTICIPATION: { label: "Deneme katılımı", short: "Katılım", hint: "Sınıfının denemelerinde öğrencinin kayıtlı sonuç oranı (60 gün)" },
   ATTENDANCE: { label: "Devam", short: "Devam", hint: "Derse gelme oranı (30 gün)" },
   HOMEWORK: { label: "Ödev", short: "Ödev", hint: "Ödev yapma oranı, eksik yapılan yarım sayılır (30 gün)" },
 } as const;
@@ -139,7 +139,7 @@ export function dimDetail(dim: ScoreDim, s: ScoreSignals): string {
       return `Son ${s.nets.length} ${s.netsType} denemesinde net ${fmt(first)} → ${fmt(last)}`;
     }
     case "PARTICIPATION":
-      return s.exams.expected ? `${s.exams.expected} denemeden ${s.exams.taken} tanesine girdi` : "Sınıfın bu dönemde denemesi yok";
+      return s.exams.expected ? `${s.exams.expected} denemeden ${s.exams.taken} sonuç kayıtlı` : "Sınıfın bu dönemde denemesi yok";
     case "ATTENDANCE":
       return s.attendance.total
         ? `%${Math.round((s.attendance.present / s.attendance.total) * 100)} devam, ${s.attendance.absent} ders gelmedi`
@@ -164,7 +164,7 @@ function reasonFor(dim: ScoreDim, value: number, s: ScoreSignals): string | null
     }
     case "PARTICIPATION": {
       const missed = s.exams.expected - s.exams.taken;
-      return missed > 0 ? `Son ${SCORE_RULES.participationDays} günde ${missed} denemeye girmedi` : null;
+      return missed > 0 ? `Son ${SCORE_RULES.participationDays} günde ${missed} denemenin sonucu bulunmuyor` : null;
     }
     case "ATTENDANCE":
       return s.attendance.absent > 0 && value < 70

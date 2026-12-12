@@ -633,7 +633,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Yoklama almak",
         steps: [
           "Herkes “Geldi” sayılır; gelmeyen öğrencinin adına dokunun.",
-          "Geç kalan ya da izinli öğrencide “Geç” veya “İzinli” düğmesine dokunun.",
+          "Geç kalan ya da izinli öğrencide “Geç” veya “İzinli” düğmesine dokunun. Geç kalan öğrenci için gecikme süresini dakika olarak girebilirsiniz.",
           "Alttaki “Kaydet” düğmesine dokunun; günün derslerine dönersiniz.",
         ],
       },

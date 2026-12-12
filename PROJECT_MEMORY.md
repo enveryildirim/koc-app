@@ -17,6 +17,10 @@ Son güncelleme: 7 Kasım 2026 · Dal: `dahili-ders-takip`
 
 **Önemli kural:** Ürünler **işlevsel olarak** örnek alındı; ad, logo, metin ve görseller kopyalanmadı. Marka adı "DersTakip". İleride yapılacak değişikliklerde de başka ürünlerin markası, metni veya görseli kullanılmamalı.
 
+### Ürün kararı
+
+Eğitimde düzenli takip, kimin hangi desteğe ihtiyaç duyduğunu zamanında görmeyi sağlar. DersTakip bu takibi sürdürülebilir kılmak için veriyi günlük iş akışında bir kez toplamayı, bilinen bilgileri yeniden kullanmayı ve her role bir sonraki adımı göstermeyi hedefler. Yeni ekranları ve zorunlu alanları [ürün tasarım ilkeleriyle](KROKI.md#ürün-tasarım-ilkeleri) değerlendirin.
+
 ### Referans sitelerin analizi (REA ile)
 - **onlinetestmaker.net:** otomatik istekleri engelliyor (HTTP 403), içerik alınamadı. Özellikler genel bilgiye göre tasarlandı.
 - **edesis.com:** REA `capture_browser_scenario` ile gerçek Chrome'da açıldı; erişilebilirlik ağacı ve ekran görüntüleri incelendi. Bulgular:

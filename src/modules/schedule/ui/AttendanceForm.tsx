@@ -4,11 +4,14 @@ import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
 import { ATTENDANCE } from "@/modules/schedule";
 
+import LateMinutesInput, { attendanceLateMinutes } from "./LateMinutesInput";
+
 type Stu = { id: string; no: string; name: string };
 
 export default function AttendanceForm({
   students,
   initial,
+  initialLateMinutes,
   target,
   date,
   backHref,
@@ -16,6 +19,7 @@ export default function AttendanceForm({
 }: {
   students: Stu[];
   initial: Record<string, string>;
+  initialLateMinutes: Record<string, number | null>;
   /** API'ye gönderilecek ders kimliği */
   target: { slotId?: string; sessionId?: string };
   date: string;
@@ -27,14 +31,19 @@ export default function AttendanceForm({
   const [st, setSt] = useState<Record<string, string>>(() =>
     Object.fromEntries(students.map((s) => [s.id, initial[s.id] ?? "PRESENT"])),
   );
+  const [minutes, setMinutes] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(initialLateMinutes).map(([id, value]) => [id, value === null ? "" : String(value)])),
+  );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const counts = Object.values(st).reduce<Record<string, number>>((a, s) => ({ ...a, [s]: (a[s] ?? 0) + 1 }), {});
 
   async function save() {
+    const lateMinutes = attendanceLateMinutes(st, minutes);
+    if (!lateMinutes) return setMsg("Gecikme süresini pozitif tam dakika olarak girin.");
     setBusy(true);
     setMsg("");
-    const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st });
+    const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st, lateMinutes });
     setBusy(false);
     if (!r.ok) return setMsg(r.error);
     router.push(backHref);
@@ -44,6 +53,7 @@ export default function AttendanceForm({
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-rule p-4">
+        {!Object.keys(initial).length && <span className="text-xs text-lead">Kaydedilmemiş taslak</span>}
         {Object.entries(ATTENDANCE).map(([k, v]) => (
           <span key={k} className={`badge px-3 py-1 text-sm ${v.cls}`}>{v.label}: {counts[k] ?? 0}</span>
         ))}
@@ -68,6 +78,7 @@ export default function AttendanceForm({
                 </button>
               ))}
             </div>
+            {st[s.id] === "LATE" && <LateMinutesInput name={s.name} value={minutes[s.id] ?? ""} onChange={(value) => setMinutes((current) => ({ ...current, [s.id]: value }))} />}
           </li>
         ))}
         {students.length === 0 && <li className="p-8 text-center text-sm text-lead">Bu sınıfta öğrenci yok.</li>}

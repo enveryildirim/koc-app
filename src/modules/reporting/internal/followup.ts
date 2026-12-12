@@ -71,7 +71,7 @@ async function scopeStudents(ownerId: string, classIds: string[] | null) {
 
 /** Son `days` günde yoklaması alınmamış (tatil olmayan) dersler; öğretmene göre. */
 async function missingEntries(ownerId: string, today: string, days: number, classIds: string[] | null) {
-  const out: { teacherId: string; teacher: string; classroom: string; subject: string; date: string }[] = [];
+  const out: { teacherId: string; teacher: string; classroom: string; subject: string; date: string; startTime: string; slotId: string | null; sessionId: string | null }[] = [];
   const from = addDays(today, -days);
   const to = addDays(today, -1);
   const [byDay, holidays] = await Promise.all([lessonsBetween(ownerId, from, to), holidaysBetween(ownerId, from, to)]);
@@ -81,7 +81,7 @@ async function missingEntries(ownerId: string, today: string, days: number, clas
     for (const l of byDay.get(d) ?? []) {
       if (l.taken || (classIds && !classIds.includes(l.classroomId))) continue;
       if (dayHolidays.some((h) => !h.classroomId || h.classroomId === l.classroomId)) continue;
-      out.push({ teacherId: l.teacherId, teacher: l.teacher, classroom: l.classroom, subject: l.subject, date: d });
+      out.push({ teacherId: l.teacherId, teacher: l.teacher, classroom: l.classroom, subject: l.subject, date: d, startTime: l.startTime, slotId: l.slotId, sessionId: l.sessionId });
     }
   }
   return out;
@@ -232,11 +232,11 @@ export async function attention(ownerId: string, today: string, classIds: string
 
   // Girişi eksik dersler (son 7 gün), öğretmene göre
   const missing = await missingEntries(ownerId, today, R.entryDays, classIds);
-  const byTeacher = new Map<string, { teacherId: string; teacher: string; count: number; lessons: string[] }>();
+  const byTeacher = new Map<string, { teacherId: string; teacher: string; count: number; lessons: typeof missing }>();
   for (const m of missing) {
     const t = byTeacher.get(m.teacherId) ?? { teacherId: m.teacherId, teacher: m.teacher, count: 0, lessons: [] };
     t.count++;
-    if (t.lessons.length < 4) t.lessons.push(`${shortDate(m.date)} ${m.classroom} ${m.subject}`);
+    t.lessons.push(m);
     byTeacher.set(m.teacherId, t);
   }
 

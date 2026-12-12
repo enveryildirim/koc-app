@@ -21,6 +21,7 @@ const TakeAttendanceInput = z.object({
   /** Programda olmayan ek ders: { classroomId, teacherId, courseId, lessonType, startTime, endTime } (`parseSlot` doğrular) */
   extra: z.record(z.string(), z.unknown()).nullish(),
   /** { [studentId]: PRESENT | ABSENT | LATE | EXCUSED }; geçersiz durumlar sessizce atlanır */
+  lateMinutes: z.record(z.string(), z.number().int().positive().max(2147483647).nullable()).optional(),
   statuses: z
     .record(z.string(), z.unknown())
     .nullish()
@@ -97,13 +98,14 @@ export async function takeAttendance(ownerId: string, input: unknown, opts: { te
     await prisma.$transaction(
       Object.entries(statuses)
         .filter((e): e is [string, string] => ok.has(e[0]) && isStatus(e[1]))
-        .map(([studentId, status]) =>
-          prisma.attendance.upsert({
+        .map(([studentId, status]) => {
+          const lateMinutes = status === "LATE" ? b.lateMinutes?.[studentId] : null;
+          return prisma.attendance.upsert({
             where: { sessionId_studentId: { sessionId, studentId } },
-            update: { status },
-            create: { sessionId, studentId, status },
-          }),
-        ),
+            update: { status, ...(lateMinutes === undefined ? {} : { lateMinutes }) },
+            create: { sessionId, studentId, status, lateMinutes },
+          });
+        }),
     );
   }
   return { sessionId: session.id };
@@ -137,6 +139,8 @@ function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
   const summary = (s?: (typeof sessions)[number]) => ({
     taken: !!s && s.attendances.length > 0,
     absent: s?.attendances.filter((a) => a.status === "ABSENT").length ?? 0,
+    late: s?.attendances.filter((a) => a.status === "LATE").length ?? 0,
+    excused: s?.attendances.filter((a) => a.status === "EXCUSED").length ?? 0,
   });
 
   return [
@@ -254,6 +258,7 @@ export async function attendanceSheet(ownerId: string, target: AttendanceTarget)
     sessionId,
     extra,
     students,
+    lateMinutes: Object.fromEntries(existing.map((a) => [a.studentId, a.lateMinutes])) as Record<string, number | null>,
     marks: Object.fromEntries(existing.map((a) => [a.studentId, a.status])) as Record<string, string>,
   };
 }

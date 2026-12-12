@@ -8,6 +8,20 @@ Son güncelleme: 8 Kasım 2026.
 
 ---
 
+## Ürün tasarım ilkeleri
+
+**Takip, eğitim işinin bir parçasıdır.** DersTakip, kurumun öğrencileri, öğretmenleri, dersleri ve eğitimdeki ilerlemeyi düzenli olarak izlemesini ve gerektiğinde zamanında destek vermesini kolaylaştırır. Bu takibi sürdürebilmek için öğretmenin ve yöneticinin veri girişi, karar verme ve tekrar eden işlem yükünü düşük tutarız.
+
+- **Veriyi günlük işin içinde topla.** Ders, sınıf, öğrenci listesi ve plan gibi bilinen bilgileri ekrana hazır getir. Bilgiyi oluştuğu yerde bir kez kaydet ve yetkili diğer ekranlarda aynı kaydı kullan. Çok sayıda benzer kayıt varsa toplu işlem veya içe aktarma sun. Her zorunlu alanın hangi kararı, geri bildirimi veya sonraki adımı desteklediği belli olsun.
+- **Kullanıcıyı yaptığı iş üzerinden yönlendir.** Sık yapılan işlemleri görünür ve hızlı tut. Geçmişi, ayrıntılı analizleri ve seyrek kullanılan seçenekleri ihtiyaç anında açılabilir kıl (kademeli gösterim). İlgili bir ekrana geçerken mümkün olduğunda öğrenci, sınıf, ders ve dönem bağlamını koru.
+- **Takip sonucunu bir sonraki adıma bağla.** Her rol kendi sorumluluk alanında neyin dikkat istediğini, nedenini ve yapabileceği ilk işi görebilsin. Dikkat gerektiren durumları öne çıkar ve kullanılan kaydın ayrıntısına erişim sağla. Böylece veri girişi bir geri bildirim döngüsüne dönüşür.
+- **Eksik kaydı açıkça göster.** Yoklamanın henüz alınmamış olması, öğrencinin devamsız olduğunun kaydedilmesi ve dersin yapılmaması farklı durumlardır. Bir konunun işlenmiş olmasıyla öğrencinin o kazanımdaki ilerlemesi de ayrı bilgilerdir. Özet ve raporlar bu anlamları korur.
+- **Görevin tamamını değerlendir.** Ekranın yanıt süresinin yanında kullanıcının işi bitirme süresine, elle girdiği bilgiye, tekrar eden adımlara ve hata sonrası düzeltmenin kolaylığına bak. Günlük kullanımda biriken küçük yükleri de hesaba kat.
+
+Öğretmen ders ekranında yoklama alabilir ve o derste işlenen konuyu işaretleyebilir. İşlenen konu kaydı yıllık planın konu takibinde de kullanılır. Ders ekranı öğretmenin işine göre ilgili işlemleri bir araya getirir. Kayıtların sahipliği ve modüllerin nasıl birlikte çalıştığı [mimari belgede](ARCHITECTURE.md#kullanıcı-akışları-ve-modül-sorumlulukları) açıklanır.
+
+---
+
 ## 1. Roller
 
 | Rol | Nasıl girer | Nereye gider | Ne yapabilir |
@@ -105,6 +119,8 @@ Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: O
 Çakışma denetimi (`internal/clashes.ts`): aynı ders iki kez ve aynı sınıf / aynı öğretmende kesişen iki grup dersi **kaydedilmez**; etüt / özel ders kesişmesi ve ortak öğrencisi olan iki sınıfın (ek üyeler) aynı saatteki dersleri **uyarı**dır, "Yine de kaydet" ile geçilir. Mevcut çakışmalar sayfanın üstünde listelenir, dersler kırmızı / sarı çerçevelenir.
 
 ### Yoklama (`LessonSession`, `Attendance`)
+
+Öğretmen ve kurum ekranlarında “Geç” seçilince aynı öğrenci için isteğe bağlı gecikme süresi açılır. Girilen dakika yoklamayla birlikte kaydedilir. Haftalık takipteki eksik yoklama satırı ilgili dersi doğrudan açar.
 | | |
 |---|---|
 | Oluşur | Öğretmen: `/ogretmen` → derse dokun → yoklama. Yönetici: Giriş → **Yoklama** (programdaki dersler; "Ek ders ekle" ile sınıfın derslerinden biri için ek ders / etüt) |
@@ -207,7 +223,7 @@ Takibat
   Takip                   /kurum/takip           Dikkat isteyenler; Sınıflar / Dersler / Öğretmenler sekmeleri
   Analiz                  /kurum/analiz          Başarı Skoru, sınıf gelişimi, devam raporları …
   Veli karnesi            /kurum/veli-karnesi    Veli linki üret
-  Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderim
+  Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderildi olarak işaretleme
 Araçlar
   Soru havuzu             /kurum/soru-havuzu     Sorular (tür ve kullanım süzgeçleri, "sınıf görmedi", kartta cevap ve kullanım özeti → yan panelde geçmiş; yazılanda Düzenle) · Kaynaklar ve kesme
     └ Soru yaz            /kurum/soru-havuzu/yaz Tek tek yaz (önizlemeli) · Yapıştır ve böl (?mode=paste) · düzenleme (?id=)
@@ -239,7 +255,7 @@ Boş ekranlar iki türlüdür. Sayfada henüz hiç kayıt yoksa `shared/ui/First
 Bugün                     /ogretmen               Eksik girişler, günün dersleri, gün gezinme
   └ Ders ekranı           /ogretmen/ders          Yoklama, işlenen konu, sözlü/yazılı, + Ödev ver
 Sözlü ve yazılı           /ogretmen/degerlendirme Derslerim → + Başlat → puan girişi
-Ödev                      /ogretmen/odev/[id]     Durum işaretleme
+Ödev                      /ogretmen/odev/[id]     Durum işaretleme, kontrol bekleyenleri süzme, seçili öğrencilere toplu işlem
 Takip (yalnızca etüt mesulü) → /kurum/takip
 ```
 

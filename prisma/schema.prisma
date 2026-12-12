@@ -547,6 +547,7 @@ model Attendance {
   student   Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   /// PRESENT | ABSENT | LATE | EXCUSED
   status    String
+  lateMinutes Int?
 
   @@unique([sessionId, studentId])
   @@index([studentId])
@@ -781,6 +782,7 @@ model ParentDispatch {
   /// Gönderilen metin (kayıt için)
   message   String    @default("")
   sentAt    DateTime?
+  confirmedAt DateTime?
   updatedAt DateTime  @updatedAt
 
   @@unique([studentId, weekStart])

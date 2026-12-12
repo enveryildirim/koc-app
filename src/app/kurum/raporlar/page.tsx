@@ -1,4 +1,4 @@
-import { classroomsOf } from "@/modules/enrollment/server";
+import { classroomsOf, findStudent } from "@/modules/enrollment/server";
 import { fullName } from "@/modules/enrollment";
 import { LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
@@ -20,7 +20,7 @@ const REPORTS = {
 } as const;
 type Key = keyof typeof REPORTS;
 
-type SP = Promise<{ report?: string; from?: string; to?: string; class?: string }>;
+type SP = Promise<{ report?: string; from?: string; to?: string; class?: string; student?: string }>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
@@ -29,11 +29,15 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const report: Key = sp.report && sp.report in REPORTS ? (sp.report as Key) : "absence";
   const from = sp.from && DATE.test(sp.from) ? sp.from : addDays(ymd(), -30);
   const to = sp.to && DATE.test(sp.to) ? sp.to : ymd();
-  const classrooms = await classroomsOf(ownerId);
+  const studentId = report === "absentees" && typeof sp.student === "string" ? sp.student : undefined;
+  const [classrooms, student] = await Promise.all([
+    classroomsOf(ownerId),
+    studentId ? findStudent(ownerId, studentId) : null,
+  ]);
   const classId = classrooms.find((c) => c.id === sp.class)?.id ?? "";
 
   const qs = (r: string) => `/kurum/raporlar?report=${r}&from=${from}&to=${to}${classId ? `&class=${classId}` : ""}`;
-  const range: LessonRange = { from, to, classroomId: classId || undefined };
+  const range: LessonRange = { from, to, classroomId: classId || undefined, studentId };
   const rangeLabel = `${fmt(from)} – ${fmt(to)}${classId ? ` · ${classrooms.find((c) => c.id === classId)?.name}` : " · tüm sınıflar"}`;
 
   return (
@@ -48,6 +52,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <h1 className="hidden text-xl font-bold print:block">{REPORTS[report]}</h1>
       <form method="get" className="no-print card mb-6 flex flex-wrap items-end gap-3 p-4">
         <input type="hidden" name="report" value={report} />
+        {studentId && <input type="hidden" name="student" value={studentId} />}
+        {studentId && <Link href={qs(report)} className="btn-secondary">Öğrenci filtresini kaldır</Link>}
         <div>
           <label className="label">Başlangıç</label>
           <input type="date" name="from" defaultValue={from} className="input" />
@@ -66,6 +72,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <button className="btn-primary">Uygula</button>
       </form>
       <h2 className="mb-3 hidden text-xl font-bold print:block">{REPORTS[report]} · {rangeLabel}</h2>
+      {student && <h2 className="mb-3 text-lg font-semibold">{fullName(student)} · Devam kayıtları</h2>}
       {report === "absence" && <Absence ownerId={ownerId} range={range} />}
       {report === "absentees" && <Absentees ownerId={ownerId} range={range} />}
       {report === "teachers" && <TeacherCounts ownerId={ownerId} range={range} />}

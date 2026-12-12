@@ -31,6 +31,7 @@ export const DISPATCH_CHANNELS = {
   WHATSAPP: "WhatsApp",
   COPY: "Kopyalandı",
   PRINT: "Basılı",
+  MANUAL: "Gönderildi",
 } as const;
 export type DispatchChannel = keyof typeof DISPATCH_CHANNELS;
 

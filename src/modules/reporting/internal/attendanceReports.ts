@@ -3,7 +3,7 @@ import { prisma } from "@/shared/db";
 import { LESSON_TYPES } from "@/modules/schedule";
 
 /** Tarih aralığı (YYYY-MM-DD, iki uç dahil); classroomId verilirse yalnızca o sınıfın dersleri. */
-export type LessonRange = { from: string; to: string; classroomId?: string };
+export type LessonRange = { from: string; to: string; classroomId?: string; studentId?: string };
 
 const sessionWhere = (ownerId: string, r: LessonRange) => ({
   ownerId,
@@ -49,7 +49,7 @@ export async function absenceByStudent(ownerId: string, range: LessonRange) {
 /** Gelmeyen öğrenci kayıtları (öğrenci, ders, sınıf, öğretmenle); yeni tarihten eskiye, gün içinde saate göre. */
 export async function absentees(ownerId: string, range: LessonRange) {
   const rows = await prisma.attendance.findMany({
-    where: { status: "ABSENT", session: sessionWhere(ownerId, range) },
+    where: { status: "ABSENT", studentId: range.studentId, session: sessionWhere(ownerId, range) },
     include: { student: true, session: { include: { classroom: true, teacher: true } } },
   });
   return rows.sort((a, b) => b.session.date.localeCompare(a.session.date) || a.session.startTime.localeCompare(b.session.startTime));

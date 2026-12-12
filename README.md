@@ -4,6 +4,8 @@ Dershane ve kurslar için eğitim destek sistemi: öğrenci kaydı, deneme sına
 karneler ve analizler, ödev takibi, ders programı ve yoklama, soru havuzundan sınav hazırlama.
 Next.js 15 + TypeScript + Tailwind + Prisma (SQLite).
 
+Eğitimde düzenli takip, desteğin zamanında verilmesini sağlar. DersTakip'in hedefi, öğrencileri, öğretmenleri, dersleri ve ilerlemeyi günlük işlerden oluşan kayıtlarla ve mümkün olan en az ek veri girişiyle takip etmektir. [Ürün tasarım ilkeleri](KROKI.md#ürün-tasarım-ilkeleri)
+
 ## Hızlı başlangıç
 
 ```bash

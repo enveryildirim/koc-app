@@ -13,6 +13,16 @@ function href(l: AgendaLesson) {
   return l.sessionId ? `/ogretmen/ders?session=${l.sessionId}` : `/ogretmen/ders?slot=${l.slotId}&date=${l.date}`;
 }
 
+function attendanceLabel(lesson: AgendaLesson) {
+  if (!lesson.taken) return "Yoklama bekliyor";
+  const exceptions = [
+    lesson.absent ? `${lesson.absent} gelmedi` : "",
+    lesson.late ? `${lesson.late} geç geldi` : "",
+    lesson.excused ? `${lesson.excused} izinli` : "",
+  ].filter(Boolean);
+  return exceptions.length ? `Yoklama · ${exceptions.join(", ")}` : "Yoklama alındı";
+}
+
 function Chip({ ok, label, muted }: { ok: boolean; label: string; muted?: boolean }) {
   if (muted) return <span className="badge badge-plain bg-zinc-100 text-zinc-500">{label}</span>;
   return <span className={`badge ${ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{label}</span>;
@@ -87,7 +97,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                         <Chip ok={false} muted label={`Tatil: ${l.holiday}`} />
                       ) : (
                         <>
-                          <Chip ok={l.taken} label={l.taken ? (l.absent ? `Yoklama · ${l.absent} gelmedi` : "Yoklama · hepsi geldi") : "Yoklama bekliyor"} />
+                          <Chip ok={l.taken} label={attendanceLabel(l)} />
                           {l.hasPlan && <Chip ok={l.topicDone} label={l.topicDone ? "Konu işlendi" : "Konu işaretlenmedi"} />}
                         </>
                       )}
@@ -100,7 +110,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </ul>
         )}
         {date === today && lessons.length > 0 && (
-          <p className="mt-2 text-center text-[13px] text-lead">{pending ? `${pending} dersin yoklaması bekliyor.` : "Bugünün bütün girişleri tamam."}</p>
+          <p className="mt-2 text-center text-[13px] text-lead">{pending ? `${pending} dersin yoklaması bekliyor.` : "Bugünün yoklamaları tamam."}</p>
         )}
       </section>
     </div>

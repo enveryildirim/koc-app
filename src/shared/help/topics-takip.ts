@@ -200,7 +200,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
       {
         title: "Dikkat isteyen öğrencileri görmek",
         steps: [
-          "“Dikkat isteyenler” sekmesinde öğrencileri ve nedenlerini (Devam, Not, Ödev, Uç değer) inceleyin.",
+          "“Dikkat isteyenler” sekmesinde öğrencilerin nedenlerini inceleyin. Devam gerekçesinden ilgili dönemin kayıtlarını, eksik girişlerden dersin yoklamasını açabilirsiniz.",
           "Ayrıntı için öğrencinin adına tıklayıp öğrenci sayfasını açın.",
           "Sağdaki “Girişi eksik”, “Plana göre geride” listelerinden ilgili öğretmen ve derslere bakın.",
         ],
@@ -375,6 +375,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
           "Ok düğmeleriyle haftayı, üstteki düğmelerden sınıfı seçin.",
           "“Sıradaki: …, WhatsApp” düğmesine basarak mesajları sırayla gönderin.",
           "WhatsApp kullanmıyorsanız “Bekleyen … mesajı kopyala” ile hepsini birden alın.",
+          "Mesajı ilettikten sonra öğrencinin kartında “Gönderildi olarak işaretle” düğmesine basın.",
         ],
       },
       {

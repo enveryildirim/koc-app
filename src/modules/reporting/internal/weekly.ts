@@ -41,6 +41,7 @@ const WeeklyInput = z.discriminatedUnion(
     z.object({ action: z.literal("note"), weekStart, studentId: field.id("Öğrenci bulunamadı."), note: field.optText(1000) }),
     z.object({
       action: z.literal("sent"),
+      confirmed: z.boolean().default(false),
       weekStart,
       channel: z.string("Geçersiz kanal.").refine((c): c is DispatchChannel => c in DISPATCH_CHANNELS, "Geçersiz kanal."),
       // Toplu işaret: mesaj sessizce kırpılır, başka kurumun öğrencisi atlanır
@@ -103,6 +104,7 @@ export async function weeklyReports(ownerId: string, filter: StudentFilter, week
           note: d?.note ?? "",
           channel: d?.channel ?? "",
           sentAt: d?.sentAt?.toISOString() ?? null,
+          confirmedAt: d?.confirmedAt?.toISOString() ?? null,
         },
       },
     ];
@@ -136,7 +138,7 @@ export async function updateWeekly(ownerId: string, input: unknown) {
     const rows = await prisma.student.findMany({ where: { ownerId, id: { in: ids } }, select: { id: true } });
     return new Set(rows.map((r) => r.id));
   };
-  const upsert = (studentId: string, data: { note?: string; channel?: string; message?: string; sentAt?: Date | null }) =>
+  const upsert = (studentId: string, data: { note?: string; channel?: string; message?: string; sentAt?: Date | null; confirmedAt?: Date | null }) =>
     prisma.parentDispatch.upsert({
       where: { studentId_weekStart: { studentId, weekStart } },
       create: { ownerId, studentId, weekStart, ...data },
@@ -156,11 +158,11 @@ export async function updateWeekly(ownerId: string, input: unknown) {
     const sentAt = new Date();
     for (const i of items) {
       if (!ids.has(i.studentId)) continue;
-      await upsert(i.studentId, { channel, message: i.message, sentAt });
+      await upsert(i.studentId, { channel, message: i.message, sentAt, ...(body.confirmed ? { confirmedAt: sentAt } : {}) });
     }
     return { sentAt: sentAt.toISOString(), count: ids.size };
   }
   const ids = await own(body.studentIds);
-  await prisma.parentDispatch.updateMany({ where: { ownerId, weekStart, studentId: { in: [...ids] } }, data: { sentAt: null, channel: "" } });
+  await prisma.parentDispatch.updateMany({ where: { ownerId, weekStart, studentId: { in: [...ids] } }, data: { sentAt: null, confirmedAt: null, channel: "" } });
   return { count: ids.size };
 }

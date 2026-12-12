@@ -73,7 +73,7 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
                     <td className={td}>{EXAM_TYPES[r.type]?.label ?? r.type}</td>
                     <td className={`${td} text-right tabular-nums`}>
                       {r.first === null ? "—" : fmtNet(r.first)}
-                      <div className="text-[10px] text-lead">{r.firstExam}</div>
+                      <div className="text-[10px] text-lead">{r.firstExam} · {r.exams} deneme</div>
                     </td>
                     <td className={`${td} text-right tabular-nums`}>
                       <b>{r.last === null ? "—" : fmtNet(r.last)}</b>

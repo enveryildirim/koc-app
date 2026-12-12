@@ -20,7 +20,7 @@ import { manageLinks, whatsappUrl, type ShareStudent } from "./share";
 
 export type WeeklyPanelRow = ShareStudent & {
   digest: WeeklyDigest;
-  dispatch: { note: string; channel: string; sentAt: string | null };
+  dispatch: { note: string; channel: string; sentAt: string | null; confirmedAt: string | null };
   risk: { level: ScoreLevel | null; reasons: string[] } | null;
 };
 
@@ -46,6 +46,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dispatchBusy, setDispatchBusy] = useState(false);
   const [flash, setFlash] = useState("");
   const weekEnd = addDays(weekStart, 6);
   // Bağlantının alan adı tarayıcıda belli olur; sunucu çıktısıyla uyuşsun diye yüklemeden sonra eklenir.
@@ -69,9 +70,9 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
       url: r.token ? linkOf(r.token) : null,
     });
 
-  const pending = rows.filter((r) => !r.dispatch.sentAt);
+  const pending = rows.filter((r) => !r.dispatch.confirmedAt);
   const sent = rows.length - pending.length;
-  const viewed = rows.filter((r) => r.dispatch.sentAt && r.viewedAt && r.viewedAt >= r.dispatch.sentAt).length;
+  const viewed = rows.filter((r) => r.dispatch.confirmedAt && r.viewedAt && r.viewedAt >= r.dispatch.confirmedAt).length;
   const noLink = rows.filter((r) => !r.token);
   const riskNoNote = rows.filter((r) => r.risk?.level === "RISK" && !r.dispatch.note);
   const nextWa = pending.find((r) => r.parentPhone) ?? null;
@@ -79,36 +80,47 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
   const patch = (ids: string[], f: (r: WeeklyPanelRow) => WeeklyPanelRow) => setRows((rs) => rs.map((r) => (ids.includes(r.id) ? f(r) : r)));
 
   async function markSent(list: WeeklyPanelRow[], channel: DispatchChannel) {
-    if (!list.length) return;
+    if (!list.length || dispatchBusy) return;
+    setDispatchBusy(true);
     try {
-      const out = await post({ action: "sent", weekStart, channel, items: list.map((r) => ({ studentId: r.id, message: messageOf(r) })) });
+      const out = await post({ action: "sent", confirmed: true, weekStart, channel, items: list.map((r) => ({ studentId: r.id, message: messageOf(r) })) });
       patch(
         list.map((r) => r.id),
-        (r) => ({ ...r, dispatch: { ...r.dispatch, channel, sentAt: out.sentAt } }),
+        (r) => ({ ...r, dispatch: { ...r.dispatch, channel, sentAt: out.sentAt, confirmedAt: out.sentAt } }),
       );
     } catch (e) {
       alert(e instanceof Error ? e.message : "Kaydedilemedi.");
+    } finally {
+      setDispatchBusy(false);
     }
   }
 
   async function unsend(r: WeeklyPanelRow) {
+    if (dispatchBusy) return;
+    setDispatchBusy(true);
     try {
       await post({ action: "unsent", weekStart, studentIds: [r.id] });
-      patch([r.id], (x) => ({ ...x, dispatch: { ...x.dispatch, channel: "", sentAt: null } }));
+      patch([r.id], (x) => ({ ...x, dispatch: { ...x.dispatch, channel: "", sentAt: null, confirmedAt: null } }));
     } catch (e) {
       alert(e instanceof Error ? e.message : "Kaydedilemedi.");
+    } finally {
+      setDispatchBusy(false);
     }
   }
 
   function sendWhatsapp(r: WeeklyPanelRow) {
     window.open(whatsappUrl(r, messageOf(r)), "_blank", "noopener");
-    markSent([r], "WHATSAPP");
+    notify("Mesaj WhatsApp’ta hazırlandı.");
   }
 
   async function copy(list: WeeklyPanelRow[]) {
     const text = list.map((r) => messageOf(r)).join("\n\n— — —\n\n");
-    await navigator.clipboard.writeText(text);
-    await markSent(list, "COPY");
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      notify("Mesaj kopyalanamadı.");
+      return;
+    }
     notify(list.length === 1 ? "Mesaj kopyalandı." : `${list.length} mesaj kopyalandı.`);
   }
 
@@ -193,9 +205,9 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
 
       <div className="space-y-3">
         {rows.map((r) => {
-          const { sentAt } = r.dispatch;
-          const isSent = !!sentAt;
-          const opened = !!sentAt && !!r.viewedAt && r.viewedAt >= sentAt;
+          const { sentAt, confirmedAt } = r.dispatch;
+          const isSent = !!confirmedAt;
+          const opened = !!confirmedAt && !!r.viewedAt && r.viewedAt >= confirmedAt;
           const editing = noteFor === r.id;
           return (
             <article key={r.id} className={`card grid gap-4 p-4 md:grid-cols-[14rem_minmax(0,1fr)] ${isSent ? "" : "ring-graphite/30"}`}>
@@ -208,10 +220,12 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
                   {r.parentPhone ? <span className="num block">{r.parentPhone}</span> : <span className="block text-amber-700">Telefon yok</span>}
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {sentAt ? (
+                  {confirmedAt ? (
                     <span className="badge bg-emerald-50 text-emerald-800">
-                      {DISPATCH_CHANNELS[r.dispatch.channel as DispatchChannel] ?? "Gönderildi"} · {fmt(sentAt)}
+                      {DISPATCH_CHANNELS[r.dispatch.channel as DispatchChannel] ?? "Gönderildi"} · {fmt(confirmedAt)}
                     </span>
+                  ) : sentAt ? (
+                    <span className="badge bg-mist text-graphite">Önceki paylaşım işlemi · {fmt(sentAt)}</span>
                   ) : (
                     <span className="badge bg-mist text-graphite">Bekliyor</span>
                   )}
@@ -226,8 +240,11 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
                       Karne
                     </a>
                   )}
-                  {isSent && (
-                    <button className="px-1 text-xs text-lead underline decoration-rule underline-offset-4 hover:text-graphite" onClick={() => unsend(r)}>
+                  {!isSent && (
+                    <button className="btn-secondary px-2.5 py-1 text-xs" disabled={dispatchBusy} onClick={() => markSent([r], "MANUAL")}>Gönderildi olarak işaretle</button>
+                  )}
+                  {(isSent || sentAt) && (
+                    <button className="px-1 text-xs text-lead underline decoration-rule underline-offset-4 hover:text-graphite" disabled={dispatchBusy} onClick={() => unsend(r)}>
                       Geri al
                     </button>
                   )}

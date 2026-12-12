@@ -101,6 +101,7 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
                   </td>
                   <td className={`${td} whitespace-nowrap`}>{x.className}</td>
                   <td className={td}>
+                    <div className="mb-1 text-xs text-lead">{DIM_KEYS.filter((key) => x.dims[key] !== null).length}/{DIM_KEYS.length} boyut ölçüldü</div>
                     <DimBars dims={x.dims} details={Object.fromEntries(DIM_KEYS.map((k) => [k, dimDetail(k, x.signals)]))} />
                   </td>
                   <td className={`${td} min-w-[16rem] text-[13px]`}>

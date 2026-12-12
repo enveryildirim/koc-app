@@ -64,6 +64,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
           "Tarihi oklarla ya da takvimden seçin; “Bugün” düğmesi bugüne döner.",
           "Listeden derse dokunun; bütün öğrenciler “Geldi” olarak açılır.",
           "Gelmeyenleri “Gelmedi”, “Geç kaldı” ya da “İzinli” olarak işaretleyin.",
+          "Geç kalan öğrenci için biliyorsanız gecikme süresini dakika olarak girin.",
           "“Yoklamayı kaydet” düğmesine basın.",
         ],
       },
@@ -312,6 +313,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Öğrenci durumlarını işaretlemek",
         steps: [
           "Her öğrenci için “Yaptı”, “Eksik”, “Yapmadı” ya da “Bekliyor” düğmesine basın.",
+          "Kontrol bekleyenleri süzüp seçtiğiniz öğrencileri birlikte “Yaptı” işaretleyebilirsiniz.",
           "Gerekirse “Not ekle…” alanına kısa bir not yazın.",
           "Herkes yaptıysa “✓ Tümünü “Yaptı” işaretle” düğmesini kullanın; “Sıfırla” herkesi “Bekliyor” yapar.",
         ],

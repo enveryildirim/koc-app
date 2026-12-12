@@ -199,7 +199,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <div className="mt-3 flex flex-wrap gap-2">
             {weakTopics.map((t) => (
               <span key={topicStatKey(t)} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs text-red-800 ring-1 ring-red-100">
-                {t.topic || "Kazanım"} <span className="text-red-700">· {t.section}</span> <b>%{t.rate}</b>
+                {t.topic || "Kazanım"} <span className="text-red-700">· {t.section}</span> <b>%{t.rate}</b> · {t.questions} soru{t.latestDate ? ` · Son ölçüm ${fmtDate(t.latestDate)}` : ""}
               </span>
             ))}
           </div>
@@ -239,7 +239,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                     <div className="text-xs text-lead">{a.session.subject}</div>
                   </td>
                   <td className={`${td} text-right`}>
-                    <span className={`badge ${ATTENDANCE[a.status]?.cls}`}>{ATTENDANCE[a.status]?.label}</span>
+                    <span className={`badge ${ATTENDANCE[a.status]?.cls}`}>{ATTENDANCE[a.status]?.label}{a.status === "LATE" && a.lateMinutes !== null ? ` · ${a.lateMinutes} dk` : ""}</span>
                   </td>
                 </tr>
               ))}

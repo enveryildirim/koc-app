@@ -20,6 +20,8 @@ export type AgendaLesson = {
   /** Sınıfın öğrenci sayısı (ek üyeler dahil) ve gelmeyen sayısı */
   total: number;
   absent: number;
+  late: number;
+  excused: number;
   taken: boolean;
   holiday: string | null;
   /** Yıllık planı var mı, bu tarihte işlenen konu işaretlenmiş mi */
@@ -47,6 +49,8 @@ async function day(ownerId: string, teacherId: string, date: string, lessons: Da
         endTime: l.endTime,
         total: l.total,
         absent: l.absent,
+        late: l.late,
+        excused: l.excused,
         taken: l.taken,
         holiday: l.taken ? null : (h?.title ?? null),
         hasPlan: !!topics,

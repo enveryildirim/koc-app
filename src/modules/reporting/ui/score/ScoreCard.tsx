@@ -22,6 +22,7 @@ export default function ScoreCard({ s }: { s: SuccessScoreRow & { settings: Scor
               <ScoreDelta delta={s.delta} />
             </div>
             <span className={`badge mt-2 ${LEVELS[s.level].cls}`}>{LEVELS[s.level].label}</span>
+            <p className="mt-2 text-xs text-lead">{DIM_KEYS.filter((key) => s.dims[key] !== null).length}/{DIM_KEYS.length} boyut ölçüldü</p>
             <p className="mt-2 text-xs text-lead">
               {s.prevScore === null ? `${SCORE_RULES.trendDays} gün önce yeterli veri yoktu.` : `${SCORE_RULES.trendDays} gün önce ${s.prevScore}.`}
             </p>

@@ -53,6 +53,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           {taken && " · yoklama alınmış, güncelleyebilirsiniz"}
         </p>
       </div>
+      <nav aria-label="Ders işlemleri" className="flex flex-wrap gap-2">
+        <a href="#ders-yoklama" className="btn-secondary">Yoklama</a>
+        {course && <a href="#ders-degerlendirme" className="btn-secondary">Sözlü / yazılı</a>}
+        <a href="#ders-odev" className="btn-secondary">Ödev</a>
+      </nav>
       {topics && <LessonTopics planId={topics.planId} items={topics.items} date={lesson.date} sessionId={sessionId} planLink={false} />}
       <QuickAttendance
         students={students.map((s) => ({
@@ -62,12 +67,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           guest: s.classroomId !== lesson.classroomId ? (s.classroom?.name ?? null) : null,
         }))}
         initial={marks}
+        initialLateMinutes={sheet.lateMinutes}
         target={sp.session ? { sessionId: sp.session } : { slotId: sp.slot }}
         date={lesson.date}
         doneHref={back}
       />
       {course && (
-        <section className="space-y-2">
+        <section id="ders-degerlendirme" className="scroll-mt-20 space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="card-title">Sözlü / yazılı</h2>
             <Link href={`/ogretmen/degerlendirme/yeni?course=${course.id}`} className="btn-secondary py-2">+ Başlat</Link>
@@ -75,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           {todays.length > 0 && <AssessmentList items={todays} hrefBase="/ogretmen/degerlendirme" empty="" />}
         </section>
       )}
-      <section className="space-y-2">
+      <section id="ders-odev" className="scroll-mt-20 space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="card-title">Ödev</h2>
           <Link href={`/ogretmen/odev/yeni?class=${lesson.classroomId}&subject=${encodeURIComponent(lesson.subject)}&back=${encodeURIComponent(here)}`} className="btn-secondary py-2">+ Ödev ver</Link>

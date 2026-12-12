@@ -37,7 +37,7 @@ const EXAM_SECTIONS = [
   ] },
   { key: "results", label: "Sonuçlar", tabs: [
     { key: "results", label: "Sıralı sonuç listesi" },
-    { key: "absent", label: "Girmeyenler" },
+    { key: "absent", label: "Sonucu olmayanlar" },
   ] },
   { key: "analysis", label: "Analiz", tabs: [
     { key: "topics", label: "Konu analizi" },

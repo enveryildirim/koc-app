@@ -11,7 +11,7 @@ import AttendanceForm from "@/modules/schedule/ui/AttendanceForm";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ slot?: string; date?: string; session?: string }>;
+type SP = Promise<{ slot?: string; date?: string; session?: string; followClass?: string; followScope?: string }>;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireOwner();
@@ -29,13 +29,18 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const target = sp.session ? { sessionId: sp.session } : { slotId: sp.slot };
   const { lesson: info, sessionId, extra, students, marks: initial } = sheet;
   const taken = Object.keys(initial).length > 0;
+  const fromFollow = sp.followClass !== undefined || sp.followScope !== undefined;
+  const followParams = new URLSearchParams();
+  if (sp.followClass) followParams.set("class", sp.followClass);
+  if (sp.followScope === "org") followParams.set("scope", "org");
+  const backHref = fromFollow ? `/kurum/takip?${followParams}` : `/kurum/yoklama?date=${info.date}`;
   const topics = await topicsForLesson(ownerId, info.classroomId, info.subject, info.date);
   const dateLabel = fmtDay(info.date, { weekday: "long", day: "numeric", month: "long" });
 
   return (
     <div>
       <PageHeader
-        back={{ href: `/kurum/yoklama?date=${info.date}`, label: "Günün dersleri" }}
+        back={{ href: backHref, label: fromFollow ? "Haftalık takibe dön" : "Günün dersleri" }}
         title={`${info.subject} · ${info.classroom}`}
         sub={`${dateLabel} · ${info.startTime}–${info.endTime} · ${info.teacher} · ${LESSON_TYPES[info.lessonType] ?? info.lessonType}${taken ? " · yoklama daha önce alınmış, güncelleyebilirsiniz" : ""}`}
       />
@@ -43,9 +48,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <AttendanceForm
         students={students.map((s) => ({ id: s.id, no: s.studentNo, name: fullName(s) }))}
         initial={initial}
+        initialLateMinutes={sheet.lateMinutes}
         target={target}
         date={info.date}
-        backHref={`/kurum/yoklama?date=${info.date}`}
+        backHref={backHref}
         deletable={extra && sessionId ? sessionId : undefined}
       />
     </div>

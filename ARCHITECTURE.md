@@ -12,6 +12,12 @@ src/
   shared/     Modüllerden bağımsız altyapı: db, errors, http, date, phone, storage (kurum dosyaları), omr/ (optik form kütüphanesi), help/ (sayfa yardımı metinleri), ui/.
 ```
 
+## Kullanıcı akışları ve modül sorumlulukları
+
+Ekranları kullanıcının tamamlayacağı işe, modülleri ise iş sorumluluğuna göre düzenleriz. Örneğin öğretmen ders ekranında hem yoklama alabilir hem işlenen konuyu işaretleyebilir. Yoklama kaydının sahibi `schedule`, plan ilerlemesinin sahibi `planning` modülüdür. Sayfa, iki işlemi ilgili modüllerin dışa açtığı arayüzler üzerinden bir araya getirir.
+
+Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut kaydı mimari okuma kurallarına göre yeniden kullanır. Küçük ve açık modül arayüzleri, bir değişikliğin etkisini ilgili sorumlulukla sınırlamaya yardımcı olur. Ekran ve veri girişi kararlarında [ürün tasarım ilkelerini](KROKI.md#ürün-tasarım-ilkeleri) izleyin.
+
 ## Modüller
 
 | Modül | Sahip olduğu tablolar | Bağımlı olduğu modüller | Ekranlar |
