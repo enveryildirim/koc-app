@@ -21,6 +21,11 @@ Son güncelleme: 7 Kasım 2026 · Dal: `dahili-ders-takip`
 
 Eğitimde düzenli takip, kimin hangi desteğe ihtiyaç duyduğunu zamanında görmeyi sağlar. DersTakip bu takibi sürdürülebilir kılmak için veriyi günlük iş akışında bir kez toplamayı, bilinen bilgileri yeniden kullanmayı ve her role bir sonraki adımı göstermeyi hedefler. Yeni ekranları ve zorunlu alanları [ürün tasarım ilkeleriyle](KROKI.md#ürün-tasarım-ilkeleri) değerlendirin.
 
+### Genel kararlar
+
+- **Belge durumu ve tamamlanma tarihi.** Rapor, inceleme ve iş planlarının başında `durum` ve `tamamlanma_tarihi` bulunur. Markdown’da YAML ön bilgisi, HTML’de `<head>` içindeki meta alanları kullanılır. Durum `taslak`, `devam ediyor` veya `tamamlandı` olarak yazılır. Tamamlanma tarihi biliniyorsa `YYYY-MM-DD` biçiminde girilir. Açık işlerde veya tarih bilinmiyorsa Markdown’da `null`, HTML’de boş değer kullanılır. Biliniyorsa `son_guncelleme_tarihi` ayrıca yazılabilir.
+- Raporun durumu incelemenin teslimini, iş planının durumu planlanan işlerin tamamlanmasını gösterir. Bulgular için sonraki geliştirmeler bekliyor olsa da teslim edilen rapor tamamlandı olarak işaretlenebilir. Açık maddesi olan iş planı, tamamlanan teslimler olsa da devam ediyor olarak kalır.
+
 ### Referans sitelerin analizi (REA ile)
 - **onlinetestmaker.net:** otomatik istekleri engelliyor (HTTP 403), içerik alınamadı. Özellikler genel bilgiye göre tasarlandı.
 - **edesis.com:** REA `capture_browser_scenario` ile gerçek Chrome'da açıldı; erişilebilirlik ağacı ve ekran görüntüleri incelendi. Bulgular:

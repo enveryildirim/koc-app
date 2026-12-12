@@ -50,5 +50,8 @@ prisma/test.db*
 !.env.example
 /.next-*/
 
-# notlar (planlar, müfredat dosyaları, kitap sayfaları, test materyali) yalnız yerelde kalır, commit'lenmez
-notes/
+# Açıkça listelenen belgeler dışındaki notlar yerelde kalır.
+/notes/*
+!/notes/URUN_DEGERLENDIRME_RAPORU.md
+!/notes/URUN_IYILESTIRME_IS_PLANI.md
+!/notes/YAPAY_ZEKA_ARASTIRMA_RAPORU.md
