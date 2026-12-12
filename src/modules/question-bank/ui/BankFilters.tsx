@@ -72,12 +72,13 @@ export default function BankFilters({ subjects, topics, grades, values, scope, a
           <input type="search" name="q" defaultValue={values.q ?? ""} placeholder="Örn. kesir, fiil, hücre" className="input h-full min-h-9 pl-9" />
         </label>
         <div className="order-last grid basis-full grid-cols-3 gap-2 lg:order-none lg:basis-[42%]">
-          <SubjectTopicFilter subjects={subjects} topics={topics} subject={values.subject} topic={values.topic} />
-          <select name="grade" defaultValue={values.grade ?? ""} className="input min-w-0" aria-label="Düzey">
-            <option value="">Her düzey</option>
-            {values.grade && !grades.includes(values.grade) && <option value={values.grade}>{gradeLabel(values.grade)}</option>}
-            {grades.map((grade) => <option key={grade} value={grade}>{gradeLabel(grade)}</option>)}
-          </select>
+          <SubjectTopicFilter subjects={subjects} topics={topics} subject={values.subject} topic={values.topic}>
+            <select name="grade" defaultValue={values.grade ?? ""} className="input min-w-0" aria-label="Düzey">
+              <option value="">Her düzey</option>
+              {values.grade && !grades.includes(values.grade) && <option value={values.grade}>{gradeLabel(values.grade)}</option>}
+              {grades.map((grade) => <option key={grade} value={grade}>{gradeLabel(grade)}</option>)}
+            </select>
+          </SubjectTopicFilter>
         </div>
         <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className="btn-secondary">
           Filtreler{active.length > 0 && <span className="num text-ink">{active.length}</span>}

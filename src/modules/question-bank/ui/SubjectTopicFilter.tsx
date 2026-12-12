@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 /**
  * Soru havuzu süzgecindeki ders + konu seçimi. Ders değişince konu listesi hemen o dersin konularına daralır
@@ -11,12 +11,14 @@ export default function SubjectTopicFilter({
   topics,
   subject: initialSubject,
   topic: initialTopic,
+  children,
 }: {
   subjects: string[];
   /** Ders → havuzdaki konular (müfredat sırasıyla) */
   topics: Record<string, string[]>;
   subject?: string;
   topic?: string;
+  children: ReactNode;
 }) {
   const [subject, setSubject] = useState(initialSubject ?? "");
   const [topic, setTopic] = useState(initialTopic ?? "");
@@ -41,6 +43,7 @@ export default function SubjectTopicFilter({
         {subject && !subjects.includes(subject) && <option value={subject}>{subject}</option>}
         {subjects.map((s) => <option key={s} value={s}>{s}</option>)}
       </select>
+      {children}
       <select name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} className="input min-w-0" aria-label="Konu">
         <option value="">{subject ? `Tüm konular (${choices.length})` : "Tüm konular"}</option>
         {topic && !choices.includes(topic) && <option value={topic}>{topic}</option>}
