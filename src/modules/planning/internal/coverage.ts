@@ -52,7 +52,7 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
   const classes = [...byClass.entries()]
     .sort((a, b) => a[1].name.localeCompare(b[1].name, "tr", { numeric: true }))
     .map(([classroomId, c]) => {
-      const stats = topicStats(report.secs, c.rows, true);
+    const stats = topicStats(report.secs, c.rows, { byOutcome: true });
       const sections: SectionCoverage[] = secs.map((s) => {
         const plan = plans.find((p) => p.classroomId === classroomId && sameSubject(s.name, p.subject)) ?? null;
         const topics = stats.filter((st) => st.section === s.name).map((st): TopicCoverage => {

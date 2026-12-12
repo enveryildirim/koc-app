@@ -182,7 +182,7 @@ export async function examTopicPlans(ownerId: string, classroomIds: string[], ye
       classroomId: true,
       subject: true,
       curriculumLevel: { select: { name: true } },
-      items: { orderBy: { order: "asc" }, select: { topic: true, doneDate: true } },
+      items: { orderBy: { order: "asc" }, select: { topic: true, doneDate: true, curriculumTopicId: true } },
     },
   });
 }

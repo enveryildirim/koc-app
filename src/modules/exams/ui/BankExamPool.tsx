@@ -1,5 +1,5 @@
 import { DIFFICULTY, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
-import { gradeName, PAGE } from "./bankExam";
+import { bankTopicName, gradeName, PAGE } from "./bankExam";
 import BankExamAutoPick from "./BankExamAutoPick";
 import { ClashNote, Thumb } from "./BankExamParts";
 import type { BankExamBuilderState } from "./useBankExamBuilder";
@@ -29,10 +29,10 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
         <select className="input w-auto max-w-64 min-w-40 flex-1" value={f.topic} onChange={(e) => filter({ topic: e.target.value })} aria-label="Konu">
           <option value="">{`Tüm konular (${topicChoices.length})`}</option>
           {f.subject
-            ? topicChoices.map((t) => <option key={t} value={t}>{t}</option>)
+            ? topicChoices.map((t) => <option key={t.key} value={t.key}>{t.topic}</option>)
             : topicGroups.map(([s, ts]) => (
                 <optgroup key={s} label={s}>
-                  {ts.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {ts.map((t) => <option key={t.key} value={t.key}>{t.topic}</option>)}
                 </optgroup>
               ))}
         </select>
@@ -73,6 +73,7 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {pool.slice(0, shown).map((q) => {
             const at = where.get(q.id);
+            const topic = bankTopicName(q);
             return (
               <li key={q.id} className={`card flex flex-col overflow-hidden ${at ? "ring-2 ring-emerald-600/70" : ""}`}>
                 {at ? (
@@ -85,7 +86,8 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
                   </button>
                 )}
                 <div className="mt-auto flex items-center gap-1.5 border-t border-rule px-2 py-1 text-xs text-lead">
-                  <span className="min-w-0 truncate" title={q.topic || q.subject}>{q.topic || q.subject}</span>
+                  <span className="min-w-0 truncate" title={topic || q.subject}>{topic || q.subject}</span>
+                  {!q.curriculumTopicId && <span className="shrink-0">· Kazanım bağı yok</span>}
                   <span className="ml-auto shrink-0">{DIFFICULTY[q.difficulty]}</span>
                   {room && course && q.classIds.includes(room) ? (
                     <span className="shrink-0 font-semibold text-amber-700" title="Bu sınıf soruyu daha önce gördü">· {course.classroomName} gördü</span>

@@ -52,7 +52,7 @@ export default function BankExamAutoPick({ b }: { b: BankExamBuilderState }) {
               <input type="number" min={1} max={20} className="input w-14 px-1.5 py-0.5 text-center" value={everyTopic} onChange={(e) => setEveryTopic(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} />
               soru
             </label>
-            <button className="btn-secondary py-0.5" onClick={() => setPerTopic(Object.fromEntries(topicRows.filter((r) => r.avail).map((r) => [r.topic, Math.min(everyTopic, r.avail)])))}>
+            <button className="btn-secondary py-0.5" onClick={() => setPerTopic(Object.fromEntries(topicRows.filter((r) => r.avail).map((r) => [r.key, everyTopic])))}>
               Tüm konulara yaz
             </button>
             {want > 0 && (
@@ -63,20 +63,21 @@ export default function BankExamAutoPick({ b }: { b: BankExamBuilderState }) {
           </div>
           <ul className="max-h-72 divide-y divide-rule/60 overflow-y-auto rounded-md ring-1 ring-rule">
             {topicRows.map((r) => (
-              <li key={r.topic} className={`flex items-center gap-2 px-2 py-1 ${perTopic[r.topic] ? "bg-graphite/[0.04]" : ""}`}>
+              <li key={r.key} className={`flex items-center gap-2 px-2 py-1 ${perTopic[r.key] ? "bg-graphite/[0.04]" : ""}`}>
                 <span className="min-w-0 flex-1 truncate" title={r.topic}>{r.topic}</span>
                 {r.added > 0 && <span className="shrink-0 text-xs text-emerald-700" title="Bu konudan denemeye eklenmiş soru">✓ {r.added}</span>}
-                <span className="num w-12 shrink-0 text-right text-xs text-lead">{r.avail} var</span>
+                <span className={`num shrink-0 text-right text-xs ${perTopic[r.key] > r.avail ? "font-semibold text-amber-800" : "text-lead"}`}>
+                  {perTopic[r.key] > r.avail ? `${perTopic[r.key] - r.avail} eksik · ` : ""}{r.avail} var
+                </span>
                 <input
                   type="number"
                   min={0}
-                  max={r.avail}
-                  disabled={!r.avail}
+                  max={120}
                   aria-label={`${r.topic}: kaç soru`}
                   className="input w-14 shrink-0 px-1.5 py-0.5 text-center"
-                  value={perTopic[r.topic] || ""}
+                  value={perTopic[r.key] || ""}
                   placeholder="0"
-                  onChange={(e) => setPerTopic({ ...perTopic, [r.topic]: Math.max(0, Math.min(r.avail, Number(e.target.value) || 0)) })}
+                  onChange={(e) => setPerTopic({ ...perTopic, [r.key]: Math.max(0, Math.min(120, Math.floor(Number(e.target.value) || 0))) })}
                 />
               </li>
             ))}

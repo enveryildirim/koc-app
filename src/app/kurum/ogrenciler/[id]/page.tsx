@@ -10,7 +10,7 @@ import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
 import ParentCard from "@/modules/reporting/ui/parent/ParentCard";
-import { combinedTopics } from "@/modules/exams";
+import { combinedTopics, topicStatKey } from "@/modules/exams";
 import { defaultPeriod, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
 import ScoreCard from "@/modules/reporting/ui/score/ScoreCard";
 import { studentAssessments } from "@/modules/assessment/server";
@@ -198,8 +198,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <h2 className="card-title">Konu eksikleri <span className="font-sans text-[13px] font-normal text-lead [font-stretch:100%]">(tüm denemelerde doğru oranı %50’nin altında)</span></h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {weakTopics.map((t) => (
-              <span key={t.section + t.topic} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs text-red-800 ring-1 ring-red-100">
-                {t.topic} <span className="text-red-700">· {t.section}</span> <b>%{t.rate}</b>
+              <span key={topicStatKey(t)} className="rounded-lg bg-red-50 px-2.5 py-1 text-xs text-red-800 ring-1 ring-red-100">
+                {t.topic || "Kazanım"} <span className="text-red-700">· {t.section}</span> <b>%{t.rate}</b>
               </span>
             ))}
           </div>

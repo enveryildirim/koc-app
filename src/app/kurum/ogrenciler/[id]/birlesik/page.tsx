@@ -4,7 +4,7 @@ import { findStudent } from "@/modules/enrollment/server";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { classStandings, studentResults } from "@/modules/exams/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections, round2 } from "@/modules/exams";
-import { combinedTopics } from "@/modules/exams";
+import { combinedTopics, topicStatKey } from "@/modules/exams";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
@@ -145,8 +145,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 ) : (
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {weak.slice(0, 12).map((t) => (
-                      <li key={t.section + t.topic} className="flex justify-between gap-2">
-                        <span>{t.topic} <span className="text-lead">· {t.section}</span></span>
+                      <li key={topicStatKey(t)} className="flex justify-between gap-2">
+                        <span>{t.topic || "Kazanım"} <span className="text-lead">· {t.section}</span></span>
                         <b className="text-red-700">%{t.rate}</b>
                       </li>
                     ))}
@@ -160,8 +160,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 ) : (
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {strong.map((t) => (
-                      <li key={t.section + t.topic} className="flex justify-between gap-2">
-                        <span>{t.topic} <span className="text-lead">· {t.section}</span></span>
+                      <li key={topicStatKey(t)} className="flex justify-between gap-2">
+                        <span>{t.topic || "Kazanım"} <span className="text-lead">· {t.section}</span></span>
                         <b className="text-emerald-700">%{t.rate}</b>
                       </li>
                     ))}

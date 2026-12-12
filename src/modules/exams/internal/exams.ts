@@ -164,11 +164,13 @@ async function writeExamUpdate(tx: Prisma.TransactionClient, exam: Awaited<Retur
     // Havuz soruları yalnızca soru sayısı değişmediyse korunur (gönderilmediyse kayıttakiler).
     const old = exam.secs[si];
     const rawItems = s.items ?? old?.items;
-    const items = rawItems && rawItems.length === count ? rawItems.map((x) => x.slice(0, 40)) : undefined;
-    const outcomeIds = items?.every((item, i) => item === old?.items?.[i]) && old?.outcomeIds?.length === count ? old.outcomeIds : undefined;
+    const items = rawItems?.length === count ? rawItems : undefined;
     const rawTopics = s.topics === undefined ? old?.topics : s.topics;
     const rawLevels = s.levels === undefined ? old?.levels : s.levels;
-    const topics = rawTopics ? Array.from({ length: count }, (_, i) => (rawTopics[i] ?? "").trim().slice(0, 80)) : undefined;
+    const topics = rawTopics ? Array.from({ length: count }, (_, i) => (rawTopics[i] ?? "").trim().slice(0, 120)) : undefined;
+    const outcomeIds = items?.every((item, i) => item === old?.items?.[i]) && old?.outcomeIds?.length === count
+      ? old.outcomeIds.map((id, i) => (topics?.[i] ?? "") === (old.topics?.[i] ?? "").trim() ? id : null)
+      : undefined;
     const levels = rawLevels ? Array.from({ length: count }, (_, i) => normalizeLevel(rawLevels[i])) : undefined;
     let sec: ExamSection = {
       name,

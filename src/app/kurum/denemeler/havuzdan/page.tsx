@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
 import { bankPickerItems, similarPairs } from "@/modules/question-bank/server";
 import { listCourses } from "@/modules/schedule/server";
-import { curriculumOutcomes, curriculumTopicNames } from "@/modules/curriculum/server";
+import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { gradeSortKey, subjectKey, topicKey } from "@/modules/curriculum";
 import { activeAcademicYear, classroomsOf, findStudent } from "@/modules/enrollment/server";
 import { bankUsage, findExam } from "@/modules/exams/server";
@@ -33,15 +33,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const roomIds = student ? [...new Set([...(student.classroomId ? [student.classroomId] : []), ...student.memberships.map((m) => m.classroomId)])] : [];
   const inExam = exam ? exam.secs.flatMap((s) => s.items ?? []) : [];
   if (exam && (!inExam.length || exam.resultCount)) redirect(`/kurum/denemeler/${exam.id}`);
-  const [bank, usage, courses, similar, curTopics, rooms, plans, outcomes] = await Promise.all([
+  const [bank, usage, courses, similar, rooms, plans, outcomes] = await Promise.all([
     bankPickerItems(ownerId, 5000, inExam),
     bankUsage(ownerId, exam?.id),
     listCourses(ownerId),
     similarPairs(ownerId),
-    curriculumTopicNames(ownerId),
     classroomsOf(ownerId),
     student ? activeAcademicYear(ownerId).then((year) => examTopicPlans(ownerId, roomIds, year?.year ?? schoolYearOf(ymd()))) : [],
-    student ? curriculumOutcomes(ownerId) : [],
+    curriculumOutcomes(ownerId),
   ]);
   const levelOf = new Map(rooms.map((r) => [r.id, r.level ?? ""]));
   const studentSetup = student ? {
@@ -53,12 +52,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   // Havuzdaki sınıf / seviye değerleri, sınıf sırasıyla (sınıf süzgeci)
   const grades = [...new Set(bank.map((q) => q.grade).filter(Boolean))].sort((a, b) => gradeSortKey(a).localeCompare(gradeSortKey(b), "tr"));
   // Konu süzgeci müfredat sırasıyla dizilsin: "ders<TAB>konu" → müfredattaki sırası (müfredatta olmayan konu yok)
-  const curOrder = new Map(Object.entries(curTopics).map(([s, list]) => [subjectKey(s), new Map(list.map((t, i) => [topicKey(t), i]))]));
-  const topicRank: Record<string, number> = {};
-  for (const q of bank) {
-    const i = q.topic ? curOrder.get(subjectKey(q.subject))?.get(topicKey(q.topic)) : undefined;
-    if (i !== undefined) topicRank[`${q.subject}\t${q.topic}`] = i;
+  const outcomesById = new Map(outcomes.map((row) => [row.id, row]));
+  const curOrder = new Map<string, number>();
+  for (const [i, row] of outcomes.entries()) {
+    const key = `${subjectKey(row.subject)}\t${topicKey(row.topic)}`;
+    if (!curOrder.has(key)) curOrder.set(key, i);
   }
+  const topicRank: Record<string, number> = {};
   const edit = exam
     ? {
         id: exam.id,
@@ -77,7 +77,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const studentSubjects = new Set(studentSetup?.courses.map((course) => subjectKey(course.subject)));
   const existingIds = new Set(inExam);
   const items = bank.filter((q) => !studentSetup || studentSubjects.has(subjectKey(q.subject)) || existingIds.has(q.id))
-    .map((q) => ({ ...q, uses: usage.usage[q.id]?.uses.length ?? 0, classIds: usage.usage[q.id]?.classIds ?? [] }));
+    .map((q) => {
+      const outcome = outcomesById.get(q.curriculumTopicId ?? "");
+      const name = outcome?.topic ?? q.topic;
+      const rank = curOrder.get(`${subjectKey(q.subject)}\t${topicKey(name)}`);
+      if (rank !== undefined) topicRank[`${q.subject}\t${name}`] = rank;
+      return {
+        ...q,
+        curriculumTopicId: outcome?.id ?? null,
+        curriculumTopicName: outcome?.topic,
+        uses: usage.usage[q.id]?.uses.length ?? 0,
+        classIds: usage.usage[q.id]?.classIds ?? [],
+      };
+    });
   return (
     <div>
       {exam ? (

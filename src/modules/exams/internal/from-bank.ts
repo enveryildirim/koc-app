@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
+import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { findStudent } from "@/modules/enrollment/server";
 import { invalid, notFound } from "@/shared/errors";
 import { bankItemsByIds } from "@/modules/question-bank/server";
@@ -29,7 +30,7 @@ async function metaOf(ownerId: string, b: BankExam): Promise<Meta> {
  * bölüm içinde karıştırılır. `prev` (düzenleme): soruları ve sırası aynı kalan bölümün kitapçık eşlemeleri korunur, önceden
  * denemede olan arşivlenmiş / onay bekleyen sorular kalabilir.
  */
-async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[] = [], db: Pick<Prisma.TransactionClient, "questionItem"> = prisma) {
+async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[], db: Prisma.TransactionClient) {
   const alts = bookletLetters(m.booklets).filter((b): b is AltBooklet => b !== "A");
   const input = body.sections.map((s) => ({ name: s.name, ids: s.items }));
   const filled = input.filter((s) => s.ids.length);
@@ -46,6 +47,8 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
   if (fresh.some((q) => q.archived)) throw invalid("Seçilen sorulardan bazıları arşive kaldırılmış. Sayfayı yenileyin.");
   if (fresh.some((q) => q.pending)) throw invalid("Seçilen sorulardan bazıları henüz onaylanmamış. Soru havuzunda onaylayın.");
   const allowed = LETTERS.slice(0, choicesFor(m.type));
+  const outcomes = [...found.values()].some((q) => q.curriculumTopicId) ? await curriculumOutcomes(ownerId, db) : [];
+  const byOutcome = new Map(outcomes.map((row) => [row.id, row.topic]));
 
   return filled.map((s) => {
     const qs = s.ids.map((id) => {
@@ -68,7 +71,8 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
     const bad = keys.findIndex((k) => k && !allowed.includes(k));
     if (bad >= 0) throw invalid(`${s.name}: ${bad + 1}. sorunun cevabı (${keys[bad]}) bu sınav türünde yok (${allowed}).`);
     const keyA = keys.map((k) => k || " ").join("");
-    const topics = qs.map((q) => q.topic.slice(0, 80));
+    const outcomeIds = qs.map((q) => q.curriculumTopicId && byOutcome.has(q.curriculumTopicId) ? q.curriculumTopicId : null);
+    const topics = qs.map((q, i) => (byOutcome.get(outcomeIds[i] ?? "") ?? q.topic).slice(0, 120));
     const levels = qs.map((q) => q.level);
     let sec: ExamSection = {
       name: s.name,
@@ -78,7 +82,7 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
       ...(topics.some(Boolean) ? { topics } : {}),
       ...(levels.some(Boolean) ? { levels } : {}),
       items: s.ids,
-      outcomeIds: qs.map((q) => q.curriculumTopicId),
+      outcomeIds,
     };
     const same = prev.find((p) => p.items?.length === s.ids.length && p.items.every((id, i) => id === s.ids[i]));
     for (const b of alts) {

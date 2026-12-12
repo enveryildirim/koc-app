@@ -88,9 +88,23 @@ describe("kitapçık eşlemesi", () => {
     const s = sec("Matematik", "AB", { topics: ["Fonksiyonlar", "Fonksiyonlar"], outcomeIds: ["okul", "ayt"] });
     const results = [{ answers: "AC", booklet: "A" }];
     expect(topicStats([s], results)).toHaveLength(1);
-    expect(topicStats([s], results, true).map(({ outcomeId, correct }) => [outcomeId, correct])).toEqual([
+    expect(topicStats([s], results, { byOutcome: true }).map(({ outcomeId, correct }) => [outcomeId, correct])).toEqual([
       ["okul", 1],
       ["ayt", 0],
+    ]);
+  });
+
+  it("yazılışı değişen aynı kazanımı birleştirir, bağsız soruları kendi satırlarında tutar", () => {
+    const s = sec("İlmihal", "ABCD", {
+      topics: ["Teyemmüm", "Teyemmümün farzları", "Teyemmüm", ""],
+      outcomeIds: ["teyemmum", "teyemmum", null, null],
+      bOrder: [3, 2, 1, 0],
+    });
+    const stats = topicStats([s], [{ answers: "DCBA", booklet: "B" }], { byOutcome: true, includeUnassigned: true });
+    expect(stats.map(({ topic, outcomeId, questions, correct }) => [topic, outcomeId, questions, correct])).toEqual([
+      ["Teyemmüm", "teyemmum", 2, 2],
+      ["Teyemmüm", undefined, 1, 1],
+      ["", undefined, 1, 1],
     ]);
   });
 });

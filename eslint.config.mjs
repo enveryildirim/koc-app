@@ -21,7 +21,7 @@ const MODULES = {
   enrollment: ["identity", "catalog"],
   "question-bank": ["identity", "catalog", "curriculum"],
   curriculum: ["identity", "catalog"],
-  exams: ["identity", "catalog", "enrollment", "question-bank", "schedule"],
+  exams: ["identity", "catalog", "enrollment", "question-bank", "schedule", "curriculum"],
   homework: ["identity", "catalog", "enrollment", "schedule"],
   schedule: ["identity", "catalog", "enrollment"],
   planning: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "curriculum"],

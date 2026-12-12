@@ -10,7 +10,7 @@ export async function bankPickerItems(ownerId: string, limit = 5000, include: st
     where: { ownerId, ...(include.length ? { OR: [usable, { id: { in: include } }] } : usable) },
     orderBy: [{ createdAt: "desc" }, { page: "asc" }],
     take: limit,
-    select: { id: true, subject: true, topic: true, grade: true, difficulty: true, answer: true, type: true, content: true, imageKey: true },
+    select: { id: true, subject: true, topic: true, curriculumTopicId: true, grade: true, difficulty: true, answer: true, type: true, content: true, imageKey: true },
   });
   return rows.map(({ imageKey, content, ...r }) => ({ ...r, content: parseContent(content), hasImage: !!imageKey }));
 }

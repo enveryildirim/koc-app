@@ -1,4 +1,4 @@
-import { EXAM_TYPES, fmtDate, fmtNet, keyFor, levelStats, topicStats } from "../domain";
+import { EXAM_TYPES, fmtDate, fmtNet, keyFor, levelStats, topicStatKey, topicStats } from "../domain";
 import type { ExamReport as Report } from "../internal/results";
 import QrCode from "@/shared/ui/QrCode";
 
@@ -33,12 +33,12 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
   });
   const maxSection = Math.max(...secs.map((s) => s.count));
   // Konu başarısı: öğrenci vs kurum
-  const myTopics = topicStats(secs, [row]);
-  const allTopics = new Map(topicStats(secs, report.rows).map((t) => [t.section + "|" + t.topic, t.rate]));
+  const myTopics = topicStats(secs, [row], { byOutcome: true });
+  const allTopics = new Map(topicStats(secs, report.rows, { byOutcome: true }).map((t) => [topicStatKey(t), t.rate]));
   const topicsBySection = secs
     .map((s) => ({ name: s.name, list: myTopics.filter((t) => t.section === s.name && t.total > 0) }))
     .filter((x) => x.list.length > 0);
-  const weakTopics = myTopics.filter((t) => t.total > 0 && t.rate < 50).sort((a, b) => a.rate - b.rate);
+  const weakTopics = myTopics.filter((t) => t.questions > 1 && t.total > 0 && t.rate < 50).sort((a, b) => a.rate - b.rate);
   const myLevels = levelStats(secs, [row]).filter((l) => l.total > 0);
   const allLevels = new Map(levelStats(secs, report.rows).map((l) => [l.level, l.rate]));
 
@@ -192,12 +192,14 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
               <div key={sec.name} className="break-inside-avoid">
                 <div className="mt-1 font-semibold">{sec.name}</div>
                 {sec.list.map((t) => {
-                  const k = allTopics.get(t.section + "|" + t.topic) ?? 0;
+                  const key = topicStatKey(t);
+                  const k = allTopics.get(key) ?? 0;
+                  const color = t.questions === 1 ? "bg-graphite/60" : t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500";
                   return (
-                    <div key={t.topic} className="grid grid-cols-[1fr_70px_34px] items-center gap-2">
-                      <span className="truncate">{t.topic}</span>
+                    <div key={key} className="grid grid-cols-[1fr_70px_34px] items-center gap-2">
+                      <span className="truncate" title={t.topic}>{t.topic || "Kazanım"} · {t.questions} soru</span>
                       <div className="relative h-2 rounded bg-mist">
-                        <div className={`h-full rounded ${t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${t.rate}%` }} />
+                        <div className={`h-full rounded ${color}`} style={{ width: `${t.rate}%` }} />
                         {!individual && <div className="absolute top-[-2px] h-3 w-0.5 bg-slate-700" style={{ left: `${k}%` }} />}
                       </div>
                       <span className="text-right tabular-nums">%{t.rate}</span>

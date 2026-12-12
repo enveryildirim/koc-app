@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "./bankExam";
+import { bankTopicKey, pickByTopic, type Item } from "./bankExam";
 import { distributeTaughtTopics, pickStudentTopics, questionsForCourse, studentExamCourses, studentTopicRows } from "./studentExamTopics";
 
 const main = { classroomId: "main", classroomName: "8-A", name: "Matematik", level: "8" };
@@ -44,7 +44,25 @@ describe("öğrenciye özel denemede konu seçimi", () => {
     const counts = distributeTaughtTopics(4, rows);
     expect(counts).toEqual({ "uslu ifadeler": 2 });
     expect(pickStudentTopics(rows, counts, questions, {}, chosen)).toEqual({ picked: ["new"], short: [] });
-    expect(pickStudentTopics(rows, { "uslu ifadeler": 3 }, questions, {}, chosen)).toEqual({ picked: ["new"], short: ["Üslü İfadeler (1)"] });
+    expect(pickStudentTopics(rows, { "uslu ifadeler": 3 }, questions, {}, chosen)).toEqual({ picked: ["new"], short: ["Üslü İfadeler için 2 istendi, 1 uygun soru bulundu"] });
     expect(pickStudentTopics(rows, { esitsizlikler: 1 }, questions, {}, chosen).picked).toEqual(["upcoming"]);
+  });
+
+  it("farklı yazılmış soru ve plan konularını kazanım kimliğiyle bir arada seçer", () => {
+    const outcome = { id: "powers", subject: "Matematik", grade: "8", topic: "Üslü İfadeler" };
+    const planned = [{ ...plans[0], items: [{ topic: "Plan başlığı", curriculumTopicId: outcome.id, doneDate: "2026-11-20" }] }];
+    const [course] = studentExamCourses([main], planned, [outcome]);
+    const linked = [
+      { ...question("first", "Tam sayının kuvveti"), curriculumTopicId: outcome.id, curriculumTopicName: outcome.topic },
+      { ...question("second", "Üslü sayılar"), curriculumTopicId: outcome.id, curriculumTopicName: outcome.topic },
+    ];
+    const bank = [...linked, question("unlinked", outcome.topic)];
+    const key = bankTopicKey(linked[0]);
+    const rows = studentTopicRows(course, "2026-12-08", bank, new Set(), new Set());
+    expect(rows.find((row) => row.key === key)).toMatchObject({ name: outcome.topic, available: 2, done: true });
+    expect(pickStudentTopics(rows, { [key]: 2 }, bank, {}, new Set()).picked.sort()).toEqual(["first", "second"]);
+    expect(pickByTopic([{ key, topic: outcome.topic }], { [key]: 3 }, bank, {}, new Set())).toMatchObject({
+      short: ["Üslü İfadeler için 3 istendi, 2 uygun soru bulundu"],
+    });
   });
 });

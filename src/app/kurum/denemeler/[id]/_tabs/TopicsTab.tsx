@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { COGNITIVE_HINTS, type CognitiveLevel } from "@/shared/cognitive";
-import { levelStats, orderFor, topicStats } from "@/modules/exams";
+import { levelStats, orderFor, topicStatKey, topicStats, type TopicStat } from "@/modules/exams";
 import { Empty, th, td } from "@/shared/ui/kurum";
 import ExportButton from "@/shared/ui/ExportButton";
 import ClassFilter from "./ClassFilter";
@@ -8,11 +8,24 @@ import type { ClassOption, Exam, Report, ReportRow } from "./types";
 
 /* -------------------------------- Konu analizi ------------------------------- */
 export default function TopicsTab({ exam, report, rows, base, fileBase, classes, classId }: { exam: Exam; report: Report; rows: ReportRow[]; base: string; fileBase: string; classes: ClassOption[]; classId: string }) {
-  const stats = topicStats(exam.secs, rows).sort((a, b) => a.rate - b.rate);
-  const general = classId ? topicStats(exam.secs, report.rows) : stats;
-  const genRate = new Map(general.map((g) => [g.section + "|" + g.topic, g.rate]));
-  const noTopics = exam.secs.every((s) => !s.topics?.some(Boolean));
-  const missingMap = exam.letters.filter((b) => b !== "A" && exam.secs.some((s) => s.topics?.some(Boolean) && !orderFor(s, b)));
+  const options = { byOutcome: true, includeUnassigned: true };
+  const stats = topicStats(exam.secs, rows, options).sort((a, b) => Number(b.total > 0) - Number(a.total > 0) || a.rate - b.rate);
+  const general = classId ? topicStats(exam.secs, report.rows, options) : stats;
+  const genRate = new Map(general.flatMap((g) => g.total ? [[topicStatKey(g), g.rate] as const] : []));
+  const linked = stats.filter((t) => t.outcomeId);
+  const unlinked = stats.filter((t) => !t.outcomeId);
+  const unlinkedCount = unlinked.reduce((sum, t) => sum + t.questions, 0);
+  const hasLegacyTopics = unlinked.some((t) => t.topic);
+  const missingMap = exam.letters.filter((b) => b !== "A" && exam.secs.some((s) => !orderFor(s, b)));
+  const questionNumbers = new Map<string, number[]>();
+  for (const s of exam.secs) {
+    for (let i = 0; i < s.count; i++) {
+      const key = topicStatKey({ section: s.name, topic: s.topics?.[i]?.trim() ?? "", outcomeId: s.outcomeIds?.[i] || undefined });
+      const list = questionNumbers.get(key);
+      if (list) list.push(i + 1);
+      else questionNumbers.set(key, [i + 1]);
+    }
+  }
   const levels = levelStats(exam.secs, rows);
   const genLevel = new Map((classId ? levelStats(exam.secs, report.rows) : levels).map((l) => [l.level, l.rate]));
   return (
@@ -41,19 +54,20 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
           </div>
         </div>
       )}
-      {noTopics ? (
+      {linked.length === 0 && !hasLegacyTopics && (
         <Empty>
           Bu denemede sorulara konu atanmamış. <Link className="font-semibold text-brand-600" href={`${base}?tab=key`}>Cevap anahtarı</Link> ekranındaki
           “Konular / kazanımlar” bölümünden ekleyebilirsiniz.
         </Empty>
-      ) : (
-        <>
+      )}
+      {stats.length > 0 && (
+        <div className="mt-3">
           <div className="no-print mb-4 flex flex-wrap items-center gap-2">
             <ClassFilter base={base} tab="topics" classes={classes} classId={classId} />
             <ExportButton
               fileName={`${fileBase} - konu analizi`}
-              headers={["Ders", "Konu", "Soru sayısı", "Doğru oranı %", ...(classId ? ["Kurum %"] : [])]}
-              rows={stats.map((t) => [t.section, t.topic, t.questions, t.rate, ...(classId ? [genRate.get(t.section + "|" + t.topic) ?? null] : [])])}
+              headers={["Ders", "Konu", "Soru sayısı", "Doğru oranı %", "Kazanım bağı", ...(classId ? ["Kurum %"] : [])]}
+              rows={stats.map((t) => [t.section, topicLabel(t), t.questions, t.total ? t.rate : null, t.outcomeId ? "Var" : "Yok", ...(classId ? [genRate.get(topicStatKey(t)) ?? null] : [])])}
             />
           </div>
           {missingMap.length > 0 && (
@@ -61,40 +75,67 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
               Bazı bölümlerde {missingMap.join(", ")} kitapçığı soru eşlemesi girilmemiş; bu bölümlerde o kitapçıklı öğrenciler hesaba katılmadı.
             </p>
           )}
-          <p className="mb-3 text-sm text-lead">En zayıf konudan en güçlüye sıralı. %50’nin altındaki konular kırmızıdır; tekrar planlamasında öncelik verilebilir.</p>
-          <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-paper">
-                <tr>
-                  <th className={th}>Ders</th>
-                  <th className={th}>Konu</th>
-                  <th className={`${th} text-right`}>Soru</th>
-                  <th className={th}>Doğru oranı</th>
-                  {classId && <th className={`${th} text-right`}>Kurum</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-rule/70">
-                {stats.map((t) => (
-                  <tr key={t.section + t.topic}>
-                    <td className={`${td} text-lead`}>{t.section}</td>
-                    <td className={`${td} font-medium`}>{t.topic}</td>
-                    <td className={`${td} text-right`}>{t.questions}</td>
-                    <td className={`${td} w-64`}>
-                      <div className="flex items-center gap-2">
-                        <div className="h-2.5 flex-1 overflow-hidden rounded bg-mist">
-                          <div className={`h-full ${t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${t.rate}%` }} />
-                        </div>
-                        <span className={`w-10 text-right text-xs font-semibold ${t.rate < 50 ? "text-red-700" : ""}`}>%{t.rate}</span>
-                      </div>
-                    </td>
-                    {classId && <td className={`${td} text-right text-lead`}>%{genRate.get(t.section + "|" + t.topic) ?? "—"}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+          {linked.length > 0 && <TopicTable stats={linked} genRate={classId ? genRate : undefined} questionNumbers={questionNumbers} />}
+          {unlinkedCount > 0 && (
+            <details className="card mt-3" open={linked.length === 0 && hasLegacyTopics}>
+              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Kazanım bağı olmayan {unlinkedCount} soru</summary>
+              <TopicTable stats={unlinked} genRate={classId ? genRate : undefined} questionNumbers={questionNumbers} />
+            </details>
+          )}
+        </div>
       )}
     </>
+  );
+}
+
+const topicLabel = (t: TopicStat) => t.topic || (t.outcomeId ? "Kazanım" : "Konu girilmemiş");
+
+function TopicTable({ stats, genRate, questionNumbers }: { stats: TopicStat[]; genRate?: Map<string, number>; questionNumbers: Map<string, number[]> }) {
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-paper">
+          <tr>
+            <th className={th}>Ders</th>
+            <th className={th}>Konu</th>
+            <th className={`${th} text-right`}>Soru</th>
+            <th className={th}>Doğru oranı</th>
+            {genRate && <th className={`${th} text-right`}>Kurum</th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rule/70">
+          {stats.map((t) => {
+            const key = topicStatKey(t);
+            const institutionRate = genRate?.get(key);
+            const color = t.questions === 1 ? "bg-graphite/60" : t.rate < 50 ? "bg-red-400" : t.rate < 70 ? "bg-amber-400" : "bg-emerald-500";
+            return (
+              <tr key={key}>
+                <td className={`${td} text-lead`}>{t.section}</td>
+                <td className={td}>
+                  <details>
+                    <summary className="cursor-pointer font-medium">{topicLabel(t)}</summary>
+                    <div className="mt-1 text-xs text-lead">A kitapçığındaki sorular · {questionNumbers.get(key)?.join(", ")}</div>
+                  </details>
+                </td>
+                <td className={`${td} text-right`}>
+                  {t.questions === 1 ? <span className="text-xs text-lead">1 soruyla ölçüldü</span> : t.questions}
+                </td>
+                <td className={`${td} min-w-24 sm:w-48`}>
+                  {t.total ? (
+                    <div className="flex items-center gap-2" title={`${t.correct}/${t.total} doğru`}>
+                      <div className="h-2.5 flex-1 overflow-hidden rounded bg-mist">
+                        <div className={`h-full ${color}`} style={{ width: `${t.rate}%` }} />
+                      </div>
+                      <span className="w-10 text-right text-xs font-semibold">%{t.rate}</span>
+                    </div>
+                  ) : "—"}
+                </td>
+                {genRate && <td className={`${td} text-right text-lead`}>{institutionRate === undefined ? "—" : `%${institutionRate}`}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

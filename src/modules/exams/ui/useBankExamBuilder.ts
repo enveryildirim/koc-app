@@ -5,7 +5,7 @@ import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/m
 import { levelKey, sameSubject } from "@/modules/catalog";
 import { ymd } from "@/shared/date";
 import { choicesFor, EXAM_TYPES, LETTERS } from "../domain";
-import { fold, gradeName, haystack, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
+import { bankTopicKey, bankTopicName, fold, gradeName, haystack, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
 import { initSections, sectionsReducer } from "./bankExamSections";
 import type { StudentExamCourse, StudentExamSetup } from "./studentExamTopics";
 
@@ -119,7 +119,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
         (!needle || haystack(q).includes(needle)),
     );
   }, [items, f.subject, f.grade, f.unused, f.unseen, f.q, worksheet, room]);
-  const base = useMemo(() => (f.topic ? anyTopic.filter((q) => q.topic === f.topic) : anyTopic), [anyTopic, f.topic]);
+  const base = useMemo(() => (f.topic ? anyTopic.filter((q) => bankTopicKey(q) === f.topic) : anyTopic), [anyTopic, f.topic]);
   const pool = useMemo(
     () => base.filter((q) => (!f.difficulty || q.difficulty === Number(f.difficulty)) && (!f.hideAdded || !chosen.has(q.id))),
     [base, f.difficulty, f.hideAdded, chosen],
@@ -134,47 +134,65 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   const [perTopic, setPerTopic] = useState<Record<string, number>>({});
   const [everyTopic, setEveryTopic] = useState(2);
   const availTopic = useMemo(() => anyTopic.filter((q) => !chosen.has(q.id)), [anyTopic, chosen]);
-  const want = autoMode === "topic" ? Object.values(perTopic).reduce((a, b) => a + b, 0) : (mix[1] || 0) + (mix[2] || 0) + (mix[3] || 0);
-  const scope = [
-    f.subject || "tüm dersler",
-    f.grade ? gradeName(f.grade) : "tüm sınıflar",
-    autoMode === "topic" ? "" : f.topic || "tüm konular",
-    f.unused && "hiç kullanılmamış",
-    room && f.unseen && course && `${course.classroomName} görmedi`,
-    f.q.trim() && `“${f.q.trim()}” geçen`,
-  ].filter(Boolean);
   const gradeChoices = grades.filter((g) => g === f.grade || items.some((q) => q.grade === g && (!f.subject || q.subject === f.subject)));
   const seenByRoom = room ? items.filter((q) => !chosen.has(q.id) && q.classIds.includes(room)).length : 0;
   // Sınavda optikle okunamayan sorular havuzda gösterilmez; kaç tane olduğu söylenir
   const hiddenOpen = worksheet ? 0 : items.filter((q) => !isOptical(q.type)).length;
   // Konular müfredat sırasıyla (ders seçili değilse ders ders); müfredatta olmayanlar dersin sonunda, alfabetik
   const topicEntries = useMemo(() => {
-    const seen = new Map<string, { subject: string; rank: number }>();
+    const seen = new Map<string, { key: string; topic: string; subject: string; grade: string; linked: boolean; rank: number }>();
+    const labels = new Map<string, number>();
     for (const q of items) {
-      if (!q.topic || (f.subject && q.subject !== f.subject) || (f.grade && q.grade !== f.grade) || seen.has(q.topic)) continue;
-      seen.set(q.topic, { subject: q.subject, rank: topicRank[`${q.subject}\t${q.topic}`] ?? Infinity });
+      const key = bankTopicKey(q);
+      if (!key || (f.subject && q.subject !== f.subject) || (f.grade && q.grade !== f.grade) || seen.has(key)) continue;
+      const topic = bankTopicName(q);
+      const label = `${q.subject}\t${topic}`;
+      seen.set(key, { key, topic, subject: q.subject, grade: q.grade, linked: !!q.curriculumTopicId, rank: topicRank[label] ?? Infinity });
+      labels.set(label, (labels.get(label) ?? 0) + 1);
     }
-    return [...seen.entries()].sort(([ta, a], [tb, b]) => a.subject.localeCompare(b.subject, "tr") || a.rank - b.rank || ta.localeCompare(tb, "tr"));
+    return [...seen.values()]
+      .map((row) => (labels.get(`${row.subject}\t${row.topic}`) ?? 0) > 1
+        ? { ...row, topic: `${row.topic} (${row.linked ? gradeName(row.grade) : "Kazanım bağı yok"})` }
+        : row)
+      .sort((a, b) => a.subject.localeCompare(b.subject, "tr") || a.rank - b.rank || a.topic.localeCompare(b.topic, "tr"));
   }, [items, f.subject, f.grade, topicRank]);
-  const topicChoices = useMemo(() => topicEntries.map(([t]) => t), [topicEntries]);
+  const topicChoices = topicEntries;
+  const scope = [
+    f.subject || "tüm dersler",
+    f.grade ? gradeName(f.grade) : "tüm sınıflar",
+    autoMode === "difficulty" && (topicChoices.find((row) => row.key === f.topic)?.topic || "tüm konular"),
+    f.unused && "hiç kullanılmamış",
+    room && f.unseen && course && `${course.classroomName} görmedi`,
+    f.q.trim() && `“${f.q.trim()}” geçen`,
+  ].filter(Boolean);
   // Ders seçili değilken konu listesi ders başlıkları altında gruplanır (dersler birbirine karışmasın)
   const topicGroups = useMemo(() => {
-    const g = new Map<string, string[]>();
-    for (const [t, { subject }] of topicEntries) {
-      let list = g.get(subject);
-      if (!list) g.set(subject, (list = []));
-      list.push(t);
+    const g = new Map<string, typeof topicEntries>();
+    for (const row of topicEntries) {
+      let list = g.get(row.subject);
+      if (!list) g.set(row.subject, (list = []));
+      list.push(row);
     }
     return [...g.entries()];
   }, [topicEntries]);
   // Konulara göre seçimin satırları: süzgece uyan, henüz eklenmemiş soru sayısı ve denemeye eklenmiş olanlar
-  const topicRows = useMemo(
-    () =>
-      topicChoices
-        .map((t) => ({ topic: t, avail: availTopic.filter((q) => q.topic === t).length, added: [...chosen].filter((id) => byId.get(id)?.topic === t).length }))
-        .filter((r) => r.avail || r.added),
-    [topicChoices, availTopic, chosen, byId],
-  );
+  const topicCounts = useMemo(() => {
+    const counts = new Map(topicChoices.map((row) => [row.key, { key: row.key, topic: row.topic, avail: 0, added: 0 }]));
+    for (const q of availTopic) {
+      const row = counts.get(bankTopicKey(q));
+      if (row) row.avail++;
+    }
+    for (const id of chosen) {
+      const q = byId.get(id);
+      const row = q && counts.get(bankTopicKey(q));
+      if (row) row.added++;
+    }
+    return [...counts.values()];
+  }, [topicChoices, availTopic, chosen, byId]);
+  const topicRows = topicCounts.filter((row) => row.avail || row.added || perTopic[row.key]);
+  const want = autoMode === "topic"
+    ? topicRows.reduce((total, row) => total + (perTopic[row.key] || 0), 0)
+    : (mix[1] || 0) + (mix[2] || 0) + (mix[3] || 0);
 
   const add = (ids: string[]) => dispatch({ type: "add", ids });
   /** Soruyu hangi bölümdeyse oradan çıkarır. */
@@ -235,7 +253,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   /** Konulara göre seçim (bkz. pickByTopic). */
   function topicFill() {
     const { picked, short } = pickByTopic(topicRows, perTopic, availTopic, similar, chosen);
-    if (!picked.length) return setMsg({ ok: false, text: "Konulara soru sayısı yazılmadı ya da uyan soru yok." });
+    if (!picked.length) return setMsg({ ok: false, text: short.join(". ") || "Konulara soru sayısı yazılmadı ya da uyan soru yok." });
     add(picked);
     setPerTopic({});
     setMsg(short.length ? { ok: false, text: `${picked.length} soru “${sec.name}” bölümüne eklendi; yetmeyen: ${short.join(", ")}.` } : { ok: true, text: `${picked.length} soru “${sec.name}” bölümüne eklendi.` });

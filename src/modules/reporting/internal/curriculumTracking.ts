@@ -86,7 +86,7 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       topics: Array.from({ length: s.count }, (_, i) => s.topics?.[i] || bankById.get(s.items?.[i] ?? "")?.topic || ""),
       outcomeIds: s.outcomeIds ?? s.items?.map((id) => bankById.get(id)?.curriculumTopicId ?? null),
     }));
-    return topicStats(sections, e.results, true)
+    return topicStats(sections, e.results, { byOutcome: true })
       .filter((stat) => sameSubject(stat.section, subject) && (!stat.outcomeId || ids.has(stat.outcomeId)))
       .map((stat) => ({ ...stat, topicId: stat.outcomeId ?? matchName(stat.topic) }));
   });

@@ -34,7 +34,7 @@ export default function StudentExamTopicPicker({ b, setup, similar }: { b: BankE
     const warnings: string[] = [];
     const additions = courses.flatMap(({ course, rows, counts, questions, inSection }) => {
       const { picked, short } = pickStudentTopics(rows, counts, questions, similar, chosen);
-      if (short.length) warnings.push(`${course.name}: ${short.join(", ")} eksik`);
+      if (short.length) warnings.push(`${course.name} · ${short.join(". ")}`);
       if (inSection.size + picked.length > 120 || chosen.size + picked.length > 180) {
         warnings.push(`${course.name}: Bir derse en çok 120, denemeye toplam 180 soru eklenebilir`);
         return [];

@@ -323,24 +323,31 @@ export function formatTopicSpec(topics: string[] = []) {
 }
 
 export type TopicStat = { section: string; topic: string; outcomeId?: string; questions: number; correct: number; total: number; rate: number };
+export const topicStatKey = ({ section, topic, outcomeId }: Pick<TopicStat, "section" | "topic" | "outcomeId">) =>
+  JSON.stringify([section, outcomeId ?? null, outcomeId ? "" : topic]);
 
 /**
  * Bir veya daha çok sonuç için konu bazında doğru oranları.
  * A dışındaki kitapçıkta eşleme (bOrder / cOrder / dOrder) yoksa o bölümün o kitapçıklı cevapları hesaba katılmaz.
  */
-export function topicStats(sections: ExamSection[], results: { answers: string; booklet: string }[], byOutcome = false): TopicStat[] {
+export function topicStats(
+  sections: ExamSection[],
+  results: { answers: string; booklet: string }[],
+  { byOutcome = false, includeUnassigned = false } = {},
+): TopicStat[] {
   const map = new Map<string, TopicStat>();
   let offset = 0;
   for (const s of sections) {
     const start = offset;
     offset += s.count;
     const stats = Array.from({ length: s.count }, (_, index) => {
-      const topic = s.topics?.[index] ?? "";
-      const outcomeId = byOutcome ? s.outcomeIds?.[index] : null;
-      if (!topic && !outcomeId) return null;
-      const k = JSON.stringify([s.name, outcomeId ?? null, outcomeId ? "" : topic]);
+      const topic = s.topics?.[index]?.trim() ?? "";
+      const outcomeId = byOutcome ? s.outcomeIds?.[index] || undefined : undefined;
+      if (!topic && !outcomeId && !includeUnassigned) return null;
+      const k = topicStatKey({ section: s.name, topic, outcomeId });
       let st = map.get(k);
       if (!st) map.set(k, (st = { section: s.name, topic, ...(outcomeId ? { outcomeId } : {}), questions: 0, correct: 0, total: 0, rate: 0 }));
+      if (!st.topic && topic) st.topic = topic;
       st.questions++;
       return st;
     });
