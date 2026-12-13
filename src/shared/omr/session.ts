@@ -3,7 +3,7 @@ import type { ScanResult } from "./scan";
 export type ScanOutcome =
   | { key: string; status: "saved"; version: string }
   | { key: string; status: "existing"; version: string }
-  | { key: string; status: "student" | "booklet" | "answers" | "duplicate" };
+  | { key: string; status: "student" | "booklet" | "answers" | "duplicate" | "form" };
 
 export type Sheet = {
   number: number;

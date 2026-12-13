@@ -24,6 +24,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         title: "Soruları süzmek ve toplu değiştirmek",
         steps: [
           "Arama kutusuna bir kelime yazın ya da ders ve düzey seçip “Ara” düğmesine basın.",
+          "“Anlamla da ara” görünüyorsa kısa bir açıklamayla arayın. Tam eşleşmelerin ardından anlamca yakın sorular gelir.",
           "Zorluk, kaynak, kullanım, tekrar ve eksik bilgi için “Filtreler” düğmesini kullanın.",
           "Kartları işaretleyin; “Bilgilerini değiştir…”, “Arşive kaldır” ya da “Sil” ile topluca işlem yapın.",
         ],
@@ -111,6 +112,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
           "Sağdaki “Bu kaynaktaki sorular için” bölümünde ders, düzey ve konuyu seçin.",
           "Otomatik bulunan kutuları kontrol edin; eksik soruyu boş alanda sürükleyerek kutulayın.",
           "“İlk soru no” ve “Okuma sırası” ile numaraları düzeltin; seçili kutuda A–E tuşuyla cevabı işaretleyin.",
+          "“Sayfanın metinlerini hazırla” ile kutuları birlikte okuyun. İncelenecek metinleri kontrol edin ve uygun kazanımları seçin.",
           "“Havuza ekle” düğmesine basın ve sonraki sayfaya geçin.",
         ],
       },
@@ -118,7 +120,11 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     faq: [
       {
         q: "Sorular sayfada doğru bulunmadıysa ne yapmalıyım?",
-        a: "“Otomatik bul” bölümündeki “Az böl / Çok böl” ayarını değiştirip “Bu sayfada yeniden bul” düğmesine basın. Elle çizdiğiniz ve numara verdiğiniz kutular korunur.",
+        a: "“Az böl / Çok böl” ayarını değiştirip “Bu sayfada yeniden bul” düğmesine basın. Elle çizilmiş, numaralı ve metin eklenmiş kutular korunur.",
+      },
+      {
+        q: "Kesilen soruyu metinle nasıl aranabilir yaparım?",
+        a: "Kutuyu seçip “Metin taslağı”nı açın. PDF metni yoksa “Görselden oku”yu kullanın. Kök ve şıkları kesimle karşılaştırıp metni kutuya ekleyin.",
       },
       {
         q: "Kaynağı silersem kesilen sorular da silinir mi?",

@@ -80,6 +80,16 @@ export function mergeSubjectNames(...lists: string[][]) {
 /** Müfredat satırının kazanım alanları (soru havuzu gösterir). */
 export type OutcomeRow = { id: string; subject: string; grade: string; unit: string; topic: string; code: string; outcome: string };
 
+/** Ders → konu adları, tüm düzeyler birlikte ve müfredat sırasıyla. */
+export function topicNamesBySubject(rows: readonly Pick<OutcomeRow, "subject" | "topic">[]) {
+  const out: Record<string, string[]> = {};
+  for (const { subject, topic } of rows) {
+    const list = (out[subject] ??= []);
+    if (!list.includes(topic)) list.push(topic);
+  }
+  return out;
+}
+
 /**
  * Sorunun (ders, düzey, konu) adlarına uyan müfredat satırı; yoksa null.
  * Ders ve konu ad olarak karşılaştırılır (büyük/küçük harf, şapka, noktalama önemsiz; ders adında boşluk da). Düzey girilmişse o düzeyin satırı;

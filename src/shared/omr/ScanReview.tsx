@@ -86,16 +86,18 @@ export default function ScanReview({ sheet, spec, keyItems, students, version, d
             <button type="button" autoFocus className="btn-secondary px-2 py-1 text-xs" onClick={() => dialog.current?.close()}>Kapat</button>
           </div>
         </header>
-        <div className={`grid min-h-0 flex-1 ${selectable ? "grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:grid-rows-1" : ""}`}>
+        <div className={`grid min-h-0 flex-1 ${selectable ? "grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:grid-rows-1" : "grid-rows-[minmax(0,1fr)_auto]"}`}>
           <div className="min-h-0 min-w-0">
             <PhotoPane sheet={sheet} focus={focus} focusLabel={focus ? nameOf(focus.index) : undefined} />
           </div>
+          {!selectable && sheet.error && <p role="alert" className="border-t border-rule px-3 py-2 text-sm text-amber-800 dark:text-amber-300">{sheet.error}</p>}
           {selectable && (
             <section aria-label="Formun cevapları" className="min-h-0 overflow-y-auto overscroll-contain border-t border-rule px-3 py-2.5 md:border-l md:border-t-0 md:p-4">
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-rule pb-2 text-xs">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="num text-lead">{resolved ? `Öğrenci no ${number}` : "Öğrenci eşleşmedi"}</span>
                   {booklets.length > 1 && <button type="button" aria-expanded={editBooklet} onClick={() => setEditBooklet(!editBooklet)} className={sheet.booklet ? "font-medium underline decoration-rule underline-offset-4" : "font-semibold text-amber-800 underline dark:text-amber-300"}>{sheet.booklet ? `Kitapçık ${sheet.booklet}` : "Kitapçık seç"}</button>}
+                  {spec.examCode && <span className="text-lead">{sheet.scan?.paperCode ? "Sınav kodu doğrulandı" : "Kodsuz baskı"}</span>}
                 </div>
                 {!printedIdentity && <button type="button" aria-expanded={editIdentity} className="font-medium underline decoration-rule underline-offset-4" onClick={() => setEditIdentity(!editIdentity)}>{editIdentity ? "Öğrenciyi gizle" : "Öğrenciyi düzenle"}</button>}
               </div>
@@ -150,7 +152,7 @@ export default function ScanReview({ sheet, spec, keyItems, students, version, d
                     <li key={index} className={`py-2.5 ${all && focus?.index === index ? "bg-paper" : ""}`}>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <button type="button" data-question={index} title="Fotoğrafta bu soruya odaklan" className="text-sm font-semibold underline decoration-rule underline-offset-4" onClick={() => selectQuestion(index)}>{nameOf(index)}</button>
-                        {pending && <span className="text-xs text-amber-800 dark:text-amber-300">{original?.status === "multiple" ? "Çift işaret" : "Belirsiz"}</span>}
+                        {pending && <span className="text-xs text-amber-800 dark:text-amber-300">{original?.lightMarks?.length ? `Silik iz · ${original.lightMarks.map((choice) => CHOICES[choice]).join(", ")}` : original?.status === "multiple" ? "Çift işaret" : "Belirsiz"}</span>}
                         {sheet.reviewed.includes(index) && <span className="text-xs text-lead">İncelendi</span>}
                       </div>
                       <div role="group" aria-label={`${nameOf(index)} cevap seçenekleri`} className="mt-2 flex flex-wrap gap-1.5">
@@ -309,8 +311,10 @@ function PhotoPane({ sheet, focus, focusLabel }: { sheet: Sheet; focus: { index:
               {sheet.scan.questions.flatMap((question, index) => question.bubbles.map((bubble, position) => {
                 const selected = index === focus?.index;
                 const pending = !sheet.reviewed.includes(index) && (question.status === "multiple" || question.status === "uncertain");
-                if (!selected && !pending && !sheet.answers[index]?.includes(position)) return null;
-                return <circle key={`${index}-${position}`} cx={bubble.x} cy={bubble.y} r={bubble.r * 1.35} fill="none" stroke={selected ? "#2563eb" : pending ? "#d97706" : "#16a34a"} strokeWidth={selected ? 4 : 2.5} />;
+                const light = pending && question.lightMarks?.includes(position);
+                const marked = sheet.answers[index]?.includes(position);
+                if (!selected && !light && !marked && !(pending && !question.lightMarks?.length)) return null;
+                return <circle key={`${index}-${position}`} cx={bubble.x} cy={bubble.y} r={bubble.r * 1.35} fill="none" stroke={light ? "#d97706" : selected ? "#2563eb" : pending ? "#d97706" : "#16a34a"} strokeDasharray={light ? "4 3" : undefined} strokeWidth={selected ? 4 : 2.5} />;
               }))}
             </svg>}
           </div>

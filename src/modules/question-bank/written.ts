@@ -56,6 +56,9 @@ export const searchKey = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** Formül aramasında işlem işaretleri korunur. */
+export const formulaSearch = (s: string) => /[=+×÷*/<>^−±√≤≥%]|\d\s*-\s*\d/u.test(s);
+
 /** Arama için düz metin: kök + şıklar. */
 export const plainText = (c: QuestionContent) => stripEmphasis([c.stem, ...(c.options ?? [])].join("\n")).trim();
 

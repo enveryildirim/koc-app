@@ -28,7 +28,7 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 | `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
 | `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
-| `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
+| `question-bank` | QuestionSource, QuestionItem, QuestionEmbedding | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
 | `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/org/curriculum/*` |
 | `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule, curriculum | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |

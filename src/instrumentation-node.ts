@@ -1,6 +1,11 @@
 import { prisma } from "@/shared/db";
 import { alignNames, backfillCatalog, catalogOwners, rekeyCatalog, unlinkedCount } from "../prisma/catalog-backfill";
 
+export async function startQuestionSearch() {
+  const { startQuestionSemanticIndex } = await import("@/modules/question-bank/server");
+  startQuestionSemanticIndex();
+}
+
 /**
  * Açılışta ders kataloğu bağlarını tamamlar (prisma/catalog-backfill.ts):
  * - Katalog anahtarları güncel karşılaştırma kuralına göre yeniden hesaplanır; yeni kurala göre aynı sayılan kayıtlar birleşir.

@@ -755,7 +755,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Doldurulan cetveli okutmak",
         steps: [
           "Sayfayı düz bir zemine koyun; dört köşesi görünecek şekilde “Fotoğraf çek” düğmesine dokunun.",
-          "“Puanları kontrol et” bölümünde sarı kutuları kâğıtla karşılaştırın.",
+          "“Seçilmemiş satırlar” ile eksik ve belirsiz puanları bulun. Sarı kutuları fotoğrafla karşılaştırın. Sıfır puan için 0 girin.",
           "“Seçilen puanları kaydet” düğmesine dokunun.",
         ],
       },

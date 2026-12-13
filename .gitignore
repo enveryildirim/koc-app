@@ -47,6 +47,9 @@ prisma/test.db*
 # kurum dosyaları (soru havuzu kaynakları ve kesilmiş sorular)
 /storage/
 
+# OCR çalıştırma dosyaları, paketlerden geliştirme ve derleme sırasında oluşturulur.
+/public/ocr-assets/
+
 !.env.example
 /.next-*/
 

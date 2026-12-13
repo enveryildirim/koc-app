@@ -22,6 +22,7 @@ type Props = {
   values: Record<string, string>;
   scope: Record<string, string>;
   advanced: AdvancedBankFilter[];
+  meaningSearch?: boolean;
   shortcuts: { name: string; value: string; label: string; count: number }[];
 };
 
@@ -32,7 +33,7 @@ function formValues(form: HTMLFormElement | null) {
   );
 }
 
-export default function BankFilters({ subjects, topics, grades, values, scope, advanced, shortcuts }: Props) {
+export default function BankFilters({ subjects, topics, grades, values, scope, advanced, meaningSearch, shortcuts }: Props) {
   const router = useRouter();
   const basicForm = useRef<HTMLFormElement>(null);
   const advancedForm = useRef<HTMLFormElement>(null);
@@ -84,6 +85,12 @@ export default function BankFilters({ subjects, topics, grades, values, scope, a
           Filtreler{active.length > 0 && <span className="num text-ink">{active.length}</span>}
         </button>
         <button type="submit" className="btn-secondary">Ara</button>
+        {meaningSearch && (
+          <label className="order-last flex w-full items-center gap-2 text-[13px] text-graphite">
+            <input type="checkbox" name="meaning" value="1" defaultChecked={values.meaning === "1"} />
+            Anlamla da ara
+          </label>
+        )}
       </form>
 
       {hasFilters && (

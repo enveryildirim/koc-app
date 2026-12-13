@@ -8,6 +8,8 @@
  * - 2 (varsayılan): bilgiler tek satır, öğrenci numarası solda yatay, cevaplar 98 mm'den; sürüm işareti var.
  */
 import { encodeStudentId, ID_BITS } from "./idcode";
+import { FORM_CODE_MARK, FORM_CODE_MARK_SIZE, FORM_CODE_QR } from "./form-code";
+import type { QrMatrix } from "./qr";
 
 export const PAGE_W = 210;
 export const PAGE_H = 297;
@@ -74,6 +76,8 @@ export type FormSpec = {
   title: string;
   brand: string;
   questions: FormQuestion[];
+  /** Sınav ve soru düzeni, öğrenci bilgisi içermeyen bir kodla basılır. */
+  examCode?: string;
   /** İsteğe bağlı bölüm başlıkları; count toplamı soru sayısına eşit olmalı. */
   sections?: { name: string; count: number }[];
   /** Kitapçık türü alanındaki harfler (ör. ["A","B"] ya da ["A","B","C","D"]); boş / tek harf = alan yok. */
@@ -220,7 +224,7 @@ export type Prim =
   | { kind: "text"; x: number; y: number; text: string; size: number; fill?: string; anchor?: "start" | "middle" | "end"; bold?: boolean }
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; sw: number };
 
-export function buildForm(spec: FormSpec, layout = computeLayout(spec)): Prim[] {
+export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?: QrMatrix): Prim[] {
   const p: Prim[] = [];
   const ink = "#1f2937";
   const soft = "#9ca3af";
@@ -240,6 +244,11 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec)): Prim[] 
   if (per) drawIdStrip(p, per.studentNo, L);
   if (L.version === 1) headerV1(p, spec, L);
   else headerV2(p, spec, L);
+  if (L.version === 2 && examQr) {
+    const half = FORM_CODE_MARK_SIZE / 2;
+    p.push({ kind: "rect", x: FORM_CODE_MARK[0] - half, y: FORM_CODE_MARK[1] - half, w: half * 2, h: half * 2, fill: "#000" });
+    drawQr(p, examQr, FORM_CODE_QR.x, FORM_CODE_QR.y, FORM_CODE_QR.size);
+  }
 
   // Cevap alanı
   p.push({ kind: "rect", ...L.answerBox, stroke: rule, sw: 0.3 });

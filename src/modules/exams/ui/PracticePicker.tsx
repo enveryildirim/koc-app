@@ -22,8 +22,8 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
       const c = i.candidates.find((x) => !x.seen) ?? i.candidates[0];
       return c ? [c.id] : [];
     }).filter((id, k, a) => a.indexOf(id) === k));
-  const href = `/kurum/denemeler/havuzdan?${new URLSearchParams({
-    select: sel.join(","),
+  const worksheetHref = (ids: string[]) => `/kurum/denemeler/havuzdan?${new URLSearchParams({
+    select: ids.join(","),
     purpose: "worksheet",
     name,
     ...(data.exam.courseId ? { course: data.exam.courseId } : {}),
@@ -31,6 +31,10 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
 
   return (
     <div>
+      {data.quick.length > 0 && <div className="card mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
+        <p className="text-sm text-lead">Yanlış ve boşların kazanımlarından {data.quick.length} uygun soru bulundu.</p>
+        <Link href={worksheetHref(data.quick)} className="btn-primary">{data.quick.length} soruluk çalışma hazırla</Link>
+      </div>}
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
         <span>
           <b className="num">{data.items.length}</b> soru yanlış ya da boş
@@ -104,7 +108,7 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
 
       <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-3 border-t border-rule bg-surface py-3">
         {sel.length > 0 ? (
-          <Link href={href} className="btn-primary">Seçilen {sel.length} soruyla çalışma kağıdı hazırla</Link>
+          <Link href={worksheetHref(sel)} className="btn-primary">Seçilen {sel.length} soruyla çalışma kağıdı hazırla</Link>
         ) : (
           <span className="btn-primary pointer-events-none opacity-50">Çalışma kağıdı hazırla</span>
         )}

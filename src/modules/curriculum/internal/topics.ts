@@ -4,7 +4,7 @@ import { parse } from "@/shared/validation";
 import { invalid } from "@/shared/errors";
 import { catalogResolver } from "@/modules/catalog/server";
 import { sameSubject } from "@/modules/catalog";
-import { gradeScope, gradeSortKey, planSourceOf, SAMPLE_CURRICULUM, topicKey, type CurriculumRow, type OutcomeRow } from "../index";
+import { gradeScope, gradeSortKey, planSourceOf, SAMPLE_CURRICULUM, topicKey, topicNamesBySubject, type CurriculumRow, type OutcomeRow } from "../index";
 import { ImportInput, SaveSetInput, SetKeyInput } from "./schemas";
 
 /** Kurumun müfredat setleri (ders + sınıf), konu ve toplam hafta sayılarıyla. */
@@ -45,13 +45,7 @@ export async function allCurriculum(ownerId: string) {
 
 /** Ders → konu adları (tüm düzeyler birleşik, müfredat sırasıyla). Soru havuzu ve anahtar ekranındaki öneriler için. */
 export async function curriculumTopicNames(ownerId: string) {
-  const rows = await allCurriculum(ownerId);
-  const out: Record<string, string[]> = {};
-  for (const r of rows) {
-    const list = (out[r.subject] ??= []);
-    if (!list.includes(r.topic)) list.push(r.topic);
-  }
-  return out;
+  return topicNamesBySubject(await allCurriculum(ownerId));
 }
 
 /**

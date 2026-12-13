@@ -1,3 +1,5 @@
+import type { QuestionContent } from "./written";
+
 /** Görüntü verisi (ImageData ile uyumlu). */
 export type ImageLike = { data: Uint8ClampedArray; width: number; height: number };
 
@@ -28,6 +30,8 @@ export type QuestionMeta = {
   subject: string;
   topic?: string;
   grade?: string;
+  /** Öğretmenin seçtiği müfredat satırı. */
+  curriculumTopicId?: string;
   difficulty?: number;
   /** Bilişsel düzey (shared/cognitive.ts) */
   level?: string;
@@ -35,6 +39,8 @@ export type QuestionMeta = {
   origin?: QuestionOrigin;
   /** Kaynak notu (kitap / yayın / sayfa) */
   sourceNote?: string;
+  /** Öğretmenin kesim önizlemesinde onayladığı aranabilir metin. */
+  transcript?: QuestionContent;
 };
 
 /** Elle yazılan ya da yapıştırılan bir soru (görsel ayrıca gönderilir). */

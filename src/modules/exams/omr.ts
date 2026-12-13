@@ -6,13 +6,14 @@ export type ExamKeyItem = { points: number; correct: number[]; number: number; s
 
 /** letters: denemenin kitapçıkları (["A"] ise formda kitapçık alanı çıkmaz). */
 /** studentNumber: false ise formda öğrenci numarası alanı basılmaz (Exam.omrStudentNo). */
-export function examFormSpec(name: string, type: string, secs: ExamSection[], letters: readonly string[], opts: { studentNumber?: boolean; brand?: string; booklet?: string; personal?: FormSpec["personal"] } = {}): FormSpec {
+export function examFormSpec(name: string, type: string, secs: ExamSection[], letters: readonly string[], opts: { studentNumber?: boolean; brand?: string; booklet?: string; personal?: FormSpec["personal"]; examCode?: string } = {}): FormSpec {
   const c = choicesFor(type);
   return {
     title: name,
     brand: opts.brand ?? "DersTakip",
     ...(opts.studentNumber === false ? { studentNumber: false } : {}),
     ...(opts.personal ? { personal: opts.personal } : {}),
+    ...(opts.examCode ? { examCode: opts.examCode } : {}),
     booklets: letters.length > 1 ? [...letters] : undefined,
     // Kitapçıkla birlikte basılan formda kitapçık türü dolu gelir
     ...(opts.booklet && letters.length > 1 && letters.includes(opts.booklet) ? { markedBooklet: opts.booklet } : {}),

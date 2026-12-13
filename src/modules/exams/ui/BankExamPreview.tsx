@@ -1,9 +1,12 @@
 import { useState } from "react";
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
-import { IMG, type Item, type Sec } from "./bankExam";
+import { IMG, type Item, type ItemContents, type Sec } from "./bankExam";
 
 /** Sınavın önizlemesi: bölüm başlıkları ve kesintisiz soru numaralarıyla, kitapçıktaki sırada (A kitapçığı). */
-export default function BankExamPreview({ name, secs, byId, onClose }: { name: string; secs: Sec[]; byId: Map<string, Item>; onClose: () => void }) {
+export default function BankExamPreview({ name, secs, byId, contents, error, reload, onClose }: {
+  name: string; secs: Sec[]; byId: Map<string, Item>; contents: ItemContents;
+  error?: string; reload: () => void; onClose: () => void;
+}) {
   const [answers, setAnswers] = useState(false);
   const shownSecs = secs.filter((s) => s.items.length);
   let no = 0;
@@ -19,6 +22,7 @@ export default function BankExamPreview({ name, secs, byId, onClose }: { name: s
           <button className="btn-secondary py-1" onClick={onClose} autoFocus>Kapat</button>
         </div>
         <div className="px-5 py-4">
+          {error && <p className="mb-3 text-sm text-red-700" role="status">{error} <button className="font-semibold underline" onClick={reload}>Yeniden dene</button></p>}
           {shownSecs.map((s, si) => (
             <section key={si} className={si ? "mt-6" : ""}>
               {shownSecs.length > 1 && (
@@ -29,6 +33,7 @@ export default function BankExamPreview({ name, secs, byId, onClose }: { name: s
               <ol className="space-y-4">
                 {s.items.map((id) => {
                   const q = byId.get(id);
+                  const content = contents.get(id);
                   no++;
                   return (
                     <li key={id} className="flex gap-2">
@@ -36,13 +41,15 @@ export default function BankExamPreview({ name, secs, byId, onClose }: { name: s
                       <div className="min-w-0 flex-1">
                         {!q ? (
                           <span className="text-sm text-lead">Soru bulunamadı.</span>
-                        ) : q.content ? (
-                          <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? IMG(q.id) : null} answer={answers ? q.answer : undefined} />
-                        ) : (
+                        ) : content === undefined ? (
+                          <span className="text-sm text-lead">{error ? "Önizleme yüklenemedi." : "Önizleme yükleniyor…"}</span>
+                        ) : content ? (
+                          <QuestionView type={q.type} content={content} imageSrc={q.hasImage ? IMG(q.id) : null} answer={answers ? q.answer : undefined} />
+                        ) : q.hasImage ? (
                           // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
                           <img src={IMG(q.id)} alt="" className="h-auto max-w-full bg-white" />
-                        )}
-                        {q && answers && !q.content && <p className="mt-1 text-sm font-semibold text-emerald-800">Cevap: {q.answer || "?"}</p>}
+                        ) : <span className="text-sm text-lead">Önizleme yok.</span>}
+                        {q && answers && !content && <p className="mt-1 text-sm font-semibold text-emerald-800">Cevap: {q.answer || "?"}</p>}
                       </div>
                     </li>
                   );

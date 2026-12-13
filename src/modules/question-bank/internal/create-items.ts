@@ -2,12 +2,13 @@ import { prisma } from "@/shared/db";
 import { invalid, needsConfirm, notFound } from "@/shared/errors";
 import { removeFiles } from "@/shared/storage";
 import { parse } from "@/shared/validation";
-import { needsAnswer, OPTION_LETTERS, parseContent, SIMILAR_KINDS, stripEmphasis, type Crop } from "../index";
+import { levelKey, subjectKey } from "@/modules/catalog";
+import { needsAnswer, OPTION_LETTERS, parseContent, plainText, SIMILAR_KINDS, stripEmphasis, type Crop } from "../index";
 import { similarForDrafts } from "./similar";
 import { hashDistance, IMAGE_SAME, imageHash } from "./image-hash";
 import { canonizer } from "./canonizer";
 import { checkImages, storeImages } from "./item-images";
-import { batchOf, cleanWritten, CutInput, searchOf, WrittenExtraInput } from "./item-fields";
+import { batchOf, cleanTranscript, cleanWritten, CutInput, searchOf, WrittenExtraInput } from "./item-fields";
 
 /**
  * Kesme ekranından gelen soruları kaydeder: her etiket kaydı için bir PNG/JPG/WEBP görsel.
@@ -29,13 +30,19 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
 
   checkImages(images);
   const canon = await canonizer(ownerId);
-  const rows = parsed.map(({ crop, page, sourceNote, answer, origin, ...tags }) => {
+  const chosen = parsed.flatMap(({ curriculumTopicId }, index) => curriculumTopicId ? [{ id: curriculumTopicId, index }] : []);
+  const missingOutcome = (index: number) => invalid(`${many ? `${index + 1}. soru için seçilen` : "Seçilen"} kazanım bu ders ve düzeyde bulunamadı. Sayfayı yenileyip kazanımı yeniden seçin.`);
+  const rows = parsed.map(({ crop, page, sourceNote, answer, origin, transcript, ...tags }, i) => {
     const c = canon(tags);
+    if (tags.curriculumTopicId && (!c.grade || c.curriculumTopicId !== tags.curriculumTopicId)) throw missingOutcome(i);
+    const content = transcript && cleanTranscript(transcript);
+    const text = content ? plainText(content) : "";
     return {
       ...tags,
       ...c,
       sourceNote,
-      searchText: searchOf(c, "", sourceNote),
+      ...(content ? { transcript: JSON.stringify(content), transcriptBy: "MANUAL", text } : {}),
+      searchText: searchOf(c, text, sourceNote),
       answer,
       origin,
       page: sourceId ? (page ?? null) : null,
@@ -62,7 +69,26 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
   await canon.flush();
   const keys = await storeImages(ownerId, images);
   try {
-    await prisma.questionItem.createMany({ data: rows.map((r, i) => ({ ...r, ownerId, sourceId, imageKey: keys[i], imageHash: hashes[i] })) });
+    const data = rows.map((r, i) => ({ ...r, ownerId, sourceId, imageKey: keys[i], imageHash: hashes[i] }));
+    if (chosen.length) {
+      await prisma.$transaction(async (tx) => {
+        // Bir müfredat seti, önizleme ile görsellerin kaydı arasında değişmiş olabilir.
+        const current = await tx.curriculumTopic.findMany({
+          where: { ownerId, id: { in: [...new Set(chosen.map(({ id }) => id))] } },
+          select: { id: true, subject: true, grade: true, topic: true },
+        });
+        const byId = new Map(current.map((row) => [row.id, row]));
+        for (const { id, index } of chosen) {
+          const row = rows[index];
+          const outcome = byId.get(id);
+          if (!outcome || subjectKey(outcome.subject) !== subjectKey(row.subject) || levelKey(outcome.grade) !== levelKey(row.grade)
+            || outcome.topic !== row.topic) throw missingOutcome(index);
+        }
+        await tx.questionItem.createMany({ data });
+      });
+    } else {
+      await prisma.questionItem.createMany({ data });
+    }
   } catch (e) {
     await removeFiles(ownerId, keys);
     throw e;

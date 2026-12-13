@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/prepare-ocr-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,6 +13,7 @@
     "db:seed": "prisma db seed",
     "setup": "npm run db:setup",
     "mcp": "tsx --tsconfig tsconfig.mcp.json src/mcp/server.ts",
+    "predev:test": "node scripts/prepare-ocr-assets.mjs",
     "dev:test": "DATABASE_URL=file:./test.db next dev",
     "db:test:reset": "rm -f prisma/test.db prisma/test.db-journal && DATABASE_URL=file:./test.db prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
@@ -20,8 +23,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@huggingface/transformers": "3.8.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/client": "^6.19.3",
+    "@tesseract.js-data/tur": "1.0.0",
     "bcryptjs": "^3.0.3",
     "fflate": "^0.8.4",
     "jose": "^6.2.15",
@@ -36,6 +41,7 @@
     "read-excel-file": "^5.8.8",
     "server-only": "^0.0.1",
     "sharp": "0.35.5",
+    "tesseract.js": "7.0.0",
     "write-excel-file": "^2.3.10",
     "zod": "^4.6.7"
   },
@@ -59,6 +65,12 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "prisma@6.19.3": true
+  },
+  "overrides": {
+    "@huggingface/transformers": {
+      "onnxruntime-node": "1.24.3",
+      "sharp": "$sharp"
+    }
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -1,6 +1,7 @@
 ---
 durum: tamamlandı
 tamamlanma_tarihi: "2026-12-12"
+son_guncelleme_tarihi: "2026-12-13"
 ---
 
 # DersTakip yapay zekâ ve makine öğrenmesi araştırma raporu
@@ -50,7 +51,7 @@ Tahminler tek geliştiricinin **pilot** eforu için adam-gün cinsindedir. Uygul
 | 11. Okul takibi için erken uyarı modeli | Kural tabanlı sıralamayı lojistik regresyonla, ayırt edici fark varsa gradyan artırmalı ağaçla karşılaştır. Belirli bir takip işine öncelik ver. | 20–40 gün | Dönemler boyunca yeterli, zaman sıralı ve doğrulanmış olay. Bakım, yeniden ölçüm ve kalibrasyon. | Sabit haftalık uyarı bütçesinde isabet, yakalama süresi, gruplara göre yanlış uyarı yükü |
 | 12. Öğrenme modeli ve uyarlamalı ölçme | Kazanım başına Bayesçi bilgi izleme (BKT), madde güçlüğü için Rasch/IRT. Yeterli veri ve ölçülmüş üstünlük oluşursa derin sıralı bilgi izleme. | 35–60+ gün | Çok sayıda tekrarlı öğrenci–soru denemesi, güvenilir kazanım etiketleri, kalibre soru havuzu. | Gelecekteki yanıtta kalibrasyon, yeni soruda öğrenme kazanımı, öğretmene anlaşılır dayanak |
 
-Arama için mevcut [havuzdan sınav seçicideki 5.000 aday sınırı](../src/modules/question-bank/internal/for-exams.ts) önce ele alınmalı. Sunucuda filtreyi sınırlamadan önce uygulamak ve sayfalamak, arama pilotunun erişemediği soruları bir model hatası gibi göstermesini önler. BGE-M3 bu iş için çok dilli yerel bir aday. Bir bulut embedding modeli, aynı Türkçe test kümesinde karşılaştırma sağlayabilir. Sayılar, birimler ve formüller benzerliğin türünü değiştirebildiği için mevcut ayrım sürdürülür. [BGE-M3 model kartı](https://huggingface.co/BAAI/bge-m3), [OpenAI text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small).
+Havuzdan sınav seçicisindeki 5.000 aday sınırı `staging/ai` dalında kaldırıldı. Metin araması sunucuda ders ve düzeye göre daraltılır. Otomatik öneriler, ilgili ders ve kazanımdaki tüm adaylara erişir. Öğretmen onaylı PDF ve OCR metinleri aramaya katılır. Formül aramasında işlem işaretleri korunur. Bu arama, anlamla arama deneyinde başlangıç ölçümü olarak kullanılabilir. BGE-M3 çok dilli yerel bir aday. Bir bulut embedding modeli, aynı Türkçe test kümesinde karşılaştırma sağlayabilir. Sayılar, birimler ve formüller karşılaştırma setinde ayrıca ele alınır. [Aday sorgusu](../src/modules/question-bank/internal/for-exams.ts) · [BGE-M3 model kartı](https://huggingface.co/BAAI/bge-m3) · [OpenAI text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small).
 
 Erken uyarıda pilot hedefi örneğin **gelecek hafta devam takibi gerektirecek kayıtları bugünden önceliklendirmek** olabilir. Yoklamanın alınmamış olmasını öğrenci devamsızlığına çevirmeden ve tahmin anından sonra oluşan kayıtları eğitim girdisinden çıkararak ölçmek gerekir. Eğitim ve kontrol dönemleri zamana göre ayrılır. Veri elverirse bir kurum ayrıca test için tutulur. Uluslararası erken uyarı araştırması, düzenli izleme ile yetişkin desteğini birlikte ele alır. DersTakip’te öncelik sırası öğretmene gerekçesiyle sunulur ve mevcut ekrandaki eyleme bağlanır. [IES okul terki önleme rehberi](https://ies.ed.gov/ncee/wwc/practiceguide/9), [scikit-learn olasılık kalibrasyonu](https://scikit-learn.org/stable/modules/calibration.html).
 
@@ -100,6 +101,38 @@ Kodda yerel ortalamaya bağlı koşulun yanında `g < 150` üst sınırı bulunu
 4. **Test setini eğitimden önce ayır.** Aynı kâğıdın farklı çekimleri ve bir örneğin yapay varyantları aynı grupta kalsın. Puan cetvelinde mümkünse yazan kişiye göre, soru aktarımında kaynak belgeye göre böl. Model ve eşik seçimi doğrulama setinde yapılır. Eşik dondurulduktan sonra farklı cihaz ve örneklerle ayrılmış test setinde sistemler **aynı sessiz hata düzeyinde kontrole düşen soru sayısı** ve **toplam öğretmen süresi** üzerinden karşılaştırılır. Dış tarama ve kendi kamera sonuçları ayrı raporlanır.
 
 Küçük optik ön deneme için ek **3–5 adam-gün**, üreticiyi, etiket formatını, ilk CPU eğitimini ve çevrimdışı kıyaslamayı kapsar. Fiziksel veri toplama ve insan kontrolü ayrıca planlanır. Tarayıcıya entegrasyon, rakam modeli uyarlaması ve CNN karşılaştırması daha kapsamlı model aşamasındadır. Küçük modellerde ilk maliyet hesabına etiketleme zamanı, yerel hesaplama, düşük donanımlı telefonda işleme süresi ve model bakımı dahil edilir. Daha büyük eğitim ancak küçük modellerin aşamadığı belirli bir hata gösterildiğinde bütçelenir.
+
+### İlk çevrimdışı deney
+
+`node --import tsx scripts/omr-pilot.ts` komutu, mevcut form geometrisiyle 400 sentetik kâğıt üretir ve lojistik regresyonu CPU’da eğitir. Eğitim, eşik ayarı ve nihai test sırasıyla 200, 80 ve 120 ayrı formda yürütüldü. Eşikler doğrulama setinde en fazla %0,5 sessiz cevap hatası hedefiyle seçildi ve test sırasında sabit kaldı. Testte daha güçlü ışık değişimi ve piksel gürültüsü uygulandı. Basılı metin, öğrenci kimliği, kitapçık, perspektif bozulması, odak bulanıklığı ve kamera sıkıştırması bu ölçümün kapsamı dışındaydı. [Deney betiği](../scripts/omr-pilot.ts).
+
+| Yöntem | Sessiz yanlış · 3.600 soruda | Kontrol gereken soru | Silik işaretin kaçtığı sessiz yanlış |
+| --- | ---: | ---: | ---: |
+| Mevcut okuyucu | 948 | 396 | 719 |
+| Yerel kontrast kuralı | 15 | 1.957 | 0 |
+| Lojistik regresyon | 23 | 1.996 | 0 |
+
+Üç yöntem de aynı soru koordinatlarını kullandı. 120 test formunun tümü hizalama ve sürüm kontrolünü geçti. Hata sayılarına öğretmene kontrol için ayrılan sorular dahil edilmedi. Veri zor işaret örnekleri özellikle artırılarak üretildi. Rakamlar sahadaki hata oranını tahmin etmek için kullanılamaz. Bu koşullarda yerel kontrast kuralı modelden daha az sessiz hata ve daha az kontrol verdi. Her iki aday da soruların yarısından fazlasını incelemeye ayırdı. Ürüne geçiş kararı için aynı yöntemlerin elle işaretlenmiş, uydurma kimlikli gerçek çekimlerde toplam düzeltme süresiyle birlikte ölçülmesi gerekir.
+
+### Test dalındaki ilk uygulama
+
+`staging/ai` dalında optik okutma, silik izi yalnızca öğretmen incelemesine ayırır ve ilgili şıkkı fotoğrafta vurgular. Seri kamera düşük çözünürlüklü önizlemeden tek bir çekim önerisi gösterir. Yeni baskılarda QR kodu sınav ve soru düzenine bağlanır. Fotoğraf okuma ve sonuç yazımı bu eşleşmeyi ayrı ayrı kontrol eder. Önceki kodsuz formlar kullanımda kalır. Bu baskılarda sınav eşleşmesi fotoğraftan otomatik doğrulanamaz. Sınıflandırıcı çevrimdışı deneyde, gerçek telefon pilotu ise toplu test kapsamındadır. [Optik fotoğraf okuma](../src/shared/omr/read-photo.ts) · [Sonuç yazımı](../src/modules/exams/internal/scan-results.ts).
+
+Puan cetvelinde mevcut tarayıcı modeli kullanılmaya devam ediyor. Okuyucu sıfırı boş kutudan ayırıyor. Silik hane, iki kutu arasında kalan yazı ve gelmedi işaretiyle puanın çakışması, neden belirtilerek insan kontrolüne geliyor. Sentetik kutularda mevcut modelle boş, `0` ve `10` okuması doğrulandı. El yazısı çeşitliliği ve toplam düzeltme süresi fiziksel cetvel pilotunda ölçülecek. [Hücre okuyucusu](../src/modules/assessment/scan-score.ts) · [Puan inceleme ekranı](../src/modules/assessment/ui/AssessmentScan.tsx).
+
+Soru havuzunda seçilen kesim kutusunun PDF metni, düzenlenebilir kök ve şık taslağına dönüşür. Taranmış sayfalarda öğretmen Türkçe görsel okumayı isteyebilir. OCR motoru ve dil modeli uygulamadan yüklenir, işlem tarayıcıda yapılır. Onaylanan metin kesim ve kaynakla aynı kayıtta saklanır ve aramada kullanılabilir. Sentetik Chrome denemesinde PDF metninden dört şık çıkarıldı. OCR’ın yanlış okuduğu `+` işareti önizlemede düzeltilip görsel ve kaynakla birlikte kaydedildi. [PDF kesim metni](../src/modules/question-bank/pdf-crop-text.ts) · [Görsel okuma](../src/modules/question-bank/crop-ocr.ts) · [Tesseract.js yerel kurulum belgeleri](https://github.com/naptha/tesseract.js/blob/master/docs/local-installation.md).
+
+Kazanım önerisinin ilk sürümü Türkçe sözcük eşleştirmesiyle çalışır. Metin taslağı, seçilen ders ve düzeyin müfredatında soru kökünü konu adı ve kazanım açıklamasıyla karşılaştırır. En fazla üç aday gösterir. Öğretmen bir öneriyi seçerse metinle birlikte kutuya eklenir ve soru kaydında kazanımın kimliği korunur. Şıklar yalnızca kökten desteklenen adayların sırasına etki eder. Bu sürüm ayrı bir model servisi gerektirmez. Gerçek sorularda ilk üç önerinin isabeti, öğretmenin seçim kararıyla ölçülebilir. [Öneri sıralaması](../src/modules/question-bank/outcome-suggestions.ts) · [Soru kaydı](../src/modules/question-bank/internal/create-items.ts).
+
+Sentetik Chrome denemesinde aynı konu adı altındaki aritmetik ortalama ve çizgi grafiği kazanımları ayırt edildi. Metin değiştiğinde öneri güncellendi ve öğretmen seçimi geri alınabildi. Onaylanan metin, kesim görseli ve doğru kazanım kimliği veritabanında birlikte doğrulandı. Başka düzey ve kurumdan gelen kazanımlar kayıt sırasında reddedildi. [Öneri testleri](../src/modules/question-bank/outcome-suggestions.test.ts).
+
+Kurum soru havuzunda “Anlamla da ara”, tam kelime eşleşmelerini önde tutar ve seçili filtrelere uyan yakın anlamlı sorularla listeyi tamamlar. İlk sürüm, çok dilli E5-small modelini yerel CPU’da kullanır. Türkçe ders terimleri de sıralamaya katılır. Sayı ve formül sorguları birebir aranır. Onaylanmış OCR metinleri indekse girer. Bir soru değiştiğinde eski vektör, yeni indeks hazır olana kadar sonuçlara katılmaz. [Arama sıralaması](../src/modules/question-bank/internal/semantic-search.ts) · [E5-small model kartı](https://huggingface.co/intfloat/multilingual-e5-small) · [Etkinleştirme](../DEPLOY.md#güncelleme).
+
+Yedi soru ve kelime aramasında özellikle eşleşmeyecek şekilde yazılan yedi sentetik Türkçe sorguda ilgili soru, yalın E5 sıralamasında 2 kez ilk sırada ve 6 kez ilk üçteydi. Terim eşleşmesi eklenince 7 sorgunun tamamında ilk sıraya geldi. Bu örnekler ilk sıralama kuralları geliştirilirken kullanıldı. Gerçek havuz isabeti için ayrı, öğretmenin etiketlediği bir değerlendirme kümesi gerekir.
+
+Bir sayfanın kesimleri birlikte okunabilir. Mevcut onaylı metinler korunur. PDF’nin metin katmanı kullanılır ve metni olmayan kutular aynı tarayıcı OCR motorunda sırayla okunur. Öğretmen inceleme gerekenleri süzer, düzeltir ve kazanımlarını seçer. [Toplu inceleme](../src/modules/question-bank/ui/CropBatchReview.tsx).
+
+Öğrenci karnesindeki yanlış ve boşlardan en fazla beş soruluk çalışma kâğıdı taslağı açılır. Sorular ilgili kazanımlara dağıtılır ve sınıfın görmediği sorular öncelik alır. Haftalık takip, son 30 gün içinde aynı kazanımda son iki ayrı denemede doğru oranı %50’nin altındaysa karne bağlantılarını gösterir. Öğretmen uygun olduğunda aynı kazanımdan çalışma hazırlamaya geçebilir. [Çalışma kâğıdı seçimi](../src/modules/exams/internal/for-practice.ts) · [Kazanım takibi](../src/modules/reporting/outcome-attention.ts).
 
 ### Pilot ve geçiş ölçütleri
 

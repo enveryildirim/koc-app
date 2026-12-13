@@ -1,11 +1,12 @@
 import { activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
-import { addDays, fmtDay, startOfDay } from "@/shared/date";
+import { addDays, fmtDay, startOfDay, ymd } from "@/shared/date";
 import { lessonsBetween } from "@/modules/schedule/server";
 import { holidaysBetween, planOverview } from "@/modules/planning/server";
 import { schoolYearOf } from "@/modules/planning";
 import { ASSESSMENT_TYPES, parseCriteria } from "@/modules/assessment";
 import { splitOutliers } from "@/shared/stats";
+import { repeatedOutcomeNeeds } from "../outcome-attention";
 
 /*
  * Takibat (okuma modeli): "Dikkat isteyenler", sınıf karşılaştırması, ders analizi, öğretmen etkinliği.
@@ -26,7 +27,8 @@ export const FOLLOW_RULES = {
   homeworkMissMin: 2,
 };
 
-type Reason = { kind: "attendance" | "grade" | "homework" | "outlier"; text: string };
+type Reason = { kind: "attendance" | "grade" | "homework" | "outlier" | "outcome"; text: string;
+  evidence?: { examId: string; resultId: string; label: string }[]; outcomeId?: string; canPractice?: boolean };
 export type AttentionStudent = { id: string; name: string; classroom: string; reasons: Reason[] };
 
 const pct = (n: number) => `%${Math.round(n)}`;
@@ -209,6 +211,33 @@ export async function attention(ownerId: string, today: string, classIds: string
     const avg = meanOf(byExamClass.get(`${r.examId}|${r.student.classroomId}`)?.map((y) => y.totalNet) ?? []);
     if (avg === null) continue;
     byId.get(r.studentId)?.reasons.push({ kind: "outlier", text: `${r.exam.name}: ${fmt2(r.totalNet)} net, sınıfının çok altında (ort. ${fmt2(avg)}). Kitapçık / okuma hatası olabilir.` });
+  }
+
+  const attempts = ids.length ? await prisma.examResult.findMany({
+    where: { studentId: { in: ids }, exam: { ownerId, purpose: "EXAM", date: { gte: startOfDay(quietFrom), lt: startOfDay(addDays(today, 1)) },
+      sections: { contains: '"outcomeIds"' }, ...(classIds ? { OR: [{ courseId: null }, { course: { classroomId: { in: classIds } } }] } : {}) } },
+    select: { id: true, studentId: true, answers: true, booklet: true, exam: { select: { id: true, date: true, sections: true } } },
+  }) : [];
+  const needs = repeatedOutcomeNeeds(attempts);
+  const outcomeTopics = needs.length ? await prisma.curriculumTopic.findMany({
+    where: { ownerId, id: { in: [...new Set(needs.map((row) => row.outcomeId))] } },
+    select: { id: true, subject: true, topic: true },
+  }) : [];
+  const outcomeNames = new Map(outcomeTopics.map((row) => [row.id, row]));
+  const byPriority = (a: typeof needs[number], b: typeof needs[number]) =>
+    (a.measures[0].correct / a.measures[0].total) - (b.measures[0].correct / b.measures[0].total)
+    || b.measures[0].date.getTime() - a.measures[0].date.getTime();
+  for (const { studentId, outcomeId, measures } of [...needs].sort(byPriority)) {
+    const row = outcomeNames.get(outcomeId);
+    const student = byId.get(studentId);
+    if (!row || !student || student.reasons.filter((reason) => reason.kind === "outcome").length >= 2) continue;
+    const evidence = measures.map(({ date, correct, total, examId, resultId }) => ({
+      label: `${shortDate(ymd(date))} · ${correct}/${total} doğru`, examId, resultId,
+    }));
+    student.reasons.push({
+      kind: "outcome", text: `${row.subject} · ${row.topic}. Son iki denemede doğru oranı %50’nin altında.`, evidence, outcomeId,
+      canPractice: measures[0].canPractice,
+    });
   }
 
   // Sessiz dersler: son 30 günde hiç sözlü / yazılı yapılmamış (etüt ve deneme ile ölçülen hazırlık dersleri hariç)

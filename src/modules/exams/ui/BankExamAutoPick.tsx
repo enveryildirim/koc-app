@@ -85,7 +85,7 @@ export default function BankExamAutoPick({ b }: { b: BankExamBuilderState }) {
         </div>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button className="btn-secondary py-1" disabled={!want} onClick={autoMode === "topic" ? topicFill : randomFill}>
+        <button className="btn-secondary py-1" disabled={!want || b.search.pending || !!b.search.error} onClick={autoMode === "topic" ? topicFill : randomFill}>
           {want ? `${want} soruyu “${sec.name}” bölümüne ekle` : autoMode === "topic" ? "Konulara soru sayısı yazın" : "Kaç soru istediğinizi yazın"}
         </button>
         <span className="text-xs text-lead">

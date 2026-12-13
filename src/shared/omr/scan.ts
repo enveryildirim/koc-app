@@ -19,6 +19,8 @@ export type QuestionRead = {
   /** İşaretlenen şık indeksleri */
   marked: number[];
   status: "ok" | "blank" | "multiple" | "uncertain";
+  /** Yerel kontrastla görülen, öğretmenin doğrulayacağı silik izler. */
+  lightMarks?: number[];
   bubbles: BubbleState[];
 };
 
@@ -41,6 +43,8 @@ export type ScanResult = {
   questions: QuestionRead[];
   /** Kâğıttaki sürüm işaretinden okunan düzen sürümü */
   version: FormVersion;
+  /** Fotoğraftan doğrulanan sınav kodu. Önceki baskılarda yoktur. */
+  paperCode?: string;
 };
 
 const MARK_T = 0.45;
@@ -50,9 +54,9 @@ const UNSURE_T = 0.25;
  * layoutFor: sürüme göre düzen (ör. `(v) => computeLayout({ ...spec, version: v })`). Tek bir düzen verilirse
  * kâğıttaki sürüm işaretine bakılmadan o kullanılır.
  */
-export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) => Layout)): ScanResult {
+export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) => Layout), page = locatePage(img)): ScanResult {
   const { width: W, height: H } = img;
-  const { dark, markers, matrix: h, oriented, rotation, sampleSquare: square } = locatePage(img);
+  const { dark, markers, matrix: h, oriented, rotation, sampleSquare: square } = page;
   const project = (x: number, y: number) => applyH(h, x, y);
   const version: FormVersion = square(h, VERSION_MARK, VERSION_SIZE * 0.3) >= 0.6 ? 2 : 1;
   const layout = typeof layoutFor === "function" ? layoutFor(version) : layoutFor;

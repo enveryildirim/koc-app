@@ -1,15 +1,17 @@
-import { SIMILAR_KINDS, type SimilarKind } from "@/modules/question-bank";
+import { SIMILAR_KINDS, type QuestionContent, type SimilarKind } from "@/modules/question-bank";
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import { IMG, type Item } from "./bankExam";
 
 /** Soru önizlemesi: kesilmiş soruda görsel, yazılanda küçük metin görünümü. */
-export function Thumb({ q, className, card = false }: { q: Item; className: string; card?: boolean }) {
-  if (q.content)
+export function Thumb({ q, content, className, card = false }: { q: Item; content: QuestionContent | null | undefined; className: string; card?: boolean }) {
+  if (content)
     return (
       <div className={`overflow-hidden text-left text-graphite ${className}`}>
-        <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? IMG(q.id) : null} compact card={card} />
+        <QuestionView type={q.type} content={content} imageSrc={q.hasImage ? IMG(q.id) : null} compact card={card} />
       </div>
     );
+  if (content === undefined || !q.hasImage)
+    return <div className={`min-h-10 px-2 py-1 text-xs text-lead ${className}`}>{content === undefined ? "Önizleme yükleniyor…" : "Önizleme yok."}</div>;
   // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
   return <img src={IMG(q.id)} alt="" loading="lazy" className={`bg-white object-contain ${className}`} />;
 }

@@ -33,8 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const roomIds = student ? [...new Set([...(student.classroomId ? [student.classroomId] : []), ...student.memberships.map((m) => m.classroomId)])] : [];
   const inExam = exam ? exam.secs.flatMap((s) => s.items ?? []) : [];
   if (exam && (!inExam.length || exam.resultCount)) redirect(`/kurum/denemeler/${exam.id}`);
-  const [bank, usage, courses, similar, rooms, plans, outcomes] = await Promise.all([
-    bankPickerItems(ownerId, 5000, inExam),
+  const [usage, courses, similar, rooms, plans, outcomes] = await Promise.all([
     bankUsage(ownerId, exam?.id),
     listCourses(ownerId),
     similarPairs(ownerId),
@@ -49,8 +48,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     courses: studentExamCourses(courses.filter((course) => course.kind !== "STUDY" && roomIds.includes(course.classroomId))
       .map((course) => ({ ...course, level: levelOf.get(course.classroomId) || student.classroom?.level || "" })), plans, outcomes),
   } : undefined;
+  const bank = await bankPickerItems(ownerId, studentSetup?.courses.map((course) => course.subject), inExam);
   // Havuzdaki sınıf / seviye değerleri, sınıf sırasıyla (sınıf süzgeci)
-  const grades = [...new Set(bank.map((q) => q.grade).filter(Boolean))].sort((a, b) => gradeSortKey(a).localeCompare(gradeSortKey(b), "tr"));
+  const grades = [...new Set(bank.flatMap((q) => !q.selectionOnly && q.grade ? [q.grade] : []))].sort((a, b) => gradeSortKey(a).localeCompare(gradeSortKey(b), "tr"));
   // Konu süzgeci müfredat sırasıyla dizilsin: "ders<TAB>konu" → müfredattaki sırası (müfredatta olmayan konu yok)
   const outcomesById = new Map(outcomes.map((row) => [row.id, row]));
   const curOrder = new Map<string, number>();
@@ -71,25 +71,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         sections: exam.secs.flatMap((s) => (s.items?.length ? [{ name: s.name, items: s.items }] : [])),
       }
     : undefined;
-  const known = new Set(bank.map((q) => q.id));
+  const known = new Set(bank.flatMap((q) => q.selectionOnly ? [] : [q.id]));
   const picked = [...new Set((sp.select ?? "").split(",").filter((x) => known.has(x)))];
   const preset = picked.length ? { items: picked, name: (sp.name ?? "").slice(0, 120), worksheet: sp.purpose === "worksheet" } : undefined;
-  const studentSubjects = new Set(studentSetup?.courses.map((course) => subjectKey(course.subject)));
-  const existingIds = new Set(inExam);
-  const items = bank.filter((q) => !studentSetup || studentSubjects.has(subjectKey(q.subject)) || existingIds.has(q.id))
-    .map((q) => {
-      const outcome = outcomesById.get(q.curriculumTopicId ?? "");
-      const name = outcome?.topic ?? q.topic;
-      const rank = curOrder.get(`${subjectKey(q.subject)}\t${topicKey(name)}`);
-      if (rank !== undefined) topicRank[`${q.subject}\t${name}`] = rank;
-      return {
-        ...q,
-        curriculumTopicId: outcome?.id ?? null,
-        curriculumTopicName: outcome?.topic,
-        uses: usage.usage[q.id]?.uses.length ?? 0,
-        classIds: usage.usage[q.id]?.classIds ?? [],
-      };
-    });
+  const items = bank.map((q) => {
+    const outcome = outcomesById.get(q.curriculumTopicId ?? "");
+    const name = outcome?.topic ?? q.topic;
+    const rank = curOrder.get(`${subjectKey(q.subject)}\t${topicKey(name)}`);
+    if (rank !== undefined) topicRank[`${q.subject}\t${name}`] = rank;
+    return {
+      ...q,
+      curriculumTopicId: outcome?.id ?? null,
+      curriculumTopicName: outcome?.topic,
+      uses: usage.usage[q.id]?.uses.length ?? 0,
+      classIds: usage.usage[q.id]?.classIds ?? [],
+    };
+  });
   return (
     <div>
       {exam ? (

@@ -3,13 +3,22 @@ import { COGNITIVE_LEVELS } from "@/shared/cognitive";
 import { send } from "@/shared/ui/request";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { OutcomeRow } from "@/modules/curriculum";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
 import { compareCrops, cropSourceNote, parseQuestionNumber, type CropReadingOrder } from "../crop-numbering";
+import { cropOutcomeScope } from "../outcome-suggestions";
+import { textInPdfCrop } from "../pdf-crop-text";
+import type { QuestionContent } from "../written";
+import CropTranscriptEditor from "./CropTranscriptEditor";
+import CropBatchReview, { type CropBatch } from "./CropBatchReview";
 
-type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; number?: string };
+type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; number?: string; curriculumTopicId?: string; transcript?: { crop: Crop; content: QuestionContent } };
 type Saved = { id: string; page: number; crop: Crop; answer: string; number?: number };
 type Handle = "move" | "nw" | "ne" | "sw" | "se";
 type Drag = { kind: "draw" | Handle; id: string; start: { x: number; y: number }; orig: Crop };
+type ReadPdf = (crop: Crop) => Promise<ReturnType<typeof textInPdfCrop>>;
+type TranscriptEdit = { box: Box; image: HTMLCanvasElement; readPdf?: () => ReturnType<ReadPdf> };
 
 /** Sayfa görüntüsünün hedef genişliği (px). Kesimler bu çözünürlükte alınır. */
 const RENDER_W = 1700;
@@ -19,17 +28,16 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 let seq = 0;
 const newId = () => `b${++seq}`;
 
-type PdfDoc = { numPages: number; getPage(n: number): Promise<PdfPage> };
-type PdfPage = {
-  getViewport(o: { scale: number }): { width: number; height: number };
-  render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> };
-};
+const staleTranscript = ({ crop, transcript }: Box) => !!transcript && (
+  crop.x !== transcript.crop.x || crop.y !== transcript.crop.y || crop.w !== transcript.crop.w || crop.h !== transcript.crop.h
+);
 
-async function loadPdf(url: string): Promise<PdfDoc> {
+async function loadPdf(url: string): Promise<PDFDocumentProxy> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const data = await (await fetch(url)).arrayBuffer();
-  return (await pdfjs.getDocument({ data, isEvalSupported: false }).promise) as unknown as PdfDoc;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("PDF açılamadı.");
+  return pdfjs.getDocument({ data: await response.arrayBuffer(), isEvalSupported: false }).promise;
 }
 
 export default function CropStudio(props: {
@@ -37,13 +45,15 @@ export default function CropStudio(props: {
   saved: Saved[];
   subjects: string[];
   topics: Record<string, string[]>;
+  outcomes: OutcomeRow[];
   /** Düzey seçenekleri (yalnız kurumun girdikleri: sınıflar, müfredat, havuz) */
   grades: string[];
 }) {
   const { source } = props;
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pdfRef = useRef<PdfDoc | null>(null);
+  const pdfRef = useRef<Promise<PDFDocumentProxy> | null>(null);
+  const pageText = useRef<{ page: number; read: ReadPdf } | null>(null);
 
   const [pageCount, setPageCount] = useState(source.kind === "IMAGE" ? source.files : 0);
   const [page, setPage] = useState(1);
@@ -58,8 +68,12 @@ export default function CropStudio(props: {
   const [startNumbers, setStartNumbers] = useState<Record<number, string>>({});
   const [defaults, setDefaults] = useState({ subject: "", topic: "", grade: "", difficulty: 2, level: "", sourceNote: "" });
   const [busy, setBusy] = useState(false);
+  const [transcriptEdit, setTranscriptEdit] = useState<TranscriptEdit | null>(null);
+  const [batch, setBatch] = useState<CropBatch | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; confirm?: () => void } | null>(null);
 
+  const outcomes = useMemo(() => cropOutcomeScope(props.outcomes, defaults.subject, defaults.grade), [props.outcomes, defaults.subject, defaults.grade]);
+  const outcomesById = useMemo(() => new Map(outcomes.map((row) => [row.id, row])), [outcomes]);
   const pageBoxes = useMemo(() => [...(boxes[page] ?? [])].sort((a, b) => compareCrops(a.crop, b.crop, readingOrder)), [boxes, page, readingOrder]);
   const pageSaved = props.saved.filter((s) => s.page === page);
   const unsaved = Object.values(boxes).reduce((n, l) => n + l.length, 0);
@@ -68,6 +82,11 @@ export default function CropStudio(props: {
   const firstNumber = parseQuestionNumber(startNumber);
   const invalidStart = firstNumber === undefined || !Number.isSafeInteger(firstNumber + Math.max(0, pageBoxes.length - 1));
   const invalidNumbers = pageBoxes.some((b) => b.number && parseQuestionNumber(b.number) === undefined);
+  const stale = pageBoxes.some(staleTranscript);
+  const selectedBox = pageBoxes.find((b) => b.id === selected);
+  const withoutDraft = pageBoxes.flatMap((box, index) => !box.transcript || staleTranscript(box)
+    ? [{ id: box.id, crop: box.crop, label: box.number ? `${box.number}. soru` : `${index + 1}. kutu` }]
+    : []);
   const pageReady = !busy && !rendering && renderedPage === page;
 
   function numberPage() {
@@ -93,6 +112,8 @@ export default function CropStudio(props: {
   // Sayfayı tuvale çiz.
   useEffect(() => {
     let cancelled = false;
+    let renderTask: RenderTask | undefined;
+    pageText.current = null;
     (async () => {
       setRendering(true);
       setMsg(null);
@@ -101,21 +122,36 @@ export default function CropStudio(props: {
         const ctx = canvas?.getContext("2d", { willReadFrequently: true });
         if (!canvas || !ctx) throw new Error("Tuval hazır değil.");
         if (source.kind === "PDF") {
-          pdfRef.current ??= await loadPdf(`/api/org/question-bank/sources/${source.id}/files/0`);
+          if (!pdfRef.current) {
+            const loading = loadPdf(`/api/org/question-bank/sources/${source.id}/files/0`);
+            pdfRef.current = loading;
+            void loading.catch(() => { if (pdfRef.current === loading) pdfRef.current = null; });
+          }
+          const pdf = await pdfRef.current;
           if (cancelled) return;
-          setPageCount(pdfRef.current.numPages);
-          const p = await pdfRef.current.getPage(page);
+          setPageCount(pdf.numPages);
+          const p = await pdf.getPage(page);
+          if (cancelled) return;
           const scale = Math.min(3, RENDER_W / p.getViewport({ scale: 1 }).width);
           const vp = p.getViewport({ scale });
           canvas.width = Math.round(vp.width);
           canvas.height = Math.round(vp.height);
           ctx.fillStyle = "#fff";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          await p.render({ canvasContext: ctx, viewport: vp }).promise;
+          renderTask = p.render({ canvasContext: ctx, viewport: vp });
+          await renderTask.promise;
+          if (cancelled) return;
+          let content: ReturnType<typeof p.getTextContent> | undefined;
+          pageText.current = { page, read: async (crop) => {
+            content ??= p.getTextContent().catch((error) => { content = undefined; throw error; });
+            const { items, styles } = await content;
+            return textInPdfCrop(items, styles, vp, crop);
+          } };
         } else {
           const img = new Image();
           img.src = `/api/org/question-bank/sources/${source.id}/files/${page - 1}`;
           await img.decode();
+          if (cancelled) return;
           const scale = Math.min(1, 2400 / img.naturalWidth);
           canvas.width = Math.round(img.naturalWidth * scale);
           canvas.height = Math.round(img.naturalHeight * scale);
@@ -132,8 +168,15 @@ export default function CropStudio(props: {
     })();
     return () => {
       cancelled = true;
+      renderTask?.cancel();
     };
   }, [page, source.id, source.kind]);
+
+  useEffect(() => () => {
+    const pdf = pdfRef.current;
+    pdfRef.current = null;
+    void pdf?.then((document) => document.destroy()).catch(() => {});
+  }, []);
 
   /** Elle çizilen ve numaralandırılan kutuların dışındaki bölgeleri yeniden tara. */
   const detect = useCallback(() => {
@@ -149,7 +192,7 @@ export default function CropStudio(props: {
     };
     const fresh = found.filter((f) => !pageSaved.some((s) => overlaps(s.crop, f)));
     setPageBoxes((list) => {
-      const kept = list.filter((b) => b.origin !== "AUTO" || b.number);
+      const kept = list.filter((b) => b.origin !== "AUTO" || b.number || b.transcript);
       return [
         ...kept,
         ...fresh.filter((f) => !kept.some((b) => overlaps(b.crop, f))).map((c) => ({ id: newId(), crop: { x: c.x, y: c.y, w: c.w, h: c.h }, origin: "AUTO" as const, answer: "", topic: "" })),
@@ -170,7 +213,7 @@ export default function CropStudio(props: {
   // Klavye: Delete siler, A–E seçili kutunun cevabı, ←/→ sayfa.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (busy) return;
+      if (busy || transcriptEdit || batch) return;
       const t = e.target as HTMLElement;
       if (t.closest("input, select, textarea")) return;
       if (selected && (e.key === "Delete" || e.key === "Backspace")) {
@@ -189,7 +232,7 @@ export default function CropStudio(props: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selected, setPageBoxes, pageBoxes, page, pageCount, busy]);
+  }, [selected, setPageBoxes, pageBoxes, page, pageCount, busy, transcriptEdit, batch]);
 
   /* --- Fareyle çizme / taşıma / boyutlandırma --- */
   const point = (e: React.PointerEvent) => {
@@ -251,7 +294,7 @@ export default function CropStudio(props: {
   }
 
   /* --- Kaydetme --- */
-  function cropBlob(c: Crop) {
+  function cropCanvas(c: Crop) {
     const src = canvasRef.current;
     if (!src) throw new Error("crop");
     const out = document.createElement("canvas");
@@ -262,12 +305,22 @@ export default function CropStudio(props: {
     const ctx = out.getContext("2d");
     if (!ctx) throw new Error("crop");
     ctx.drawImage(src, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
-    return new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("crop"))), "image/png"));
+    return out;
+  }
+
+  function editTranscript(box: Box) {
+    if (!pageReady || drag) return;
+    try {
+      const current = pageText.current;
+      setTranscriptEdit({ box, image: cropCanvas(box.crop), readPdf: current?.page === page ? () => current.read(box.crop) : undefined });
+    } catch {
+      setMsg({ ok: false, text: "Kesim önizlemesi hazırlanamadı." });
+    }
   }
 
   /** confirmed: havuzda aynı görsel varsa kullanıcı "Yine de kaydet" dedi. */
   async function save(confirmed = false) {
-    if (!pageReady || drag || invalidNumbers) return;
+    if (!pageReady || drag || invalidNumbers || stale || transcriptEdit || batch) return;
     if (!defaults.subject.trim()) return setMsg({ ok: false, text: "Kaydetmeden önce ders seçin." });
     const list = pageBoxes.slice(0, LIMITS.batch);
     if (!list.length) return;
@@ -275,22 +328,31 @@ export default function CropStudio(props: {
     setMsg(null);
     const form = new FormData();
     form.set("sourceId", source.id);
-    const metas: QuestionMeta[] = list.map((b) => ({
-      page,
-      crop: b.crop,
-      subject: defaults.subject.trim(),
-      topic: b.topic.trim() || defaults.topic.trim(),
-      grade: defaults.grade,
-      difficulty: defaults.difficulty,
-      level: defaults.level,
-      sourceNote: cropSourceNote(defaults.sourceNote, source.name, page, parseQuestionNumber(b.number ?? "")),
-      answer: b.answer,
-      origin: b.origin,
-    }));
+    const metas: QuestionMeta[] = list.map((b) => {
+      const outcome = b.curriculumTopicId ? outcomesById.get(b.curriculumTopicId) : undefined;
+      return {
+        page,
+        crop: b.crop,
+        subject: defaults.subject.trim(),
+        topic: outcome?.topic ?? (b.topic.trim() || defaults.topic.trim()),
+        curriculumTopicId: outcome?.id,
+        grade: defaults.grade,
+        difficulty: defaults.difficulty,
+        level: defaults.level,
+        sourceNote: cropSourceNote(defaults.sourceNote, source.name, page, parseQuestionNumber(b.number ?? "")),
+        answer: b.answer,
+        origin: b.origin,
+        transcript: b.transcript?.content,
+      };
+    });
     form.set("meta", JSON.stringify(metas));
     if (confirmed) form.set("confirm", "1");
     try {
-      for (const b of list) form.append("images", await cropBlob(b.crop), "soru.png");
+      for (const b of list) {
+        const canvas = cropCanvas(b.crop);
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("crop")), "image/png"));
+        form.append("images", blob, "soru.png");
+      }
     } catch {
       setBusy(false);
       return setMsg({ ok: false, text: "Görseller hazırlanamadı." });
@@ -451,7 +513,7 @@ export default function CropStudio(props: {
             Çok böl
           </label>
           <button className="btn-secondary mt-2 w-full" disabled={!pageReady || !!drag} onClick={detect}>Bu sayfada yeniden bul</button>
-          <p className="mt-1.5 text-xs text-lead">Elle çizilen ve numara verilen kutular korunur.</p>
+          <p className="mt-1.5 text-xs text-lead">Elle çizilen, numara verilen ve metin eklenen kutular korunur.</p>
         </section>
 
         <section className="card p-3">
@@ -499,7 +561,8 @@ export default function CropStudio(props: {
               {pageBoxes.map((b, i) => (
                 <li
                   key={b.id}
-                  className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${b.id === selected ? "bg-ink-soft" : "hover:bg-paper"}`}
+                  className={`flex items-center gap-1.5 rounded px-1.5 py-1 ${b.id === selected ? "bg-ink-soft" : "hover:bg-paper"} ${staleTranscript(b) ? "ring-1 ring-amber-500" : ""}`}
+                  title={staleTranscript(b) ? "Kesim sınırı değişti. Metni yeniden doğrulayın." : undefined}
                   onClick={() => setSelected(b.id)}
                 >
                   <input
@@ -534,9 +597,12 @@ export default function CropStudio(props: {
                     className="input min-w-0 flex-1 px-1.5 py-0.5 text-xs"
                     list="qb-topics"
                     placeholder={defaults.topic || "Konu"}
-                    value={b.topic}
+                    value={outcomesById.get(b.curriculumTopicId ?? "")?.topic ?? b.topic}
                     disabled={busy}
-                    onChange={(e) => setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, topic: e.target.value } : x)))}
+                    onChange={(e) => {
+                      const topic = e.currentTarget.value;
+                      setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, topic, curriculumTopicId: undefined } : x)));
+                    }}
                     aria-label={`${i + 1}. soru konusu`}
                   />
                   <button
@@ -555,7 +621,18 @@ export default function CropStudio(props: {
               ))}
             </ul>
           )}
-          <button className="btn-primary mt-3 w-full" disabled={!pageReady || !!drag || !pageBoxes.length || invalidNumbers} onClick={() => save()}>
+          {pageBoxes.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" disabled={!pageReady || !!drag || !selectedBox} onClick={() => selectedBox && editTranscript(selectedBox)}>
+              {selectedBox?.transcript ? "Metni düzenle" : "Metin taslağı"}
+            </button>
+            {withoutDraft.length > 0 && <button type="button" className="btn-secondary" disabled={!pageReady || !!drag} onClick={() => {
+              const current = pageText.current;
+              setBatch({ cuts: withoutDraft, image: cropCanvas, readPdf: current?.page === page ? current.read : undefined });
+            }}>Sayfanın metinlerini hazırla</button>}
+            {!selectedBox && <span className="text-xs text-lead">Önce bir kutu seçin.</span>}
+          </div>}
+          {stale && <p role="alert" className="mt-2 text-xs text-amber-800">Sarı çerçeveli kutuyu seçip metnini yeniden doğrulayın veya kaldırın.</p>}
+          <button className="btn-primary mt-3 w-full" disabled={!pageReady || !!drag || !pageBoxes.length || invalidNumbers || stale} onClick={() => save()}>
             {busy ? "Kaydediliyor…" : `Havuza ekle (${pageBoxes.length} soru)`}
           </button>
           {msg?.confirm ? (
@@ -574,6 +651,27 @@ export default function CropStudio(props: {
           )}
         </section>
       </aside>
+      {batch && <CropBatchReview batch={batch} outcomes={outcomes} onClose={() => setBatch(null)} onAccept={(approved) => {
+        const byId = new Map(approved.map((row) => [row.id, row]));
+        setPageBoxes((list) => list.map((box) => {
+          const row = byId.get(box.id);
+          if (!row) return box;
+          return { ...box, transcript: { crop: row.crop, content: row.content }, curriculumTopicId: row.outcomeId };
+        }));
+        setBatch(null);
+      }} />}
+      {transcriptEdit && <CropTranscriptEditor image={transcriptEdit.image} initial={transcriptEdit.box.transcript?.content} readPdf={transcriptEdit.readPdf}
+        outcomes={outcomes} subject={defaults.subject.trim()} grade={defaults.grade}
+        chosenOutcome={staleTranscript(transcriptEdit.box) ? undefined : outcomesById.get(transcriptEdit.box.curriculumTopicId ?? "")}
+        onAccept={(content, curriculumTopicId) => {
+          setPageBoxes((list) => list.map((box) => box.id === transcriptEdit.box.id ? { ...box,
+            transcript: content ? { crop: transcriptEdit.box.crop, content } : undefined,
+            curriculumTopicId: content && curriculumTopicId !== null
+              ? (curriculumTopicId ?? (!staleTranscript(box) ? box.curriculumTopicId : undefined))
+              : undefined,
+          } : box));
+          setTranscriptEdit(null);
+        }} onClose={() => setTranscriptEdit(null)} />}
     </div>
   );
 }

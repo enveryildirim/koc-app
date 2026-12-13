@@ -42,13 +42,20 @@ export const TagsInput = z.object({
 const unit = z.number("Kesim kutusu geçersiz.").min(0, "Kesim kutusu geçersiz.").max(1, "Kesim kutusu geçersiz.");
 const CropInput = z.object({ x: unit, y: unit, w: unit, h: unit }, "Kesim kutusu geçersiz.");
 
+export const TranscriptContentInput = z.object({
+  stem: z.string("Soru metni geçersiz.").nullish(),
+  options: z.array(z.string("Şıklar geçersiz."), "Şıklar geçersiz.").nullish(),
+});
+
 /** Kesme ekranından gelen bir soru (QuestionMeta). */
 export const CutInput = TagsInput.extend({
+  curriculumTopicId: z.string().trim().min(1).max(100).optional(),
   page: z.number("Sayfa numarası geçersiz.").int("Sayfa numarası geçersiz.").positive("Sayfa numarası geçersiz.").nullish(),
   crop: CropInput.nullish(),
   answer: z.string("Cevap geçersiz.").nullish().transform(cleanAnswer),
   origin: z.enum(["MANUAL", "AUTO", "AI"], "Geçersiz kayıt türü.").nullish().transform((v) => v ?? "MANUAL"),
   sourceNote: z.string().nullish().transform((v) => cleanSourceNote(v)),
+  transcript: TranscriptContentInput.optional(),
 });
 
 /** Yazılan sorunun içeriği (WrittenMeta'nın tür, kök, şık ve cevabı); kurallar cleanWritten'da. */
@@ -81,6 +88,13 @@ export const searchOf = (c: { subject: string; topic: string }, text: string, so
 /** Çözüm: satır sonları korunur, baştaki / sondaki boşluk atılır. */
 export const cleanExplanation = (v: unknown) => String(v ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.explanation);
 export const cleanSourceNote = (v: unknown) => str(v, TEXT_LIMITS.sourceNote).replace(/\s+/g, " ");
+
+export function cleanTranscript(input: z.output<typeof TranscriptContentInput>): QuestionContent | null {
+  const stem = (input.stem ?? "").replace(/\r\n?/g, "\n").trim().slice(0, TEXT_LIMITS.stem);
+  if (!stem) return null;
+  const options = (input.options ?? []).map((option) => str(option, TEXT_LIMITS.option)).filter(Boolean).slice(0, MAX_OPTIONS);
+  return options.length ? { stem, options } : { stem };
+}
 
 /**
  * Yazılan sorunun içeriğini ve cevabını doğrular. `label` hata iletisinin başına eklenir ("3. soru: …").

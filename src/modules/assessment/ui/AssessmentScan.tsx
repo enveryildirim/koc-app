@@ -7,17 +7,26 @@ import type { ImageLike } from "@/shared/omr/scan";
 import { send } from "@/shared/ui/request";
 import { type AssessmentScanPage } from "../scan-layout";
 import type { ReadAssessmentRow, ScanPoint } from "../scan-image";
+import type { ReadScore } from "../scan-score";
 
 type Criterion = { name: string; max: number };
 type ReviewRow = ReadAssessmentRow & { selected: boolean };
 type LegacyPhoto = { image: ImageLike; url: string };
+
+const scoreIssues: Record<NonNullable<ReadScore["issue"]>, string> = {
+  faint: "Silik iz",
+  shape: "Rakam okunamadı",
+  confidence: "Rakam belirsiz",
+  position: "Hane konumu belirsiz",
+  range: "Üst sınırı aşıyor",
+};
 
 function complete(row: ReadAssessmentRow, criteria: Criterion[]) {
   return row.absent || row.scores.every(({ value }, i) => /^\d+$/.test(value) && Number(value) <= criteria[i].max);
 }
 
 function fromScan(row: ReadAssessmentRow, criteria: Criterion[]): ReviewRow {
-  return { ...row, selected: !row.student.saved && !row.legacy && complete(row, criteria) && row.scores.every((cell) => !cell.review) };
+  return { ...row, selected: !row.student.saved && !row.legacy && !row.attendanceReview && complete(row, criteria) && row.scores.every((cell) => !cell.issue) };
 }
 
 export default function AssessmentScan({ assessmentId, criteria, pages, formHref, resultHref }: {
@@ -37,9 +46,12 @@ export default function AssessmentScan({ assessmentId, criteria, pages, formHref
   const [result, setResult] = useState("");
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [showSources, setShowSources] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const errorMessage = useRef<HTMLParagraphElement>(null);
   const students = pages.flatMap((page) => page.students);
   const selected = rows.filter((row) => row.selected && !row.student.saved && complete(row, criteria));
+  const pending = rows.filter((row) => !row.selected && !row.student.saved);
+  const visibleRows = pendingOnly ? pending : rows;
 
   useEffect(() => () => { if (legacy) URL.revokeObjectURL(legacy.url); }, [legacy]);
   useEffect(() => { if (error) errorMessage.current?.focus(); }, [error]);
@@ -71,7 +83,7 @@ export default function AssessmentScan({ assessmentId, criteria, pages, formHref
       const read = await readMarkedAssessment(photo, pages, criteria);
       if (read) {
         accept(read.rows);
-        setResult(`${read.page}. sayfa okundu. Kutuları fotoğrafla karşılaştırın.`);
+        setResult(`${read.page}. sayfa okundu.`);
       } else {
         setLegacy({ image: photo, url });
         keep = true;
@@ -184,51 +196,70 @@ export default function AssessmentScan({ assessmentId, criteria, pages, formHref
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="assessment-review" className="text-lg font-semibold">Puanları kontrol et</h2>
-            <p className="text-sm text-lead">Sarı kutuları kontrol edin. Mevcut puanlar ve notlar korunur.</p>
+            <p className="text-sm text-lead">Belirsiz kutuları fotoğrafla karşılaştırın. Boş kutuya puan vermek için değeri girin.</p>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={showSources} onChange={(event) => setShowSources(event.target.checked)} /> Fotoğraftaki satırları göster
-          </label>
-        </div>
-        {rows.map((row) => <article key={row.student.id} className="card space-y-2.5 p-3.5" aria-label={row.student.name}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold"><span className="num mr-2 text-sm font-normal text-lead">{row.student.no}</span>{row.student.name}</span>
-            {row.student.saved ? <span className="text-sm text-lead">Puan kayıtlı</span> : (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={row.selected} disabled={!complete(row, criteria) || !!phase} onChange={(event) => {
-                  const selected = event.target.checked;
-                  update(row.student.id, (current) => ({ ...current, selected }));
-                }} /> Kaydet
-              </label>
-            )}
-          </div>
-          <details open={showSources || row.legacy || row.scores.some((cell) => cell.review && !row.student.saved)} className="text-sm text-lead">
-            <summary className="cursor-pointer">Fotoğraftaki satır</summary>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={row.source} alt="Belgedeki öğrenci ve puan kutuları" className="mt-1 max-w-full rounded border border-rule" />
-          </details>
-          <fieldset disabled={row.student.saved || !!phase} className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" aria-pressed={pendingOnly} className={pendingOnly ? "btn-primary" : "btn-secondary"} onClick={() => setPendingOnly(!pendingOnly)}>
+              Seçilmemiş satırlar <span className="num">{pending.length}</span>
+            </button>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={row.absent} onChange={(event) => {
-                const absent = event.target.checked;
-                update(row.student.id, (current) => ({ ...current, absent, selected: false }));
-              }} /> Gelmedi
+              <input type="checkbox" checked={showSources} onChange={(event) => setShowSources(event.target.checked)} /> Fotoğraftaki satırları göster
             </label>
-            {!row.absent && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-              {criteria.map((criterion, i) => <label key={i} className="text-sm">
-                <span className="block leading-tight">{criterion.name} <span className="text-lead">/ {criterion.max}</span>
-                  {row.scores[i].review && <span className="sr-only">, kontrol edin</span>}
-                </span>
-                <input inputMode="numeric" value={row.scores[i].value} aria-invalid={!!row.scores[i].value && Number(row.scores[i].value) > criterion.max}
-                  className={`input num mt-1 ${row.scores[i].review ? "border-amber-200 bg-amber-50" : ""}`}
-                  onChange={(event) => {
-                    const value = event.target.value.replace(/\D/g, "").slice(0, String(criterion.max).length);
-                    update(row.student.id, (current) => ({ ...current, selected: false, scores: current.scores.map((cell, j) => j === i ? { value, review: false } : cell) }));
-                  }} />
-              </label>)}
-            </div>}
-          </fieldset>
-        </article>)}
+          </div>
+        </div>
+        {!visibleRows.length && <p role="status" className="text-sm text-lead">Seçilmemiş satır kalmadı.</p>}
+        {visibleRows.map((row) => {
+          const valid = complete(row, criteria);
+          const hasIssue = row.attendanceReview || (!row.absent && row.scores.some((cell) => cell.issue));
+          return (
+            <article key={row.student.id} className="card space-y-2.5 p-3.5" aria-label={row.student.name}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold"><span className="num mr-2 text-sm font-normal text-lead">{row.student.no}</span>{row.student.name}</span>
+                {row.student.saved ? <span className="text-sm text-lead">Puan kayıtlı</span> : (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={row.selected} disabled={!valid || !!phase} onChange={(event) => {
+                      const selected = event.target.checked;
+                      update(row.student.id, (current) => ({ ...current, selected }));
+                    }} /> {valid ? hasIssue ? "Kontrol ettim, kaydet" : "Kaydet" : "Puan eksik veya geçersiz"}
+                  </label>
+                )}
+              </div>
+              <details open={showSources || (!row.student.saved && !row.selected && (row.legacy || hasIssue || !valid))} className="text-sm text-lead">
+                <summary className="cursor-pointer">Fotoğraftaki satır</summary>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={row.source} alt="Belgedeki öğrenci ve puan kutuları" className="mt-1 max-w-full rounded border border-rule" />
+              </details>
+              <fieldset disabled={row.student.saved || !!phase} className="space-y-2.5">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={row.absent} onChange={(event) => {
+                    const absent = event.target.checked;
+                    update(row.student.id, (current) => ({ ...current, absent, attendanceReview: false, selected: false }));
+                  }} /> Gelmedi
+                </label>
+                {row.attendanceReview && <p className="text-sm text-amber-800 dark:text-amber-300">Gelmedi işaretini fotoğraftan doğrulayın.</p>}
+                {!row.absent && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                  {criteria.map((criterion, i) => {
+                    const { value, issue } = row.scores[i];
+                    const invalid = value !== "" && Number(value) > criterion.max;
+                    const reason = invalid ? scoreIssues.range : issue ? scoreIssues[issue] : undefined;
+                    const reasonId = `${row.student.id}-scan-score-${i}`;
+                    return <label key={i} className="text-sm">
+                      <span className="block leading-tight">{criterion.name} <span className="text-lead">/ {criterion.max}</span></span>
+                      <input inputMode="numeric" value={value} placeholder={issue ? "Puan girin" : "Boş"} aria-invalid={invalid}
+                        aria-describedby={reason ? reasonId : undefined}
+                        className={`input num mt-1 ${reason ? "border-amber-200 bg-amber-50" : ""}`}
+                        onChange={(event) => {
+                          const value = event.target.value.replace(/\D/g, "").slice(0, String(criterion.max).length);
+                          update(row.student.id, (current) => ({ ...current, selected: false, scores: current.scores.map((cell, j) => j === i ? { value } : cell) }));
+                        }} />
+                      {reason && <span id={reasonId} className="mt-1 block text-xs text-amber-800 dark:text-amber-300">{reason}</span>}
+                    </label>;
+                  })}
+                </div>}
+              </fieldset>
+            </article>
+          );
+        })}
         <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rule bg-surface p-3 shadow-sm">
           {savedCount !== null && selected.length === 0 ? <>
             <span role="status" className="text-sm text-emerald-700">{savedCount ? `${savedCount} öğrencinin puanı kaydedildi.` : "Seçilen puanlar zaten kayıtlı."}</span>

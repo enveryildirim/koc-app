@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession, requireUser } from "@/modules/identity/server";
 import { DIFFICULTY, QUESTION_TYPES, TYPE_ORDER } from "@/modules/question-bank";
-import { bankSummary, countShareRequests, DUPLICATE_FILTERS, duplicateGroups, isDuplicateFilter, isReviewGroup, listItems, listSources, REVIEW_GROUPS, reviewQueue, similarForItems, type ReviewGroup } from "@/modules/question-bank/server";
+import { bankSummary, countShareRequests, DUPLICATE_FILTERS, duplicateGroups, isDuplicateFilter, isReviewGroup, listItems, listSources, meaningSearchFilter, REVIEW_GROUPS, reviewQueue, semanticEnabled, similarForItems, type ReviewGroup } from "@/modules/question-bank/server";
 import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules/curriculum";
 import { catalogNames } from "@/modules/catalog/server";
 import { curriculumTopicNames } from "@/modules/curriculum/server";
@@ -17,7 +17,7 @@ import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
-type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; similar?: string; q?: string };
+type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; similar?: string; q?: string; meaning?: string };
 
 /** Kullanım süzgeçleri: kullanım kayıtta değil, denemelerden hesaplanır (exams > bankUsage). */
 function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: Search) {
@@ -64,10 +64,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     filter.only = ordered;
     filter.rank = ordered;
   }
+  const meaningSearch = semanticEnabled() && !archive && !review && !dupFilter;
+  const ranked = meaningSearch && sp.meaning === "1" && typeof sp.q === "string" && sp.q.trim()
+    ? await meaningSearchFilter(ownerId, filter)
+    : null;
   const [summary, sources, list, curTopics, catalog, shareRequests] = await Promise.all([
     bankSummary(ownerId, Object.keys(usage.usage), { archived: archive, review }),
     listSources(ownerId),
-    listItems(ownerId, filter, page),
+    listItems(ownerId, ranked?.filter ?? filter, page),
     curriculumTopicNames(ownerId),
     catalogNames(ownerId),
     countShareRequests(ownerId),
@@ -118,7 +122,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const scope: Record<string, string> = {};
   if (status) scope.status = status;
   if (group) scope.review = group;
-  const values = Object.fromEntries(["q", "subject", "topic", "grade", ...advanced.map(({ name }) => name)].flatMap((name) => {
+  const values = Object.fromEntries(["q", "subject", "topic", "grade", ...(meaningSearch ? ["meaning"] : []), ...advanced.map(({ name }) => name)].flatMap((name) => {
     const value = sp[name as keyof Search];
     return typeof value === "string" && value ? [[name, value]] : [];
   }));
@@ -178,8 +182,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             values={values}
             scope={scope}
             advanced={advanced}
+            meaningSearch={meaningSearch}
             shortcuts={shortcuts}
           />
+          {ranked?.status === "preparing" && <p className="mb-3 text-[13px] text-lead" role="status">Bu kapsamda anlam sonuçları henüz hazır değil. Kelime eşleşmeleri gösteriliyor.</p>}
+          {ranked?.status === "literal" && <p className="mb-3 text-[13px] text-lead" role="status">Aramada sayı ve işlem işaretleri birebir eşleştirildi.</p>}
           {review && <p className="mb-2 text-[13px] text-lead">Yapay zekâ ile eklenen sorular, onaylandığında kurum havuzuna ve sınav hazırlamaya açılır.</p>}
 
           {queue && queue.total > 0 && (

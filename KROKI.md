@@ -178,6 +178,8 @@ Plan editörü hafta çizelgesidir (satır = konu + ders haftası + tarih; süre
 | Kim | Öğretmen (kendi dersi), etüt mesulü (sınıfının bütün dersleri, dışarıda alınanlar dahil), yönetici |
 | Kod | `modules/assessment/` |
 
+Fotoğraftan puan girişinde boş kutu ve sıfır ayrı gösterilir. Silik veya konumu belirsiz haneler ve puanla çakışan gelmedi işareti, fotoğraftaki satırla birlikte kontrole ayrılır. Öğretmen seçili satırları topluca kaydeder.
+
 ### Ödev (`Homework`, `HomeworkStatus`)
 | | |
 |---|---|
@@ -198,6 +200,10 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/exams/` |
 
+Havuzdan sınav hazırlarken ders, düzey ve konuya göre seçim yapılır. Elle seçim sayfalıdır. Otomatik seçim süzgece uyan bütün adaylara erişir. Metin araması, görsel sorunun öğretmen onaylı metnini de bulur.
+
+Optik okutma tarayıcıda yapılır. Kamera çekim önerisini gösterir ve okuyucu silik şıkları fotoğrafta vurgulayarak öğretmen kontrolüne ayırır. Yeni baskılardaki QR, sınav ve soru düzenini doğrular. Eski kodsuz baskılar da okunur ve inceleme sırasında kodsuz olarak görünür.
+
 ### Diğerleri
 | Kayıt | Oluşur | Kod |
 |---|---|---|
@@ -205,6 +211,14 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 | Veli linki (`Student.parentToken`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
 | Haftalık veli raporu (`ParentDispatch`) | Takibat → Haftalık veli raporu | `modules/reporting/` |
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
+
+Soru kesiminde seçili kutunun PDF metni taslak olarak açılır. Taranmış sayfa ve kaynak fotoğrafında Türkçe görsel okuma isteğe bağlı çalışır. Öğretmen onayladığında metin, görsel ve kaynak aynı soru kaydında saklanır. Arama metni kullanır, kitapçıkta kesilen görsel basılır.
+
+Metin taslağı, seçilen ders ve düzeyin müfredatından en fazla üç kazanım önerir. Öğretmen bir öneriyi seçerse kazanım kodu ve açıklamasıyla gördüğü satırın kimliği soruya bağlanır. Soru kazanım seçmeden de eklenebilir.
+
+“Sayfanın metinlerini hazırla” boş ve eski taslakları birlikte okur. PDF metni hazırsa seçili gelir. OCR ile okunan ve kenarı kesilmiş metinler inceleme ister. Kazanım seçimi ve havuza kayıt öğretmene kalır.
+
+Kurum soru havuzunda “Anlamla da ara”, ders, düzey ve diğer süzgeçleri uyguladıktan sonra tam kelime eşleşmelerine yakın anlamlı sorular ekler. Model sunucuda çalışır. Etkinleştirme ve indeks bilgileri [yayın belgesinde](DEPLOY.md#güncelleme) yer alır.
 
 ---
 

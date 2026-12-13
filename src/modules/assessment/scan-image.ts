@@ -2,12 +2,12 @@ import jsQR from "jsqr";
 import { applyH, homography, locatePage, type ImageLike } from "@/shared/omr/page-geometry";
 import { PAGE_H, PAGE_W } from "@/shared/omr/layout";
 import { ASSESSMENT_SCAN_PREFIX, scanColumns, scanRowY, SCAN_QR, SCAN_ROW_H, type AssessmentScanPage, type ScanBounds, type ScanStudent } from "./scan-layout";
-import { loadDigitRecognizer, type RecognizeDigit } from "./scan-digits";
+import { loadDigitRecognizer } from "./scan-digits";
+import { luminance, readAttendance, readBoxScore, readLegacyScore, type ReadScore } from "./scan-score";
 
 type Criterion = { name: string; max: number };
 export type ScanPoint = [number, number];
-export type ReadScore = { value: string; review: boolean };
-export type ReadAssessmentRow = { student: ScanStudent; absent: boolean; scores: ReadScore[]; source: string; legacy: boolean };
+export type ReadAssessmentRow = { student: ScanStudent; absent: boolean; attendanceReview: boolean; scores: ReadScore[]; source: string; legacy: boolean };
 export const SCAN_IMAGE_MAX = 2200;
 const SCALE = 7;
 
@@ -68,66 +68,6 @@ function preview(ctx: CanvasRenderingContext2D, { x, y, width, height }: ScanBou
   return out.canvas.toDataURL("image/jpeg", 0.75);
 }
 
-const luminance = (data: Uint8ClampedArray, i: number) => (data[i] * 2 + data[i + 1] * 5 + data[i + 2]) / 8;
-
-/** Arka planı her kutunun kendi parlaklığına göre çıkar; boş kutu ile sıfırı ayrı tut. */
-function inkOf({ data, width, height }: ImageLike) {
-  const gray = new Uint8Array(width * height);
-  const histogram = new Uint32Array(256);
-  for (let i = 0; i < gray.length; i++) histogram[gray[i] = luminance(data, i * 4)]++;
-  let background = 255, count = 0;
-  while (background > 0 && (count += histogram[background]) < gray.length * 0.35) background--;
-  const ink = new Float32Array(gray.length);
-  for (let i = 0; i < gray.length; i++) {
-    const diff = background - gray[i];
-    if (diff >= 27) ink[i] = Math.min(1, diff / Math.max(85, background * 0.6));
-  }
-  return { ink, width, height };
-}
-
-type Ink = ReturnType<typeof inkOf>;
-
-function readDigit(image: Ink, from: number, to: number, recognize: RecognizeDigit): ReadScore {
-  const { ink, width, height } = image;
-  let x0 = to, x1 = from - 1, y0 = height, y1 = -1, count = 0;
-  for (let y = 0; y < height; y++) for (let x = from; x < to; x++) {
-    if (ink[y * width + x] < 0.35) continue;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    count++;
-  }
-  if (count < Math.max(5, height * 0.18)) return { value: "", review: false };
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
-  if (h < height * 0.2 || w / h > 1.18) return { value: "", review: true };
-  const scale = 20 / Math.max(w, h);
-  const pixels = new Float32Array(28 * 28);
-  let mass = 0, meanX = 0, meanY = 0;
-  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
-    const u = Math.round(x0 + (x - (28 - w * scale) / 2) / scale);
-    const v = Math.round(y0 + (y - (28 - h * scale) / 2) / scale);
-    if (u < x0 || u > x1 || v < y0 || v > y1) continue;
-    const weight = ink[v * width + u];
-    pixels[y * 28 + x] = weight;
-    mass += weight; meanX += weight * x; meanY += weight * y;
-  }
-  if (!mass) return { value: "", review: true };
-  const dx = Math.round(13.5 - meanX / mass), dy = Math.round(13.5 - meanY / mass);
-  const centered = new Float32Array(pixels.length);
-  for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
-    if (x + dx >= 0 && x + dx < 28 && y + dy >= 0 && y + dy < 28) centered[(y + dy) * 28 + x + dx] = pixels[y * 28 + x];
-  }
-  const { digit, confidence } = recognize(centered);
-  return { value: String(digit), review: confidence < 0.9 };
-}
-
-function checkedScore(parts: ReadScore[], max: number): ReadScore {
-  const value = parts.map((part) => part.value).join("");
-  const first = parts.findIndex((part) => part.value);
-  const last = parts.findLastIndex((part) => part.value);
-  const review = parts.some((part) => part.review) || parts.slice(first, last + 1).some((part) => !part.value) || Number(value) > max;
-  return { value, review };
-}
-
 export type MarkedAssessmentScan = { page: number; rows: ReadAssessmentRow[] };
 
 export async function readMarkedAssessment(photo: ImageLike, pages: AssessmentScanPage[], criteria: Criterion[]): Promise<MarkedAssessmentScan | null> {
@@ -163,17 +103,11 @@ export async function readMarkedAssessment(photo: ImageLike, pages: AssessmentSc
     for (let i = 0; i < margin.data.length; i += 4) paper = Math.max(paper, luminance(margin.data, i));
     for (let i = 0; i < g.data.length; i += 4) if (luminance(g.data, i) < paper - 40) marks++;
     const filled = marks / (g.width * g.height);
-    const found = scores.map((col) => {
-      const slot = col.width / col.digits;
-      const parts = Array.from({ length: col.digits }, (_, digit) => {
-        const box = inkOf(crop(flat, asPixels({ x: col.x + slot * digit + 0.65, y: y + 0.65, width: slot - 1.3, height: SCAN_ROW_H - 1.3 })));
-        return readDigit(box, 0, box.width, recognize);
-      });
-      return checkedScore(parts, col.max);
-    });
-    const isAbsent = filled > 0.28 && found.every((cell) => !cell.value && !cell.review);
-    const flagged = filled > 0.08 && !isAbsent;
-    return { student, absent: isAbsent, scores: flagged ? found.map((cell) => ({ ...cell, review: true })) : found, legacy: false,
+    const found = scores.map((col) => readBoxScore(
+      crop(flat, asPixels({ x: col.x, y: y + 0.65, width: col.width, height: SCAN_ROW_H - 1.3 })),
+      col.digits, Math.round(0.65 * SCALE), col.max, recognize,
+    ));
+    return { student, ...readAttendance(filled, found), scores: found, legacy: false,
       source: preview(flat, asPixels({ x: number.x, y, width: 170, height: SCAN_ROW_H })) };
   });
   return { page: page + 1, rows };
@@ -203,21 +137,6 @@ function tableLines(image: ImageLike, vertical: boolean) {
   return [0, ...lines.filter((position) => position > 8 && position < count - 9), count - 1];
 }
 
-function legacyScore(ctx: CanvasRenderingContext2D, bounds: ScanBounds, max: number, recognize: RecognizeDigit) {
-  const image = inkOf(crop(ctx, bounds));
-  const runs: [number, number][] = [];
-  for (let x = 0; x < image.width; x++) {
-    let count = 0;
-    for (let y = 0; y < image.height; y++) if (image.ink[y * image.width + x] > 0.35) count++;
-    if (count < 2) continue;
-    const last = runs.at(-1);
-    if (last && x - last[1] <= 2) last[1] = x;
-    else runs.push([x, x]);
-  }
-  if (runs.length > String(max).length) return { value: "", review: true };
-  return checkedScore(runs.map(([start, end]) => readDigit(image, start, end + 1, recognize)), max);
-}
-
 /** İşaretsiz eski formlarda kullanıcı tabloyu ve ilk öğrenci sırasını belirtir. */
 export async function readLegacyAssessment(photo: ImageLike, corners: ScanPoint[], criteria: Criterion[], students: ScanStudent[], offset: number) {
   if (imageCode(photo)?.startsWith(ASSESSMENT_SCAN_PREFIX)) throw new Error("Bu formda QR kod var. Okutulabilir cetvel seçeneğini kullanın.");
@@ -240,7 +159,7 @@ export async function readLegacyAssessment(photo: ImageLike, corners: ScanPoint[
   return students.slice(offset, offset + count).map((student, i): ReadAssessmentRow => {
     const top = y[i + 1], bottom = y[i + 2];
     const pad = 3;
-    return { student, absent: false, legacy: true, source: preview(flat, { x: 0, y: top, width, height: bottom - top }),
-      scores: criteria.map((criterion, j) => legacyScore(flat, { x: x[j + 3] + pad, y: top + pad, width: x[j + 4] - x[j + 3] - pad * 2, height: bottom - top - pad * 2 }, criterion.max, recognize)) };
+    return { student, absent: false, attendanceReview: false, legacy: true, source: preview(flat, { x: 0, y: top, width, height: bottom - top }),
+      scores: criteria.map((criterion, j) => readLegacyScore(crop(flat, { x: x[j + 3] + pad, y: top + pad, width: x[j + 4] - x[j + 3] - pad * 2, height: bottom - top - pad * 2 }), criterion.max, recognize)) };
   });
 }

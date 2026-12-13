@@ -6,7 +6,7 @@ import type { BankExamBuilderState } from "./useBankExamBuilder";
 
 /** Seçilen sorular: etkin bölümün düzenleyicisi, özeti, soru listesi ve kaydetme düğmeleri. */
 export default function BankExamSelected({ b }: { b: BankExamBuilderState }) {
-  const { meta, sec, secs, renameSection, clearSection, deleteSection, secQs, byDiff, topicsOpen, setTopicsOpen, secTopics, sortSection, byId, issueOf, allowed, answeredHere, setAnswer, where, nearChosen, move, remove } = b;
+  const { meta, sec, secs, renameSection, clearSection, deleteSection, secQs, byDiff, topicsOpen, setTopicsOpen, secTopics, sortSection, byId, contents, issueOf, allowed, answeredHere, setAnswer, where, nearChosen, move, remove } = b;
   return (
     <section id="secilenler" className="min-w-0 scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -66,14 +66,15 @@ export default function BankExamSelected({ b }: { b: BankExamBuilderState }) {
         <ol className="card max-h-[70vh] divide-y divide-rule/70 overflow-y-auto">
           {sec.items.map((id, i) => {
             const q = byId.get(id);
+            const content = contents.get(id);
             const issue = issueOf(q);
-            const letters = q?.type === "TF" ? ["D", "Y"] : q?.type === "MC" ? (q.content?.options ? OPTION_LETTERS.slice(0, q.content.options.length) : ANSWERS.slice(0, allowed.length)) : [];
+            const letters = q?.type === "TF" ? ["D", "Y"] : q?.type === "MC" ? (q.optionCount === null ? ANSWERS.slice(0, allowed.length) : OPTION_LETTERS.slice(0, q.optionCount)) : [];
             // Cevap seçimi yalnız cevabı olmayan soruda (ve bu ekranda cevabı girilende, düzeltilebilsin diye)
             const pick = letters.length > 0 && (!q?.answer || answeredHere.has(id));
             return (
               <li key={id} className="flex items-start gap-2 px-2 py-1.5">
                 <span className="num w-6 pt-1 text-right text-sm font-semibold">{i + 1}</span>
-                {q ? <Thumb q={q} card className={`min-w-0 flex-1 ${q.content ? "max-h-24" : "max-h-24 object-left"}`} /> : <span className="flex-1" />}
+                {q ? <Thumb q={q} content={content} card className={`max-h-24 min-w-0 flex-1 ${content ? "" : "object-left"}`} /> : <span className="flex-1" />}
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {pick ? (
                     <div className="flex flex-col items-end gap-0.5" title="Seçtiğiniz cevap soru havuzundaki soruya da kaydedilir">

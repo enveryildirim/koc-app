@@ -12,8 +12,8 @@ const questionCount = (value: number) => Math.max(0, Math.min(120, Math.floor(va
 export default function StudentExamTopicPicker({ b, setup, similar }: { b: BankExamBuilderState; setup: StudentExamSetup; similar: SimilarMap }) {
   const [requests, setRequests] = useState<Record<string, Request>>({});
   const [status, setStatus] = useState<{ text: string; warning: boolean } | null>(null);
-  const eligible = [...b.byId.values()].filter((q) => !b.issueOf(q));
   const selected = new Set(b.secs.flatMap((section) => section.items));
+  const eligible = [...b.byId.values()].filter((q) => (!q.selectionOnly || selected.has(q.id)) && !b.issueOf(q));
   const courses = setup.courses.map((course) => {
     const questions = questionsForCourse(course, eligible);
     const inSection = new Set(b.secs.find((section) => section.name === course.name)?.items ?? []);

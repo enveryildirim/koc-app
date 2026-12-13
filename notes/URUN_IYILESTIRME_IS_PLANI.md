@@ -1,7 +1,7 @@
 ---
 durum: devam ediyor
 tamamlanma_tarihi: null
-son_guncelleme_tarihi: "2026-12-12"
+son_guncelleme_tarihi: "2026-12-13"
 ---
 
 # DersTakip ürün iyileştirme iş planı
@@ -80,6 +80,6 @@ Aynı sentetik kayıtlarla yerel geliştirme sunucusunda üç sıcak açılış�
 | Takip sınıflar sekmesi | 142 ms · 26.393 bayt | 147 ms · 26.397 bayt |
 | Öğrenciye özel deneme | 109 ms · 24.834 bayt | 111 ms · 24.830 bayt |
 
-**Büyük soru havuzu için sonraki iş.** Ölçek deneyi, başka bir dersteki 5.001 yeni adayın daha eski uygun bir soruyu genel 5.000 soru sınırının dışında bıraktığını doğruladı. Öğrenci veya ders için uygun kapsamı sunucuda aday sınırından önce uygula. Elle seçim için sayfalama, otomatik öneri için ilgili ders ve kazanım kapsamına erişim sağla. Düzenlenen denemede daha önce seçilmiş soruları koru. Kabul senaryosu, eski uygun sorunun hem elle aramada hem otomatik öneride bulunmasıdır. [Aday sorgusu](../src/modules/question-bank/internal/for-exams.ts)
+**Büyük soru havuzu seçimi tamamlandı · 13 Aralık 2026.** `staging/ai` dalında genel 5.000 aday sınırı kaldırıldı. Öğrenciye özel denemenin adayları ders kapsamına göre alınır. Metin araması ders ve düzeye göre sunucuda süzülür. Elle seçim 40 soruluk sayfalarla çalışır ve önizleme içeriği yalnızca açık sayfa ve seçilen sorular için yüklenir. Otomatik seçim ilgili tüm adaylara erişir. Başka bir dersten 5.001 yeni sorunun eklendiği sentetik Chrome denemesinde eski uygun soruların elle aramada, otomatik seçimde ve öğrenciye özel kazanım önerisinde bulunması doğrulandı. Arşivlenen sorunun mevcut denemede korunup yeniden kaydedildiği de doğrulandı. [Aday sorgusu](../src/modules/question-bank/internal/for-exams.ts)
 
 **Bekleyen kurum pilotu.** Aynı görevlerin gerçek öğretmen ve etüt mesulleriyle bir eğitim haftası boyunca denenmesi, iş yükü kararını tamamlar. Yeni dakika ve veli teyidi alanları için migration eski sentetik kayıtlar üzerinde doğrulandı. Yayınlanan ortam güncellenmeden önce ilgili migration uygulanır. [Migration](../prisma/migrations/20261212120000_attendance_and_dispatch/migration.sql)

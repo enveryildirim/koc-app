@@ -6,13 +6,17 @@ import type { BankExamBuilderState } from "./useBankExamBuilder";
 
 /** Soru havuzu: süzgeçler, otomatik seçim ve eklenebilir soru kartları. */
 export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
-  const { pool, addedInPool, f, filter, subjects, grades, gradeChoices, topicChoices, topicGroups, room, course, seenByRoom, hiddenOpen, shown, setShown, where, sec, secs, add, remove, nearChosen } = b;
+  const { pool, addedInPool, f, filter, subjects, grades, gradeChoices, topicChoices, topicGroups, room, course, seenByRoom, hiddenOpen, pageItems, page, pages, setPage, search, contents, contentError, reloadContents, where, sec, secs, add, remove, nearChosen } = b;
+  function goToPage(next: number) {
+    setPage(next);
+    document.getElementById("sinav-soru-havuzu")?.focus();
+  }
   return (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
         <h2 id="sinav-soru-havuzu" tabIndex={-1} className="card-title scroll-mt-4">Soru havuzu</h2>
-        <span className="num text-[13px] text-lead">
-          {pool.length} soru{addedInPool > 0 ? ` · ${addedInPool} tanesi eklendi` : ""}
+        <span className="num text-[13px] text-lead" aria-live="polite">
+          {!search.pending && !search.error && <>{pool.length} soru{addedInPool > 0 ? ` · ${addedInPool} tanesi eklendi` : ""}</>}
         </span>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -40,7 +44,7 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
           <option value="">Her zorluk</option>
           {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <input type="search" className="input w-48" value={f.q} onChange={(e) => filter({ q: e.target.value })} placeholder="Soru metninde ara…" aria-label="Soru metninde ara" />
+        <input type="search" className="input w-48" maxLength={200} value={f.q} onChange={(e) => filter({ q: e.target.value })} placeholder="Soru metninde ara…" aria-label="Soru metninde ara" />
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
         <label className="flex items-center gap-1.5">
@@ -62,7 +66,18 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
 
       <BankExamAutoPick b={b} />
 
-      {pool.length === 0 ? (
+      {contentError && (
+        <p className="mb-2 text-sm text-red-700" role="status">
+          Önizlemeler yüklenemedi. <button className="font-semibold underline" onClick={reloadContents}>Yeniden dene</button>
+        </p>
+      )}
+      {search.pending ? (
+        <p className="py-4 text-sm text-lead" role="status">Sorular aranıyor…</p>
+      ) : search.error ? (
+        <p className="py-4 text-sm text-red-700" role="status">
+          {search.error} <button className="font-semibold underline" onClick={search.reload}>Aramayı yeniden dene</button>
+        </p>
+      ) : pool.length === 0 ? (
         <div className="rounded-lg border border-dashed border-lead/40 px-4 py-6 text-center text-sm text-lead">
           Bu süzgece uyan soru yok.{" "}
           <button className="font-semibold text-graphite underline" onClick={() => filter({ topic: "", difficulty: "", q: "", unused: false, hideAdded: false })}>
@@ -71,18 +86,20 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {pool.slice(0, shown).map((q) => {
+          {pageItems.map((q) => {
             const at = where.get(q.id);
             const topic = bankTopicName(q);
+            const content = contents.get(q.id);
+            const thumb = <Thumb q={q} content={content} card className={content ? "max-h-44 px-1" : "mx-auto max-h-44 w-auto"} />;
             return (
               <li key={q.id} className={`card flex flex-col overflow-hidden ${at ? "ring-2 ring-emerald-600/70" : ""}`}>
                 {at ? (
                   <div className="bg-surface p-1.5 opacity-60">
-                    <Thumb q={q} card className={q.content ? "max-h-44 px-1" : "mx-auto max-h-44 w-auto"} />
+                    {thumb}
                   </div>
                 ) : (
                   <button onClick={() => add([q.id])} className="block bg-surface p-1.5 text-left" title={`“${sec.name}” bölümüne ekle`}>
-                    <Thumb q={q} card className={q.content ? "max-h-44 px-1" : "mx-auto max-h-44 w-auto"} />
+                    {thumb}
                   </button>
                 )}
                 <div className="mt-auto flex items-center gap-1.5 border-t border-rule px-2 py-1 text-xs text-lead">
@@ -115,8 +132,12 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
           })}
         </ul>
       )}
-      {pool.length > shown && (
-        <button className="btn-secondary mt-3 w-full" onClick={() => setShown(shown + PAGE)}>Daha fazla göster ({pool.length - shown})</button>
+      {pages > 1 && (
+        <nav className="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Soru havuzu sayfaları">
+          <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => goToPage(page - 1)}>Önceki</button>
+          <span className="num text-sm text-lead" aria-live="polite">{page} / {pages}. sayfa · {(page - 1) * PAGE + 1}–{Math.min(page * PAGE, pool.length)}. sorular</span>
+          <button type="button" className="btn-secondary" disabled={page >= pages} onClick={() => goToPage(page + 1)}>Sonraki</button>
+        </nav>
       )}
     </section>
   );

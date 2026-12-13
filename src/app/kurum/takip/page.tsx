@@ -14,8 +14,8 @@ export const dynamic = "force-dynamic";
 
 type SP = Promise<{ tab?: string; scope?: string; class?: string; outliers?: string }>;
 
-const KIND_LABEL = { attendance: "Devam", grade: "Not", homework: "Ödev", outlier: "Uç değer" } as const;
-const KIND_CLS = { attendance: "bg-red-50 text-red-700", grade: "bg-amber-50 text-amber-800", homework: "bg-violet-50 text-violet-700", outlier: "bg-sky-50 text-sky-800" } as const;
+const KIND_LABEL = { attendance: "Devam", grade: "Not", homework: "Ödev", outlier: "Uç değer", outcome: "Kazanım" } as const;
+const KIND_CLS = { attendance: "bg-red-50 text-red-700", grade: "bg-amber-50 text-amber-800", homework: "bg-violet-50 text-violet-700", outlier: "bg-sky-50 text-sky-800", outcome: "bg-amber-50 text-amber-800" } as const;
 const shortDate = (d: string | null) => (d ? fmtDay(d, { day: "numeric", month: "short" }) : "—");
 
 /**
@@ -252,6 +252,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                           <Link className="ml-2 underline" href={`/kurum/raporlar?${new URLSearchParams({
                             report: "absentees", student: s.id, from: addDays(today, -R.absentDays), to: addDays(today, -1),
                           })}`}>Devam kayıtlarını aç</Link>
+                        )}
+                        {r.evidence && (
+                          <span className="ml-2 inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            {r.evidence.map((record) => <Link key={record.resultId} className="underline underline-offset-2"
+                              href={`/kurum/denemeler/${record.examId}/karne/${record.resultId}`}>{record.label}</Link>)}
+                            {r.canPractice && r.outcomeId && <Link className="font-semibold underline underline-offset-2"
+                              href={`/kurum/denemeler/${r.evidence[0].examId}/benzer?${new URLSearchParams({ result: r.evidence[0].resultId, outcome: r.outcomeId })}`}>Bu kazanımdan çalışma hazırla</Link>}
+                          </span>
                         )}
                       </span>
                     ))}

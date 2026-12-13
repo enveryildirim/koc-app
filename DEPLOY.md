@@ -195,6 +195,14 @@ Dokploy → uygulama → **Environment**.
 2. Dokploy → **Deploy**. İsterseniz otomatik dağıtım (webhook) açın.
 3. Açılışta yeni migration'lar uygulanır. Ardından sunucu, ders kataloğuna bağlanmamış kayıtları bağlar (`src/instrumentation-node.ts`; günlükte `[başlangıç] Ders kataloğu …` satırları). Elle betik çalıştırmak gerekmez.
 
+Soru kesme ekranındaki Türkçe OCR için derleme, motoru ve dil dosyasını npm paketlerinden `public/ocr-assets/` altına hazırlar. Mevcut Docker imajı bunları uygulamayla birlikte sunar. Tarayıcı dosyaları yalnızca kullanıcı görsel okumayı başlattığında yükler.
+
+**Soru havuzunda anlam araması.** Dokploy test ortamında `QUESTION_SEMANTIC_SEARCH=1` ayarını ekleyip yeniden dağıtın. Mevcut uygulama sunucusu E5-small modelini CPU’da çalıştırır ve açılıştaki migration soru indeksinin tablosunu oluşturur. İlk açılışta yaklaşık 118 MB model ağırlığı Hugging Face’ten alınır. Model önbelleği `STORAGE_DIR/.question-search-model` altında kalıcı hacimde tutulur. Gerekirse konum `QUESTION_SEARCH_MODEL_CACHE` ile değiştirilebilir. Sorgu ve soru metinleri uygulama sunucusunda işlenir. [Model dosyası](https://huggingface.co/Xenova/multilingual-e5-small/blob/main/onnx/model_quantized.onnx).
+
+Pilot için `staging/ai` dalını izleyen ayrı bir uygulama ve yalnızca o uygulamaya ait bir `/app/data` hacmi kullanılır. İlk açılışta `/api/health` ve sunucu günlüğü üzerinden migration ile indeksleme durumu kontrol edilir.
+
+İndeks arka planda oluşturulur ve beş dakikada bir değişen sorular için yenilenir. İlk tur tamamlanana kadar mevcut kelime araması kullanılabilir. Başarılı turda günlükte `[anlam araması] … soru indekslendi.` satırı görünür. `QUESTION_SEMANTIC_SEARCH=0` ile seçenek kapatılabilir.
+
 **Şema değişikliğinden önce** elle bir yedek alın: `docker exec <container> npm run db:backup`.
 
 Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migration'ı yayına göndermeden önce yerelde, yayın verisinin bir kopyasıyla deneyin.

@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Docker imajı için: yalnızca gereken dosyalarla çalışan sunucu (.next/standalone). Bkz. Dockerfile
   output: "standalone",
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

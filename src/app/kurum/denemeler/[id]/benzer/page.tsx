@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
  * Yanlış yapılan soruların benzerleri (öğretmen isteyince açılır). `?result=` tek öğrenci (karneden), `?class=` bir sınıf;
  * ikisi de yoksa denemeye giren herkes.
  */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; class?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; class?: string; outcome?: string }> }) {
   const ownerId = await requireOwner();
   const { id } = await params;
   const sp = await searchParams;
-  const data = await practiceSuggestions(ownerId, id, { resultId: sp.result, classId: sp.class });
+  const data = await practiceSuggestions(ownerId, id, { resultId: sp.result, classId: sp.class, outcomeId: sp.result ? sp.outcome : undefined });
   if (!data) notFound();
   const who = data.student ?? (data.students ? `${data.students} öğrenci` : "");
   const back = sp.result ? { href: `/kurum/denemeler/${id}/karne/${sp.result}`, label: "Karne" } : { href: `/kurum/denemeler/${id}`, label: data.exam.name };

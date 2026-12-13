@@ -215,15 +215,15 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         steps: [
           "Sayfayı düz bir zemine koyun ve dört köşesi görünecek şekilde çekin.",
           "“Fotoğraf çek” ya da “Fotoğraf seç” düğmesiyle fotoğrafı yükleyin.",
-          "“Puanları kontrol et” bölümünde sarı kutuları kâğıtla karşılaştırıp düzeltin.",
-          "Doğru satırları işaretleyip “Seçilen puanları kaydet” düğmesine basın.",
+          "“Seçilmemiş satırlar” ile eksik ve belirsiz puanları bulun. Sarı kutuları fotoğrafla karşılaştırın. Sıfır puan için 0 girin.",
+          "Kontrol ettiğiniz satırları işaretleyip “Seçilen puanları kaydet” düğmesine basın.",
         ],
       },
     ],
     faq: [
       {
         q: "Okutulacak cetveli nereden alırım?",
-        a: "“Okutulabilir cetvel” düğmesi okumaya uygun cetveli açar. Düz kâğıt puan cetveli bu ekranda okunmaz.",
+        a: "“Okutulabilir cetvel” düğmesi QR kodlu cetveli açar. Eski kodsuz cetvel yüklenirse hizalama için tablonun dört köşesi istenir.",
       },
       {
         q: "Puanı önceden girilmiş öğrenciler ne olur?",
@@ -442,7 +442,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Havuzdan deneme kurmak",
         steps: [
           "“Ne hazırlıyorsunuz?” ve “Kimin için?” seçin, adı, türü ve tarihi girin.",
-          "“Soru havuzu” bölümünde ders, düzey, konu ve zorlukla süzüp sorulara “+ Ekle” ile ekleyin.",
+          "“Soru havuzu” bölümünde ders, düzey, konu ve zorlukla süzün veya soru metninde arayın. Sonuç sayfaları arasında “Önceki” ve “Sonraki” ile geçip soruları “+ Ekle” ile ekleyin.",
           "İsterseniz “Otomatik seç” ile zorluğa ya da konulara göre soru sayısı yazıp ekletin.",
           "“Önizle” ile kontrol edip “Denemeyi oluştur” düğmesine basın.",
         ],
@@ -491,9 +491,9 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Sonuçları girmek",
         steps: [
           "“Sonuç gir” bölümünde “Optik form tara” ya da “Okuyucu dosyası yükle” sekmesini açın.",
-          "Formları “Görüntü yükle / fotoğraf çek” ile, okuyucu dosyasını “TXT / DAT dosyası seç” ile yükleyin.",
-          "Eşleşmeyen öğrenci numaralarını listeden düzeltin.",
-          "“Tümünü sonuçlara kaydet” (dosyada “… sonucu kaydet”) düğmesine basın.",
+          "Optikte “Seri okutmayı başlat” veya “Dosya yükle”yi kullanın. Kamera bir çekim önerisi gösterirse dört köşeyi görünür tutarak formu hizalayın.",
+          "Kontrol gereken formu açın. Fotoğrafta vurgulanan silik şıkkın gerçekten işaretlenip işaretlenmediğini doğrulayın. Gerekirse öğrenci numarasını düzeltin.",
+          "Kayda hazır formları kaydedin. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
         ],
       },
       {
@@ -516,7 +516,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       },
       {
         q: "Aynı öğrencinin formu iki kez okutulursa ne olur?",
-        a: "Yeni kayıt açılmaz, öğrencinin sonucu güncellenir. Bir sonucu kaldırmak için listedeki “Sonucu sil” düğmesini kullanın.",
+        a: "Öğrencinin kayıtlı sonucu varsa optik incelemesinde hangi sonucu kullanacağınızı seçersiniz.",
       },
     ],
     related: [
@@ -528,7 +528,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   {
     paths: ["/kurum/denemeler/[id]/form"],
     title: "Optik form",
-    purpose: "Bu denemeye özel optik formu yazdırır; kişisel formlarda her öğrencinin adı, numarası ve QR kodu basılıdır.",
+    purpose: "Denemeye özel optik formu sınav koduyla yazdırır. Kişisel formda öğrencinin adı, numarası ve profil bağlantısı da basılır.",
     tasks: [
       {
         title: "Genel formu yazdırmak",
@@ -551,6 +551,10 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         q: "Bölüm ya da kitapçık sayısını değiştirdim, eski formlar geçerli mi?",
         a: "Hayır. Bölüm yapısı ya da kitapçık sayısı değişirse formu yeniden yazdırın.",
+      },
+      {
+        q: "Sınav kodu uyuşmuyor uyarısı neden çıkar?",
+        a: "Yeni baskıdaki sınav kodu denemeye ve soru düzenine bağlanır. Doğru sınavı açın ya da güncel formu yazdırın. Eski kodsuz baskılarda sınavı formun başlığından kontrol edin.",
       },
     ],
   },

@@ -1,4 +1,5 @@
 import "server-only";
+export { examScanCode } from "./form-code";
 export * from "./internal/exams";
 export * from "./internal/results";
 export * from "./internal/scan-results";

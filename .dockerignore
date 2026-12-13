@@ -24,6 +24,7 @@ prisma/*.db-wal
 prisma/*.db-shm
 storage
 data
+public/ocr-assets
 
 # notlar ve test materyali
 notes

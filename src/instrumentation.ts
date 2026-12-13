@@ -19,9 +19,9 @@ export async function register() {
   }
   // Koşul derleyicinin edge çıktısından prisma'yı ayıklaması için (Next.js önerisi)
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { completeCatalog, tidyQuestionBanks } = await import("./instrumentation-node");
+    const { completeCatalog, tidyQuestionBanks, startQuestionSearch } = await import("./instrumentation-node");
     await completeCatalog();
     // Sunucunun açılmasını bekletmez (görsel okuma uzun sürebilir)
-    void tidyQuestionBanks();
+    void tidyQuestionBanks().then(startQuestionSearch);
   }
 }

@@ -645,6 +645,7 @@ model QuestionItem {
   personalQuestionId  String?              @unique
   personalQuestion    PersonalQuestion?    @relation(fields: [personalQuestionId], references: [id], onDelete: SetNull)
   publication         QuestionPublication?
+  embedding           QuestionEmbedding?
   withdrawnByAuthorAt DateTime?
   sourceId            String?
   source              QuestionSource?      @relation(fields: [sourceId], references: [id], onDelete: SetNull)
@@ -712,6 +713,15 @@ model QuestionItem {
 
   @@index([ownerId, subject])
   @@index([subjectId])
+}
+
+/// Soru havuzunun yeniden oluşturulabilir, yerel anlam araması indeksi.
+model QuestionEmbedding {
+  questionId  String       @id
+  question    QuestionItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  version     String
+  contentHash String
+  vector      Bytes
 }
 
 /// Genel havuzda yalnızca onaylanan sürüm görünür.

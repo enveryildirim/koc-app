@@ -14,7 +14,7 @@ const curriculum = [
 ];
 
 function question(id: string, topic: string, grade = "8"): Item {
-  return { id, topic, grade, subject: "Matematik", difficulty: 2, answer: "A", type: "MC", content: null, hasImage: false, uses: 0, classIds: [] };
+  return { id, topic, grade, subject: "Matematik", difficulty: 2, answer: "A", type: "MC", optionCount: null, selectionOnly: false, hasImage: false, uses: 0, classIds: [] };
 }
 
 describe("öğrenciye özel denemede konu seçimi", () => {

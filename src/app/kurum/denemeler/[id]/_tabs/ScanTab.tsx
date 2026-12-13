@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { examFormSpec, examKeys, normNo } from "@/modules/exams";
-import { scanResultVersions } from "@/modules/exams/server";
+import { examScanCode, scanResultVersions } from "@/modules/exams/server";
 import OmrScanner from "@/shared/omr/OmrScanner";
 import FormStudentNo from "@/modules/exams/ui/FormStudentNo";
 import FormSvg from "@/shared/omr/FormSvg";
@@ -18,7 +18,7 @@ export default async function ScanTab({ ownerId, id, exam, base }: { ownerId: st
     if (seen.has(no)) delete map[no];
     seen.add(no);
   }
-  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined });
+  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined, examCode: examScanCode(exam) });
   return (
     <div className="space-y-4">
       <details className="card px-4 py-3">

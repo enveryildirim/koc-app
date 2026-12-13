@@ -1,13 +1,14 @@
 import { useMemo, useReducer, useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
-import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
+import { formulaSearch, isOptical, opticalLetter, QUESTION_TYPES, searchKey, type QuestionType } from "@/modules/question-bank";
 import { levelKey, sameSubject } from "@/modules/catalog";
 import { ymd } from "@/shared/date";
 import { choicesFor, EXAM_TYPES, LETTERS } from "../domain";
-import { bankTopicKey, bankTopicName, fold, gradeName, haystack, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
+import { bankTopicKey, bankTopicName, gradeName, PAGE, pickByDifficulty, pickByTopic, shuffle, type CourseOpt, type Filter, type Item, type SimilarMap } from "./bankExam";
 import { initSections, sectionsReducer } from "./bankExamSections";
 import type { StudentExamCourse, StudentExamSetup } from "./studentExamTopics";
+import { useBankExamContents, useBankExamSearch } from "./useBankExamPicker";
 
 export type BankExamBuilderProps = {
   items: Item[];
@@ -30,7 +31,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const byId = useMemo(() => new Map(items.map((q) => [q.id, q])), [items]);
-  const subjects = useMemo(() => [...new Set(items.map((q) => q.subject))].sort((a, b) => a.localeCompare(b, "tr")), [items]);
+  const candidates = useMemo(() => items.filter((q) => !q.selectionOnly), [items]);
+  const subjects = useMemo(() => [...new Set(candidates.map((q) => q.subject))].sort((a, b) => a.localeCompare(b, "tr")), [candidates]);
 
   const [meta, setMeta] = useState(
     edit
@@ -49,11 +51,14 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   // Süzgecin ilk hâli: seçili dersin dersi ve sınıf düzeyi; yoksa açılan sorularınki (hepsi aynıysa); havuzda tek ders varsa o ders
   const courseFilter = (c: CourseOpt | undefined) => ({
     subject: c ? (subjects.find((x) => x === c.subject) ?? subjects.find((x) => sameSubject(c.subject, x)) ?? "") : "",
-    grade: c && grades.includes(c.level) ? c.level : "",
+    grade: c ? (grades.find((g) => levelKey(g) === levelKey(c.level)) ?? "") : "",
   });
   const [f, setF] = useState<Filter>(() => {
     const fromCourse = courseFilter(courses.find((c) => c.id === (edit?.courseId ?? initialCourse)));
-    const opened = (edit ? edit.sections.flatMap((x) => x.items) : (preset?.items ?? [])).map((id) => byId.get(id)).filter((q) => !!q);
+    const opened = (edit ? edit.sections.flatMap((x) => x.items) : (preset?.items ?? [])).flatMap((id) => {
+      const q = byId.get(id);
+      return q && !q.selectionOnly ? [q] : [];
+    });
     const only = (vals: string[]) => (vals.length && vals.every((v) => v === vals[0]) ? vals[0] : "");
     return {
       subject: fromCourse.subject || only(opened.map((q) => q.subject)) || (subjects.length === 1 ? subjects[0] : ""),
@@ -68,12 +73,12 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   });
   const filter = (patch: Partial<Filter>) => {
     setF((x) => ({ ...x, ...patch }));
-    setShown(PAGE);
+    setPage(1);
   };
   // Derse bağlı sınavda o sınıfın daha önce gördüğü sorular varsayılan olarak gizlenir
   const course = courses.find((c) => c.id === meta.courseId);
   const room = course?.classroomId ?? "";
-  const [shown, setShown] = useState(PAGE);
+  const [requestedPage, setPage] = useState(1);
   const [mix, setMix] = useState({ 1: 0, 2: 0, 3: 0 } as Record<number, number>);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -107,24 +112,34 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
 
   // base: zorluk dışındaki süzgeçlere uyanlar (otomatik seçim zorluğu kendisi böler); pool: ekranda gösterilen (eklenenler işaretli kalır)
   // anyTopic: konu dışındaki süzgeçlere uyanlar (konulara göre otomatik seçim konuyu kendisi böler)
-  const anyTopic = useMemo(() => {
-    const needle = fold(f.q.trim());
-    return items.filter(
+  const search = useBankExamSearch(f.q, f.subject, f.grade);
+  const topicTerm = formulaSearch(search.term) ? "" : searchKey(search.term);
+  const anyTopic = useMemo(
+    () => candidates.filter(
       (q) =>
         (worksheet || isOptical(q.type)) &&
         (!f.subject || q.subject === f.subject) &&
         (!f.grade || q.grade === f.grade) &&
         (!f.unused || q.uses === 0) &&
         (!room || !f.unseen || !q.classIds.includes(room)) &&
-        (!needle || haystack(q).includes(needle)),
-    );
-  }, [items, f.subject, f.grade, f.unused, f.unseen, f.q, worksheet, room]);
+        (!search.term || (search.ids && (search.ids.has(q.id) || (topicTerm && searchKey(q.curriculumTopicName ?? "").includes(topicTerm))))),
+    ),
+    [candidates, f.subject, f.grade, f.unused, f.unseen, search.term, search.ids, topicTerm, worksheet, room],
+  );
   const base = useMemo(() => (f.topic ? anyTopic.filter((q) => bankTopicKey(q) === f.topic) : anyTopic), [anyTopic, f.topic]);
   const pool = useMemo(
     () => base.filter((q) => (!f.difficulty || q.difficulty === Number(f.difficulty)) && (!f.hideAdded || !chosen.has(q.id))),
     [base, f.difficulty, f.hideAdded, chosen],
   );
   const addedInPool = pool.filter((q) => chosen.has(q.id)).length;
+  const pages = Math.max(1, Math.ceil(pool.length / PAGE));
+  const page = Math.min(requestedPage, pages);
+  const pageItems = useMemo(() => pool.slice((page - 1) * PAGE, page * PAGE), [pool, page]);
+  const previewIds = useMemo(
+    () => [...new Set([...pageItems.map((q) => q.id), ...(preview ? chosen : sec.items)])],
+    [pageItems, preview, chosen, sec.items],
+  );
+  const { contents, error: contentError, reload: reloadContents } = useBankExamContents(previewIds);
   // Otomatik seçimin adayları: süzgece uyan, henüz eklenmemiş sorular
   const avail = useMemo(() => base.filter((q) => !chosen.has(q.id)), [base, chosen]);
   const availBy = (d: number) => avail.filter((q) => q.difficulty === d).length;
@@ -134,15 +149,15 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   const [perTopic, setPerTopic] = useState<Record<string, number>>({});
   const [everyTopic, setEveryTopic] = useState(2);
   const availTopic = useMemo(() => anyTopic.filter((q) => !chosen.has(q.id)), [anyTopic, chosen]);
-  const gradeChoices = grades.filter((g) => g === f.grade || items.some((q) => q.grade === g && (!f.subject || q.subject === f.subject)));
-  const seenByRoom = room ? items.filter((q) => !chosen.has(q.id) && q.classIds.includes(room)).length : 0;
+  const gradeChoices = grades.filter((g) => g === f.grade || candidates.some((q) => q.grade === g && (!f.subject || q.subject === f.subject)));
+  const seenByRoom = room ? candidates.filter((q) => !chosen.has(q.id) && q.classIds.includes(room)).length : 0;
   // Sınavda optikle okunamayan sorular havuzda gösterilmez; kaç tane olduğu söylenir
-  const hiddenOpen = worksheet ? 0 : items.filter((q) => !isOptical(q.type)).length;
+  const hiddenOpen = worksheet ? 0 : candidates.filter((q) => !isOptical(q.type)).length;
   // Konular müfredat sırasıyla (ders seçili değilse ders ders); müfredatta olmayanlar dersin sonunda, alfabetik
   const topicEntries = useMemo(() => {
     const seen = new Map<string, { key: string; topic: string; subject: string; grade: string; linked: boolean; rank: number }>();
     const labels = new Map<string, number>();
-    for (const q of items) {
+    for (const q of candidates) {
       const key = bankTopicKey(q);
       if (!key || (f.subject && q.subject !== f.subject) || (f.grade && q.grade !== f.grade) || seen.has(key)) continue;
       const topic = bankTopicName(q);
@@ -155,7 +170,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
         ? { ...row, topic: `${row.topic} (${row.linked ? gradeName(row.grade) : "Kazanım bağı yok"})` }
         : row)
       .sort((a, b) => a.subject.localeCompare(b.subject, "tr") || a.rank - b.rank || a.topic.localeCompare(b.topic, "tr"));
-  }, [items, f.subject, f.grade, topicRank]);
+  }, [candidates, f.subject, f.grade, topicRank]);
   const topicChoices = topicEntries;
   const scope = [
     f.subject || "tüm dersler",
@@ -275,7 +290,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     if (!q) return "";
     if (worksheet) return "";
     if (!isOptical(q.type)) return `${QUESTION_TYPES[q.type as QuestionType]?.label ?? q.type} optikle okunamaz`;
-    const optionCount = q.content?.options?.length ?? 0;
+    const optionCount = q.optionCount ?? 0;
     if (optionCount > allowed.length) return `${optionCount} şık var, bu türde ${allowed.length}`;
     const k = opticalLetter(q.type, q.answer);
     if (!k) return "cevap yok";
@@ -388,8 +403,14 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     filter,
     pool,
     addedInPool,
-    shown,
-    setShown,
+    pageItems,
+    page,
+    pages,
+    setPage,
+    search,
+    contents,
+    contentError,
+    reloadContents,
     gradeChoices,
     topicChoices,
     topicGroups,

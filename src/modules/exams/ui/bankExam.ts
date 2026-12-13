@@ -11,12 +11,14 @@ export type Item = {
   difficulty: number;
   answer: string;
   type: string;
-  content: QuestionContent | null;
+  optionCount: number | null;
+  selectionOnly: boolean;
   hasImage: boolean;
   /** Kaç sınav / çalışma kağıdında kullanıldı ve hangi sınıflar gördü (denemelerden hesaplanır) */
   uses: number;
   classIds: string[];
 };
+export type ItemContents = Map<string, QuestionContent | null>;
 export type Sec = { name: string; target: number; items: string[] };
 /** Soru → havuzdaki aynı / benzer sorular (iki yönlü; question-bank > similarPairs) */
 export type SimilarMap = Record<string, { id: string; kind: SimilarKind }[]>;
@@ -38,9 +40,6 @@ export function shuffle<T>(a: T[]) {
 export type CourseOpt = { id: string; label: string; classroomId: string; classroomName: string; subject: string; level: string };
 
 export const gradeName = (g: string) => (/^\d+$/.test(g) ? `${g}. sınıf` : g);
-/** Arama anahtarı: büyük/küçük harf ve şapka önemsiz ("iman" → "îmân" bulunur). */
-export const fold = (t: string) => t.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-export const haystack = (q: Item) => fold([q.content?.stem ?? "", ...(q.content?.options ?? []), q.topic, q.curriculumTopicName].join(" "));
 export const bankTopicName = (q: Item) => q.curriculumTopicName || q.topic;
 export const bankTopicKey = (q: Pick<Item, "curriculumTopicId" | "topic" | "subject">) =>
   q.curriculumTopicId ? `outcome:${q.curriculumTopicId}` : q.topic ? JSON.stringify([q.subject, q.topic]) : "";

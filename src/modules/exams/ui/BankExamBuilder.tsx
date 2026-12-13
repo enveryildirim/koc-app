@@ -35,7 +35,10 @@ export default function BankExamBuilder(props: BankExamBuilderProps) {
         <button className="btn-secondary py-1" disabled={!total} onClick={() => setPreview(true)}>Önizle</button>
         <button className="btn-primary py-1" disabled={busy || !!created} onClick={create}>{isEdit ? "Kaydet" : "Oluştur"}</button>
       </div>
-      {preview && <BankExamPreview name={meta.name.trim() || suggestedName} secs={secs} byId={byId} onClose={() => setPreview(false)} />}
+      {preview && (
+        <BankExamPreview name={meta.name.trim() || suggestedName} secs={secs} byId={byId} contents={b.contents}
+          error={b.contentError} reload={b.reloadContents} onClose={() => setPreview(false)} />
+      )}
     </div>
   );
 }

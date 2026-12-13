@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { send } from "@/shared/ui/request";
+import { WRONG_FORM } from "./form-code";
 import type { FormSpec } from "./layout";
+import { MAX_PHOTO_DIM } from "./photo-quality";
 import { readPhoto, type PhotoReaderReply } from "./read-photo";
 import ScanCamera from "./ScanCamera";
 import ScanReview, { type KeyItem } from "./ScanReview";
@@ -22,7 +24,6 @@ type Props = {
 };
 
 type Job = { number: number; image: Blob };
-const MAX_DIM = 1800;
 const labels = {
   queued: "Sırada", reading: "Okunuyor", ready: "Kayda hazır",
   review: "Kontrol gerekli", retry: "Tekrar çekilecek", saved: "Kaydedildi", kept: "Kayıtlı sonuç korundu",
@@ -31,6 +32,7 @@ const issueText = {
   student: "Öğrenci eşleşmesi değişmiş. Öğrenci numarasını kontrol edin.",
   booklet: "Kitapçık kabul edilmedi. Kitapçığı yeniden seçin.",
   answers: "Cevap sayısı veya seçenekler sınavla uyuşmuyor. Formu tekrar okutun.",
+  form: WRONG_FORM,
   duplicate: "Bu öğrenciye aynı kayıtta birden fazla form gönderildi.",
 };
 type Status = keyof typeof labels;
@@ -193,6 +195,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       sheets: ready.map(({ sheet }) => ({
         key: String(sheet.number), studentNo: sheet.studentNo, booklet: sheet.booklet, answers: sheet.answers, replace: sheet.replace,
         paperStudentNo: sheet.scan?.studentSource === "id" ? sheet.scan.studentNo : undefined,
+        paperCode: sheet.scan?.paperCode,
       })),
     });
     setSaving(false);
@@ -211,7 +214,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       if (!outcome) return sheet;
       if (outcome.status === "saved") return { ...sheet, status: "saved", image: undefined, scan: undefined };
       if (outcome.status === "existing") return { ...sheet, replace: undefined };
-      if (outcome.status === "answers") return { ...sheet, status: "retry", error: issueText.answers };
+      if (outcome.status === "answers" || outcome.status === "form") return { ...sheet, status: "retry", error: issueText[outcome.status] };
       return { ...sheet, error: issueText[outcome.status] };
     }));
     const saved = result.data.outcomes.filter((outcome) => outcome.status === "saved").length;
@@ -290,7 +293,7 @@ async function photoCanvas(file: Blob) {
     const img = new Image();
     img.src = url;
     await img.decode().catch(() => { throw new Error("Görüntü açılamadı. JPEG veya PNG olarak tekrar yükleyin."); });
-    const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, MAX_PHOTO_DIM / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));

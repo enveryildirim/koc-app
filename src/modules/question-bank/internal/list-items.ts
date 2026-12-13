@@ -85,7 +85,7 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
     }
     total = ids.length;
     const slice = ids.slice(skip, skip + PAGE_SIZE);
-    const got = new Map((await prisma.questionItem.findMany({ where: { ownerId, id: { in: slice } }, select })).map((r) => [r.id, r]));
+    const got = new Map((await prisma.questionItem.findMany({ where: { ...where, id: { in: slice } }, select })).map((r) => [r.id, r]));
     rows = slice.flatMap((id) => {
       const r = got.get(id);
       return r ? [r] : [];
