@@ -198,35 +198,37 @@ async function loadExam(ownerId: string, directory: string, academicYearId: stri
 async function main() {
   const { values } = parseArgs({ options: { owner: { type: "string" }, input: { type: "string" }, apply: { type: "boolean" } } });
   const { owner, input, apply } = values;
-  if (!owner || !input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
-    throw new Error("--owner, --input, DATABASE_URL ve STORAGE_DIR gerekli.");
+  if (!input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
+    throw new Error("--input, DATABASE_URL ve STORAGE_DIR gerekli.");
   }
-  const institution = await prisma.institution.findUnique({ where: { id: owner } });
-  if (foldName(institution?.name ?? "") !== "yeb aol") throw new Error("Hedef kurum YEB AOL olmalı.");
-  const academicYear = await prisma.academicYear.findUnique({ where: { ownerId_year: { ownerId: owner, year } } });
+  const institutions = await prisma.institution.findMany({ where: owner ? { id: owner } : {}, select: { id: true, name: true } });
+  const matching = institutions.filter((institution) => foldName(institution.name) === "yeb aol");
+  if (matching.length !== 1) throw new Error("Hedef olarak tek bir YEB AOL kurumu bulunmalı.");
+  const { id: ownerId, name: institution } = matching[0];
+  const academicYear = await prisma.academicYear.findUnique({ where: { ownerId_year: { ownerId, year } } });
   if (!academicYear) throw new Error("YEB AOL için 2026–2027 eğitim yılı bulunamadı.");
   const bundles = await Promise.all(exams.map((exam) => readExam(input, exam)));
   const workbook = new Uint8Array(await readFile(join(input, "ders_dagilimi.xlsx")));
-  const students = await loadStudents(owner, bundles[0], !!apply);
+  const students = await loadStudents(ownerId, bundles[0], !!apply);
   if (!apply) {
-    console.log(JSON.stringify({ mode: "preview", institution: institution?.name, year, term, missingStudents: students.missing,
+    console.log(JSON.stringify({ mode: "preview", institution, year, term, missingStudents: students.missing,
       exams: bundles.map(({ name, date, forms, results, rows, sets }) => ({ name, date, forms, results, rows, questions: sets.length * 10 })) }, null, 2));
     return;
   }
 
-  const courses = await loadCourses(owner, academicYear.id, workbook);
+  const courses = await loadCourses(ownerId, academicYear.id, workbook);
   const saved: Awaited<ReturnType<typeof loadExam>>[] = [];
-  for (const bundle of bundles) saved.push(await loadExam(owner, input, academicYear.id, bundle, students.resolve));
-  const usage = await bankUsage(owner);
+  for (const bundle of bundles) saved.push(await loadExam(ownerId, input, academicYear.id, bundle, students.resolve));
+  const usage = await bankUsage(ownerId);
   const used = Object.values(usage.usage).filter((q) => q.uses.some(({ examId }) => saved.some(({ id }) => id === examId))).length;
-  const secondExam = await findPeriodExam(owner, saved[1].id);
-  const firstExam = await findPeriodExam(owner, saved[0].id);
+  const secondExam = await findPeriodExam(ownerId, saved[1].id);
+  const firstExam = await findPeriodExam(ownerId, saved[0].id);
   const student = secondExam?.participants.find((p) => p.grades && firstExam?.participants.some((a) => a.studentId === p.studentId && a.grades && a.subjectIds.some((id) => p.subjectIds.includes(id))));
-  const progress = student ? await studentPeriodExamHistory(owner, student.studentId) : [];
+  const progress = student ? await studentPeriodExamHistory(ownerId, student.studentId) : [];
   if (used !== 1180 || !progress.some((p) => p.attempts.filter((a) => a.status === "graded").length === 2)) {
     throw new Error("Soru kullanım geçmişi veya öğrenci puan geçmişi doğrulanamadı.");
   }
-  console.log(JSON.stringify({ mode: "saved", institution: institution?.name, year, term, createdStudents: students.missing, courses, used, exams: saved }, null, 2));
+  console.log(JSON.stringify({ mode: "saved", institution, year, term, createdStudents: students.missing, courses, used, exams: saved }, null, 2));
 }
 
 main().catch((error: unknown) => {
