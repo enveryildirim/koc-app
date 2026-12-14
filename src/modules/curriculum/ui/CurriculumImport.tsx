@@ -2,9 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Copy } from "lucide-react";
 import { levelKey } from "@/modules/catalog";
 import { send } from "@/shared/ui/request";
 import { CURRICULUM_COLUMNS, gradeLabel, parseCurriculumMarkdown, parseCurriculumTable, subjectKey } from "../index";
+import { CURRICULUM_MARKDOWN_PROMPT } from "../internal/markdown-prompt";
 
 function parseDelimited(text: string): string[][] {
   const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
@@ -41,7 +43,17 @@ export default function CurriculumImport({
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [promptStatus, setPromptStatus] = useState<"idle" | "copied" | "manual">("idle");
   const disabled = busy || reading;
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(CURRICULUM_MARKDOWN_PROMPT);
+      setPromptStatus("copied");
+    } catch {
+      setPromptStatus("manual");
+    }
+  }
 
   function clearPreview() {
     setParsed(null);
@@ -175,6 +187,12 @@ export default function CurriculumImport({
             void onFile(selected);
           }} />
         </label>
+        {isMarkdown && (
+          <button type="button" className="btn-secondary" onClick={copyPrompt}>
+            <Copy aria-hidden="true" className="size-4" />
+            Yapay zekâ promptunu kopyala
+          </button>
+        )}
         {file && <span className="min-w-0 text-[13px] text-lead wrap-anywhere">{file}</span>}
         {!isMarkdown && (
           <button className="btn-secondary" disabled={disabled} onClick={loadSample} title="8. sınıf, 12. sınıf ve TYT için örnek setler">
@@ -182,6 +200,24 @@ export default function CurriculumImport({
           </button>
         )}
       </div>
+      {isMarkdown && (
+        <>
+          <p role="status" className={promptStatus === "idle" ? "sr-only" : "mt-2 text-[13px] text-lead"}>
+            {promptStatus === "copied" && "Prompt kopyalandı. Yapay zekâ sohbetine yapıştırıp müfredatınızı paylaşın. Dönen Markdown’u buraya yapıştırıp Önizle’ye basın."}
+            {promptStatus === "manual" && "Panoya erişilemedi. Aşağıdaki promptu seçip kopyalayın."}
+          </p>
+          {promptStatus === "manual" && (
+            <textarea
+              aria-label="Müfredat dönüştürme promptu"
+              className="input mt-2 resize-y font-mono text-xs"
+              rows={6}
+              readOnly
+              value={CURRICULUM_MARKDOWN_PROMPT}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          )}
+        </>
+      )}
 
       {parsed && (
         <div className="mt-3 rounded-md bg-paper p-3 text-sm">
