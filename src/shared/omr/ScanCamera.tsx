@@ -1,153 +1,293 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Camera, Check, CircleAlert, ScanLine } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MARKERS } from "./layout";
 import { locatePage } from "./page-geometry";
 import { MAX_PHOTO_DIM, photoQualityHint } from "./photo-quality";
+import type { ScanState } from "./session";
+import styles from "./ScanCamera.module.css";
 
-const FRAME_HINT = "Kâğıdı düz tutun ve dört siyah köşe karesini kadraja alın.";
+const FRAME_HINT = "Dört siyah kareyi kadraja alın. Gerekirse kamerayı yaklaştırın.";
+const MARKER_RATIO = (MARKERS[1][0] - MARKERS[0][0]) / (MARKERS[2][1] - MARKERS[1][1]);
+const CORNER_EDGES = ["border-t-2 border-l-2", "border-t-2 border-r-2", "border-b-2 border-r-2", "border-b-2 border-l-2"];
+const CAMERA_DENIED = "Kamera izni verilmedi. Tarayıcıdan izin verin veya dosya yükleyin.";
+const CAMERA_FAILED = "Kamera açılamadı. Başka bir uygulama kamerayı kullanıyorsa kapatıp yeniden deneyin.";
 
-export default function ScanCamera({ onCapture, retry, onCancelRetry, fileAction }: { onCapture: (image: Blob, retry?: number) => void; retry?: number; onCancelRetry: () => void; fileAction: ReactNode }) {
+export type CameraReading = {
+  number: number;
+  state: ScanState;
+  label: string;
+  student?: string;
+  detail?: string;
+};
+
+type Props = {
+  reading?: CameraReading;
+  retry?: number;
+  totals: Pick<Record<ScanState, number>, "ready" | "review" | "retry">;
+  hasSheets: boolean;
+  onCapture: (image: Blob, replace?: number) => void;
+  onFiles: (files: File[], replace?: number) => void;
+  onSkipRetry: () => void;
+  onClose: (review: boolean) => void;
+};
+
+type Frame = {
+  message: string;
+  clear: boolean;
+  corners?: number[][];
+};
+
+const WAITING_FRAME: Frame = { message: FRAME_HINT, clear: false };
+
+export default function ScanCamera({ reading, retry, totals, hasSheets, onCapture, onFiles, onSkipRetry, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const request = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const finish = useRef(false);
   const capturing = useRef(false);
-  const [camera, setCamera] = useState<"closed" | "opening" | "open">("closed");
-  const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [size, setSize] = useState<{ width: number; height: number }>();
   const [taking, setTaking] = useState(false);
-  const [error, setError] = useState("");
-  const [hint, setHint] = useState(FRAME_HINT);
+  const [cameraError, setCameraError] = useState("");
+  const [captureError, setCaptureError] = useState("");
+  const [frame, setFrame] = useState(WAITING_FRAME);
 
-  useEffect(() => () => {
-    request.current++;
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
+  const processing = reading?.state === "queued" || reading?.state === "reading";
+  const busy = taking || processing;
+  const replacement = retry ?? (reading?.state === "retry" ? reading.number : undefined);
+  const counts = [
+    totals.ready ? `${totals.ready} kayda hazır` : "",
+    totals.review ? `${totals.review} kontrol gerekli` : "",
+    totals.retry ? `${totals.retry} tekrar çekilecek` : "",
+  ].filter(Boolean).join(" · ");
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = overflow; };
   }, []);
 
   useEffect(() => {
     const source = video.current;
-    if (camera !== "open" || !ready || !source) return;
+    if (!source) return;
+    let active = true;
+    let stream: MediaStream | undefined;
+    let track: MediaStreamTrack | undefined;
+
+    function disconnected() {
+      setSize(undefined);
+      setCameraError("Kamera bağlantısı kesildi. Kamerayı yeniden açın.");
+    }
+
+    async function start() {
+      if (!source) return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError("Kamera bu adreste açılamıyor. HTTPS üzerinden açın veya dosya yükleyin.");
+        return;
+      }
+      try {
+        const next = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+        });
+        if (!active) {
+          next.getTracks().forEach((item) => item.stop());
+          return;
+        }
+        stream = next;
+        track = stream.getVideoTracks()[0];
+        track?.addEventListener("ended", disconnected, { once: true });
+        source.srcObject = stream;
+      } catch (failure) {
+        if (active) {
+          setCameraError(failure instanceof DOMException && failure.name === "NotAllowedError" ? CAMERA_DENIED : CAMERA_FAILED);
+        }
+      }
+    }
+
+    void start();
+    return () => {
+      active = false;
+      track?.removeEventListener("ended", disconnected);
+      stream?.getTracks().forEach((item) => item.stop());
+      source.srcObject = null;
+    };
+  }, [attempt]);
+
+  useEffect(() => {
+    const source = video.current;
+    if (!size || !source || cameraError) return;
+    // Önizlemede küçük köşe işaretlerinin birkaç piksele düşmesini önle.
+    const max = Math.max(size.width, size.height);
+    const shrink = Math.min(1, 720 / max);
     const canvas = document.createElement("canvas");
+    canvas.width = Math.round(size.width * shrink);
+    canvas.height = Math.round(size.height * shrink);
+    const { width, height } = canvas;
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return;
-    let previous = "";
+    let previousMessage = "";
 
     function inspectFrame() {
-      if (!source || !context || !source.videoWidth || !source.videoHeight || capturing.current) return;
-      const max = Math.max(source.videoWidth, source.videoHeight);
-      const shrink = Math.min(1, 480 / max);
-      const width = Math.round(source.videoWidth * shrink);
-      const height = Math.round(source.videoHeight * shrink);
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-      let next = FRAME_HINT;
+      if (!source || !context || source.readyState < 2 || capturing.current) return;
+      let next = WAITING_FRAME;
       try {
         context.drawImage(source, 0, 0, width, height);
         const image = context.getImageData(0, 0, width, height);
         const page = locatePage(image);
-        next = photoQualityHint(image, page, 2 * Math.max(width, height) / Math.min(max, MAX_PHOTO_DIM)) ?? "Dört köşe görünür. Formu okutabilirsiniz.";
+        const hint = photoQualityHint(image, page, 2 * Math.max(width, height) / Math.min(max, MAX_PHOTO_DIM));
+        next = {
+          message: hint ?? "Köşeler net. Formu okutabilirsiniz.",
+          clear: !hint,
+          corners: page.markers.map(([x, y]) => [x / width, y / height]),
+        };
       } catch {
-        // Kamera oynatmaya devam ederken köşeler yer değiştirebilir.
+        // Canlı görüntüde dört köşe bir sonraki karede tekrar görünebilir.
       }
-      if (next === previous) setHint(next);
-      previous = next;
+      if (!next.clear || next.message === previousMessage) setFrame(next);
+      previousMessage = next.message;
     }
 
-    const interval = window.setInterval(inspectFrame, 450);
+    inspectFrame();
+    const interval = window.setInterval(inspectFrame, 400);
     return () => window.clearInterval(interval);
-  }, [camera, ready]);
+  }, [size, cameraError]);
 
-  async function start() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Kamera bu adreste kullanılamıyor. HTTPS üzerinden açın veya Dosya yükle’yi kullanın.");
-      return;
-    }
-    const attempt = ++request.current;
-    setError("");
-    setHint(FRAME_HINT);
-    setCamera("opening");
-    try {
-      const next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      if (request.current !== attempt || !video.current) {
-        next.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      stream.current = next;
-      const track = next.getVideoTracks()[0];
-      track?.addEventListener("ended", () => {
-        if (stream.current !== next) return;
-        stop();
-        setError("Kamera bağlantısı kesildi. Kamerayı yeniden açın.");
-      }, { once: true });
-      video.current.srcObject = next;
-      setCamera("open");
-    } catch (failure) {
-      if (request.current !== attempt) return;
-      stop();
-      setError(failure instanceof DOMException && failure.name === "NotAllowedError"
-        ? "Kamera izni verilmedi. Tarayıcıdan izin verin veya bir dosya yükleyin."
-        : "Kamera açılamadı. Kameranın bağlı olduğunu ve başka bir uygulamada açık olmadığını kontrol edin.");
-    }
+  function retryCamera() {
+    setCameraError("");
+    setCaptureError("");
+    setFrame(WAITING_FRAME);
+    setAttempt((value) => value + 1);
   }
 
-  function stop() {
-    request.current++;
-    const current = stream.current;
-    stream.current = null;
-    current?.getTracks().forEach((track) => track.stop());
-    if (video.current) video.current.srcObject = null;
-    setReady(false);
-    setCamera("closed");
+  function updateSize(source: HTMLVideoElement) {
+    if (source.readyState < 2) return;
+    const { videoWidth: width, videoHeight: height } = source;
+    if (width && height) {
+      setSize((before) => before?.width === width && before.height === height ? before : { width, height });
+    }
   }
 
   function takePhoto() {
     const source = video.current;
-    if (!source?.videoWidth || !stream.current || capturing.current) return;
+    if (!size || !source || source.readyState < 2 || cameraError || busy || capturing.current) return;
     const canvas = document.createElement("canvas");
     canvas.width = source.videoWidth;
     canvas.height = source.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return setError("Görüntü alınamadı. Kamerayı yeniden açın.");
-    setError("");
+    const context = canvas.getContext("2d");
+    if (!context) return setCaptureError("Görüntü alınamadı. Tekrar çekin.");
+
+    setCaptureError("");
     capturing.current = true;
     setTaking(true);
-    ctx.drawImage(source, 0, 0);
-    const attempt = request.current;
-    canvas.toBlob((image) => {
+    function receive(image: Blob | null) {
       capturing.current = false;
-      if (!video.current) return;
+      if (!dialog.current?.open) return;
       setTaking(false);
-      if (attempt !== request.current) return;
-      if (image) onCapture(image, retry);
-      else setError("Görüntü alınamadı. Formu tekrar çekin.");
-    }, "image/jpeg", 0.94);
+      if (image) onCapture(image, replacement);
+      else setCaptureError("Görüntü alınamadı. Tekrar çekin.");
+    }
+
+    try {
+      context.drawImage(source, 0, 0);
+      canvas.toBlob(receive, "image/jpeg", 0.94);
+    } catch {
+      receive(null);
+    }
   }
 
+  function close(review: boolean) {
+    finish.current = review;
+    dialog.current?.close();
+  }
+
+  const inReview = reading?.state === "review" || reading?.state === "retry";
+  const ReadingIcon = inReview ? CircleAlert : reading?.state === "ready" ? Check : ScanLine;
+  const readingColor = inReview ? "text-amber-800 dark:text-amber-300" : reading?.state === "ready" ? "text-emerald-800 dark:text-emerald-300" : "text-lead";
+  const videoRatio = size ? size.width / size.height : 1;
+  const guideWidth = 0.42 * Math.min(1, MARKER_RATIO / videoRatio);
+  const guideHeight = 0.42 * Math.min(1, videoRatio / MARKER_RATIO);
+  const corners = frame.corners ?? [
+    [0.5 - guideWidth, 0.5 - guideHeight], [0.5 + guideWidth, 0.5 - guideHeight],
+    [0.5 + guideWidth, 0.5 + guideHeight], [0.5 - guideWidth, 0.5 + guideHeight],
+  ];
+  const frameColor = frame.clear ? "border-emerald-300" : frame.corners ? "border-amber-200" : "border-white";
+
   return (
-    <div id="optik-kamera" className="scroll-mt-16">
-      <div className="flex flex-wrap items-center gap-2">
-        {camera === "closed" ? <button type="button" className="btn-primary" onClick={start}>Seri okutmayı başlat</button> : (
-          <>
-            <button type="button" className="btn-primary" onClick={takePhoto} disabled={!ready || taking}>{taking ? "Görüntü alınıyor…" : camera === "opening" ? "Kamera açılıyor…" : retry ? `${retry}. formu tekrar okut` : "Bu formu okut"}</button>
-            <button type="button" className="btn-secondary" onClick={stop}>Kamerayı kapat</button>
-          </>
-        )}
-        {fileAction}
-        {retry && <button type="button" className="btn-secondary" onClick={onCancelRetry}>Tekrar çekmeyi iptal et</button>}
-      </div>
-      {retry && <p className="mt-2 text-sm text-lead">{retry}. form için kameradan yeni görüntü alın veya bir görüntü yükleyin.</p>}
-      <div className={`relative mt-3 overflow-hidden rounded-md bg-black ${camera === "open" ? "" : "hidden"}`}>
-        <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} aria-label="Canlı form görüntüsü" className="mx-auto block max-h-[58dvh] max-w-full" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-[10%] left-1/2 h-[80%] max-w-[75%] -translate-x-1/2 aspect-[210/297]">
-          <div className="absolute left-0 top-0 size-5 border-l-2 border-t-2 border-white" />
-          <div className="absolute right-0 top-0 size-5 border-r-2 border-t-2 border-white" />
-          <div className="absolute bottom-0 left-0 size-5 border-b-2 border-l-2 border-white" />
-          <div className="absolute bottom-0 right-0 size-5 border-b-2 border-r-2 border-white" />
+    <dialog ref={dialog} aria-labelledby="optik-kamera-baslik" onClose={() => onClose(finish.current)} className={styles.dialog}>
+      <div className={styles.layout}>
+        <header className={`${styles.header} flex items-center justify-between gap-2 border-b border-rule`}>
+          <div className="min-w-0">
+            <h2 id="optik-kamera-baslik" className="text-base leading-tight font-semibold">Optik okutma</h2>
+            {counts && <p className="num mt-0.5 text-xs leading-tight text-lead">{counts}</p>}
+          </div>
+          <button type="button" autoFocus className="btn-secondary min-h-11 shrink-0" disabled={taking} onClick={() => close(hasSheets)}>
+            {hasSheets ? "Bitir ve incele" : "Kapat"}
+          </button>
+        </header>
+
+        <div className={styles.view}>
+          <div className={styles.stage}>
+            <div className={styles.picture} style={size ? { maxWidth: `${100 * videoRatio}cqh`, maxHeight: `${100 / videoRatio}cqw` } : undefined}>
+              <video ref={video} autoPlay playsInline muted onLoadedData={(event) => updateSize(event.currentTarget)}
+                onPlaying={(event) => updateSize(event.currentTarget)} onResize={(event) => updateSize(event.currentTarget)} aria-label="Canlı form görüntüsü"
+                className={`absolute inset-0 h-full w-full object-contain ${cameraError ? "invisible" : ""}`} />
+              {size && !cameraError && (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  {corners.map(([x, y], index) => (
+                    <span key={index} style={{ left: `${100 * x}%`, top: `${100 * y}%` }}
+                      className={`${styles.corner} ${frame.corners ? "size-4 rounded-sm border-2" : `size-6 ${CORNER_EDGES[index]}`} ${frameColor}`} />
+                  ))}
+                </div>
+              )}
+            </div>
+            {(!size || cameraError) && (
+              <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 px-6 text-center text-sm text-white">
+                <Camera aria-hidden="true" size={24} />
+                <p role={cameraError ? "alert" : "status"}>{cameraError || "Kamera açılıyor…"}</p>
+              </div>
+            )}
+          </div>
+          {size && !cameraError && <p className={styles.hint}>{frame.message}</p>}
         </div>
+
+        <footer className={styles.controls}>
+          <div className="flex min-w-0 items-start gap-2.5 border-b border-rule pb-2" role="status">
+            <ReadingIcon aria-hidden="true" size={19} className={`mt-0.5 shrink-0 ${readingColor}`} />
+            <div className="min-w-0 text-sm">
+              <p className={`font-semibold ${readingColor}`}>
+                {reading ? `${reading.number}. form · ${reading.label}` : retry ? `${retry}. form yeniden çekilecek` : "İlk formu yerleştirin"}
+              </p>
+              {reading?.student && <p className="break-words text-graphite">{reading.student}</p>}
+              {reading?.detail && <p className="text-xs leading-snug text-lead">{reading.detail}</p>}
+              {reading?.state === "ready" && <p className="text-xs text-lead">Sıradaki formu yerleştirin.</p>}
+            </div>
+          </div>
+          {captureError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{captureError}</p>}
+          {replacement && <button type="button" className="w-fit min-h-8 px-1 text-sm font-semibold underline underline-offset-4" onClick={onSkipRetry}>Sıradaki forma geç</button>}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            {cameraError ? (
+              <button type="button" className="btn-primary min-h-12" onClick={retryCamera}>Kamerayı yeniden aç</button>
+            ) : (
+              <button type="button" className="btn-primary min-h-12" onClick={takePhoto} disabled={!size || busy}>
+                <Camera aria-hidden="true" size={20} />
+                {taking ? "Çekiliyor…" : processing ? "Okunuyor…" : replacement ? "Tekrar çek" : "Formu okut"}
+              </button>
+            )}
+            <input ref={fileInput} type="file" accept="image/*" multiple={!replacement} hidden onChange={(event) => {
+              const files = Array.from(event.currentTarget.files ?? []);
+              if (!files.length) return;
+              onFiles(files, replacement);
+              close(true);
+            }} />
+            <button type="button" className="btn-secondary min-h-12" disabled={busy} onClick={() => fileInput.current?.click()}>Dosya yükle</button>
+          </div>
+        </footer>
       </div>
-      {camera === "open" && <p className="mt-2 text-xs text-lead" aria-live="polite">{hint}</p>}
-      {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-    </div>
+    </dialog>
   );
 }

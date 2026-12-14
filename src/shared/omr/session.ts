@@ -21,6 +21,8 @@ export type Sheet = {
   error?: string;
 };
 
+export type ScanState = Exclude<Sheet["status"], "done"> | "ready" | "review";
+
 export function scanNumber(value: string) {
   const digits = value.trim();
   return /^\d+$/.test(digits) ? digits.replace(/^0+(?=\d)/, "") : "";

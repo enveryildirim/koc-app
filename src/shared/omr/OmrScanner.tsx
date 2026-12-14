@@ -7,9 +7,9 @@ import { WRONG_FORM } from "./form-code";
 import type { FormSpec } from "./layout";
 import { MAX_PHOTO_DIM } from "./photo-quality";
 import { readPhoto, type PhotoReaderReply } from "./read-photo";
-import ScanCamera from "./ScanCamera";
+import ScanCamera, { type CameraReading } from "./ScanCamera";
 import ScanReview, { type KeyItem } from "./ScanReview";
-import { reviewIssues, scanNumber, type ScanOutcome, type Sheet } from "./session";
+import { reviewIssues, scanNumber, type ScanOutcome, type ScanState, type Sheet } from "./session";
 
 export type { KeyItem } from "./ScanReview";
 
@@ -35,18 +35,21 @@ const issueText = {
   form: WRONG_FORM,
   duplicate: "Bu öğrenciye aynı kayıtta birden fazla form gönderildi.",
 };
-type Status = keyof typeof labels;
 
 export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students, existing, wrongPer }: Props) {
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [versions, setVersions] = useState(existing);
   const [retry, setRetry] = useState<number>();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [lastCameraNumber, setLastCameraNumber] = useState<number>();
+  const [lastReadNumber, setLastReadNumber] = useState<number>();
   const [selected, setSelected] = useState<number>();
-  const [filter, setFilter] = useState<"all" | Status>("all");
+  const [filter, setFilter] = useState<"all" | ScanState>("all");
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
   const [saveError, setSaveError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const sheetList = useRef<HTMLElement>(null);
   const nextNumber = useRef(1);
   const pending = useRef<Job[]>([]);
   const processing = useRef(false);
@@ -76,7 +79,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const queue = sheets.map((sheet) => {
     const issues = sheet.status === "done" ? reviewIssues(sheet, { students, booklets, versions, counts, personal: !!spec.personal }) : [];
     if (sheet.status === "done" && retry === sheet.number) issues.push("Yeni görüntü bekleniyor");
-    const state: Status = sheet.status === "done" ? (issues.length ? "review" : "ready") : sheet.status;
+    const state: ScanState = sheet.status === "done" ? (issues.length ? "review" : "ready") : sheet.status;
     return { sheet, issues, state };
   });
   const ready = queue.filter((entry) => entry.state === "ready");
@@ -87,6 +90,16 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const toReview = queue.filter(({ state }) => state === "review" || state === "retry");
   const nextReview = toReview.find(({ sheet }) => selected !== undefined && sheet.number > selected) ?? toReview.find(({ sheet }) => sheet.number !== selected);
   const open = current?.sheet;
+  const lastRead = queue.find(({ sheet }) => sheet.number === lastReadNumber);
+  const status = saveStatus || (lastRead ? `${lastRead.sheet.number}. form · ${labels[lastRead.state]}` : "");
+  const lastCamera = queue.find(({ sheet }) => sheet.number === lastCameraNumber);
+  const cameraReading: CameraReading | undefined = lastCamera && {
+    number: lastCamera.sheet.number,
+    state: lastCamera.state,
+    label: lastCamera.state === "retry" ? "Okunamadı" : labels[lastCamera.state],
+    student: students[scanNumber(lastCamera.sheet.studentNo)],
+    detail: lastCamera.issues[0] ?? lastCamera.sheet.error,
+  };
 
   function patch(number: number, value: Partial<Sheet>) {
     setSheets((previous) => previous.map((sheet) => sheet.number === number ? { ...sheet, ...value } : sheet));
@@ -105,7 +118,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       const job = pending.current.shift();
       if (!job) break;
       patch(job.number, { status: "reading" });
-      setStatus(`${job.number}. form okunuyor…`);
+      setLastReadNumber(job.number);
       try {
         const canvas = await photoCanvas(job.image);
         const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -129,14 +142,9 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
           answers: scan.questions.map((question) => question.marked),
           reviewed: [],
         });
-        const needsReview = !Object.hasOwn(students, scanNumber(scan.studentNo)) || scan.studentIssue || !scan.oriented ||
-          (spec.personal && scan.studentSource !== "id") || (booklets.length > 1 && !scan.booklet) ||
-          scan.questions.some((question) => question.status === "multiple" || question.status === "uncertain");
-        setStatus(`${job.number}. form ${needsReview ? "kontrole ayrıldı" : "okundu"}. Sıradaki formu koyun.`);
       } catch (failure) {
         if (!mounted.current) break;
         patch(job.number, { status: "retry", error: failure instanceof Error ? failure.message : "Form okunamadı." });
-        setStatus(`${job.number}. form okunamadı. Tekrar çekebilir veya sıradaki forma geçebilirsiniz.`);
       }
     }
     processing.current = false;
@@ -163,6 +171,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
 
   function enqueue(images: { fileName: string; image: Blob }[], replace?: number) {
     if (!images.length) return;
+    setSaveStatus("");
     const added = images.map(({ fileName, image }, index) => ({
       image, sheet: { number: index === 0 && replace ? replace : nextNumber.current++, fileName, status: "queued", studentNo: "", booklet: "", answers: [], reviewed: [] } satisfies Sheet,
     }));
@@ -178,6 +187,11 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
     });
     pending.current.push(...added.map(({ image, sheet }) => ({ image, number: sheet.number })));
     void processQueue();
+    return added[0].sheet.number;
+  }
+
+  function upload(files: File[], replace?: number) {
+    enqueue(files.map((file) => ({ fileName: file.name, image: file })), replace);
   }
 
   function remove(number: number) {
@@ -218,12 +232,22 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       return { ...sheet, error: issueText[outcome.status] };
     }));
     const saved = result.data.outcomes.filter((outcome) => outcome.status === "saved").length;
-    setStatus(`${saved} form kaydedildi.${saved < ready.length ? ` Kalan ${ready.length - saved} formu kontrol edin.` : ""}`);
+    setSaveStatus(`${saved} form kaydedildi.${saved < ready.length ? ` Kalan ${ready.length - saved} formu kontrol edin.` : ""}`);
   }
 
-  function requestRetry(number: number) {
+  function openCamera(number?: number) {
     setRetry(number);
-    document.getElementById("optik-kamera")?.scrollIntoView({ block: "start" });
+    setLastCameraNumber(undefined);
+    setCameraOpen(true);
+  }
+
+  function closeCamera(review: boolean) {
+    setCameraOpen(false);
+    setRetry(undefined);
+    if (review) {
+      setFilter("all");
+      requestAnimationFrame(() => sheetList.current?.focus());
+    }
   }
 
   const visible = queue.filter((entry) => filter === "all" || filter === entry.state);
@@ -232,17 +256,25 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   return (
     <div className="space-y-3">
       <section aria-label="Optik okutma" className="card px-4 py-3">
-        <input ref={fileInput} type="file" accept="image/*" multiple={!retry} hidden onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = "";
-            enqueue(files.map((file) => ({ fileName: file.name, image: file })), retry);
+        <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(event) => {
+          upload(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
         }} />
-        <ScanCamera retry={retry} onCancelRetry={() => setRetry(undefined)} onCapture={(image, replace) => enqueue([{ fileName: "Kamera görüntüsü", image }], replace)}
-          fileAction={<button type="button" className="btn-secondary" onClick={() => fileInput.current?.click()}>Dosya yükle</button>} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn-primary min-h-11" disabled={saving} onClick={() => openCamera()}>Kamerayla okut</button>
+          <button type="button" className="btn-secondary min-h-11" disabled={saving} onClick={() => fileInput.current?.click()}>Dosya yükle</button>
+        </div>
         <p className={status ? "mt-2 text-sm text-lead" : "sr-only"} role="status">{status}</p>
       </section>
+      {cameraOpen && <ScanCamera
+        reading={cameraReading} retry={retry} totals={totals} hasSheets={sheets.length > 0}
+        onCapture={(image, replace) => setLastCameraNumber(enqueue([{ fileName: "Kamera görüntüsü", image }], replace))}
+        onFiles={upload}
+        onSkipRetry={() => { setRetry(undefined); setLastCameraNumber(undefined); }}
+        onClose={closeCamera}
+      />}
       {sheets.length > 0 && (
-        <section className="card" aria-label="Okutulan formlar">
+        <section ref={sheetList} tabIndex={-1} className="card scroll-mt-16" aria-label="Okutulan formlar">
           <div className="flex flex-wrap items-center gap-1 border-b border-rule px-3 py-2">
             {([{ key: "all", title: "Tümü", count: sheets.length }, ...filters.filter((key) => totals[key] || filter === key).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
               <button type="button" key={key} aria-pressed={filter === key} className={`btn min-h-8 px-2.5 py-1 text-xs ${filter === key ? "bg-mist text-graphite" : "text-lead hover:bg-paper"}`} onClick={() => setFilter(key)}>{title} <span className="num">{count}</span></button>
@@ -259,7 +291,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
                   <p className={state === "retry" || state === "review" ? "mt-0.5 text-xs text-amber-800 dark:text-amber-300" : "mt-0.5 text-xs text-lead"}>{issues.length ? issues.join(" · ") : sheet.error || labels[state]}</p>
                 </div>
                 <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
-                  {state === "retry" && <button type="button" className="btn-secondary" onClick={() => requestRetry(sheet.number)}>Tekrar çek</button>}
+                  {state === "retry" && <button type="button" className="btn-secondary" disabled={saving} onClick={() => openCamera(sheet.number)}>Tekrar çek</button>}
                   {(["ready", "review"].includes(state) || (state === "retry" && sheet.image)) && <button type="button" className="btn-secondary" disabled={saving} onClick={() => setSelected(sheet.number)}>İncele<span className="sr-only"> · {sheet.number}. form</span></button>}
                   {state === "kept" && <button type="button" className="btn-secondary" disabled={saving} onClick={() => patch(sheet.number, { status: "done" })}>Geri al<span className="sr-only"> · {sheet.number}. form</span></button>}
                   {state !== "saved" && state !== "queued" && state !== "reading" && <button type="button" className="link-danger" disabled={saving} onClick={() => remove(sheet.number)}>Kaldır<span className="sr-only"> · {sheet.number}. form</span></button>}
@@ -282,7 +314,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
         ready={current?.state === "ready"} nextNumber={nextReview?.sheet.number} onNext={() => setSelected(nextReview?.sheet.number)}
         onKeep={() => { patch(open.number, { status: "kept", replace: undefined }); setSelected(nextReview?.sheet.number); }}
         onEdit={(update) => patch(open.number, { error: undefined, ...update })} onClose={() => setSelected(undefined)}
-        onRetry={() => { setSelected(undefined); requestRetry(open.number); }} />}
+        onRetry={() => { setSelected(undefined); openCamera(open.number); }} />}
     </div>
   );
 }

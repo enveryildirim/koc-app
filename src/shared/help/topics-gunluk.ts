@@ -491,7 +491,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Sonuçları girmek",
         steps: [
           "“Sonuç gir” bölümünde “Optik form tara” ya da “Okuyucu dosyası yükle” sekmesini açın.",
-          "Optikte “Seri okutmayı başlat” veya “Dosya yükle”yi kullanın. Kamera bir çekim önerisi gösterirse dört köşeyi görünür tutarak formu hizalayın.",
+          "“Kamerayla okut”u açın. Dört siyah kareyi kadraja alın ve her kâğıt için “Formu okut”a basın. Son formun durumunu çekim düğmesinin üstünde görebilirsiniz.",
+          "Kamera oturumunun sonunda “Bitir ve incele” ile form listesine dönün. Fotoğrafınız hazırsa “Dosya yükle”yi de kullanabilirsiniz.",
           "Kontrol gereken formu açın. Fotoğrafta vurgulanan silik şıkkın gerçekten işaretlenip işaretlenmediğini doğrulayın. Gerekirse öğrenci numarasını düzeltin.",
           "Kayda hazır formları kaydedin. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
         ],
