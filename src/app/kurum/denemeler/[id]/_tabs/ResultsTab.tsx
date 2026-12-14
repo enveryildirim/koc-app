@@ -26,7 +26,7 @@ export default function ResultsTab({ id, exam, report, rows, base, fileBase, cla
     <div className="no-print mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
       <Kpi label="Katılım" value={rows.length} />
       <Kpi label="Ortalama net" value={fmtNet(shown.total)} hint={avgHint} />
-      <Kpi label="Ort. tahmini puan" value={fmtNet(shown.score)} hint={`En yüksek ${fmtNet(Math.max(...rows.map((r) => r.score)))}`} />
+      <Kpi label="Ortalama puan" value={fmtNet(shown.score)} hint={`En yüksek ${fmtNet(Math.max(...rows.map((r) => r.score)))}`} />
       <Kpi label="Net aralığı" value={`${fmtNet(Math.min(...rows.map((r) => r.totalNet)))} – ${fmtNet(Math.max(...rows.map((r) => r.totalNet)))}`} />
     </div>
     <div className="no-print mb-4 flex flex-wrap items-center gap-2">

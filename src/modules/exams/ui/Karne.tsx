@@ -64,7 +64,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
 
       <div className={`mt-4 grid gap-3 text-center ${individual ? "grid-cols-2" : "grid-cols-4"}`}>
         <Box label="Toplam net" value={fmtNet(row.totalNet)} big />
-        <Box label="Tahmini puan" value={fmtNet(row.score)} big />
+        <Box label="Puan" value={fmtNet(row.score)} big />
         {!individual && <Box label="Sınıf sırası" value={`${row.classRank} / ${classSize}`} />}
         {!individual && <Box label={`Kurum sırası · ilk %${row.percentile}`} value={`${row.rank} / ${general.n}`} />}
       </div>
