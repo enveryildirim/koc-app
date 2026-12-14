@@ -14,7 +14,8 @@ const spec: FormSpec = {
   studentNumber: false,
   questions: Array.from({ length: questionCount }, () => ({ choiceCount })),
 };
-const layouts = { 1: computeLayout({ ...spec, version: 1 }), 2: computeLayout({ ...spec, version: 2 }) };
+const versions = [1, 2, 3] as const;
+const layoutFor = (version: FormVersion) => computeLayout({ ...spec, version });
 
 type Random = () => number;
 type Decision = number[] | null;
@@ -75,7 +76,7 @@ function markShape(mark: MarkKind, x: number, y: number, r: number, random: Rand
 }
 
 async function render(version: FormVersion, questions: Question[], random: Random, difficult: boolean): Promise<ImageLike> {
-  const layout = layouts[version];
+  const layout = layoutFor(version);
   const marks = questions.flatMap(({ marks }, index) => marks.map((mark) => {
     const { x, y } = layout.questions[index][mark.choice];
     return markShape(mark.kind, x, y, layout.r, random);
@@ -131,12 +132,12 @@ async function dataset(sheets: number, seed: number, difficult = false): Promise
   const measured: Measured[] = [];
   let rejected = 0;
   for (let sheet = 0; sheet < sheets; sheet++) {
-    const version = random() < 0.5 ? 1 : 2;
+    const version = versions[Math.floor(random() * versions.length)];
     const questions = Array.from({ length: questionCount }, () => sampleQuestion(random));
     const image = await render(version, questions, random, difficult);
     let scan;
     try {
-      scan = scanForm(image, (found) => layouts[found]);
+      scan = scanForm(image, layoutFor);
     } catch {
       rejected++;
       continue;
