@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import ExportButton from "@/shared/ui/ExportButton";
 import { send } from "@/shared/ui/request";
 import type { importPeriodCourses } from "../internal/period-course-import";
+import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "../period-course-template";
 
 type Preview = Awaited<ReturnType<typeof importPeriodCourses>>;
 type Action = keyof Preview["counts"];
@@ -54,6 +56,11 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
   return (
     <div className="max-w-5xl space-y-4">
       <form className="card space-y-4 p-4" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+        <div className="flex flex-wrap items-center gap-3">
+          <ExportButton label="Excel şablonunu indir" fileName="donemlik-dersler-sablonu"
+            sheet={PERIOD_COURSE_SHEET} headers={Object.values(PERIOD_COURSE_HEADERS)} rows={[]} allowEmpty />
+          <p className="text-sm text-lead">Her satıra bir öğrenci ve bir ders yazın.</p>
+        </div>
         <fieldset disabled={busy} className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm">Eğitim yılı
             <select className="input" value={academicYearId} onChange={(e) => { setYear(e.target.value); change(); }}>
@@ -76,7 +83,7 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
           </label>
           <button className="btn-primary" disabled={busy}>Önizle</button>
         </fieldset>
-        <p className="text-sm text-lead">Dosyanın “Detaylı Liste” sekmesi kullanılır. Eşleştirme için isteğe bağlı “Öğrenci No” sütunu ekleyebilirsiniz. Eksik dersleri <Link className="underline" href="/kurum/dersler?view=catalog">ders kataloğundan</Link> ekleyebilirsiniz.</p>
+        <p className="text-sm text-lead">Öğrenci No veya Ad Soyad ile Ders Kodu ve Ders Adı yeterli. Kategori, Kredi, Oturum ve Ders Dönemi isteğe bağlı.</p>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={createMissingSubjects} disabled={busy} onChange={(e) => {
             setCreateMissingSubjects(e.target.checked);
@@ -101,7 +108,7 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
                   <div className="grid max-h-96 gap-2 overflow-auto">
                     {preview.studentMatches.map((row) => (
                       <label key={row.row} className="grid gap-1 text-sm">
-                        {row.name}{row.no && ` · ${row.no}`}{row.byName && " · ada göre öneri"}
+                        {row.name}{row.no && (row.name ? ` · ${row.no}` : `No ${row.no}`)}{row.byName && " · ada göre öneri"}
                         <select className="input" value={students[row.row] ?? row.id} onChange={(e) => {
                           setStudents((old) => ({ ...old, [row.row]: e.target.value }));
                           change();

@@ -13,8 +13,8 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     tasks: [{
       title: "Dönem listesini yüklemek",
       steps: [
-        "Eğitim yılı ve kayıt dönemini seçin.",
-        "“Detaylı Liste” sekmesi olan Excel dosyasını seçip “Önizle” düğmesine basın.",
+        "“Excel şablonunu indir” düğmesine basın. “Dönemlik Dersler” sekmesine her satırda bir öğrenci ve bir ders yazın.",
+        "Eğitim yılı ve kayıt dönemini seçin. Dosyayı yükleyip “Önizle” düğmesine basın. Eski “Detaylı Liste” sekmesi de desteklenir.",
         "Yeni dersleri dosyadan eklemek için “Eksik dersleri katalogda oluştur” seçeneğini işaretleyip önizleyin.",
         "Öğrenci ve ders eşleştirmelerini ve değişecek satırları kontrol edin. Eşleştirme değiştiyse önizlemeyi yenileyin.",
         "“Aktarımı onayla” düğmesine basın.",

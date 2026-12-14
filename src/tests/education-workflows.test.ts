@@ -7,6 +7,7 @@ import writeExcel from "write-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
+import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
 import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, importStudents, nextStudentNo, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import {
@@ -203,6 +204,31 @@ describe("Eğitim akışları", () => {
     expect(await studentPeriodCourses(ownerId, first.id)).toMatchObject([{ term: 1, coursePeriod: 1, credit: 5, session: "2" }]);
     expect(await studentPeriodCourses(ownerId, second.id)).toMatchObject([{ credit: 6 }]);
     expect(await studentPeriodCourses(other.ownerId, first.id)).toEqual([]);
+  });
+
+  it("Açık lise: standart Excel şablonu sütun sırasından bağımsız olarak asgari bilgilerle aktarılır", async () => {
+    const { ownerId, academicYearId } = await institution("Açık Lise Excel Şablonu");
+    const first = await student(ownerId, "101", "Ali");
+    const math = await createSubject(ownerId, { name: "Matematik 1", code: "998" });
+    const headings = [PERIOD_COURSE_HEADERS.code, PERIOD_COURSE_HEADERS.studentNo, PERIOD_COURSE_HEADERS.subjectName];
+    const sheet = [headings, [math.code, 101, math.name]].map((row) => row.map((value) => ({ value })));
+    const buffer = await writeExcel([[[{ value: "Talimatlar" }]], sheet], {
+      sheets: ["Açıklama", PERIOD_COURSE_SHEET], buffer: true,
+    });
+    const form = new FormData();
+    form.set("file", new File([new Uint8Array(buffer)], "donemlik-dersler.xlsx"));
+    const options = { academicYearId, term: 1 };
+    form.set("options", JSON.stringify(options));
+
+    const preview = await importPeriodCourses(ownerId, form);
+    expect(preview.issues).toEqual([]);
+    expect(preview.studentMatches).toMatchObject([{ id: first.id, name: "Ali Test" }]);
+    expect(preview.counts.add).toBe(1);
+    expect(preview.approval).toBeTruthy();
+
+    form.set("options", JSON.stringify({ ...options, approval: preview.approval }));
+    await expect(importPeriodCourses(ownerId, form)).resolves.toMatchObject({ saved: true });
+    expect(await studentPeriodCourses(ownerId, first.id)).toMatchObject([{ subjectId: math.id, credit: null, coursePeriod: null }]);
   });
 
   it("Açık lise: çakışan katalog adı elle eşleştirilir ve mevcut dersin kodu korunur", async () => {

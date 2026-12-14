@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
-import readExcel from "read-excel-file/node";
+import readExcel, { readSheetNames } from "read-excel-file/node";
 import { cleanCode, foldName, subjectKey } from "@/modules/catalog";
 import { codedSubjectDraft, createSubject, listSubjects } from "@/modules/catalog/server";
 import { prisma } from "@/shared/db";
 import { AppError, conflict, invalid, notFound, tooLarge } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { fullName } from "../names";
+import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "../period-course-template";
 import { normStudentNo } from "../studentInput";
 import type { Prisma } from "@prisma/client";
 
@@ -31,15 +32,15 @@ function optionalNumber(cell: string) {
 }
 
 const headers = {
-  studentNo: ["Öğrenci No", "Öğrenci Numarası", "Kurum Öğrenci No"],
+  studentNo: [PERIOD_COURSE_HEADERS.studentNo, "Öğrenci Numarası", "Kurum Öğrenci No"],
   identity: ["T.C.", "T.C. Kimlik No"],
-  studentName: ["Ad Soyad", "Adı Soyadı"],
-  code: ["Ders Kodu"],
-  subjectName: ["Ders Adı"],
-  category: ["Kategori"],
-  credit: ["Kredi"],
-  session: ["Oturum"],
-  coursePeriod: ["Ders Dönemi"],
+  studentName: [PERIOD_COURSE_HEADERS.studentName, "Adı Soyadı"],
+  code: [PERIOD_COURSE_HEADERS.code],
+  subjectName: [PERIOD_COURSE_HEADERS.subjectName],
+  category: [PERIOD_COURSE_HEADERS.category],
+  credit: [PERIOD_COURSE_HEADERS.credit],
+  session: [PERIOD_COURSE_HEADERS.session],
+  coursePeriod: [PERIOD_COURSE_HEADERS.coursePeriod],
 };
 
 export async function readPeriodCourseWorkbook(bytes: Buffer) {
@@ -60,16 +61,21 @@ export async function readPeriodCourseWorkbook(bytes: Buffer) {
         if (Number(row) > 10001 || column > 256) throw tooLarge("Excel sekmesi en fazla 10.000 veri satırı ve 256 sütun içerebilir.");
       }
     }
-    matrix = await readExcel(bytes, { sheet: "Detaylı Liste" });
+    const sheetNames = await readSheetNames(bytes);
+    const sheet = [PERIOD_COURSE_SHEET, "Detaylı Liste"].find((name) => sheetNames.includes(name));
+    if (!sheet) throw invalid(`“${PERIOD_COURSE_SHEET}” sekmesi bulunamadı. Excel şablonunu kullanın.`);
+    matrix = await readExcel(bytes, { sheet });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw invalid('“Detaylı Liste” sekmesi olan bir .xlsx dosyası seçin.');
+    throw invalid("Excel dosyası okunamadı. Geçerli bir .xlsx dosyası seçin.");
   }
   if (matrix.length < 2 || matrix.length > 10001) throw invalid("Dosyada 1–10.000 ders satırı olmalı.");
   const columns = matrix[0].map((cell) => foldName(String(cell ?? "")));
   const col = (keys: string[]) => columns.findIndex((name) => keys.some((key) => foldName(key) === name));
   const index = Object.fromEntries(Object.entries(headers).map(([key, keys]) => [key, col(keys)])) as Record<keyof typeof headers, number>;
-  if ([index.studentName, index.code, index.subjectName].some((i) => i < 0)) throw invalid("Ad Soyad, Ders Kodu ve Ders Adı sütunları gerekli.");
+  if (index.code < 0 || index.subjectName < 0 || (index.studentName < 0 && index.studentNo < 0)) {
+    throw invalid("Ders Kodu, Ders Adı ve Öğrenci No veya Ad Soyad sütunu gerekli.");
+  }
   const students = new Map<string, { row: number; name: string; no: string }>();
   const subjects = new Map<string, { row: number; code: string; name: string }>();
   const rows = matrix.slice(1).flatMap((cells, i) => {
@@ -85,7 +91,7 @@ export async function readPeriodCourseWorkbook(bytes: Buffer) {
     const coursePeriod = optionalNumber(value("coursePeriod"));
     const category = value("category");
     const session = value("session");
-    if (!name || !code || !sourceName || [name, code, sourceName, no, category, session].some((v) => v.length > 200) ||
+    if ((!no && !name) || !code || !sourceName || [name, code, sourceName, no, category, session].some((v) => v.length > 200) ||
       Number.isNaN(credit) || Number.isNaN(coursePeriod)) throw invalid(`Excel satırı ${row}: öğrenci, ders veya sayısal bilgiler geçersiz.`);
     // T.C. sütunu yalnızca dosya içindeki satırları gruplar. Kurum numarası olarak kullanılmaz.
     const studentKey = no ? `no:${numberKey(no)}` : identity ? `source:${identity}` : `name:${foldName(name)}`;
@@ -128,7 +134,7 @@ async function buildPreview(ownerId: string, input: z.output<typeof ImportInput>
     const selected = input.students[row.row] ?? proposed(choices);
     const candidate = students.find((s) => s.id === selected);
     if (!candidate) issue(row.row, "Öğrenciyi eşleştirin.");
-    return { ...row, id: candidate?.id ?? "", byName: !input.students[row.row] && !row.no && !!candidate };
+    return { ...row, name: row.name || (candidate ? fullName(candidate) : ""), id: candidate?.id ?? "", byName: !input.students[row.row] && !row.no && !!candidate };
   });
   const catalogByCode = new Map(subjects.map((row) => [row.code, row]));
   const catalogById = new Map(subjects.map((row) => [row.id, row]));
