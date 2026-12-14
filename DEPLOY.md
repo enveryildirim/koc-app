@@ -257,15 +257,17 @@ Kurumun 2026–2027 eğitim yılı mevcut olmalı. İki sınav, 1. kayıt dönem
 
 #### Test ortamı açılırken tek seferlik aktarım
 
-Hazırlanmış `yeb-aol-startup.tar.gz` dosyasını özel depoya koyun ve süreli HTTPS indirme bağlantısını Dokploy test uygulamasının **Environment** bölümünde `YEB_AOL_STARTUP_URL` olarak girin. Paketin SHA-256 değerini `YEB_AOL_STARTUP_SHA256` alanına girip sürümü dağıtın. Paket test volume’unda `/app/data/yeb-aol-startup.tar.gz` adıyla hazırsa yalnızca SHA-256 ayarı yeterli.
+1. Hazırlanmış `yeb-aol-startup.tar.gz` dosyasını özel depoya yükleyin ve süreli, doğrudan HTTPS indirme bağlantısını alın.
+2. Dokploy test uygulamasının **Environment** bölümüne `YEB_AOL_STARTUP_URL` adıyla bu bağlantıyı ekleyin.
+3. Sürümü dağıtın ve açılış günlüğünde **YEB AOL aktarımı tamamlandı.** satırını kontrol edin.
+4. Başarıyı doğruladıktan sonra `YEB_AOL_STARTUP_URL` ayarını kaldırın ve özel depodaki indirme bağlantısını kapatın.
 
-Açılış betiği Prisma migration’ları tamamlandıktan sonra paketi doğrular ve tek bir YEB AOL kurumu bulursa aktarır. Başarı raporunu `/app/data/yeb-aol-import-reports/<sha256>.json` konumuna yazar. Ardından konteynerdeki paket ve geçici dosyalar silinir. Aynı paket sonraki açılışlarda raporu sayesinde atlanır. Aktarım hatasında uygulama açılışta durur ve volume’a yerleştirilmiş paket yeniden deneme için kalır. Başarıyı doğruladıktan sonra iki ortam değişkenini kaldırabilir ve özel depodaki indirme bağlantısını kapatabilirsiniz.
+Açılış betiği Prisma migration’ları tamamlandıktan sonra tek bir YEB AOL kurumu bulursa aktarımı yapar. Başarı raporunu `/app/data/yeb-aol-import-reports` dizinine yazar ve geçici dosyaları siler. Sonraki açılışlarda rapor varsa aktarımı atlar. Paket zaten test volume’unda `/app/data/yeb-aol-startup.tar.gz` adıyla hazırsa doğrudan o dosya kullanılır. Başarılı aktarımda bu dosya da silinir. Aktarım hatasında uygulama açılışta durur ve volume’daki dosya yeniden deneme için kalır.
 
-Paketi yerel hazırlama çıktısından oluşturmak için kaynak dizinin içeriğini arşivleyin ve SHA-256 değerini alın.
+Paketi yerel hazırlama çıktısından oluşturmak için kaynak dizinin içeriğini arşivleyin.
 
 ```sh
 tar -czf yeb-aol-startup.tar.gz -C PAKET_DIZINI ilk.json ikinci.json ilk.csv ikinci.csv ders_dagilimi.xlsx questions
-openssl dgst -sha256 yeb-aol-startup.tar.gz
 ```
 
 #### Terminalden aktarım

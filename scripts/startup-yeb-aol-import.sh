@@ -6,35 +6,25 @@ checksum=${YEB_AOL_STARTUP_SHA256:-}
 url=${YEB_AOL_STARTUP_URL:-}
 pending="$data_dir/yeb-aol-startup.tar.gz"
 
-if [ -z "$checksum" ] && [ -z "$url" ]; then
+if [ -z "$url" ] && [ ! -f "$pending" ]; then
     exit 0
 fi
 
-case "$checksum" in
-    *[!0123456789abcdef]*)
-        printf '%s\n' 'YEB AOL aktarımı için geçerli SHA-256 gerekli.' >&2
-        exit 1
-        ;;
-esac
-if [ "${#checksum}" -ne 64 ]; then
-    printf '%s\n' 'YEB AOL aktarımı için geçerli SHA-256 gerekli.' >&2
-    exit 1
-fi
-
-matches_package() {
-    actual=$(openssl dgst -sha256 -r "$1")
-    [ "${actual%% *}" = "$checksum" ]
+package_hash() {
+    actual=$(openssl dgst -sha256 -r "$1") || return 1
+    printf '%s\n' "${actual%% *}"
 }
 
 umask 077
 reports="$data_dir/yeb-aol-import-reports"
-report="$reports/$checksum.json"
-if [ -f "$report" ]; then
-    if [ -f "$pending" ] && matches_package "$pending"; then
+for report in "$reports"/*.json; do
+    [ -f "$report" ] || continue
+    if [ -f "$pending" ] && digest=$(package_hash "$pending") && [ -f "$reports/$digest.json" ]; then
         rm -f "$pending"
     fi
+    printf '%s\n' 'YEB AOL aktarımı daha önce tamamlandı.'
     exit 0
-fi
+done
 
 mkdir -p "$reports"
 work=$(mktemp -d "$data_dir/.yeb-aol-import.XXXXXX")
@@ -55,7 +45,8 @@ if [ ! -f "$pending" ]; then
         --connect-timeout 15 --max-time 300 --output "$archive" --url "$url"
 fi
 
-if ! matches_package "$archive"; then
+digest=$(package_hash "$archive")
+if [ -n "$checksum" ] && [ "$checksum" != "$digest" ]; then
     printf '%s\n' 'YEB AOL aktarım paketinin SHA-256 değeri uyuşmuyor.' >&2
     exit 1
 fi
@@ -63,7 +54,7 @@ fi
 mkdir "$work/input"
 tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$work/input"
 node scripts/import-yeb-aol-history.cjs --input "$work/input" --apply > "$work/report.json"
-mv "$work/report.json" "$report"
+mv "$work/report.json" "$reports/$digest.json"
 if [ "$archive" = "$pending" ]; then
     rm -f "$pending"
 fi
