@@ -19,6 +19,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate && npm run build
 RUN ./node_modules/.bin/esbuild scripts/import-aol-history.ts --bundle --platform=node --packages=external --outfile=scripts/import-aol-history.cjs
+RUN ./node_modules/.bin/esbuild scripts/import-yeb-aol-history.ts --bundle --platform=node --packages=external --alias:server-only=./src/mcp/server-only-stub.ts --outfile=scripts/import-yeb-aol-history.cjs
 
 # ---------- Prisma CLI (açılışta migrate deploy için) ----------
 # Standalone çıktısı CLI'ı içermez; yalnızca CLI ve motorları ayrı bir klasöre kurulur.

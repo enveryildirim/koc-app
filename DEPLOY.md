@@ -251,6 +251,22 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 
 ## 10. Eski AÖL denemelerinin aktarımı
 
+### YEB AOL kurumunun tam aktarımı
+
+Kurumun 2026–2027 eğitim yılı mevcut olmalı. İki sınav, 1. kayıt dönemine 27 Kasım ve 12 Aralık 2026 tarihleriyle kaydedilir. Komut kurum kimliğini ve adını doğrular.
+
+Hazırlanmış özel veri klasörünü test konteynerinde `/app/data/yeb-aol-aktarim` dizinine kopyalayın. Klasör soru görsellerini, ders dağılımını ve iki sınavın doğrulanmış ham cevaplarını içerir.
+
+```sh
+node /app/scripts/import-yeb-aol-history.cjs --owner KURUM_ID --input /app/data/yeb-aol-aktarim
+```
+
+Önizlemeyi doğruladıktan sonra komutu `--apply` ile çalıştırın. Aktarım mevcut öğrencileri ad soyadla eşleştirir, eksik kayıtları oluşturur ve atanmış kitapçık düzenini kaynakla karşılaştırır. Tekrar çalıştırma aynı soru ve sonuçları çoğaltmaz. Komutun JSON çıktısını yerel aktarım raporu olarak saklayabilirsiniz.
+
+Kaynak paketi yeniden oluşturmak gerekirse `python scripts/prepare-yeb-aol-history.py AOL_TRANSFER_YOLU YENI_PAKET_DIZINI` çalıştırılır. Python ortamında eski kitapçık hazırlayıcının bağımlılıkları kurulu olmalıdır.
+
+### Yalnızca sonuç aktarımı
+
 İki eski sınav, test ortamındaki AÖL kurumuna ayrı kişisel denemeler olarak eklenebilir. Aktarımdan önce kurumun öğrencilerini, ders kataloğunu ve ilgili eğitim yılını oluşturun. Sınav tarihi için gerçek uygulama tarihini kullanın.
 
 | Sınav | Kaynak | Eski okuyucunun veri dosyası | Sonuç dosyası |
