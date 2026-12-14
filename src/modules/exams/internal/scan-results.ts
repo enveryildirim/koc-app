@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { listStudents } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { invalid } from "@/shared/errors";
+import { decodeFormCode } from "@/shared/omr/form-code";
 import { scanNumber, type ScanOutcome } from "@/shared/omr/session";
 import { parse, z } from "@/shared/validation";
 import { choicesFor, normNo } from "../domain";
+import { examScanCode } from "../form-code";
 import { getExam } from "./exams";
 import { examResultData, marksToAnswers } from "./results";
 
@@ -13,6 +15,7 @@ const ScanBatch = z.object({
     key: z.string().min(1).max(80),
     studentNo: z.string().max(40),
     paperStudentNo: z.string().max(40).optional(),
+    paperCode: z.string().min(1).max(40).optional(),
     booklet: z.string().max(4),
     answers: z.array(z.array(z.number().int().min(0).max(4)).max(5)).max(180),
     replace: z.string().max(60).optional(),
@@ -39,6 +42,10 @@ export async function saveScannedResults(ownerId: string, examId: string, input:
   return prisma.$transaction(async (tx) => {
     const exam = await getExam(ownerId, examId, tx);
     if (exam.purpose === "WORKSHEET") throw invalid("Çalışma kâğıdına deneme sonucu girilemez.");
+    const expectedCode = examScanCode(exam);
+    const wrongForms = new Set(sheets.filter((sheet) => (
+      sheet.paperCode !== undefined && decodeFormCode(sheet.paperCode)?.examCode !== expectedCode
+    )).map((sheet) => sheet.key));
     const students = await listStudents(ownerId, exam.targetStudentId ? { ids: [exam.targetStudentId] } : {}, "number", tx);
     const byNo = new Map<string, string | null>();
     for (const student of students) {
@@ -47,6 +54,7 @@ export async function saveScannedResults(ownerId: string, examId: string, input:
     }
     const counts = new Map<string, number>();
     for (const sheet of sheets) {
+      if (wrongForms.has(sheet.key)) continue;
       const id = byNo.get(scanNumber(sheet.studentNo));
       if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
@@ -56,6 +64,9 @@ export async function saveScannedResults(ownerId: string, examId: string, input:
     const outcomes: ScanOutcome[] = [];
     for (const sheet of sheets) {
       const { key, booklet } = sheet;
+      if (wrongForms.has(key)) {
+        outcomes.push({ key, status: "form" }); continue;
+      }
       const studentId = byNo.get(scanNumber(sheet.studentNo));
       if (!studentId || (sheet.paperStudentNo && scanNumber(sheet.paperStudentNo) !== scanNumber(sheet.studentNo))) {
         outcomes.push({ key, status: "student" }); continue;

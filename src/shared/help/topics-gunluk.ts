@@ -491,9 +491,9 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Sonuçları girmek",
         steps: [
           "“Sonuç gir” bölümünde “Optik form tara” ya da “Okuyucu dosyası yükle” sekmesini açın.",
-          "Formları “Görüntü yükle / fotoğraf çek” ile, okuyucu dosyasını “TXT / DAT dosyası seç” ile yükleyin.",
-          "Eşleşmeyen öğrenci numaralarını listeden düzeltin.",
-          "“Tümünü sonuçlara kaydet” (dosyada “… sonucu kaydet”) düğmesine basın.",
+          "Optikte “Seri okutmayı başlat” veya “Dosya yükle”yi kullanın. Kamera bir çekim önerisi gösterirse dört köşeyi görünür tutarak formu hizalayın.",
+          "Kontrol gereken formu açın. Fotoğrafta vurgulanan silik şıkkın gerçekten işaretlenip işaretlenmediğini doğrulayın. Gerekirse öğrenci numarasını düzeltin.",
+          "Kayda hazır formları kaydedin. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
         ],
       },
       {
@@ -516,7 +516,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       },
       {
         q: "Aynı öğrencinin formu iki kez okutulursa ne olur?",
-        a: "Yeni kayıt açılmaz, öğrencinin sonucu güncellenir. Bir sonucu kaldırmak için listedeki “Sonucu sil” düğmesini kullanın.",
+        a: "Öğrencinin kayıtlı sonucu varsa optik incelemesinde hangi sonucu kullanacağınızı seçersiniz.",
       },
     ],
     related: [
@@ -528,7 +528,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   {
     paths: ["/kurum/denemeler/[id]/form"],
     title: "Optik form",
-    purpose: "Bu denemeye özel optik formu yazdırır; kişisel formlarda her öğrencinin adı, numarası ve QR kodu basılıdır.",
+    purpose: "Denemeye özel optik formu sınav koduyla yazdırır. Kişisel formda öğrencinin adı, numarası ve profil bağlantısı da basılır.",
     tasks: [
       {
         title: "Genel formu yazdırmak",
@@ -551,6 +551,10 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         q: "Bölüm ya da kitapçık sayısını değiştirdim, eski formlar geçerli mi?",
         a: "Hayır. Bölüm yapısı ya da kitapçık sayısı değişirse formu yeniden yazdırın.",
+      },
+      {
+        q: "Sınav kodu uyuşmuyor uyarısı neden çıkar?",
+        a: "Yeni baskıdaki sınav kodu denemeye ve soru düzenine bağlanır. Doğru sınavı açın ya da güncel formu yazdırın. Eski kodsuz baskılarda sınavı formun başlığından kontrol edin.",
       },
     ],
   },

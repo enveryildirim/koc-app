@@ -1,7 +1,8 @@
 import { buildForm, FormSpec, PAGE_H, PAGE_W } from "./layout";
+import { examQr } from "./qr";
 
 export default function FormSvg({ info, className, style }: { info: FormSpec; className?: string; style?: React.CSSProperties }) {
-  const prims = buildForm(info);
+  const prims = buildForm(info, undefined, examQr(info));
   return (
     <svg viewBox={`0 0 ${PAGE_W} ${PAGE_H}`} className={className} style={style} xmlns="http://www.w3.org/2000/svg">
       <rect width={PAGE_W} height={PAGE_H} fill="#fff" />

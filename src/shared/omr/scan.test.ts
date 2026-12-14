@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildForm, computeLayout, PAGE_H, PAGE_W, type FormSpec, type Layout, type Prim } from "./layout";
 import { encodeStudentId } from "./idcode";
+import { FORM_CODE_QR, WRONG_FORM } from "./form-code";
+import { readPhoto } from "./read-photo";
+import { examQr, qrMatrix } from "./qr";
 import { scanForm, type ImageLike } from "./scan";
 
 /*
@@ -17,7 +20,7 @@ function gray(hex?: string) {
   return Math.round(0.299 * r + 0.587 * g + 0.114 * b);
 }
 
-function render(prims: Prim[], marks: { x: number; y: number; r: number }[]): ImageLike {
+function render(prims: Prim[], marks: { x: number; y: number; r: number; shade?: number }[]): ImageLike {
   const W = PAGE_W * SCALE;
   const H = PAGE_H * SCALE;
   const g = new Uint8ClampedArray(W * H).fill(255);
@@ -40,7 +43,7 @@ function render(prims: Prim[], marks: { x: number; y: number; r: number }[]): Im
       if (v !== null) disc(p.x, p.y, p.r, v);
     }
   }
-  for (const m of marks) disc(m.x, m.y, m.r, 40); // kurşun kalem
+  for (const m of marks) disc(m.x, m.y, m.r, m.shade ?? 40); // kurşun kalem
   const data = new Uint8ClampedArray(W * H * 4);
   for (let k = 0; k < W * H; k++) data.set([g[k], g[k], g[k], 255], k * 4);
   return { data, width: W, height: H };
@@ -146,5 +149,48 @@ describe("optik form tarama (sentetik görüntü)", () => {
     expect(result.studentNo).toBe("23");
     expect(result.studentIssue).toBe("grid");
     expect(result.booklet).toBe("");
+  });
+});
+
+describe("optik fotoğraf incelemesi", () => {
+  const coded = { ...spec, examCode: "aaaaaaaaaaaaaaaa" };
+  const L = computeLayout(coded);
+  const print = (info: FormSpec) => buildForm(info, undefined, examQr(info));
+
+  it("silik izi şık bazında incelemeye ayırır ve cevaba eklemez", () => {
+    const image = render(print(coded), [
+      { ...L.questions[0][2], r: L.r * 0.9, shade: 180 },
+      { ...L.questions[1][0], r: L.r * 0.9 },
+    ]);
+    const result = readPhoto(image, coded);
+    expect(result.questions[0]).toMatchObject({ marked: [], status: "uncertain", lightMarks: [2] });
+    expect(result.questions[1]).toMatchObject({ marked: [0], status: "ok" });
+    expect(result.questions[2]).toMatchObject({ marked: [], status: "blank" });
+  });
+
+  it("ters çekilmiş formu doğrular ve düzeni aynı olsa da başka sınavın formunu durdurur", () => {
+    const image = rotate180(render(print(coded), []));
+    expect(readPhoto(image, coded).paperCode).toBe("DT1:aaaaaaaaaaaaaaaa:g");
+    expect(() => readPhoto(image, { ...coded, examCode: "bbbbbbbbbbbbbbbb" })).toThrow(WRONG_FORM);
+  });
+
+  it("kodu kapatılmış yeni baskıyla eski kodsuz baskıyı ayırır", () => {
+    const covered = print(coded).filter((p) => p.kind !== "rect" || p.x < FORM_CODE_QR.x || p.x >= FORM_CODE_QR.x + FORM_CODE_QR.size || p.y < FORM_CODE_QR.y || p.y >= FORM_CODE_QR.y + FORM_CODE_QR.size);
+    expect(() => readPhoto(render(covered, []), coded)).toThrow("Sınav kodu okunamadı");
+    for (const version of [1, 2] as const) {
+      const old = { ...spec, version };
+      const result = readPhoto(render(buildForm(old), []), coded);
+      expect(result.version).toBe(version);
+      expect(result.paperCode).toBeUndefined();
+    }
+  });
+
+  it("kişisel formu ve numara alanı kaldırılmış formu aynı sınavda ayırır", () => {
+    const personal = { ...coded, personal: { studentNo: "4217", name: "Örnek", className: "8-A", qr: qrMatrix("https://example.com/kurum/ogrenciler/ornek") } };
+    const PL = computeLayout(personal);
+    const bits = encodeStudentId("4217");
+    const strip = PL.idStrip.filter((_, index) => bits[index]).map((cell) => ({ ...cell, r: 1.5 }));
+    expect(readPhoto(render(print(personal), strip), coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:p", studentNo: "4217", studentSource: "id" });
+    expect(readPhoto(render(print({ ...coded, studentNumber: false }), []), coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:n", studentNo: "" });
   });
 });

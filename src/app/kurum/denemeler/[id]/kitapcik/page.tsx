@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
 import { examFormSpec, keyFor } from "@/modules/exams";
 import { bookletPrintState, type BookletPrintQuery } from "@/modules/exams/booklet-print";
-import { bookletOf, examSolutionToken, findExam } from "@/modules/exams/server";
+import { bookletOf, examScanCode, examSolutionToken, findExam } from "@/modules/exams/server";
 import BookletOption from "@/modules/exams/ui/BookletOption";
 import BookletPrintButton from "@/modules/exams/ui/BookletPrintButton";
 import { answerLabel } from "@/modules/question-bank";
@@ -247,7 +247,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {!worksheet && (
                 <div className={`paper omr-sheet booklet-document mx-auto bg-white shadow-sm ring-1 ring-rule ${visibility("optik")}`} style={{ height: "297mm" }}
                   data-booklet-document="optik" data-bulk-print={withForm}>
-                  <FormSvg info={examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, booklet, personal: exam.targetStudent ?? undefined })} style={{ width: "210mm", height: "297mm", display: "block" }} />
+                  <FormSvg info={examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, booklet, personal: exam.targetStudent ?? undefined, examCode: examScanCode(exam) })} style={{ width: "210mm", height: "297mm", display: "block" }} />
                 </div>
               )}
               {keySection}

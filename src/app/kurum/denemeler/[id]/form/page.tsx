@@ -2,7 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
-import { findExam } from "@/modules/exams/server";
+import { examScanCode, findExam } from "@/modules/exams/server";
 import { examFormSpec } from "@/modules/exams";
 import { classroomsOf, listStudents } from "@/modules/enrollment/server";
 import FormSvg from "@/shared/omr/FormSvg";
@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const exam = await findExam(ownerId, id);
   if (!exam) notFound();
-  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined });
+  const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined, examCode: examScanCode(exam) });
   const page = { width: "210mm", height: "297mm" };
 
   if (!sp.personal || exam.targetStudent) {

@@ -1,4 +1,5 @@
 import { buildForm, computeLayout, FormSpec, PAGE_H, PAGE_W, Prim } from "./layout";
+import { examQr } from "./qr";
 
 /** Primitifleri bir canvas'a mm → px ölçeğiyle çizer. */
 export function drawPrims(ctx: CanvasRenderingContext2D, prims: Prim[], scale: number) {
@@ -55,7 +56,7 @@ export function renderSampleScan(info: FormSpec, fill: SampleFill): string {
   if (!ctx) throw new Error("Örnek form çizilemedi.");
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, page.width, page.height);
-  drawPrims(ctx, buildForm(info, L), scale);
+  drawPrims(ctx, buildForm(info, L, examQr(info)), scale);
 
   const pencil = (x: number, y: number, r = L.r) => {
     ctx.beginPath();
