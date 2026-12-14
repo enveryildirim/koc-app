@@ -121,7 +121,7 @@ export default function OrgNav({ collapsed = false, manager = true }: { collapse
  * Dar ekranlarda kurum adı, bulunulan sayfa ve gruplu listeyi açan menü düğmesi.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function OrgMobileBar({ org, email, add, switcher, support, account = false, manager = true }: { org: string; email: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean; manager?: boolean }) {
+export function OrgMobileBar({ org, email, version, add, switcher, support, account = false, manager = true }: { org: string; email: string; version: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean; manager?: boolean }) {
   const { path, isActive } = useIsActive();
   const groups = navGroups(manager);
   const [open, setOpen] = useState(false);
@@ -209,6 +209,7 @@ export function OrgMobileBar({ org, email, add, switcher, support, account = fal
               </form>
             </div>
             {account && <LogoutAllButton className="px-2 pt-2" />}
+            <p className="mt-2 px-2 text-xs text-lead">v{version}</p>
           </div>
         </>
       )}

@@ -20,7 +20,7 @@ const SIDEBAR_KEY = "kurum-sidebar-collapsed";
  * `add` / `addCompact`: kenar çubuğu ve telefon üst çubuğundaki araçlar (arama); düzen verir.
  * `support`: menünün altındaki destek bağlantısı (hesapla girenlere; düzen verir).
  */
-export default function OrgShell({ user, children, add, addCompact, switcher, support }: { user: ShellUser; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
+export default function OrgShell({ user, version, children, add, addCompact, switcher, support }: { user: ShellUser; version: string; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     try {
@@ -40,7 +40,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
   const toggleLabel = collapsed ? "Sol menüyü aç" : "Sol menüyü kapat";
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)] print:block">
-      <OrgMobileBar org={user.name} email={who} add={addCompact} switcher={switcher} support={support} account={user.account} manager={user.manager} />
+      <OrgMobileBar org={user.name} email={who} version={version} add={addCompact} switcher={switcher} support={support} account={user.account} manager={user.manager} />
       <aside
         data-collapsed={collapsed}
         className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-16 px-2" : "w-60 px-3"}`}
@@ -85,6 +85,7 @@ export default function OrgShell({ user, children, add, addCompact, switcher, su
                 </div>
               )}
               <AccountMenu who={who} logoutAll={user.account} />
+              <p className="px-2 text-xs text-lead">v{version}</p>
             </div>
           )}
         </div>
