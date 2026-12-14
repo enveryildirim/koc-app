@@ -3,6 +3,7 @@ import { classroomsOf, studentHomeClassrooms } from "@/modules/enrollment/server
 import { listCourses } from "@/modules/schedule/server";
 import type { BankUsage } from "@/modules/question-bank";
 import { choicesFor, parseSections } from "../domain";
+import { assignedSections } from "../period-exam";
 import { ITEM_FLAGS, ITEM_RULES, itemAnalysis } from "../items";
 
 /** Ölçülen doğru oranından zorluk: %70 ve üstü kolay, %40–69 orta, altı zor. */
@@ -24,7 +25,12 @@ export async function bankUsage(ownerId: string, except?: string) {
     await prisma.exam.findMany({
       where: { ownerId, ...(except ? { id: { not: except } } : {}) },
       orderBy: { date: "desc" },
-      select: { id: true, name: true, date: true, type: true, purpose: true, sections: true, courseId: true, targetStudentId: true },
+      select: { id: true, name: true, date: true, type: true, purpose: true, sections: true, courseId: true, targetStudentId: true,
+        personalization: { select: { participants: {
+          where: { answers: { not: null }, student: { ownerId } },
+          select: { studentId: true, answers: true, subjectIds: true },
+        } } },
+      },
     })
   )
     .map((e) => ({ ...e, secs: parseSections(e.sections) }))
@@ -63,21 +69,36 @@ export async function bankUsage(ownerId: string, except?: string) {
       if (h && !e.targetStudentId) classIds.add(h);
     }
     const classes = [...classIds].map((id) => roomName.get(id) ?? "").filter(Boolean).sort((a, b) => a.localeCompare(b, "tr"));
-    // Madde analizi bölüm sırasıyla, her bölümde A kitapçığı sırasıyla döner
+    // Kişisel kitapçıkta bir dersin cevapları öğrencinin basılan soru sırasından alınır.
+    const sectionResults = new Map<string, { studentId: string; answers: string; booklet: "A" }[]>();
+    for (const participant of e.personalization?.participants ?? []) {
+      const assigned = assignedSections(e.secs, JSON.parse(participant.subjectIds) as string[]);
+      let offset = 0;
+      for (const section of assigned) {
+        if (!section.subjectId || participant.answers === null) continue;
+        const rows = sectionResults.get(section.subjectId) ?? [];
+        rows.push({ studentId: participant.studentId, answers: participant.answers.slice(offset, offset + section.count), booklet: "A" });
+        sectionResults.set(section.subjectId, rows);
+        offset += section.count;
+      }
+    }
     const stats = !worksheet && rs.length ? itemAnalysis(e.secs, rs, choicesFor(e.type)).items : [];
     const date = e.date.toISOString();
     let k = 0;
     for (const s of e.secs) {
+      const assigned = s.subjectId ? sectionResults.get(s.subjectId) ?? [] : [];
+      const sectionStats = assigned.length ? itemAnalysis([s], assigned, choicesFor(e.type)).items : [];
+      const usedClasses = e.personalization ? classesOfSection(assigned, homes, roomName) : { names: classes, ids: classIds };
       const items = s.items?.length === s.count ? s.items : [];
       for (let i = 0; i < s.count; i++, k++) {
         const id = items[i];
         if (!id) continue;
-        const st = stats[k];
+        const st = e.personalization ? sectionStats[i] : stats[k];
         const n = st?.n ?? 0;
         // Anahtar uyarısı az öğrenciyle de anlamlı; ayırt edicilik uyarıları ancak yeterli öğrenciyle
         const flag = st?.flag && (st.flag === "KEY" || n >= ITEM_RULES.minN) ? ITEM_FLAGS[st.flag] : null;
         const a = get(id);
-        a.uses.push({ examId: e.id, name: e.name, date, worksheet, classes, n, p: st && n ? st.p : null, flag });
+        a.uses.push({ examId: e.id, name: e.name, date, worksheet, classes: usedClasses.names, n, p: st && n ? st.p : null, flag });
         if (worksheet) a.worksheets++;
         else a.exams++;
         if (!a.last || date > a.last) a.last = date;
@@ -90,7 +111,7 @@ export async function bankUsage(ownerId: string, except?: string) {
           a.flag = flag;
           a.flagAt = date;
         }
-        for (const c of classIds) if (!a.classIds.includes(c)) a.classIds.push(c);
+        for (const c of usedClasses.ids) if (!a.classIds.includes(c)) a.classIds.push(c);
       }
     }
   }
@@ -103,4 +124,9 @@ export async function bankUsage(ownerId: string, except?: string) {
     usage[id] = { ...u, p, measured: p !== null && u.n >= ITEM_RULES.minN ? measuredDifficulty(p) : null };
   }
   return { usage, classes: rooms.map((r) => ({ id: r.id, name: r.name })) };
+}
+
+function classesOfSection(rows: { studentId: string }[], homes: Map<string, string | null>, names: Map<string, string>) {
+  const ids = new Set(rows.flatMap((row) => homes.get(row.studentId) ?? []));
+  return { ids, names: [...ids].flatMap((id) => names.get(id) ?? []).sort((a, b) => a.localeCompare(b, "tr")) };
 }

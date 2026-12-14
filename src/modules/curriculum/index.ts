@@ -78,7 +78,7 @@ export function mergeSubjectNames(...lists: string[][]) {
 }
 
 /** Müfredat satırının kazanım alanları (soru havuzu gösterir). */
-export type OutcomeRow = { id: string; subject: string; grade: string; unit: string; topic: string; code: string; outcome: string };
+export type OutcomeRow = { id: string; subjectId?: string | null; subject: string; grade: string; unit: string; topic: string; code: string; outcome: string };
 
 /**
  * Sorunun (ders, düzey, konu) adlarına uyan müfredat satırı; yoksa null.

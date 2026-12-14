@@ -48,7 +48,7 @@ export default function QuestionView({
     <img
       src={imageSrc}
       alt=""
-      loading="lazy"
+      loading={print ? "eager" : "lazy"}
       style={detailZoom !== undefined ? { width: `${detailZoom}%` } : undefined}
       className={`my-1.5 block h-auto bg-white ${detailZoom !== undefined ? "max-w-none" : `max-w-full ${compact ? "max-h-24" : print ? "max-h-[90mm]" : "max-h-64"}`}`}
     />

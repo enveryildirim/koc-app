@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { authSecret } from "./config";
+import { authSecret } from "../config";
 import { prisma } from "@/shared/db";
 import { z } from "@/shared/validation";
 

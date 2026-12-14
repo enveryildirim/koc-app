@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
 import { examFormSpec, keyFor } from "@/modules/exams";
 import { bookletPrintState, type BookletPrintQuery } from "@/modules/exams/booklet-print";
-import { bookletOf, examScanCode, examSolutionToken, findExam } from "@/modules/exams/server";
+import { bookletOf, examScanCode, examSolutionToken, findExam, periodExamPrint } from "@/modules/exams/server";
+import PeriodExamPrint from "@/modules/exams/ui/PeriodExamPrint";
 import BookletOption from "@/modules/exams/ui/BookletOption";
 import BookletPrintButton from "@/modules/exams/ui/BookletPrintButton";
 import { answerLabel } from "@/modules/question-bank";
@@ -20,12 +21,17 @@ export const dynamic = "force-dynamic";
  * Önizlemede tek belge gösterilir. Tekli baskı bu belgeyi, toplu baskı işaretli belgeleri basar.
  * Optik formun okuyucuya uygun kenar boşluksuz A4 ölçüsü korunur.
  */
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<BookletPrintQuery> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<BookletPrintQuery & { student?: string; include?: string }> }) {
   const ownerId = await requireOwner();
   const { id } = await params;
   const sp = await searchParams;
   const exam = await findExam(ownerId, id);
-  if (!exam) notFound();
+  if (!exam) {
+    const print = await periodExamPrint(ownerId, id, sp.student);
+    if (!print) notFound();
+    const include = sp.include === "booklet" || sp.include === "form" ? sp.include : "both";
+    return <PeriodExamPrint {...print} studentId={sp.student} include={include} />;
+  }
 
   const booklet = sp.k && (exam.letters as string[]).includes(sp.k) ? sp.k : "A";
   const worksheet = exam.purpose === "WORKSHEET";

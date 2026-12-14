@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
-import { classroomsOf, findStudent } from "@/modules/enrollment/server";
+import { classroomsOf, findStudent, studentPeriodCourses } from "@/modules/enrollment/server";
 import { HOMEWORK } from "@/modules/homework";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
-import { individualExams } from "@/modules/exams/server";
+import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
+import StudentPeriodCourses from "@/modules/enrollment/ui/StudentPeriodCourses";
+import StudentPeriodExamHistory from "@/modules/exams/ui/StudentPeriodExamHistory";
 import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
 import ParentCard from "@/modules/reporting/ui/parent/ParentCard";
@@ -18,18 +20,20 @@ import StudentAssessments from "@/modules/assessment/ui/StudentAssessments";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ period?: string }> }) {
   const ownerId = await requireOwner();
-  const { id } = await params;
+  const [{ id }, { period: coursePeriod }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments, personal] = await Promise.all([
+  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
     studentSuccessScore(ownerId, st.id),
     studentAssessments(ownerId, st.id),
     individualExams(ownerId, st.id),
+    studentPeriodCourses(ownerId, st.id),
+    studentPeriodExamHistory(ownerId, st.id),
   ]);
   const period = defaultPeriod();
 
@@ -44,6 +48,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .sort((a, b) => a.rate - b.rate)
     .slice(0, 15);
 
+  const periodResultCount = new Set(periodExams.flatMap((course) => course.attempts.filter((a) => a.status === "graded").map((a) => a.examId))).size;
   const hw = homework.counts;
   const homeworks = homework.list;
   const att = attendance.counts;
@@ -77,7 +82,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Kpi label="Girdiği deneme" value={results.length} />
+        <Kpi label="Girdiği deneme" value={results.length + periodResultCount} />
         <Kpi label="Ödev yapma" value={homework.rate === null ? "—" : `%${homework.rate}`} hint={`${hw.DONE} yaptı · ${hw.PARTIAL} eksik · ${hw.NOT_DONE} yapmadı`} />
         <Kpi label="Devam" value={attendance.rate === null ? "—" : `%${attendance.rate}`} hint={`${att.ABSENT} gelmedi · ${att.LATE} geç · ${att.EXCUSED} izinli`} />
         <Kpi label="Veli" value={<span className="text-base">{st.parentName || "—"}</span>} hint={st.parentPhone} />
@@ -105,6 +110,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         }}
       />
 
+      {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod} />}
+      {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} />}
+
       <section id="sinavlar" className="scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Sınavlar</h2>
@@ -129,7 +137,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </ul>
           </div>
         )}
-        {results.length === 0 && personal.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
+        {results.length === 0 && personal.length === 0 && periodExams.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
         {[...byType.entries()].map(([type, results]) => {
           const secs = parseSections(results[results.length - 1].exam.sections);
           const stats = results.map((r) => JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[]);

@@ -83,6 +83,8 @@ export type FormSpec = {
   examCode?: string;
   /** İsteğe bağlı bölüm başlıkları; count toplamı soru sayısına eşit olmalı. */
   sections?: { name: string; count: number }[];
+  /** Soruları, bölümler boyunca kitapçıktaki sırayla numaralandırır. */
+  continuousNumbers?: boolean;
   /** Kitapçık türü alanındaki harfler (ör. ["A","B"] ya da ["A","B","C","D"]); boş / tek harf = alan yok. */
   booklets?: string[];
   /**
@@ -131,14 +133,14 @@ export function computeLayout(spec: FormSpec): Layout {
   const colW = 7 + C * DX + 2;
   const maxCols = Math.max(1, Math.floor(AREA_W / colW));
 
-  // Bölümlere göre satır listesi (başlık + sorular); bölüm içinde numara 1'den başlar.
+  // Bölüm başlıkları baloncuklarla aynı satır düzenine katılır.
   const slots: Slot[] = [];
   const secs = spec.sections?.length ? spec.sections : [{ name: "", count: questions.length }];
   let q = 0;
   for (const s of secs) {
     if (s.name) slots.push({ kind: "h", text: s.name });
     for (let i = 0; i < s.count && q < questions.length; i++, q++) {
-      slots.push({ kind: "q", q, label: String(spec.sections?.length ? i + 1 : q + 1) });
+      slots.push({ kind: "q", q, label: String(!spec.continuousNumbers && spec.sections?.length ? i + 1 : q + 1) });
     }
   }
 

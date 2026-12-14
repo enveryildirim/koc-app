@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { requireUser } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
-import { examKeyDrift, examReport, findExam } from "@/modules/exams/server";
+import { examKeyDrift, examReport, findExam, findPeriodExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
 import SolutionsToggle from "@/modules/exams/ui/SolutionsToggle";
 import { publicOrigin } from "@/shared/origin";
@@ -23,6 +23,7 @@ import ItemsTab from "./_tabs/ItemsTab";
 import ClassesTab from "./_tabs/ClassesTab";
 import ResultsTab from "./_tabs/ResultsTab";
 import AnswerSimilarityTab from "./_tabs/AnswerSimilarityTab";
+import PeriodExamDetail from "@/modules/exams/ui/PeriodExamDetail";
 import DeleteResult from "@/modules/exams/ui/DeleteResult";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const exam = await findExam(ownerId, id);
-  if (!exam) notFound();
+  if (!exam) {
+    const personal = await findPeriodExam(ownerId, id);
+    if (!personal) notFound();
+    return <PeriodExamDetail exam={personal} studentId={sp.student} manager={manager} scan={sp.tab === "scan"} />;
+  }
   const worksheet = exam.purpose === "WORKSHEET";
   const canViewSimilarity = manager && !worksheet && !exam.targetStudentId;
   if (sp.tab === "similarity" && !canViewSimilarity) notFound();

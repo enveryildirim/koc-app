@@ -1,4 +1,4 @@
-import { dirname } from "path";
+import { dirname, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
 import { FlatCompat } from "@eslint/eslintrc";
 
@@ -32,47 +32,92 @@ const MODULES = {
   support: ["identity"],
   sample: ["identity", "catalog", "enrollment", "schedule", "planning", "curriculum", "homework", "exams", "assessment"],
 };
-const DB_IN_APP = "error";
-
-const internalOf = (m) => ({
-  group: [`@/modules/${m}/internal`, `@/modules/${m}/internal/*`],
-  message: `${m} modülünün internal/ klasörü dışarıya kapalı; @/modules/${m} veya @/modules/${m}/server kullanın.`,
-});
-const moduleImport = (m) => ({
-  group: [`@/modules/${m}`, `@/modules/${m}/*`],
-  message: `Bu modülün ${m} modülüne bağımlılığı tanımlı değil (eslint.config.mjs > MODULES).`,
-});
-const dbImport = {
-  group: ["@/shared/db"],
-  message: "Veritabanına yalnızca modüller erişir; ilgili modülün server.ts fonksiyonunu kullanın.",
+const TABLES = {
+  identity: ["user", "institution", "institutionMembership", "platformAdmin", "apiKey", "mcpOAuthClient", "mcpOAuthGrant", "invite", "accessLink"],
+  catalog: ["subject", "level"],
+  enrollment: ["academicYear", "academicYearExclusion", "classroom", "studentPlacement", "classMember", "student", "studentPeriodCourse"],
+  exams: ["exam", "examResult", "examPersonalization", "examParticipant", "examQuestionImage"],
+  schedule: ["teacher", "course", "scheduleSlot", "lessonSession", "attendance"],
+  homework: ["homework", "homeworkStatus"],
+  planning: ["calendarEvent", "lessonPlan", "planItem"],
+  "question-bank": ["questionSource", "questionItem", "personalQuestion", "questionPublication"],
+  curriculum: ["curriculumTopic"],
+  reporting: ["setting", "parentDispatch"],
+  assessment: ["rubric", "assessment", "assessmentScore"],
+  support: ["supportTicket", "supportMessage"],
+  sample: ["sampleInstitution"],
 };
+const tableOwner = new Map(Object.entries(TABLES).flatMap(([name, tables]) => tables.map((table) => [table, name])));
+const writeMethods = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert", "delete", "deleteMany"]);
+const databaseNames = new Set(["db", "prisma", "tx"]);
+const inSource = (file) => relative(resolve(__dirname, "src"), file).split(sep).join("/");
+const moduleName = (file) => /^modules\/([^/]+)/.exec(file)?.[1];
+const property = (node) => node.computed ? node.property.value : node.property.name;
 
-const boundaryRules = [
-  {
-    files: ["src/app/**", "src/mcp/**", "src/shared/**", "src/middleware.ts"],
-    ignores: ["src/shared/db.ts"],
-    rules: {
-      "no-restricted-imports": [DB_IN_APP, { patterns: [dbImport, ...Object.keys(MODULES).map(internalOf)] }],
+const boundaryRules = {
+  files: ["src/**/*.{ts,tsx}"],
+  plugins: {
+    architecture: {
+      rules: {
+        "module-import": {
+          create(context) {
+            const file = inSource(context.filename);
+            const from = moduleName(file);
+            function check(source) {
+              const value = source?.value;
+              if (typeof value !== "string") return;
+              const path = value.startsWith("@/") ? value.slice(2)
+                : value.startsWith(".") ? inSource(resolve(dirname(context.filename), value)) : null;
+              if (!path) return;
+              const target = moduleName(path);
+              if (target && target !== from) {
+                if (path.startsWith(`modules/${target}/internal/`) || path === `modules/${target}/internal`) {
+                  context.report({ node: source, message: `${target} modülünün internal/ klasörü dışarıya kapalı.` });
+                } else if (from && !MODULES[from]?.includes(target)) {
+                  context.report({ node: source, message: `${from} modülünün ${target} modülüne bağımlılığı tanımlı değil.` });
+                }
+              }
+              if (/^(app|mcp|shared)\//.test(file) && /^shared\/db(?:\.ts)?$/.test(path)) {
+                context.report({ node: source, message: "Veritabanına yalnızca modüller erişir. İlgili modülün server.ts fonksiyonunu kullanın." });
+              }
+            }
+            return {
+              ImportDeclaration: (node) => check(node.source),
+              ExportNamedDeclaration: (node) => check(node.source),
+              ExportAllDeclaration: (node) => check(node.source),
+              ImportExpression: (node) => check(node.source),
+            };
+          },
+        },
+        "table-owner": {
+          create(context) {
+            const file = inSource(context.filename);
+            if (/\.test\.tsx?$/.test(file)) return {};
+            const from = moduleName(file);
+            return {
+              CallExpression(node) {
+                const write = node.callee;
+                if (write.type !== "MemberExpression" || !writeMethods.has(property(write))) return;
+                const target = write.object;
+                if (target.type !== "MemberExpression" || target.object.type !== "Identifier" || !databaseNames.has(target.object.name)) return;
+                const table = property(target);
+                const owner = tableOwner.get(table);
+                if (!owner || owner === from) return;
+                // Veli bağlantısı ve notu bu dosyadan yazılır (ARCHITECTURE.md).
+                if (file === "modules/reporting/internal/parentReport.ts" && table === "student" && property(write) === "update") return;
+                context.report({ node: write, message: `${table} tablosuna ${owner} modülü yazar.` });
+              },
+            };
+          },
+        },
+      },
     },
   },
-  ...Object.entries(MODULES).map(([m, deps]) => {
-    const others = Object.keys(MODULES).filter((x) => x !== m);
-    return {
-      files: [`src/modules/${m}/**`],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [
-              ...others.map(internalOf),
-              ...others.filter((x) => !deps.includes(x)).map(moduleImport),
-            ],
-          },
-        ],
-      },
-    };
-  }),
-];
+  rules: {
+    "architecture/module-import": "error",
+    "architecture/table-owner": "error",
+  },
+};
 
 /** Takvim günü her zaman shared/date üzerinden: `toISOString().slice(0, 10)` UTC günü verir (İstanbul'da gece 00:00–03:00 arası dün). */
 const dateRules = {
@@ -99,13 +144,17 @@ const strictnessRules = {
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
-  ...boundaryRules,
+  boundaryRules,
   dateRules,
   strictnessRules,
   {
     ignores: [
       "node_modules/**",
       ".next/**",
+      ".next-*/**",
+      ".agents/**",
+      ".codex/**",
+      ".claude/**",
       "out/**",
       "build/**",
       "next-env.d.ts",

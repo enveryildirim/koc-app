@@ -1,7 +1,7 @@
 import "server-only";
 /** identity — oturum, kurum (tenant) çözümü, kişisel giriş linkleri ve etüt mesulü hesapları. */
 export * from "./internal/session";
-export * from "./internal/config";
+export * from "./config";
 export * from "./internal/health";
 export * from "./internal/tenant";
 export * from "./internal/accounts";

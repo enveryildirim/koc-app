@@ -24,8 +24,8 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 |---|---|---|---|
 | `identity` | User, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
 | `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
-| `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
-| `exams` | Exam, ExamResult | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
+| `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember, StudentPeriodCourse | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
+| `exams` | Exam, ExamResult, ExamPersonalization, ExamParticipant, ExamQuestionImage | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
 | `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
 | `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
@@ -117,7 +117,7 @@ Kodda İngilizce ad, ekranda Türkçe ad:
   - Tanımlı olmayan yönde modül bağımlılığı kurulamaz.
   - `app/` ve `shared/` veritabanına (`@/shared/db`) doğrudan erişemez.
 - `server-only` paketi, sunucu kodunun istemci paketine girmesini derleme sırasında engeller.
-- Lint, bir modülün **başka modülün tablosuna** prisma ile yazmasını yakalayamaz. Kod incelemesinde 2. ve 3. kurala dikkat edin.
+- Lint göreli ve takma adlı import yollarını çözer. Tablo sahipliği denetimi `prisma`, `db` ve `tx` üstünden doğrudan Prisma mutasyonlarını kapsar. İç içe yazmaları ve ham SQL’i kod incelemesinde denetleyin.
 - `npm test` birim testlerini çalıştırır (Vitest, `src/**/*.test.ts`, test dosyası test ettiği dosyanın yanında). Veritabanı ve Next.js gerekmez; saf fonksiyonlar test edilir: net ve puan hesabı, kitapçık eşlemesi, madde analizi (`exams`), optik okuyucu TXT satırı, optik form tarama ve kimlik şeridi (`shared/omr`; tarama testi formu canvas olmadan piksele çizer), başarı skoru, cevap normalleştirme, tarih ve uç değer yardımcıları. Bu hesaplara dokunan değişiklikte önce testi güncelleyin.
 
 ## Sayfa geçişi

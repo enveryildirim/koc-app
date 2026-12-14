@@ -23,7 +23,7 @@ const newToken = () => randomBytes(18).toString("base64url");
 
 /** Denemenin çözüm anahtarı; yoksa üretir. Deneme kurumun değilse null. */
 export async function examSolutionToken(ownerId: string, examId: string) {
-  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId }, select: { solutionToken: true } });
+  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId, personalization: null }, select: { solutionToken: true } });
   if (!exam) return null;
   if (exam.solutionToken) return exam.solutionToken;
   const token = newToken();
@@ -46,7 +46,7 @@ export async function resultSolutionTokens(ownerId: string, examId: string) {
 /** Çözümleri yayınlar / kapatır. Gövde: { open: boolean } */
 export async function setSolutionsOpen(ownerId: string, examId: string, input: unknown) {
   const { open } = parse(SolutionsInput, input);
-  const { count } = await prisma.exam.updateMany({ where: { id: examId, ownerId }, data: { solutionsOpen: open } });
+  const { count } = await prisma.exam.updateMany({ where: { id: examId, ownerId, personalization: null }, data: { solutionsOpen: open } });
   if (!count) throw notFound("Deneme bulunamadı.");
   if (open) await examSolutionToken(ownerId, examId);
 }

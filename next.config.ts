@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Docker imajı için: yalnızca gereken dosyalarla çalışan sunucu (.next/standalone). Bkz. Dockerfile
   output: "standalone",
+  // Node Excel okuyucusunun ZIP bağımlılığı, kullanılmayan S3 bağlayıcısını koşullu yükler.
+  serverExternalPackages: ["read-excel-file"],
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

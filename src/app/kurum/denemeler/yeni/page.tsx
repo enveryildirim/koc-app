@@ -27,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
 
   const options = [
     { href: "/kurum/denemeler/yeni?yontem=hazir", label: "Hazır deneme kaydet", description: "Elinizdeki denemeyi kaydedin ve cevap anahtarını girin." },
+    { href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden kişisel kitapçık", description: "Ders setlerini seçin. Her öğrenci için dönem derslerine göre kitapçık oluşturun." },
     { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
   ];
 

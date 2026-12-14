@@ -6,6 +6,22 @@ import type { HelpTopic } from "./types";
 import { HELP_VIDEOS } from "./videos";
 
 export const TOPICS_YONETIM: HelpTopic[] = [
+  {
+    paths: ["/kurum/ogrenciler/donem-dersleri"],
+    title: "Dönemlik ders aktarımı",
+    purpose: "Öğrencilerin kayıt döneminde alacağı dersleri Excel’den yükler.",
+    tasks: [{
+      title: "Dönem listesini yüklemek",
+      steps: [
+        "Eğitim yılı ve kayıt dönemini seçin.",
+        "“Detaylı Liste” sekmesi olan Excel dosyasını seçip “Önizle” düğmesine basın.",
+        "Öğrenci ve ders eşleştirmelerini ve değişecek satırları kontrol edin. Eşleştirme değiştiyse önizlemeyi yenileyin.",
+        "“Aktarımı onayla” düğmesine basın.",
+      ],
+    }],
+    related: [{ href: "/kurum/denemeler/kisisel", label: "Kişisel kitapçık hazırla" }],
+  },
+
   // ——— Planlama ———
   {
     paths: ["/kurum/ders-programi"],

@@ -10,7 +10,7 @@ import { examScanCode } from "../form-code";
 import { getExam } from "./exams";
 import { examResultData, marksToAnswers } from "./results";
 
-const ScanBatch = z.object({
+export const ScanBatch = z.object({
   sheets: z.array(z.object({
     key: z.string().min(1).max(80),
     studentNo: z.string().max(40),

@@ -11,7 +11,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   process.env.TZ = process.env.APP_TIME_ZONE || APP_TIME_ZONE;
   // server.ts değil: bu dosya edge için de derlenir; config.ts hiçbir şey import etmez (crypto, prisma sızmaz)
-  const { authConfigError } = await import("@/modules/identity/internal/config");
+  const { authConfigError } = await import("@/modules/identity/config");
   const err = authConfigError();
   if (err) {
     console.error(`[başlangıç] ${err}`);

@@ -30,7 +30,7 @@ export async function curriculumOutcomes(ownerId: string, db: Prisma.Transaction
   return db.curriculumTopic.findMany({
     where: { ownerId },
     orderBy: [{ subject: "asc" }, { grade: "asc" }, { order: "asc" }],
-    select: { id: true, subject: true, grade: true, unit: true, topic: true, code: true, outcome: true },
+    select: { id: true, subjectId: true, subject: true, grade: true, unit: true, topic: true, code: true, outcome: true },
   });
 }
 

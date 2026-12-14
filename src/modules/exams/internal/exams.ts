@@ -14,7 +14,7 @@ export const bookletFields = (n: number) => ({ bookletB: n > 1, booklets: Math.m
 
 /** Kurumun denemesi (bölümler ayrıştırılmış, puanlama çözülmüş, sonuç sayısıyla); yoksa / başka kurumunsa null. */
 export async function findExam(ownerId: string, id: string, db: Pick<Prisma.TransactionClient, "exam"> = prisma) {
-  const exam = await db.exam.findFirst({ where: { id, ownerId }, include: {
+  const exam = await db.exam.findFirst({ where: { id, ownerId, personalization: null }, include: {
     _count: { select: { results: true } },
     targetStudent: { select: { id: true, firstName: true, lastName: true, studentNo: true, classroom: { select: { name: true } } } },
   } });
@@ -46,13 +46,15 @@ export async function getExam(ownerId: string, id: string, db: Pick<Prisma.Trans
 export async function listExams(ownerId: string, order: "asc" | "desc" = "desc", year?: { startsOn: string; endsOn: string } | null) {
   const where = { ownerId, date: year ? { gte: startOfDay(year.startsOn), lte: endOfDay(year.endsOn) } : undefined };
   const [exams, stats] = await Promise.all([
-    prisma.exam.findMany({ where, orderBy: { date: order } }),
+    prisma.exam.findMany({ where, orderBy: { date: order }, include: { personalization: {
+      select: { _count: { select: { participants: { where: { answers: { not: null } } } } } },
+    } } }),
     prisma.examResult.groupBy({ by: ["examId"], where: { exam: where }, _count: true, _avg: { totalNet: true } }),
   ]);
   const byExam = new Map(stats.map((s) => [s.examId, s]));
   return exams.map((e) => {
     const s = byExam.get(e.id);
-    return { ...e, secs: parseSections(e.sections), resultCount: s?._count ?? 0, avgNet: s ? (s._avg.totalNet ?? 0) : null };
+    return { ...e, secs: parseSections(e.sections), resultCount: e.personalization?._count.participants ?? s?._count ?? 0, avgNet: s ? (s._avg.totalNet ?? 0) : null };
   });
 }
 
@@ -96,7 +98,7 @@ async function examCourse(ownerId: string, courseId: string | null) {
 /** Denemenin bağlı olduğu dersi değiştirir. Gövde: { courseId } (`null` = kurum denemesi). */
 export async function setExamCourse(ownerId: string, id: string, input: unknown) {
   const { courseId } = parse(ExamCourseInput, input);
-  const exam = await prisma.exam.findFirst({ where: { id, ownerId } });
+  const exam = await prisma.exam.findFirst({ where: { id, ownerId, personalization: null } });
   if (!exam) throw notFound();
   if (exam.targetStudentId) throw invalid("Özel deneme bir sınıf dersine bağlanamaz.");
   await prisma.exam.update({ where: { id: exam.id }, data: { courseId: await examCourse(ownerId, courseId) } });
@@ -105,7 +107,7 @@ export async function setExamCourse(ownerId: string, id: string, input: unknown)
 /** Optik formda öğrenci numarası alanı olsun mu (kitapçık, form ve okuyucu aynı ayarı kullanır). Gövde: { studentNo: boolean } */
 export async function setOmrStudentNo(ownerId: string, id: string, input: unknown) {
   const { studentNo } = parse(FormSettingsInput, input);
-  const exam = await prisma.exam.findFirst({ where: { id, ownerId }, select: { id: true } });
+  const exam = await prisma.exam.findFirst({ where: { id, ownerId, personalization: null }, select: { id: true } });
   if (!exam) throw notFound();
   await prisma.exam.update({ where: { id: exam.id }, data: { omrStudentNo: studentNo } });
 }
@@ -116,7 +118,7 @@ export async function setOmrStudentNo(ownerId: string, id: string, input: unknow
  */
 export async function setReaderFormat(ownerId: string, id: string, input: unknown) {
   const { format: f } = parse(ReaderFormatInput, input);
-  const exam = await prisma.exam.findFirst({ where: { id, ownerId } });
+  const exam = await prisma.exam.findFirst({ where: { id, ownerId, personalization: null } });
   if (!exam) throw notFound();
   if (f === null) {
     await prisma.exam.update({ where: { id: exam.id }, data: { readerFormat: "" } });
@@ -229,8 +231,7 @@ export function assertExamLayout(exam: Pick<Awaited<ReturnType<typeof getExam>>,
 
 /** Denemeyi (ve sonuçlarını) siler. */
 export async function deleteExam(ownerId: string, id: string) {
-  await getExam(ownerId, id);
-  await prisma.exam.delete({ where: { id } });
+  await prisma.exam.delete({ where: { id, ownerId } });
 }
 
 /** Cevap anahtarı / puanlama değişince tüm sonuçları yeniden hesaplar. */

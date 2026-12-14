@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
-import { authSecret, secureCookies } from "./config";
+import { authSecret, secureCookies } from "../config";
 
 const COOKIE = "sk_session";
 

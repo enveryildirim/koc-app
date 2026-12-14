@@ -1,0 +1,18 @@
+import Link from "next/link";
+import { requireManager } from "@/modules/identity/server";
+import { listAcademicYears } from "@/modules/enrollment/server";
+import PeriodCourseImport from "@/modules/enrollment/ui/PeriodCourseImport";
+import { Empty, PageHeader } from "@/shared/ui/kurum";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const years = await listAcademicYears(await requireManager());
+  return (
+    <>
+      <PageHeader title="Dönemlik ders aktarımı" back={{ href: "/kurum/ogrenciler", label: "Öğrenciler" }} />
+      {years.length ? <PeriodCourseImport years={years.map(({ id, year, active }) => ({ id, year, active }))} /> :
+        <Empty>Aktarım için önce bir eğitim yılı açın. <Link href="/kurum/egitim-yillari" className="underline">Eğitim yılları</Link></Empty>}
+    </>
+  );
+}

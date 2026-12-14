@@ -89,7 +89,7 @@ export async function deleteResult(ownerId: string, examId: string, resultId: st
 /** Sıralı liste ve karneler için: sonuçlar + sıralamalar + sınıf/genel ortalamalar. Deneme yoksa / başka kurumunsa null. */
 export async function examReport(ownerId: string, examId: string) {
   const exam = await prisma.exam.findFirst({
-    where: { id: examId, ownerId },
+    where: { id: examId, ownerId, personalization: null },
     include: { results: { include: { student: true } } },
   });
   if (!exam) return null;

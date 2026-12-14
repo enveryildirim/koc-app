@@ -55,6 +55,7 @@ model AcademicYear {
   active     Boolean     @default(false)
   classrooms Classroom[]
   transferExclusions AcademicYearExclusion[]
+  periodCourses StudentPeriodCourse[]
 
   @@unique([ownerId, year])
 }
@@ -225,6 +226,7 @@ model Subject {
   topics    CurriculumTopic[]
   homeworks Homework[]
   plans     LessonPlan[]
+  periodCourses StudentPeriodCourse[]
 
   @@unique([ownerId, code])
   @@unique([ownerId, key])
@@ -341,9 +343,32 @@ model Student {
   placements     StudentPlacement[]
   yearExclusions AcademicYearExclusion[]
   scores         AssessmentScore[]
+  periodCourses  StudentPeriodCourse[]
+  examParticipants ExamParticipant[]
 
   @@unique([ownerId, studentNo])
   @@index([classroomId])
+}
+
+/// enrollment: sınav kapsamındaki dersler. Sınıf veya grup üyeliğinden bağımsızdır.
+model StudentPeriodCourse {
+  academicYearId String
+  term           Int
+  studentId      String
+  subjectId      String
+  sourceCode     String
+  sourceName     String
+  coursePeriod   Int?
+  category       String
+  credit         Int?
+  session        String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@id([academicYearId, term, studentId, subjectId])
+  @@index([studentId])
+  @@index([subjectId])
 }
 
 model Exam {
@@ -382,9 +407,49 @@ model Exam {
   solutionsOpen Boolean      @default(false)
   createdAt     DateTime     @default(now())
   results       ExamResult[]
+  personalization ExamPersonalization?
 
   @@index([ownerId, date])
   @@index([targetStudentId])
+}
+
+/// exams: tek denemenin ilk baskı içeriği ve katılımcıya atanmış düzenler.
+model ExamPersonalization {
+  examId        String @id
+  exam          Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  academicYear  Int
+  term          Int
+  formVersion   Int
+  subjects      String
+  questions     String
+  requestKey    String @unique
+  participants  ExamParticipant[]
+  images        ExamQuestionImage[]
+}
+
+model ExamParticipant {
+  examId        String
+  studentId     String
+  exam          ExamPersonalization @relation(fields: [examId], references: [examId], onDelete: Cascade)
+  student       Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentNo     String
+  studentName   String
+  subjectIds    String
+  answers       String?
+  gradedAt      DateTime?
+
+  @@id([examId, studentId])
+  @@index([studentId])
+}
+
+model ExamQuestionImage {
+  examId  String
+  itemId  String
+  exam    ExamPersonalization @relation(fields: [examId], references: [examId], onDelete: Cascade)
+  mime    String
+  data    Bytes
+
+  @@id([examId, itemId])
 }
 
 model ExamResult {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { classroomsOf, listStudents, nextStudentNo, type StudentFilter } from "@/modules/enrollment/server";
 import { resultCountsByStudent } from "@/modules/exams/server";
-import { requireOwner } from "@/modules/identity/server";
+import { requireUser } from "@/modules/identity/server";
 import { PageHeader, th, td, Empty } from "@/shared/ui/kurum";
 import ImportStudents from "@/modules/enrollment/ui/ImportStudents";
 import StudentAdd from "@/modules/enrollment/ui/StudentAdd";
@@ -16,7 +16,7 @@ type SP = Promise<{ tab?: string; class?: string; q?: string; new?: string; uplo
  * Panelden eklenenler listede vurgulanır (`?added=<id,…>`).
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const ownerId = await requireOwner();
+  const { id: ownerId, manager } = await requireUser();
   const { tab, class: classId = "", q = "", new: adding, upload, added: addedIds = "" } = await searchParams;
   // Eski sekme adresleri
   if (tab === "yeni") redirect("/kurum/ogrenciler?new=1");
@@ -50,6 +50,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         sub="Öğrenci listesi. Tek tek ekleyin ya da Excel ile toplu yükleyin."
         actions={
           <>
+            {manager && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
             <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
             <Link href={link({ new: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>
           </>

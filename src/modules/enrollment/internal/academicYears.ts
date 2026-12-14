@@ -53,13 +53,14 @@ export async function academicYearDeletionBlocker(ownerId: string, id: string, d
   const [year, active] = await Promise.all([
     db.academicYear.findFirst({
       where: { ownerId, id },
-      select: { active: true, startsOn: true, _count: { select: { classrooms: true, transferExclusions: true } } },
+      select: { active: true, startsOn: true, _count: { select: { classrooms: true, transferExclusions: true, periodCourses: true } } },
     }),
     activeAcademicYear(ownerId, db),
   ]);
   if (!year) throw notFound("Eğitim yılı bulunamadı.");
   if (year.active || (active && year.startsOn <= active.endsOn)) return "Aktif veya geçmiş eğitim yılı silinemez.";
   if (year._count.classrooms) return "Sınıfı olan eğitim yılı silinemez. Arşivdeki sınıflar da buna dahildir.";
+  if (year._count.periodCourses) return "Dönemlik ders kaydı olan eğitim yılı silinemez.";
   if (year._count.transferExclusions) return "Aktarım kararı kaydedilmiş eğitim yılı silinemez.";
   return null;
 }

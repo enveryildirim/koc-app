@@ -12,10 +12,10 @@ import { parse, type z } from "@/shared/validation";
 import { BankExamInput, bookletCountOf } from "./schemas";
 
 type BankExam = z.output<typeof BankExamInput>;
-type Meta = { name: string; type: string; purpose: "EXAM" | "WORKSHEET"; courseId: string | null; booklets: number; date: Date };
+type BankExamMeta = { name: string; type: string; purpose: "EXAM" | "WORKSHEET"; courseId: string | null; booklets: number; date: Date };
 
 /** İstekteki deneme bilgileri (ad, tür, amaç, ders, kitapçık sayısı, tarih). */
-async function metaOf(ownerId: string, b: BankExam): Promise<Meta> {
+async function metaOf(ownerId: string, b: BankExam): Promise<BankExamMeta> {
   let courseId: string | null = null;
   if (b.courseId) {
     const c = await findCourse(ownerId, b.courseId);
@@ -30,15 +30,21 @@ async function metaOf(ownerId: string, b: BankExam): Promise<Meta> {
  * bölüm içinde karıştırılır. `prev` (düzenleme): soruları ve sırası aynı kalan bölümün kitapçık eşlemeleri korunur, önceden
  * denemede olan arşivlenmiş / onay bekleyen sorular kalabilir.
  */
-async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: ExamSection[], db: Prisma.TransactionClient) {
+export async function selectBankSections(
+  ownerId: string,
+  input: { name: string; items: string[]; subjectId?: string }[],
+  m: Pick<BankExamMeta, "type" | "purpose" | "booklets">,
+  prev: ExamSection[],
+  db: Prisma.TransactionClient,
+  maxTotal = 180,
+) {
   const alts = bookletLetters(m.booklets).filter((b): b is AltBooklet => b !== "A");
-  const input = body.sections.map((s) => ({ name: s.name, ids: s.items }));
-  const filled = input.filter((s) => s.ids.length);
+  const filled = input.filter((s) => s.items.length);
   if (!filled.length) throw invalid("Bölümlere soru ekleyin.");
-  const all = filled.flatMap((s) => s.ids);
+  const all = filled.flatMap((s) => s.items);
   if (new Set(all).size !== all.length) throw invalid("Aynı soru denemede birden fazla kez kullanılamaz.");
-  if (all.length > 180) throw invalid("Toplam soru sayısı en fazla 180 olabilir.");
-  if (filled.some((s) => s.ids.length > 120)) throw invalid("Bir bölümde en fazla 120 soru olabilir.");
+  if (all.length > maxTotal) throw invalid(`Toplam soru sayısı en fazla ${maxTotal} olabilir.`);
+  if (filled.some((s) => s.items.length > 120)) throw invalid("Bir bölümde en fazla 120 soru olabilir.");
 
   const before = new Set(prev.flatMap((s) => s.items ?? []));
   const found = new Map((await bankItemsByIds(ownerId, all, db)).map((q) => [q.id, q]));
@@ -50,10 +56,11 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
   const outcomes = [...found.values()].some((q) => q.curriculumTopicId) ? await curriculumOutcomes(ownerId, db) : [];
   const byOutcome = new Map(outcomes.map((row) => [row.id, row.topic]));
 
-  return filled.map((s) => {
-    const qs = s.ids.map((id) => {
+  const sections = filled.map((s) => {
+    const qs = s.items.map((id) => {
       const q = found.get(id);
       if (!q) throw invalid("Seçilen sorulardan bazıları havuzda bulunamadı. Sayfayı yenileyin.");
+      if (s.subjectId && q.subjectId !== s.subjectId) throw invalid(`${s.name}: seçilen soru bu katalog dersine ait değil.`);
       return q;
     });
     if (m.purpose === "EXAM") {
@@ -76,15 +83,16 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
     const levels = qs.map((q) => q.level);
     let sec: ExamSection = {
       name: s.name,
+      ...(s.subjectId ? { subjectId: s.subjectId } : {}),
       count: qs.length,
       keyA,
       keyB: "",
       ...(topics.some(Boolean) ? { topics } : {}),
       ...(levels.some(Boolean) ? { levels } : {}),
-      items: s.ids,
+      items: s.items,
       outcomeIds,
     };
-    const same = prev.find((p) => p.items?.length === s.ids.length && p.items.every((id, i) => id === s.ids[i]));
+    const same = prev.find((p) => p.items?.length === s.items.length && p.items.every((id, i) => id === s.items[i]));
     for (const b of alts) {
       const kept = same && orderFor(same, b);
       const order = kept || makeBooklet(keyA, Math.floor(Math.random() * 233280)).order;
@@ -92,6 +100,7 @@ async function bankSections(ownerId: string, body: BankExam, m: Meta, prev: Exam
     }
     return sec;
   });
+  return { sections, questions: [...found.values()] };
 }
 
 /**
@@ -109,7 +118,7 @@ export async function createExamFromBank(ownerId: string, input: unknown) {
       if (!student) throw notFound("Öğrenci bulunamadı.");
       assertIndividualExam(m);
     }
-    const sections = await bankSections(ownerId, body, m, [], tx);
+    const { sections } = await selectBankSections(ownerId, body.sections, m, [], tx);
     return tx.exam.create({
       data: {
         ownerId,
@@ -128,7 +137,7 @@ export async function createExamFromBank(ownerId: string, input: unknown) {
   });
 }
 
-function assertIndividualExam(m: Meta) {
+function assertIndividualExam(m: BankExamMeta) {
   if (m.purpose !== "EXAM" || m.type !== "SERBEST" || m.courseId) {
     throw invalid("Özel deneme, öğrencinin adına serbest deneme olarak kaydedilir.");
   }
@@ -144,13 +153,13 @@ export async function updateExamFromBank(ownerId: string, examId: string, input:
   const body = parse(BankExamInput, input);
   const m = await metaOf(ownerId, body);
   return prisma.$transaction(async (tx) => {
-    const exam = await tx.exam.findFirst({ where: { id: examId, ownerId }, include: { _count: { select: { results: true } } } });
+    const exam = await tx.exam.findFirst({ where: { id: examId, ownerId, personalization: null }, include: { _count: { select: { results: true } } } });
     if (!exam) throw notFound("Deneme bulunamadı.");
     if (body.targetStudentId && body.targetStudentId !== exam.targetStudentId) throw invalid("Denemenin öğrencisi değiştirilemez.");
     if (exam.targetStudentId) assertIndividualExam(m);
     const prev = parseSections(exam.sections);
     if (!prev.some((s) => s.items?.length)) throw invalid("Bu deneme soru havuzundan kurulmadığı için soruları buradan değiştirilemez.");
-    const sections = await bankSections(ownerId, body, m, prev, tx);
+    const { sections } = await selectBankSections(ownerId, body.sections, m, prev, tx);
     assertExamLayout({ secs: prev, letters: bookletLetters(bookletCount(exam)), resultCount: exam._count.results }, m.booklets, sections);
     if (exam._count.results && (m.type !== exam.type || m.purpose !== exam.purpose)) {
       throw invalid("Sonucu olan denemenin türü veya amacı değiştirilemez.");
@@ -180,7 +189,7 @@ export async function updateExamFromBank(ownerId: string, examId: string, input:
  * Silinmiş, cevapsız ya da anahtarda iptal edilmiş ("?") sorular sayılmaz.
  */
 export async function examKeyDrift(ownerId: string, examId: string, db: Pick<Prisma.TransactionClient, "exam" | "questionItem"> = prisma) {
-  const exam = await db.exam.findFirst({ where: { id: examId, ownerId }, select: { sections: true } });
+  const exam = await db.exam.findFirst({ where: { id: examId, ownerId, personalization: null }, select: { sections: true } });
   if (!exam) return [];
   const secs = parseSections(exam.sections);
   const found = new Map((await bankItemsByIds(ownerId, secs.flatMap((s) => s.items ?? []), db)).map((q) => [q.id, q]));
@@ -206,7 +215,7 @@ export async function syncExamKey(ownerId: string, examId: string) {
   return prisma.$transaction(async (tx) => {
     const drift = await examKeyDrift(ownerId, examId, tx);
     if (!drift.length) return { changed: 0 };
-    const exam = await tx.exam.findFirstOrThrow({ where: { id: examId, ownerId } });
+    const exam = await tx.exam.findFirstOrThrow({ where: { id: examId, ownerId, personalization: null } });
     const n = bookletCount(exam);
     const alts = bookletLetters(n).filter((b): b is AltBooklet => b !== "A");
     const sections = parseSections(exam.sections).map((s, si) => {

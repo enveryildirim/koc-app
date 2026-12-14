@@ -433,6 +433,22 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   },
 
   {
+    paths: ["/kurum/denemeler/kisisel"],
+    title: "Dönem derslerinden kişisel kitapçık",
+    purpose: "Tek denemede her öğrencinin dönem derslerine göre kitapçık oluşturur.",
+    tasks: [{
+      title: "Kitapçıkları oluşturmak",
+      steps: [
+        "Kayıt dönemini ve katılımcıları seçin.",
+        "Kapsanan dersleri işaretleyin ve her ders için soru seti hazırlayın.",
+        "“Kitapçıkları önizle” ile eksik setleri ve öğrenci başına soru sayısını kontrol edin.",
+        "Denemeyi kaydedin. Toplu baskıyı deneme ayrıntısından açın.",
+      ],
+    }],
+    related: [{ href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" }],
+  },
+
+  {
     paths: ["/kurum/denemeler/havuzdan"],
     title: "Havuzdan sınav / çalışma kağıdı",
     purpose: "Soru havuzundan soru seçerek deneme ya da çalışma kağıdı kurar; cevap anahtarı ve konular kendiliğinden dolar.",

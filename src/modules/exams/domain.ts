@@ -3,6 +3,7 @@ import { COGNITIVE_LEVELS, normalizeLevel } from "@/shared/cognitive";
 
 export type ExamSection = {
   name: string;
+  subjectId?: string;
   count: number;
   keyA: string;
   keyB: string;
@@ -120,7 +121,7 @@ export function maxScore(sections: { count: number }[], scoring: Scoring) {
 export const LETTERS = "ABCDE";
 
 export function choicesFor(type: string) {
-  return EXAM_TYPES[type]?.choices ?? 5;
+  return type === "PERIOD4" ? 4 : EXAM_TYPES[type]?.choices ?? 5;
 }
 
 export function parseSections(json: string): ExamSection[] {
