@@ -56,7 +56,7 @@ export function readPhoto(image: ImageLike, spec: FormSpec) {
 
   let layout: Layout | undefined;
   const scan = scanForm(image, (version) => {
-    if (paper && version !== 2) throw new Error("Soru düzeni işareti okunamadı. Formun sol kenarını kadraja alıp tekrar çekin.");
+    if (paper && version === 1) throw new Error("Soru düzeni işareti okunamadı. Formun sol kenarını kadraja alıp tekrar çekin.");
     layout = computeLayout({ ...spec, version, studentNumber: paper ? paper.mode === "g" : spec.studentNumber });
     return layout;
   }, page);

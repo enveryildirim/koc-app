@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildForm, computeLayout, PAGE_H, PAGE_W, type FormSpec, type Layout, type Prim } from "./layout";
+import { buildForm, computeLayout, PAGE_H, PAGE_W, type FormSpec, type FormVersion, type Layout, type Prim } from "./layout";
 import { encodeStudentId } from "./idcode";
 import { FORM_CODE_QR, WRONG_FORM } from "./form-code";
 import { readPhoto } from "./read-photo";
@@ -77,7 +77,7 @@ function fill(L: Layout, answers: number[][], studentNo: string, booklet: string
 }
 
 const answers = [[0], [1], [2], [3], [], [0, 2], [3], [2], [1], [0], [], [1]];
-const layoutFor = (v: 1 | 2) => computeLayout({ ...spec, version: v });
+const layoutFor = (version: FormVersion) => computeLayout({ ...spec, version });
 
 describe("optik form tarama (sentetik görüntü)", () => {
   const L = computeLayout(spec);
@@ -91,13 +91,29 @@ describe("optik form tarama (sentetik görüntü)", () => {
     expect(r.questions[0].status).toBe("ok");
   });
 
-  it("öğrenci numarasını, kitapçığı ve sürümü okur", () => {
-    const r = scanForm(img, layoutFor);
+  it.each([1, 2, 3] as const)("sürüm %i formunda öğrenci numarasını, kitapçığı ve cevapları okur", (version) => {
+    const layout = layoutFor(version);
+    const image = render(buildForm(spec, layout), fill(layout, answers, "004217", "B"));
+    const r = scanForm(image, layoutFor);
     expect(r.studentNo).toBe("004217");
     expect(r.studentSource).toBe("grid");
     expect(r.booklet).toBe("B");
-    expect(r.version).toBe(2);
+    expect(r.version).toBe(version);
+    expect(r.questions.map((q) => q.marked)).toEqual(answers);
     expect(r.rotation).toBe(0);
+  });
+
+  it("yeni baskıda 0–9 seçeneklerini her yazma kutusunun altında dikey sıralar", () => {
+    expect(L.version).toBe(3);
+    expect(L.student).toHaveLength(6);
+    L.student.forEach((digits, index) => {
+      const box = L.studentWrite[index];
+      expect(digits.map((digit) => digit.label)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+      expect(digits.every((digit) => digit.x === box.x)).toBe(true);
+      expect(digits[0].y).toBeGreaterThan(box.y);
+      expect(digits.every((digit, i) => i === 0 || digit.y > digits[i - 1].y)).toBe(true);
+      if (index > 0) expect(box.x).toBeGreaterThan(L.studentWrite[index - 1].x);
+    });
   });
 
   it("ters çekilmiş fotoğrafı yön işaretinden düzeltip aynı sonucu verir", () => {
@@ -168,9 +184,10 @@ describe("optik fotoğraf incelemesi", () => {
     expect(result.questions[2]).toMatchObject({ marked: [], status: "blank" });
   });
 
-  it("ters çekilmiş formu doğrular ve düzeni aynı olsa da başka sınavın formunu durdurur", () => {
-    const image = rotate180(render(print(coded), []));
-    expect(readPhoto(image, coded).paperCode).toBe("DT1:aaaaaaaaaaaaaaaa:g");
+  it.each([2, 3] as const)("sürüm %i sınav kodunu ve numarayı ters çekimde doğrular", (version) => {
+    const form = { ...coded, version };
+    const image = rotate180(render(print(form), fill(computeLayout(form), answers, "004217", "B")));
+    expect(readPhoto(image, coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:g", studentNo: "004217", version });
     expect(() => readPhoto(image, { ...coded, examCode: "bbbbbbbbbbbbbbbb" })).toThrow(WRONG_FORM);
   });
 

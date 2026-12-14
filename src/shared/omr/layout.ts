@@ -2,10 +2,11 @@
  * Optik form düzeni (parametrik). Tüm koordinatlar A4 sayfası üzerinde milimetre cinsindendir.
  * Yazdırılan form (SVG), örnek form üreticisi (canvas) ve tarayıcı aynı `computeLayout` çıktısını kullanır.
  *
- * Sürümler: baloncukların yeri sürüme göre değişir. Okuyucu formun sürümünü kâğıttaki sürüm işaretinden
- * (VERSION_MARK) anlar; böylece eski basılmış formlar da kendi ölçüleriyle okunur.
+ * Sürümler: baloncukların yeri sürüme göre değişir. Okuyucu kâğıttaki sürüm işaretine bakar;
+ * böylece eski basılmış formlar da kendi ölçüleriyle okunur.
  * - 1: bilgi alanları uzun satırlar, öğrenci numarası sağda dikey, cevaplar 128 mm'den.
- * - 2 (varsayılan): bilgiler tek satır, öğrenci numarası solda yatay, cevaplar 98 mm'den; sürüm işareti var.
+ * - 2: bilgiler tek satır, öğrenci numarası solda yatay, cevaplar 98 mm'den.
+ * - 3 (varsayılan): bilgiler tek satır, öğrenci numarası solda dikey, cevaplar 123 mm'den.
  */
 import { encodeStudentId, ID_BITS } from "./idcode";
 import { FORM_CODE_MARK, FORM_CODE_MARK_SIZE, FORM_CODE_QR } from "./form-code";
@@ -32,14 +33,14 @@ export const ORIENT_MARK: [number, number] = [14, 25];
 export const ORIENT_SIZE = 4;
 
 /** Basılan yeni formların sürümü. */
-export const FORM_VERSION = 2;
-export type FormVersion = 1 | 2;
+export const FORM_VERSION = 3;
+export type FormVersion = 1 | 2 | 3;
 /**
- * Sürüm işareti (sürüm 2+): sol kenarda, yön karesinin altında küçük dolu kare. Sürüm 1'de bu nokta boştur.
- * Köşe karesi sayılmaması için küçüktür; yön denetiminin baktığı noktalardan hiçbirine denk gelmez.
- * Bilgi satırının hizasında durursa işaretleme kutusu gibi görünüyordu; numara alanının ortasına indirildi.
+ * Sürüm işaretleri: sol kenarda sürüme özgü konumda küçük dolu kareler. Sürüm 1'de işaret yoktur.
+ * Konumlar yön ve sınav kodu işaretlerinden ayrıdır.
  */
 export const VERSION_MARK: [number, number] = [14, 67];
+export const VERSION_3_MARK: [number, number] = [14, 105];
 export const VERSION_SIZE = 4;
 
 /** Kişisel formun kimlik şeridi (alt kenar, köşe kareleri arasında). Bkz. idcode.ts */
@@ -54,7 +55,7 @@ export const STUDENT_DIGITS = 6;
 
 const AREA_X = 18;
 const AREA_W = 174;
-const ANSWER_TOP_V: Record<FormVersion, number> = { 1: 128, 2: 98 };
+const ANSWER_TOP_V: Record<FormVersion, number> = { 1: 128, 2: 98, 3: 123 };
 const ANSWER_BOTTOM = 274;
 const DX = 4.8;
 const MAX_ROW_H = 7.4;
@@ -64,7 +65,9 @@ const STUDENT_DX = 6.4;
 const STUDENT_DY = 6.2;
 /** Sürüm 2: öğrenci numarası yatay (her satır bir hane, sütunlar 0–9) */
 const S2 = { x0: 33, y0: 57, dx: 5.2, dy: 5, box: { x: 20, y: 49, w: 66, h: 36 } };
-/** Sürüm 2: kitapçık baloncukları (en fazla 4) */
+/** Sürüm 3: öğrenci numarası dikey (her sütun bir hane, satırlar 0–9) */
+const S3 = { x0: 26, y0: 65.5, dx: 6.4, dy: 4.8, writeY: 60.6, box: { x: 20, y: 49, w: 44, h: 63 } };
+/** Sürüm 2 ve 3: kitapçık baloncukları (en fazla 4) */
 const B2 = { x0: 96, y: 59, dx: 7 };
 
 export type Bubble = { x: number; y: number; label: string };
@@ -183,20 +186,24 @@ export function computeLayout(spec: FormSpec): Layout {
 
   // Kişisel formda numara alanı basılmaz (yerinde QR olur); okuyucu numarayı kimlik şeridinden okur.
   const v1 = version === 1;
+  const horizontal = version === 2;
+  const verticalGrid = v1
+    ? { x0: STUDENT_X, y0: STUDENT_Y + 8, dx: STUDENT_DX, dy: STUDENT_DY, writeY: STUDENT_Y + 2.5 }
+    : S3;
   const student = spec.personal || spec.studentNumber === false ? [] : Array.from({ length: STUDENT_DIGITS }, (_, c) =>
     Array.from({ length: 10 }, (_, d) =>
-      v1
-        ? { x: STUDENT_X + c * STUDENT_DX, y: STUDENT_Y + 8 + d * STUDENT_DY, label: String(d) }
-        : { x: S2.x0 + d * S2.dx, y: S2.y0 + c * S2.dy, label: String(d) },
+      horizontal
+        ? { x: S2.x0 + d * S2.dx, y: S2.y0 + c * S2.dy, label: String(d) }
+        : { x: verticalGrid.x0 + c * verticalGrid.dx, y: verticalGrid.y0 + d * verticalGrid.dy, label: String(d) },
     ),
   );
-  // Sürüm 1: en fazla 4 baloncuk x 50–74 mm, y 112. Sürüm 2: numaranın sağında, x 96'dan.
+  // Sürüm 1: en fazla 4 baloncuk x 50–74 mm, y 112. Sürüm 2 ve 3: x 96'dan.
   const booklet = spec.booklets && spec.booklets.length > 1
     ? spec.booklets.slice(0, 4).map((label, k) => (v1 ? { x: 50 + k * 8, y: 112, label } : { x: B2.x0 + k * B2.dx, y: B2.y, label }))
     : [];
   const studentBox = v1
     ? { x: STUDENT_X - 5, y: STUDENT_Y - 6, w: STUDENT_DIGITS * STUDENT_DX + 3.6, h: 8 + 10 * STUDENT_DY + 2 }
-    : S2.box;
+    : version === 3 && student.length ? S3.box : S2.box;
 
   return {
     version,
@@ -210,7 +217,7 @@ export function computeLayout(spec: FormSpec): Layout {
     answerBox: { x: AREA_X - 2, y: ANSWER_TOP - 6, w: AREA_W + 4, h: R * rowH + 8 },
     studentBox,
     studentWrite: Array.from({ length: STUDENT_DIGITS }, (_, c) =>
-      v1 ? { x: STUDENT_X + c * STUDENT_DX, y: STUDENT_Y + 2.5 } : { x: 24.5, y: S2.y0 + c * S2.dy },
+      horizontal ? { x: 24.5, y: S2.y0 + c * S2.dy } : { x: verticalGrid.x0 + c * verticalGrid.dx, y: verticalGrid.writeY },
     ),
     nameAt: v1 ? { x: 49, y: 41.8 } : { x: 40, y: 40.2 },
   };
@@ -235,7 +242,10 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?:
     p.push({ kind: "rect", x: x - MARKER_SIZE / 2, y: y - MARKER_SIZE / 2, w: MARKER_SIZE, h: MARKER_SIZE, fill: "#000" });
   }
   p.push({ kind: "rect", x: ORIENT_MARK[0] - ORIENT_SIZE / 2, y: ORIENT_MARK[1] - ORIENT_SIZE / 2, w: ORIENT_SIZE, h: ORIENT_SIZE, fill: "#000" });
-  if (L.version >= 2) p.push({ kind: "rect", x: VERSION_MARK[0] - VERSION_SIZE / 2, y: VERSION_MARK[1] - VERSION_SIZE / 2, w: VERSION_SIZE, h: VERSION_SIZE, fill: "#000" });
+  if (L.version >= 2) {
+    const [x, y] = L.version === 3 ? VERSION_3_MARK : VERSION_MARK;
+    p.push({ kind: "rect", x: x - VERSION_SIZE / 2, y: y - VERSION_SIZE / 2, w: VERSION_SIZE, h: VERSION_SIZE, fill: "#000" });
+  }
 
   p.push({ kind: "text", x: 26, y: 17, text: spec.brand.toLocaleUpperCase("tr-TR") + " · OPTİK CEVAP FORMU", size: 3.2, fill: soft, bold: true });
   p.push({ kind: "text", x: 26, y: 27, text: truncate(spec.title, 48), size: 6, fill: ink, bold: true });
@@ -243,8 +253,8 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?:
   const per = spec.personal;
   if (per) drawIdStrip(p, per.studentNo, L);
   if (L.version === 1) headerV1(p, spec, L);
-  else headerV2(p, spec, L);
-  if (L.version === 2 && examQr) {
+  else headerCompact(p, spec, L);
+  if (L.version >= 2 && examQr) {
     const half = FORM_CODE_MARK_SIZE / 2;
     p.push({ kind: "rect", x: FORM_CODE_MARK[0] - half, y: FORM_CODE_MARK[1] - half, w: half * 2, h: half * 2, fill: "#000" });
     drawQr(p, examQr, FORM_CODE_QR.x, FORM_CODE_QR.y, FORM_CODE_QR.size);
@@ -276,7 +286,7 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?:
 
 const TONES = { ink: "#1f2937", soft: "#9ca3af", rule: "#9ca3af", cellFill: "#f3f4f6", labelInk: "#374151", note: "#6b7280" };
 
-/** Kişisel formun kimlik şeridi (alt kenar; her iki sürümde aynı yerde). */
+/** Kişisel formun kimlik şeridi (alt kenar; tüm sürümlerde aynı yerde). */
 function drawIdStrip(p: Prim[], studentNo: string, L: Layout) {
   encodeStudentId(studentNo).forEach((on, i) => {
     const c = L.idStrip[i];
@@ -398,10 +408,10 @@ function headerV1(p: Prim[], spec: FormSpec, L: Layout) {
 }
 
 /**
- * Sürüm 2 üst kısmı: bilgiler kutusuz tek satır; solda yatay öğrenci numarası (sınav ayarıyla kaldırılabilir),
+ * Sürüm 2 ve 3 üst kısmı: bilgiler kutusuz tek satır; solda öğrenci numarası (sınav ayarıyla kaldırılabilir),
  * sağında kitapçık türü; kişisel formda numara basılı kutuda ve en sağda QR.
  */
-function headerV2(p: Prim[], spec: FormSpec, L: Layout) {
+function headerCompact(p: Prim[], spec: FormSpec, L: Layout) {
   const { ink, rule, labelInk, note } = TONES;
   const per = spec.personal;
 
@@ -420,16 +430,19 @@ function headerV2(p: Prim[], spec: FormSpec, L: Layout) {
 
   const sec = (x: number, y: number, text: string) => p.push({ kind: "text", x, y, text, size: 2.3, fill: labelInk, bold: true });
 
-  // Öğrenci numarası: her satır bir hane, solda yazma kutusu, sağda 0–9
   if (L.student.length) {
     const B = L.studentBox;
     p.push({ kind: "rect", ...B, stroke: rule, sw: 0.3 });
     sec(B.x + 2, B.y + 3.6, "ÖĞRENCİ NUMARASI");
-    p.push({ kind: "text", x: B.x + B.w - 2, y: B.y + 3.6, text: "üstten başlayın, her satıra bir rakam", size: 2, fill: note, anchor: "end" });
-    L.student.forEach((row, c) => {
+    if (L.version === 2) {
+      p.push({ kind: "text", x: B.x + B.w - 2, y: B.y + 3.6, text: "üstten başlayın, her satıra bir rakam", size: 2, fill: note, anchor: "end" });
+    } else {
+      p.push({ kind: "text", x: B.x + 2, y: B.y + 7, text: "Her sütunda bir rakam işaretleyin.", size: 2, fill: note });
+    }
+    L.student.forEach((digits, c) => {
       const w = L.studentWrite[c];
       p.push({ kind: "rect", x: w.x - 2.4, y: w.y - 2, w: 4.8, h: 4, stroke: "#9ca3af", sw: 0.25 });
-      for (const b of row) bubble(p, b, 2);
+      for (const b of digits) bubble(p, b, 2);
     });
   }
 
