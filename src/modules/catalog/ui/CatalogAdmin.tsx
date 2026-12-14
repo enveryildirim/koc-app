@@ -4,31 +4,43 @@ import { useRouter } from "next/navigation";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import { send, type Method } from "@/shared/ui/request";
 import { CODE_MAX } from "../index";
+import type { catalogOverview } from "../internal/catalog";
 
-type SubjectUses = { courses: number; questions: number; topics: number; homeworks: number; plans: number };
-type LevelUses = { classrooms: number; questions: number; topics: number; curriculumPlans: number };
-export type CatalogSubjectRow = { id: string; code: string; name: string; kind: string; uses: SubjectUses };
-export type CatalogLevelRow = { id: string; code: string; name: string; uses: LevelUses };
+type Catalog = Awaited<ReturnType<typeof catalogOverview>>;
+type SubjectUses = Catalog["subjects"][number]["uses"];
+type LevelUses = Catalog["levels"][number]["uses"];
 type Kind = { key: string; label: string; cls: string };
 
 type Panel =
   | { what: "subject"; id?: string; name: string; code: string; kind: string }
   | { what: "level"; id?: string; name: string; code: string };
 
-const USE_LABELS: Record<string, string> = { courses: "sınıf dersi", classrooms: "sınıf", questions: "soru", topics: "müfredat satırı", homeworks: "ödev", plans: "yıllık plan", curriculumPlans: "yıllık plan" };
+const USE_LABELS: Record<keyof (SubjectUses & LevelUses), string> = {
+  courses: "sınıf dersi",
+  classrooms: "sınıf",
+  questions: "soru",
+  topics: "müfredat satırı",
+  homeworks: "ödev",
+  plans: "yıllık plan",
+  periodCourses: "dönemlik ders kaydı",
+  curriculumPlans: "yıllık plan",
+};
+const useKeys = Object.keys(USE_LABELS) as (keyof typeof USE_LABELS)[];
 
 /** "3 sınıf dersi · 120 soru" (sıfırlar yazılmaz); hiç yoksa "". */
-const usesText = (u: Record<string, number>) =>
-  Object.entries(u)
-    .filter(([, n]) => n > 0)
-    .map(([k, n]) => `${n.toLocaleString("tr-TR")} ${USE_LABELS[k]}`)
+const usesText = (uses: Partial<SubjectUses & LevelUses>) =>
+  useKeys
+    .flatMap((key) => {
+      const count = uses[key] ?? 0;
+      return count > 0 ? [`${count.toLocaleString("tr-TR")} ${USE_LABELS[key]}`] : [];
+    })
     .join(" · ");
 
 /**
  * Dersler → Ders kataloğu: kurumun ders ve düzey listesi. Ad ve kod burada değişir; ad değişince bağlı her kayıt (sınıf dersi,
  * program, ödev, plan, soru, müfredat) yeni adı alır. Kullanılmayan kayıt silinebilir.
  */
-export default function CatalogAdmin({ subjects, levels, kinds }: { subjects: CatalogSubjectRow[]; levels: CatalogLevelRow[]; kinds: Kind[] }) {
+export default function CatalogAdmin({ subjects, levels, kinds }: Catalog & { kinds: Kind[] }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState("");
