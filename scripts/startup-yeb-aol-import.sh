@@ -52,7 +52,12 @@ if [ -n "$checksum" ] && [ "$checksum" != "$digest" ]; then
 fi
 
 mkdir "$work/input"
-tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$work/input"
+input_archive=$archive
+if [ -n "${YEB_AOL_STARTUP_KEY:-}" ]; then
+    input_archive="$work/decrypted.tar.gz"
+    node scripts/yeb-aol-package.mjs decrypt "$archive" "$input_archive"
+fi
+tar -xzf "$input_archive" --no-same-owner --no-same-permissions -C "$work/input"
 node scripts/import-yeb-aol-history.cjs --input "$work/input" --apply > "$work/report.json"
 mv "$work/report.json" "$reports/$digest.json"
 if [ "$archive" = "$pending" ]; then

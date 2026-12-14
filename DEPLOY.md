@@ -270,6 +270,12 @@ Paketi yerel hazırlama çıktısından oluşturmak için kaynak dizinin içeri�
 tar -czf yeb-aol-startup.tar.gz -C PAKET_DIZINI ilk.json ikinci.json ilk.csv ikinci.csv ders_dagilimi.xlsx questions
 ```
 
+Herkese açık GitHub Release üzerinden indirme için paketi şifreleyin. Release'e yalnızca `.enc` dosyasını ekleyin. Dokploy'da `YEB_AOL_STARTUP_URL` için Release indirme bağlantısını, `YEB_AOL_STARTUP_KEY` için yerelde üretilen anahtarı kullanın. Açılışta paketin bütünlüğü doğrulanır ve çözülen geçici kopya aktarım sonunda temizlenir. Aktarım doğrulanınca Release dosyasını ve bu iki ortam değişkenini kaldırın.
+
+```sh
+node scripts/yeb-aol-package.mjs encrypt yeb-aol-startup.tar.gz yeb-aol-startup.tar.gz.enc aktarim.key
+```
+
 #### Terminalden aktarım
 
 Hazırlanmış özel veri klasörünü test konteynerinde `/app/data/yeb-aol-aktarim` dizinine kopyalayın. Klasör soru görsellerini, ders dağılımını ve iki sınavın doğrulanmış ham cevaplarını içerir.
