@@ -249,6 +249,37 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 
 ---
 
+## 10. Eski AÖL denemelerinin aktarımı
+
+İki eski sınav, test ortamındaki AÖL kurumuna ayrı kişisel denemeler olarak eklenebilir. Aktarımdan önce kurumun öğrencilerini, ders kataloğunu ve ilgili eğitim yılını oluşturun. Sınav tarihi için gerçek uygulama tarihini kullanın.
+
+| Sınav | Kaynak | Eski okuyucunun veri dosyası | Sonuç dosyası |
+|---|---|---|---|
+| İlk sınav | `ilk` | `optik_okuyucu/data.js` | `aol_optik_sonuclar_2026-12-07.csv` |
+| İkinci sınav (basılı adı Deneme 3) | `ikinci` | `optik_okuyucu/data_deneme3.js` | Doldurulmuş formlar okunduktan sonra indirilen `aol_deneme3_sonuclar_*.csv` |
+
+Bu sürümü test ortamına dağıtın ve veri dosyalarıyla CSV'leri test konteynerindeki `/app/data/aol-import` dizinine yerleştirin. Aşağıdaki `KURUM_ID` ve `YYYY-MM-DD` alanlarını doldurun. Eğitim yılı ve kayıt dönemini kontrol edin.
+
+```sh
+node /app/scripts/import-aol-history.cjs \
+  --owner KURUM_ID --source ilk --name "AÖL Birinci Deneme" \
+  --year 2026 --term 1 --date YYYY-MM-DD \
+  --master /app/data/aol-import/data.js \
+  --csv /app/data/aol-import/aol_optik_sonuclar_2026-12-07.csv
+```
+
+İlk çalıştırma JSON önizlemesi verir. Katılımcı sayısını, eşleşen sonuçları ve bekleyenleri kontrol ettikten sonra aynı komutu sonuna `--apply` ekleyerek çalıştırın. Raporu dosyaya almak için `> /app/data/aol-import/birinci-rapor.json` ekleyebilirsiniz. İkinci sınav için kaynağı, adı, tarihi, veri dosyasını ve CSV'yi değiştirin.
+
+Kurum kimliğini bilmiyorsanız konteyner içinde `node -e 'const db = new (require("@prisma/client").PrismaClient)(); db.institution.findMany({select:{id:true,name:true}}).then(console.table).finally(() => db.$disconnect())'` komutuyla kurumları listeleyebilirsiniz.
+
+Komut dersleri katalog kodundan, öğrencileri benzersiz ad soyad eşleşmesinden bulur. Eşleşmeyen veya aynı adlı öğrenciler için form numarasını kurum öğrenci numarasına bağlayan bir JSON dosyası oluşturun. Örneğin `{"12":"8000000007"}`. Dosyayı `--student-map DOSYA` ile verin. Aynı CSV yeniden verildiğinde kayıt çoğalmaz. Sonraki CSV ile bekleyen sonuçlar tamamlanabilir.
+
+Yerelde aynı seçenekleri `npx tsx scripts/import-aol-history.ts` ile kullanabilirsiniz. `DATABASE_URL` değerini hedef test veritabanına açıkça ayarlayın.
+
+Aktarılan sınavlar **Denemeler** ekranında ve öğrencinin dönem denemesi geçmişinde görünür. JSON raporu, CSV'ye giren dersler için ortalama puanı ve soru bazında doğru, yanlış, boş ve çift işaret sayılarını verir. Çift işaretler yanlış sayısına da dahildir. Soru metni, görseli ve soru havuzu kullanım geçmişi için havuz kaydı gerekir.
+
+---
+
 Kaynaklar:
 - [Dokploy: Build Type](https://docs.dokploy.com/docs/core/applications/build-type)
 - [Dokploy: Domains](https://docs.dokploy.com/docs/core/domains)

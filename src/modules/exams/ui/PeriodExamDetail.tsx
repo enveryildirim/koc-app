@@ -14,6 +14,7 @@ type Exam = NonNullable<Awaited<ReturnType<typeof findPeriodExam>>>;
 export default function PeriodExamDetail({ exam, studentId, manager, scan }: { exam: Exam; studentId?: string; manager: boolean; scan: boolean }) {
   const base = `/kurum/denemeler/${exam.id}`;
   const selected = exam.participants.find((p) => p.studentId === studentId);
+  const hasBooklet = exam.sections.some((section) => section.items?.length);
   const ready = exam.participants.filter((p) => p.questionCount > 0).length;
   const results = exam.participants.filter((p) => p.answers !== null).length;
   const choices = choicesFor(exam.type);
@@ -22,9 +23,9 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan }: { e
   return (
     <div className="space-y-4">
       <PageHeader title={exam.name}
-        sub={`${fmtDate(exam.date)} · ${exam.academicYear}–${exam.academicYear + 1}, ${exam.term}. kayıt dönemi · ${ready} kitapçık · ${results} sonuç`}
+        sub={`${fmtDate(exam.date)} · ${exam.academicYear}–${exam.academicYear + 1}, ${exam.term}. kayıt dönemi · ${ready} ${hasBooklet ? "kitapçık" : "katılımcı"} · ${results} sonuç${hasBooklet ? "" : " · Arşiv aktarımı"}`}
         back={{ href: "/kurum/denemeler", label: "Denemeler" }}
-        actions={ready > 0 && <Link className="btn-primary" href={`${base}/kitapcik`}>Toplu baskı</Link>} />
+        actions={hasBooklet && ready > 0 && <Link className="btn-primary" href={`${base}/kitapcik`}>Toplu baskı</Link>} />
       {selected && (
         <section id="sonuc" className="card space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,11 +52,11 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan }: { e
           </div>
           {selected.questionCount > 0 && (
             <>
-              {!!studentNo && <nav className="flex flex-wrap gap-2" aria-label="Sonuç giriş yöntemi">
+              {hasBooklet && !!studentNo && <nav className="flex flex-wrap gap-2" aria-label="Sonuç giriş yöntemi">
                 <Link className={scan ? "btn-secondary" : "btn-primary"} href={`${entryHref}#sonuc`}>Elle gir</Link>
                 <Link className={scan ? "btn-primary" : "btn-secondary"} href={`${entryHref}&tab=scan#sonuc`}>Bu öğrencinin formunu okut</Link>
               </nav>}
-              {scan && studentNo ? (
+              {hasBooklet && scan && studentNo ? (
                 <OmrScanner key={`optik:${selected.studentId}:${selected.version}`} spec={periodExamFormSpec(exam, selected, exam.formVersion)} keys={examKeys(selected.assigned, ["A"])} wrongPer={exam.wrongPer}
                   students={{ [studentNo]: selected.studentName }} existing={selected.version ? { [studentNo]: selected.version } : {}}
                   saveUrl={`/api/org/exams/personalized/${exam.id}/answers/${selected.studentId}`} resultsHref={`${entryHref}#sonuc`} />
@@ -68,13 +69,13 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan }: { e
       {!exam.participants.length ? <Empty>Bu denemede katılımcı kaydı kalmadı.</Empty> :
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr><th className={th}>Öğrenci</th><th className={th}>Soru</th><th className={th}>Durum</th><th className={th}>Baskı</th></tr></thead>
+            <thead><tr><th className={th}>Öğrenci</th><th className={th}>Soru</th><th className={th}>Durum</th>{hasBooklet && <th className={th}>Baskı</th>}</tr></thead>
             <tbody className="divide-y divide-rule">
               {exam.participants.map((p) => <tr key={p.studentId}>
                 <td className={td}><Link className="font-medium text-brand-600 hover:underline" href={`${base}?student=${p.studentId}#sonuc`}>{p.studentName} · {p.studentNo}</Link></td>
                 <td className={td}>{p.questionCount || "—"}</td>
                 <td className={td}>{p.answers !== null ? "Puanlandı" : p.questionCount ? "Sonuç bekleniyor" : "Kitapçık oluşmadı"}</td>
-                <td className={td}>{p.questionCount > 0 && <Link className="text-brand-600 hover:underline" href={`${base}/kitapcik?student=${p.studentId}`}>Kitapçık ve form</Link>}</td>
+                {hasBooklet && <td className={td}>{p.questionCount > 0 && <Link className="text-brand-600 hover:underline" href={`${base}/kitapcik?student=${p.studentId}`}>Kitapçık ve form</Link>}</td>}
               </tr>)}
             </tbody>
           </table>
