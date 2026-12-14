@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
-import { answerLabel, countBlanks, LIMITS, OPTION_LETTERS, PASTE_SAMPLE, QUESTION_TYPES, splitFill, splitPasted, TYPE_ORDER, type DraftQuestion, type QuestionType, type WrittenMeta } from "../index";
+import { answerLabel, countBlanks, LIMITS, OPTION_LETTERS, QUESTION_TYPES, splitFill, splitPasted, TYPE_ORDER, type DraftQuestion, type QuestionType, type WrittenMeta } from "../index";
 import { PASTE_FORMAT_PROMPT } from "../paste";
 import QuestionView from "./QuestionView";
 import WriterMessage, { type Msg } from "./WriterMessage";
@@ -72,11 +72,9 @@ export default function PasteSplitter({ common }: { common: Common }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="min-w-0">
-        <div className="mb-1 flex items-center gap-2">
-          <span className="label mb-0">Soruları yapıştırın</span>
-          <button type="button" className="ml-auto text-[13px] text-lead hover:text-graphite" onClick={() => { setText(PASTE_SAMPLE); setOver({}); }}>Örnek metinle dene</button>
-        </div>
+        <label className="label" htmlFor="question-paste">Soruları yapıştırın</label>
         <textarea
+          id="question-paste"
           dir="auto"
           className="input min-h-[55vh] resize-y font-mono text-[13px] leading-relaxed"
           value={text}

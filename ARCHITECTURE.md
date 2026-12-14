@@ -36,7 +36,6 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 | `transfer` | — | identity, catalog, curriculum, question-bank, enrollment, schedule, planning, assessment | Kurum taşıma: `/admin` → seçili kurum, `/api/admin/institutions/[id]/{export,import}` |
 | `support` | SupportTicket, SupportMessage | identity | `/destek/*` (kurum tarafı), `/admin/destek/*` (platform yöneticisi), `/api/support/*`, `/api/admin/support/*` |
 | `reporting` | Student.parent* (veli paylaşım alanları), Setting, ParentDispatch | hepsi (question-bank hariç; assessment dahil) | `/kurum` (özet), `/kurum/takip`, `/kurum/raporlar`, `/kurum/analiz`, `/kurum/veli-karnesi/*`, `/veli/[token]` |
-| `sample` | SampleInstitution (hangi kurumun örnek olduğu, son güncelleme) | identity, catalog, enrollment, schedule, planning, curriculum, homework, exams, assessment | `/admin` (Örnek kurumlar), `/api/admin/sample-institutions/*` |
 
 Bağımlılık yönü tektir ve döngü yoktur: `identity ← catalog`, `identity ← enrollment ← schedule ← {exams, homework} ← planning ← assessment ← reporting` (planning ayrıca curriculum'u okur); `question-bank` `identity`, `catalog` (ders / düzey) ve `curriculum`'a (kazanım bağı) bağlıdır; `exams` havuzdan deneme kurarken onu okur (`question-bank/internal/for-exams.ts`); `transfer` paketin parçalarını sahibi olan modüllerin `for-transfer.ts` fonksiyonlarıyla okur ve yazar. Bu yön `eslint.config.mjs` dosyasındaki `MODULES` tablosunda tanımlıdır. Yeni bir bağımlılık gerekiyorsa önce o tabloyu güncelleyin.
 
@@ -55,7 +54,7 @@ modules/<m>/
 ## Kurallar
 
 1. **Kiracı izolasyonu modülün içindedir.** Kurumla ilgili her sunucu fonksiyonu ilk parametre olarak `ownerId` alır ve filtreyi kendisi uygular. Başka kurumun kaydı "yok" sayılır (`notFound`). Sayfa ve route'lar `ownerId` filtresi yazmaz.
-2. **Yazma yalnızca tablonun sahibi olan modülde yapılır.** Başka modülün verisi gerekiyorsa o modülün `server.ts` fonksiyonu kullanılır. Bir modül yalnızca başka bir modül için gereken fonksiyonu kendi `internal/for-<istemci>.ts` dosyasına koyar (örnek: `exams/internal/for-enrollment.ts`). `sample` örnek kurumu yalnızca sahip modüllerin fonksiyonlarıyla kurar; yerleştirmeleri yıl başına çekmek gibi özel bir yazma gerekirse o da sahibinin dosyasındadır (`enrollment/internal/for-sample.ts`).
+2. **Yazma yalnızca tablonun sahibi olan modülde yapılır.** Başka modülün verisi gerekiyorsa o modülün `server.ts` fonksiyonu kullanılır. Bir modül yalnızca başka bir modül için gereken fonksiyonu kendi `internal/for-<istemci>.ts` dosyasına koyar (örnek: `exams/internal/for-enrollment.ts`).
 3. **reporting bir okuma modelidir.** Raporlar birçok modülün tablosunu birlikte okuduğu için `reporting` bütün kurum tablolarını prisma ile doğrudan **okuyabilir**. Yazma istisnaları veli paylaşım alanları (`parentToken`, `parentSharedAt`, `parentViewedAt`, `parentNote`) ve kendi tablolarıdır: `Setting` (Başarı Skoru ayarları, haftalık rapor şablonu) ve `ParentDispatch` (haftalık veli raporu notu ve gönderim kaydı).
 4. **Hatalar Next.js'ten bağımsızdır.** Modüller `shared/errors` hatalarını fırlatır (`invalid`, `notFound`, `conflict`, `unauthorized`, `forbidden`). Route'lar `shared/http > api()` ile sarılır; bu sarmalayıcı hatayı `{ error }` gövdeli 400/404/409/401/403 yanıtına çevirir. İstemciden kaynaklanan diğer hatalar da 500 değil 4xx olur: bozuk JSON 400, benzersizlik çakışması (Prisma P2002) 409, bulunamayan kayıt (P2025) 404, Prisma'nın reddettiği değer 400:
    ```ts
@@ -207,7 +206,7 @@ Kurum tarafı platform yöneticisine hata bildirir, soru sorar ya da istekte bul
 
 ## Müfredat (`curriculum`)
 
-- Ders + düzey için ünite / konu / kazanım listesi; Excel ile içe ve dışa aktarılır (`parseCurriculumTable`, `CURRICULUM_COLUMNS`). `sample.ts` örnek (sahte) veridir.
+- Ders + düzey için ünite / konu / kazanım listesi; Excel ile içe ve dışa aktarılır (`parseCurriculumTable`, `CURRICULUM_COLUMNS`).
 - Plan seçilen müfredat düzeyini `curriculumLevelId` alanında saklar. Ders kimliğiyle birlikte bu değer TYT, AYT veya okul müfredatı setini belirler. Otomatik seçimde sınıf düzeyi kullanılır.
 - Benzersiz kazanım kodu, başlık veya ünite değişse de aynı set içindeki kazanım kimliğini korur. Set kaydı ve silme, plan ve soru bağlantılarıyla birlikte tamamlanır. Havuzdan kurulan deneme kazanım kimliklerini saklar. Müfredat takibi mevcut kimlikleri kullanır ve eski metinleri tek karşılık bulunduğunda eşler.
 - Takip: `reporting > curriculumTracking` (düzey özeti: sınıf planları, işlenen / geciken, değerlendirme, havuz, deneme) ve `reporting > planTopicTracking` (bir sınıfın bir dersi: konu takibi sayfası). Düzey → sınıf / deneme türü eşlemesi `curriculum > gradeScope`.

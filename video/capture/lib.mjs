@@ -4,9 +4,12 @@
  * Görüntüler önce geçici klasöre yazılır, sonda hedef klasöre kopyalanır: geliştirme sunucusu proje klasörünü izler ve
  * dosya yazıldıkça açık sayfaları yeniden yükler (yönlendirme ve kayıt adımları yarıda kalır).
  */
+import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { request } from "playwright-core";
 
 export const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -86,15 +89,27 @@ export async function collector(out, json) {
  */
 export async function setupSampleInstitution() {
   if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
+  const databaseUrl = process.env.VIDEO_DATABASE_URL;
+  if (!databaseUrl?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
+    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
+  }
   const admin = await request.newContext({ baseURL: BASE });
-  await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
-  const acc = await admin.post("/api/admin/accounts", { data: OWNER });
-  if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
-  const sample = await ok(await admin.post("/api/admin/sample-institutions", { data: { name: INSTITUTION, addMe: false }, timeout: 300_000 }), "Örnek kurum");
-  await ok(await admin.post(`/api/admin/institutions/${sample.id}/members`, { data: { role: "OWNER", email: OWNER.email } }), "Üyelik");
-  console.log("Örnek kurum:", sample);
-  await admin.dispose();
-  return sample;
+  try {
+    await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
+    const acc = await admin.post("/api/admin/accounts", { data: OWNER });
+    if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
+    const sample = await ok(await admin.post("/api/admin/institutions", { data: { name: INSTITUTION } }), "Çekim kurumu");
+    await promisify(execFile)(process.execPath, ["--import", "tsx", "prisma/seed-video.ts", sample.id], {
+      cwd: fileURLToPath(new URL("../../", import.meta.url)),
+      env: { ...process.env, DATABASE_URL: databaseUrl, TSX_TSCONFIG_PATH: "tsconfig.mcp.json" },
+      timeout: 300_000,
+    });
+    await ok(await admin.post(`/api/admin/institutions/${sample.id}/members`, { data: { role: "OWNER", email: OWNER.email } }), "Üyelik");
+    console.log("Örnek kurum:", sample);
+    return sample;
+  } finally {
+    await admin.dispose();
+  }
 }
 
 /** Kurum yöneticisi olarak giriş yapmış masaüstü sayfası. */

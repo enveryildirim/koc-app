@@ -132,7 +132,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     faq: [
       {
         q: "“Puan cetveli gerekli” uyarısı çıkıyor, ne yapmalıyım?",
-        a: "Değerlendirme başlatmak için en az bir puan cetveli olmalı. “Puan cetvellerini aç” düğmesiyle hazır örneklerden birini ekleyebilirsiniz.",
+        a: "Değerlendirme başlatmak için en az bir puan cetveli olmalı. “Puan cetvellerini aç” düğmesine basıp yeni bir cetvel oluşturun.",
       },
       {
         q: "“Uç değerleri ayır” ne işe yarar?",
@@ -242,13 +242,6 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     title: "Puan cetvelleri",
     purpose: "Sözlü, yazılı ve uygulama değerlendirmelerinde kullanılan kriterleri ve her kriterin en yüksek puanını tanımlar.",
     tasks: [
-      {
-        title: "Hazır örnekten cetvel eklemek",
-        steps: [
-          "Sağdaki “Hazır örnekler” listesinden uygun cetvele basın.",
-          "Eklenen cetvele tıklayıp kriterleri kurumunuza göre değiştirin ve “Kaydet” düğmesine basın.",
-        ],
-      },
       {
         title: "Yeni cetvel oluşturmak",
         steps: [

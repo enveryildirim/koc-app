@@ -11,11 +11,11 @@ Eğitimde düzenli takip, desteğin zamanında verilmesini sağlar. DersTakip'in
 ```bash
 npm install
 cp .env.example .env
-npm run db:setup   # SQLite veritabanını oluşturur ve demo verileri yükler
+npm run db:setup   # SQLite veritabanını oluşturur ve migration'ları uygular
 npm run dev        # http://localhost:3000
 ```
 
-`npm run db:setup` yerel geliştirme için örnek verileri ve `demo@derstakip.com` hesabını yükler. Örnek verileri yenilemek için `npm run db:seed` çalıştırın.
+`npm run db:seed` ayrı bir yerel test veritabanına örnek verileri ve `demo@derstakip.com` hesabını yükler.
 
 Platform yöneticisi `/admin` panelinden hesap ve kurum açar, ardından kullanıcıları kurumlara ekler. Mevcut bir hesabı platform yöneticisi yapmak için `npm run admin:set -- <e-posta>` çalıştırın. İlk yönetici hesabını boş veritabanında oluşturmak için dağıtım rehberindeki 5.6 adımını izleyin.
 
@@ -40,4 +40,3 @@ Tanıtım videosu (ekran görüntüleri ve Remotion ile üretilir, ayrı proje):
 Net hesabı: LGS'de 3 yanlış, TYT/AYT'de 4 yanlış 1 doğruyu götürür (deneme bazında değiştirilebilir). Çift işaretleme yanlış sayılır.
 
 Demo veride: 4 sınıf (8-A, 8-B, 12-A, 12-B), ~80 öğrenci, 6 deneme, 20 ödev, 8 öğretmen ve son 7 haftanın yoklamaları.
-Test kolaylıkları: “Örnek taranmış form üret”, “Örnek okuyucu dosyası üret”, “Örnek veriyle dene” (öğrenci yükleme) ve cevap anahtarında “Rastgele doldur”.

@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { MAX_STUDENT_NO } from "@/shared/student-number";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import { send } from "@/shared/ui/request";
 import { EMPTY_STUDENT, StudentFields, type StudentValues } from "./StudentForm";
@@ -50,8 +51,8 @@ export default function StudentAdd({
     if (!r.ok) return setError(r.error);
     const list = [...added, { id: r.data.id, name: `${v.firstName} ${v.lastName}` }];
     // Sıradaki numara: önerilen numaradan küçük elle bir numara girildiyse öneriye döner
-    const following = Math.max(Number(nextNo) || 0, Number(v.studentNo) + 1);
-    const no = following <= 999_999 ? String(following) : "";
+    const following = Math.max(Number(nextNo) || 0, Number(v.studentNo.replace(/\s+/g, "")) + 1);
+    const no = following <= MAX_STUDENT_NO ? String(following) : "";
     if (again) {
       setAdded(list);
       setV(fresh(v.classroomId, no));

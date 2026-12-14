@@ -276,10 +276,6 @@ export function shuffleKey(key: string, seed: number) {
   return arr.join("");
 }
 
-export function randomKey(count: number, choices: number) {
-  return Array.from({ length: count }, () => LETTERS[Math.floor(Math.random() * choices)]).join("");
-}
-
 export const fmtNet = (n: number) => n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const fmtDate = (d: Date | string) =>

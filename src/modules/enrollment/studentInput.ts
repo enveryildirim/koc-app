@@ -1,4 +1,5 @@
 import { AppError } from "@/shared/errors";
+import { isStudentNo, STUDENT_NO_ERROR } from "@/shared/student-number";
 import { field, parse, z } from "@/shared/validation";
 
 /** Metin alanı: Excel'den sayı olarak gelen hücreler de kabul edilir; yoksa "". Kırpılır. */
@@ -7,12 +8,10 @@ const cell = z
   .nullish()
   .transform((v) => (v == null ? "" : String(v).trim()));
 
-const NO_MSG = "Öğrenci numarası 1–6 haneli bir sayı olmalı (optik formda 6 hane var).";
-
 /** Öğrenci formu / içe aktarma girdisi. */
 export const StudentInput = z
   .object({
-    studentNo: cell.transform((s) => s.replace(/\s+/g, "")).refine((s) => /^\d{1,6}$/.test(s), NO_MSG),
+    studentNo: cell.transform((s) => s.replace(/\s+/g, "")).refine(isStudentNo, STUDENT_NO_ERROR),
     firstName: cell,
     lastName: cell,
     classroomId: field.optId(),

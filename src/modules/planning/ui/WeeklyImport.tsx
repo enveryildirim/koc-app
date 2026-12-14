@@ -8,14 +8,6 @@ import { buildSubjectPlans, izinRanges, parseDelimitedTable, parseWeeklyTable, t
 type Cls = { id: string; name: string; level: string; courses: string[] };
 type Result = { created: string[]; replaced: string[]; skipped: string[]; holidaysAdded: number; warnings: string[] };
 
-const SAMPLE = [
-  ["Hafta", "Kur'ân-ı Kerîm", "Tecvid", "İlmihal", "Kitâbet"],
-  ["31 Ağustos 2026", "Yaz talebe izni", "", "", ""],
-  ["7 Eylül 2026", "İntibak haftası, Elif cüzü", "Esmâü'l-hurûf ve mahreç tekrarı", "Suâller tekrarı", "Ünite 1: Osmanlı Türkçesi ve yazı çeşitleri"],
-  ["14 Eylül 2026", "Âl-i İmrân s. 51-52", "Tecvidin tarifi, mevzuu, gayesi", "Dinden İslam'a kadar tekrar", "Harf birleşim kaideleri"],
-  ["21 Eylül 2026", "Âl-i İmrân s. 53-54", "Kıraat imamı ve râvîsi", "İslam'dan namazın rükünlerine kadar", "Kitâbet deneme imtihanı 1"],
-];
-
 const dm = (d: string) => fmtDay(d, { day: "numeric", month: "short" });
 
 /**
@@ -65,11 +57,11 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
   }
 
   function downloadTemplate() {
-    const csv = SAMPLE.map((r) => r.map((c) => (c.includes(";") ? `"${c}"` : c)).join(";")).join("\n");
+    const csv = "Hafta;;;;\n";
     const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "haftalik-plan-ornek.csv";
+    a.download = "haftalik-plan-sablonu.csv";
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -106,8 +98,7 @@ export default function WeeklyImport({ classes }: { classes: Cls[] }) {
             Excel / CSV seç
             <input type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
-          <button className="btn-secondary" onClick={downloadTemplate}>Örnek şablonu indir</button>
-          <button className="btn-secondary" onClick={() => load(SAMPLE, "örnek")}>Örnekle dene</button>
+          <button className="btn-secondary" onClick={downloadTemplate}>Boş şablonu indir</button>
           {file && <span className="text-sm text-lead">{file}</span>}
         </div>
         <textarea

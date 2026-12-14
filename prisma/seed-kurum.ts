@@ -1,12 +1,13 @@
 /** Kurum modülleri için test verisi: sınıflar, öğrenciler, denemeler, ödevler, ders programı ve yoklama. */
 import { PrismaClient } from "@prisma/client";
 import { randomBytes } from "crypto";
-import { EXAM_TYPES, gradeExam, LETTERS, makeBooklet, randomKey, resolveScoring } from "../src/modules/exams/domain";
+import { EXAM_TYPES, gradeExam, LETTERS, makeBooklet, resolveScoring } from "../src/modules/exams/domain";
 import { nationalHolidays, schoolYearOf } from "../src/modules/planning/calendar";
 import { defaultPlanStart, layoutPlan, mondayOf, parsePlan } from "../src/modules/planning/plan";
 import { addDays } from "../src/shared/date";
-import { SAMPLE_CURRICULUM } from "../src/modules/curriculum/sample";
-import { RUBRIC_PRESETS, maxTotalOf } from "../src/modules/assessment/index";
+import { maxTotalOf } from "../src/modules/assessment/index";
+import { SAMPLE_CURRICULUM } from "./sample-curriculum";
+import { RUBRIC_PRESETS } from "./sample-rubrics";
 
 const FIRST = [
   "Ahmet", "Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Emre", "Esra", "Burak", "Merve", "Can", "Selin", "Kerem", "Nil",
@@ -153,7 +154,7 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
   for (const [ei, e] of examDefs.entries()) {
     const t = EXAM_TYPES[e.type];
     const sections = t.sections.map((s, si) => {
-      const keyA = randomKey(s.count, t.choices);
+      const keyA = Array.from({ length: s.count }, () => LETTERS[Math.floor(Math.random() * t.choices)]).join("");
       const { key: keyB, order: bOrder } = makeBooklet(keyA, 7 + ei * 13 + si);
       return { name: s.name, count: s.count, keyA, keyB, bOrder, topics: topicsFor(s.name, s.count), levels: levelsFor(s.count) };
     });

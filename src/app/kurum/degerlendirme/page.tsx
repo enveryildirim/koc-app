@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     const [courses, rubrics] = await Promise.all([listCourses(ownerId), listRubrics(ownerId)]);
     const start = !rubrics.length ? {
       title: "Puan cetveli gerekli",
-      description: "İlk değerlendirmenizi başlatmak için bir puan cetveli ekleyin. Hazır örneklerden de başlayabilirsiniz.",
+      description: "İlk değerlendirmenizi başlatmak için bir puan cetveli ekleyin.",
       action: <Link href={rubricsHref} className="btn-primary">Puan cetvellerini aç</Link>,
     } : !courses.length ? {
       title: "Ders gerekli",

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { STUDENT_NO_DIGITS } from "@/shared/student-number";
 import { send } from "@/shared/ui/request";
 
 export type StudentValues = {
@@ -40,7 +41,7 @@ export function StudentFields({
     <div className={`grid grid-cols-1 gap-4 ${wide ? "sm:grid-cols-2" : ""}`}>
       <div>
         <label className="label" htmlFor="st-no">Öğrenci no *</label>
-        <input id="st-no" className="input num" value={v.studentNo} onChange={set("studentNo")} required maxLength={6} inputMode="numeric" />
+        <input id="st-no" className="input num" value={v.studentNo} onChange={set("studentNo")} required maxLength={STUDENT_NO_DIGITS} inputMode="numeric" />
         {noHint && <p className="mt-1 text-[12.5px] text-lead">{noHint}</p>}
       </div>
       <div>

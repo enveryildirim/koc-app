@@ -1,8 +1,8 @@
 /**
- * Örnek (sahte) müfredat verisi: demo ve ilk kurulum için. Konu adları MEB programlarına benzer,
+ * Yerel demo ve video çekimi için örnek müfredat. Konu adları MEB programlarına benzer,
  * kazanım kodları ve açıklamaları temsilidir; resmî program yerine kullanılmamalıdır.
  */
-import type { CurriculumRow } from "./index";
+import type { CurriculumRow } from "../src/modules/curriculum";
 
 type Unit = [unit: string, topics: [topic: string, code: string, outcome: string, weeks: number][]];
 

@@ -1,5 +1,5 @@
 /**
- * Örnek kurumun sabit tanımları. Adlar uydurmadır ve yaygın ad / soyadlardan rastgele eşlenir; gerçek kişi ya da kurum adı
+ * Video çekiminde kullanılan örnek kurumun sabit tanımları. Adlar uydurmadır ve yaygın ad / soyadlardan rastgele eşlenir; gerçek kişi ya da kurum adı
  * kullanılmaz. Telefon numarası konmaz (rastgele numara gerçek bir kişiye ait çıkabilir).
  */
 

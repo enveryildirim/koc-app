@@ -9,15 +9,6 @@ export const ASSESSMENT_TYPES: Record<string, { label: string; short: string }> 
 };
 export const ASSESSMENT_TYPE_KEYS = Object.keys(ASSESSMENT_TYPES);
 
-/** Yöneticinin tek dokunuşla ekleyebileceği örnek cetveller. Kurum değiştirebilir. */
-export const RUBRIC_PRESETS: { name: string; kind: string; criteria: Criterion[] }[] = [
-  { name: "Kur'an okuma", kind: "RELIGIOUS", criteria: [{ name: "Mahreç", max: 30 }, { name: "Tecvid", max: 30 }, { name: "Akıcılık", max: 20 }, { name: "Adab", max: 20 }] },
-  { name: "Ezber", kind: "RELIGIOUS", criteria: [{ name: "Doğruluk", max: 60 }, { name: "Akıcılık", max: 20 }, { name: "Tecvid", max: 20 }] },
-  { name: "Bilgi sözlüsü", kind: "", criteria: [{ name: "Bilgi", max: 70 }, { name: "İfade", max: 30 }] },
-  { name: "Proje / uygulama", kind: "VOCATIONAL", criteria: [{ name: "Tasarım", max: 30 }, { name: "Uygulama", max: 40 }, { name: "Sunum", max: 30 }] },
-  { name: "Yazılı (100 puan)", kind: "", criteria: [{ name: "Puan", max: 100 }] },
-];
-
 export function parseCriteria(json: string): Criterion[] {
   try {
     const v = JSON.parse(json);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { buildForm, computeLayout, PAGE_H, PAGE_W, type FormSpec, type FormVersion, type Layout, type Prim } from "./layout";
-import { encodeStudentId } from "./idcode";
 import { FORM_CODE_QR, WRONG_FORM } from "./form-code";
 import { readPhoto } from "./read-photo";
 import { examQr, qrMatrix } from "./qr";
@@ -104,8 +103,8 @@ describe("optik form tarama (sentetik görüntü)", () => {
   });
 
   it("yeni baskıda 0–9 seçeneklerini her yazma kutusunun altında dikey sıralar", () => {
-    expect(L.version).toBe(3);
-    expect(L.student).toHaveLength(6);
+    expect(L.version).toBe(4);
+    expect(L.student).toHaveLength(12);
     L.student.forEach((digits, index) => {
       const box = L.studentWrite[index];
       expect(digits.map((digit) => digit.label)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
@@ -125,15 +124,12 @@ describe("optik form tarama (sentetik görüntü)", () => {
   });
 
   it("kişisel formda numara kimlik şeridinden okunur", () => {
-    const personal: FormSpec = { ...spec, personal: { studentNo: "4217", name: "Ali", className: "8-A" } };
+    const personal: FormSpec = { ...spec, personal: { studentNo: "000123456789", name: "Ali", className: "8-A" } };
     const PL = computeLayout(personal);
-    const bits = encodeStudentId("4217");
-    const strip = PL.idStrip.filter((_, i) => bits[i]).map((c) => ({ ...c, r: 1.5 }));
-    // Şerit hücreleri kare basılır; testte dolu daire yeterli (hücre merkezinin %30'u ölçülür)
-    const pimg = render(buildForm(personal, PL), [...fill(PL, answers, "", "A"), ...strip]);
+    const pimg = render(buildForm(personal, PL), fill(PL, answers, "", "A"));
     const r = scanForm(pimg, (v) => computeLayout({ ...personal, version: v }));
     expect(r.studentSource).toBe("id");
-    expect(r.studentNo).toBe("4217");
+    expect(r.studentNo).toBe("000123456789");
     expect(r.booklet).toBe("A");
   });
 
@@ -184,10 +180,10 @@ describe("optik fotoğraf incelemesi", () => {
     expect(result.questions[2]).toMatchObject({ marked: [], status: "blank" });
   });
 
-  it.each([2, 3] as const)("sürüm %i sınav kodunu ve numarayı ters çekimde doğrular", (version) => {
+  it.each([[2, "004217"], [3, "004217"], [4, "8000000001"], [4, "999999999999"]] as const)("sürüm %i sınav kodunu ve %s numarasını ters çekimde doğrular", (version, studentNo) => {
     const form = { ...coded, version };
-    const image = rotate180(render(print(form), fill(computeLayout(form), answers, "004217", "B")));
-    expect(readPhoto(image, coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:g", studentNo: "004217", version });
+    const image = rotate180(render(print(form), fill(computeLayout(form), answers, studentNo, "B")));
+    expect(readPhoto(image, coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:g", studentNo, version });
     expect(() => readPhoto(image, { ...coded, examCode: "bbbbbbbbbbbbbbbb" })).toThrow(WRONG_FORM);
   });
 
@@ -204,10 +200,9 @@ describe("optik fotoğraf incelemesi", () => {
 
   it("kişisel formu ve numara alanı kaldırılmış formu aynı sınavda ayırır", () => {
     const personal = { ...coded, personal: { studentNo: "4217", name: "Örnek", className: "8-A", qr: qrMatrix("https://example.com/kurum/ogrenciler/ornek") } };
-    const PL = computeLayout(personal);
-    const bits = encodeStudentId("4217");
-    const strip = PL.idStrip.filter((_, index) => bits[index]).map((cell) => ({ ...cell, r: 1.5 }));
-    expect(readPhoto(render(print(personal), strip), coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:p", studentNo: "4217", studentSource: "id" });
+    for (const version of [2, 3, 4] as const) {
+      expect(readPhoto(render(print({ ...personal, version }), []), coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:p", studentNo: "4217", studentSource: "id", version });
+    }
     expect(readPhoto(render(print({ ...coded, studentNumber: false }), []), coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:n", studentNo: "" });
   });
 });

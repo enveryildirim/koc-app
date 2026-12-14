@@ -55,7 +55,7 @@ export default function AssessmentScanPrint({ title, institution, context, pages
           {page.students.map((student, row) => {
             const y = scanRowY(row);
             return <g key={student.id} fontSize="3.3" fill="#000">
-              <FitText value={student.no} max={7} x={number.x + 1.4} y={y + 5.8} />
+              <text x={number.x + 1.4} y={y + 5.8} textLength={student.no.length > 5 ? number.width - 2.8 : undefined} lengthAdjust="spacingAndGlyphs">{student.no}</text>
               <FitText value={student.name} max={23} x={name.x + 1.4} y={y + 5.8} />
               <rect x={absent.x + (absent.width - 4.4) / 2} y={y + (SCAN_ROW_H - 4.4) / 2} width="4.4" height="4.4" fill="none" stroke="#555" strokeWidth="0.3" />
             </g>;

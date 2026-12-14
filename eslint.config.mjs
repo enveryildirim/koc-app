@@ -30,7 +30,6 @@ const MODULES = {
   reporting: ["identity", "catalog", "enrollment", "exams", "homework", "schedule", "planning", "curriculum", "assessment"],
   transfer: ["identity", "catalog", "curriculum", "question-bank", "enrollment", "schedule", "planning", "assessment"],
   support: ["identity"],
-  sample: ["identity", "catalog", "enrollment", "schedule", "planning", "curriculum", "homework", "exams", "assessment"],
 };
 const TABLES = {
   identity: ["user", "institution", "institutionMembership", "platformAdmin", "apiKey", "mcpOAuthClient", "mcpOAuthGrant", "invite", "accessLink"],
@@ -45,7 +44,6 @@ const TABLES = {
   reporting: ["setting", "parentDispatch"],
   assessment: ["rubric", "assessment", "assessmentScore"],
   support: ["supportTicket", "supportMessage"],
-  sample: ["sampleInstitution"],
 };
 const tableOwner = new Map(Object.entries(TABLES).flatMap(([name, tables]) => tables.map((table) => [table, name])));
 const writeMethods = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert", "delete", "deleteMany"]);

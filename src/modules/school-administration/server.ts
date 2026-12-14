@@ -8,7 +8,7 @@ import { deleteCourse, updateCourse, syncCourseNames, sessionCountForClassroom, 
 import { homeworkCountForClassroom, moveClassHomework, syncHomeworkNames } from "@/modules/homework/server";
 import { planCountForClassroom, calendarCountForClassroom, moveClassPlans, relinkPlans, syncPlanNames } from "@/modules/planning/server";
 import { assessmentCount, relinkPlanItems } from "@/modules/assessment/server";
-import { deleteCurriculumSet, importCurriculum, loadSampleCurriculum, saveCurriculumSet, syncCurriculumNames } from "@/modules/curriculum/server";
+import { deleteCurriculumSet, importCurriculum, saveCurriculumSet, syncCurriculumNames } from "@/modules/curriculum/server";
 import { syncQuestionNames, tidyBank } from "@/modules/question-bank/server";
 
 async function syncCatalogLabels(ownerId: string, rename: CatalogRename, tx: Prisma.TransactionClient) {
@@ -86,10 +86,6 @@ export function storeCurriculumSet(ownerId: string, input: unknown) {
 
 export function uploadCurriculum(ownerId: string, input: unknown) {
   return withCurriculumUpdate(ownerId, (tx) => importCurriculum(ownerId, input, tx));
-}
-
-export function addSampleCurriculum(ownerId: string) {
-  return withCurriculumUpdate(ownerId, (tx) => loadSampleCurriculum(ownerId, tx));
 }
 
 export async function removeCurriculumSet(ownerId: string, input: unknown) {

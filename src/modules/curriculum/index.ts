@@ -1,5 +1,4 @@
 /** curriculum — müfredat: ders + düzey için ünite / konu / kazanım listesi (istemci + sunucu güvenli). */
-export { SAMPLE_CURRICULUM } from "./sample";
 
 export type CurriculumRow = {
   subject: string;

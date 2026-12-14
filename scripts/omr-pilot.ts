@@ -14,7 +14,7 @@ const spec: FormSpec = {
   studentNumber: false,
   questions: Array.from({ length: questionCount }, () => ({ choiceCount })),
 };
-const versions = [1, 2, 3] as const;
+const versions = [1, 2, 3, 4] as const;
 const layoutFor = (version: FormVersion) => computeLayout({ ...spec, version });
 
 type Random = () => number;

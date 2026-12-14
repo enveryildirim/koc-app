@@ -43,7 +43,7 @@ DATABASE_URL=file:/tmp/video.db NEXT_DIST_DIR=.next-test npx next dev -p 3120
 # video/ klasöründe:
 npm i
 npx playwright-core install chromium   # ya da CHROME=<chromium yolu>
-BASE_URL=http://localhost:3120 ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture
+BASE_URL=http://localhost:3120 VIDEO_DATABASE_URL=file:/tmp/video.db ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture
 ```
 
 Görüntüler depoya eklenmez (`.gitignore`). Video her zaman güncel ekranlardan üretilir.
@@ -74,7 +74,7 @@ Solda iş adı ve numaralı adımlar (etkin adım vurgulu), sağda ekran; kapan�
 
 ```console
 # Taze test veritabanı ve sunucu (yukarıdaki gibi), sonra video/ klasöründe:
-BASE_URL=http://localhost:3120 ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture:howto
+BASE_URL=http://localhost:3120 VIDEO_DATABASE_URL=file:/tmp/video.db ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture:howto
 npm run render:howto                       # hepsi
 npm run render:howto -- yoklama-almak      # yalnızca biri
 ```

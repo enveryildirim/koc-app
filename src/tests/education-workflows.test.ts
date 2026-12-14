@@ -7,7 +7,7 @@ import writeExcel from "write-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
 import { createSubject } from "@/modules/catalog/server";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, importStudents, nextStudentNo, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import {
   correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, examAbsentees, examReport, findPeriodExam,
@@ -87,6 +87,24 @@ function question(subject: string, stem: string, answer: string, tags: { grade?:
 }
 
 describe("Eğitim akışları", () => {
+  it("kısa ve uzun öğrenci numaralarını aynı kurumda aktarır ve aynen saklar", async () => {
+    const { ownerId } = await institution("Öğrenci aktarımı");
+    const imported = await importStudents(ownerId, [
+      { studentNo: " 8000000001 ", firstName: "Bir", lastName: "Test", className: "12" },
+      { studentNo: 8_000_000_002, firstName: "İki", lastName: "Test", className: "11" },
+      { studentNo: "007", firstName: "Üç", lastName: "Test", className: "7" },
+      { firstName: "Dört", lastName: "Test" },
+      { studentNo: "1000000000000", firstName: "Beş", lastName: "Test" },
+    ]);
+    expect(imported).toMatchObject({ created: 4, updated: 0, numbered: 1, errors: [expect.stringMatching(/1–12 haneli/)] });
+
+    const students = await prisma.student.findMany({ where: { ownerId }, include: { classroom: true } });
+    expect(students.map(({ studentNo, classroom }) => [studentNo, classroom?.name])).toEqual(expect.arrayContaining([
+      ["8000000001", "12"], ["8000000002", "11"], ["007", "7"], ["8000000003", undefined],
+    ]));
+    expect(await nextStudentNo(ownerId)).toBe("8000000004");
+  });
+
   it("Dahili ders: ek grup üyesi yoklama ve sözlüye girer, grup dışındaki öğrenciye kayıt düşmez", async () => {
     const { ownerId } = await institution("Dahili Dersler");
     const home = await createClassroom(ownerId, { name: "Ana Grup" });

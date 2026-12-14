@@ -35,8 +35,8 @@ model Institution {
   invites     Invite[]
 }
 
-/// Örnek kurum işareti (sample modülü): platform yöneticisinin demo ve tanıtım için açtığı sahte verili kurum.
-/// refreshedAt: yoklama ve ödevlerin en son getirildiği an ("Bugüne getir").
+/// Test ve video çekimi için örnek kurum işareti.
+/// refreshedAt: örnek yoklama ve ödev verisinin yazıldığı son an.
 model SampleInstitution {
   institutionId String      @id
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)

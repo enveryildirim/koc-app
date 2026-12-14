@@ -3,17 +3,19 @@ import { invalid } from "@/shared/errors";
 import { addDays, dayOfWeek, ymd } from "@/shared/date";
 import { issueAccessLink } from "@/modules/identity/server";
 import {
-  activateAcademicYear, createAcademicYear, createClassroom, importStudents, listStudents, setMentorClasses, startPlacementsAtYearStart,
+  activateAcademicYear, createAcademicYear, createClassroom, importStudents, listStudents, setMentorClasses,
 } from "@/modules/enrollment/server";
 import { createCourse, createSlots, createTeacher, lessonsBetween, takeAttendance } from "@/modules/schedule/server";
 import { defaultPlanStart, schoolYearOf } from "@/modules/planning";
 import { addNationalHolidays, createEvent, createPlan, findPlan, holidaysBetween, setTopicDone } from "@/modules/planning/server";
-import { loadSampleCurriculum } from "@/modules/curriculum/server";
+import { importCurriculum } from "@/modules/curriculum/server";
 import { createHomework, homeworkDueBetween, setHomeworkStatuses } from "@/modules/homework/server";
 import { EXAM_TYPES, LETTERS } from "@/modules/exams";
 import { createExam, importResults, updateExam } from "@/modules/exams/server";
-import { RUBRIC_PRESETS } from "@/modules/assessment";
 import { createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
+import { SAMPLE_CURRICULUM } from "../sample-curriculum";
+import { RUBRIC_PRESETS } from "../sample-rubrics";
+import { startPlacementsAtYearStart } from "./placements";
 import {
   CLASSES, EXAM_CLASSES, EXAMS, FIRST_NAMES, HISTORY_DAYS, HOMEWORK_TITLES, LAST_NAMES, MENTORS, PARENT_FIRST_NAMES, PERIODS, PLAN_SOURCES,
   STUDENTS_PER_CLASS, SUBJECTS,
@@ -21,7 +23,7 @@ import {
 
 /**
  * Örnek kurumun verisi. Her kayıt sahibi olan modülün kendi fonksiyonuyla yazılır (ekrandan girilmiş gibi doğrulanır).
- * Rastgelelik anahtardan türetilir (aynı öğrenci + gün hep aynı sonucu verir): "Bugüne getir" eski günlerle tutarlı devam eder.
+ * Rastgelelik anahtardan türetilir. Aynı öğrenci ve gün için sonuç değişmez.
  */
 
 /** 0 ≤ r < 1, anahtara bağlı (FNV-1a). */
@@ -122,7 +124,7 @@ export async function setupSample(ownerId: string, today = ymd()) {
   const roster = new Map<string, { id: string; studentNo: string }[]>();
   for (const c of classes) roster.set(c.id, (await listStudents(ownerId, { inClass: c.id })).map((s) => ({ id: s.id, studentNo: s.studentNo })));
 
-  await prisma.$transaction((tx) => loadSampleCurriculum(ownerId, tx), { timeout: 30_000 });
+  await prisma.$transaction((tx) => importCurriculum(ownerId, { rows: SAMPLE_CURRICULUM }, tx), { timeout: 30_000 });
 
   // Yıllık planlar: geçmiş haftaların konuları işlendi; 10-A Matematik iki konu geride
   for (const [ci, c] of classes.entries()) {
@@ -203,8 +205,7 @@ export async function setupSample(ownerId: string, today = ymd()) {
 }
 
 /**
- * [from, today] aralığının günlük işleri: yoklamalar ve haftalık ödevler. Kurulumda son dört hafta için, "Bugüne getir"de
- * son getirmeden bu yana çalışır. Yoklaması alınmış ders ve var olan ödev tekrar yazılmaz. Bugün yalnızca ilk iki dersin
+ * [from, today] aralığının yoklamaları ve haftalık ödevleri. Yoklaması alınmış ders ve var olan ödev tekrar yazılmaz. Bugün yalnızca ilk iki dersin
  * yoklaması alınır (Özet'te "8 / 16 yoklama alındı" gibi görünür); teslimi bugünden önce olan ödevler işaretlenir.
  */
 export async function fillActivity(ownerId: string, from: string, today = ymd()) {

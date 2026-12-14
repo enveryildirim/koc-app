@@ -3,6 +3,7 @@
  * Biçim sınavda saklanır (`Exam.readerFormat`); her bölümün cevapları ayrı bir sütundan başlayabilir
  * (okuyucular genellikle her derse sabit bir blok ayırır). İstemci + sunucu güvenli, saf fonksiyonlar.
  */
+import { STUDENT_NO_DIGITS } from "@/shared/student-number";
 import { LETTERS } from "./domain";
 
 export type ReaderFormat = {
@@ -59,7 +60,7 @@ export function parseReaderFormat(json: string, sections: Sec[]): ReaderFormat {
 export function readerFormatError(f: ReaderFormat, sections: Sec[]): string | null {
   const ok = (n: number, lo = 1, hi = 400) => Number.isInteger(n) && n >= lo && n <= hi;
   if (!ok(f.nameStart) || !ok(f.nameLen, 1, 40)) return "Ad soyad sütunu geçersiz.";
-  if (!ok(f.noStart) || !ok(f.noLen, 1, 12)) return "Öğrenci no sütunu geçersiz.";
+  if (!ok(f.noStart) || !ok(f.noLen, 1, STUDENT_NO_DIGITS)) return "Öğrenci no sütunu geçersiz.";
   if (f.bookletStart !== 0 && !ok(f.bookletStart)) return "Kitapçık sütunu geçersiz.";
   if (f.sectionStarts.length !== sections.length) return "Her bölüm için başlangıç sütunu girin.";
   const blocks = sections.map((s, i) => ({ name: s.name, a: f.sectionStarts[i], b: f.sectionStarts[i] + s.count - 1 }));

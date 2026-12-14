@@ -182,29 +182,6 @@ export function splitPasted(text: string): DraftQuestion[] {
     .filter((q) => q.stem || q.options.length);
 }
 
-/** "Örnek metinle dene" için: düzenin tamamını gösteren kısa örnek. */
-export const PASTE_SAMPLE = `1. Aşağıdakilerden hangisi abdesti bozan durumlardan biridir?
-A) Konuşmak  B) Uyumak  C) Gülümsemek  D) Su içmek
-Cevap: B
-
-2. 2x + 3 = 11 denkleminin çözümü kaçtır?
-A) 2
-B) 3
-C) 4
-D) 5
-E) 6
-Çözüm: 2x = 11 − 3 = 8, x = 4.
-
-3. ( ) Kur'an-ı Kerim 114 sureden oluşur.
-Cevap: Doğru
-
-4. Günde beş vakit kılınan namazlardan ilki ___ namazıdır.
-Cevap: sabah
-
-5. Kitabet dersinde öğrendiğiniz harf gruplarını örneklerle açıklayınız.
-
-Cevap anahtarı: 2-C`;
-
 /** Dış bir yapay zekâ aracına verilecek, yapıştırma biçimini örnekleyen komut. */
 export const PASTE_FORMAT_PROMPT = `En alttaki KAYNAK METİN bölümündeki soruları DersTakip’e yapıştırabileceğim biçime dönüştür.
 

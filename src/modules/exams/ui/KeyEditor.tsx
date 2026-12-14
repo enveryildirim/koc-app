@@ -15,7 +15,6 @@ import {
   ORDER_FIELD,
   parseLevelSpec,
   parseTopicSpec,
-  randomKey,
   resolveScoring,
   Scoring,
   type AltBooklet,
@@ -193,9 +192,7 @@ export default function KeyEditor({
                           A’dan karıştır (+eşleme)
                         </button>
                       )}
-                      {mapped ? <span className="text-lead">A kitapçığından hesaplanır</span> : (
-                        <button className="font-medium text-brand-600" onClick={() => setSec(i, { [k]: randomKey(s.count, choices) })}>🧪 Rastgele doldur</button>
-                      )}
+                      {mapped && <span className="text-lead">A kitapçığından hesaplanır</span>}
                     </div>
                   </div>
                   <input

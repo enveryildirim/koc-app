@@ -2,6 +2,7 @@
 import { ymd } from "@/shared/date";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isStudentNo, STUDENT_NO_ERROR } from "@/shared/student-number";
 import { send } from "@/shared/ui/request";
 
 type Row = Record<Field, string>;
@@ -52,7 +53,7 @@ function mapRows(table: string[][]): { rows: Row[]; missing: string[] } {
         firstName = parts.join(" ");
       }
       return {
-        studentNo: get("studentNo").replace(/\.0$/, ""),
+        studentNo: get("studentNo").replace(/\.0$/, "").replace(/\s+/g, ""),
         firstName,
         lastName,
         className: get("className"),
@@ -75,7 +76,7 @@ function validate(rows: Row[]) {
   const seen = new Map<string, number>();
   return rows.map((r, i) => {
     const errs: string[] = [];
-    if (r.studentNo && !/^\d{1,6}$/.test(r.studentNo)) errs.push("numara 1–6 hane olmalı");
+    if (r.studentNo && !isStudentNo(r.studentNo)) errs.push(STUDENT_NO_ERROR);
     if (!r.firstName || !r.lastName) errs.push("ad/soyad eksik");
     const firstRow = r.studentNo ? seen.get(r.studentNo) : undefined;
     if (firstRow !== undefined) errs.push(`numara ${firstRow + 2}. satırla aynı`);
@@ -129,27 +130,13 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
   }
 
   function template() {
-    const csv = [
-      "Numara;Ad;Soyad;Sınıf;Telefon;Veli Adı;Veli Telefonu",
-      "2001;Deniz;Aydın;8-A;0532 111 22 33;Selma Aydın;0533 444 55 66",
-      "2002;Ece;Kara;8-B;;Hakan Kara;0535 777 88 99",
-    ].join("\n");
+    const csv = FIELDS.map(({ label }) => label).join(";") + "\n";
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.href = url;
     a.download = "ogrenci_yukleme_sablonu.csv";
     a.click();
-  }
-
-  function sample() {
-    const names = ["Aras", "Beren", "Cenk", "Damla", "Egemen", "Feyza", "Gökay", "Hira", "Ilgaz", "Lara"];
-    const surnames = ["Uysal", "Tekin", "Bulut", "Sarı", "Acar", "Ekinci", "Bozkurt", "Turan"];
-    const base = 3000 + Math.floor(Math.random() * 900);
-    const table = [["Numara", "Ad", "Soyad", "Sınıf", "Telefon", "Veli Adı", "Veli Telefonu"]];
-    for (let i = 0; i < 10; i++) {
-      const ln = surnames[i % surnames.length];
-      table.push([String(base + i), names[i], ln, i < 5 ? "9-A" : "9-B", "", `Veli ${ln}`, `0530 000 00 ${String(10 + i)}`]);
-    }
-    load(table, "Örnek veri");
+    URL.revokeObjectURL(url);
   }
 
   async function submit() {
@@ -186,7 +173,6 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
               <input type="file" accept=".xlsx,.xls,.csv,.txt" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
             </label>
             <button className="btn-secondary" onClick={template}>⬇ Şablonu indir</button>
-            <button className="btn-secondary" onClick={sample}>🧪 Örnek veriyle dene</button>
           </div>
         </div>
         <div>
@@ -194,7 +180,7 @@ export default function ImportStudents({ classNames = [] }: { classNames?: strin
           <textarea
             className="input mt-2 font-mono text-xs"
             rows={5}
-            placeholder={"Numara\tAd\tSoyad\tSınıf\n2001\tDeniz\tAydın\t8-A"}
+            placeholder="Öğrenci listenizi başlık satırıyla birlikte yapıştırın"
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
           />

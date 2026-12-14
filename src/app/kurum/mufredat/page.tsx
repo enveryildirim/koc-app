@@ -100,7 +100,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             {all.length > 0 && <ExportButton className={menuItem} fileName="müfredat" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={exportRows} label="Excel'e aktar" sheet="Müfredat" />}
             <Link href={q({ ...here, upload: "markdown" })} scroll={false} className={menuItem}>Markdown’dan yükle</Link>
             {markdown && current && <CurriculumMarkdownCopy key={q({ subject: current.subject, grade: current.grade })} markdown={markdown} />}
-            <ExportButton className={menuItem} fileName="müfredat şablonu" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={[["Matematik", "8. sınıf", "1. Ünite: Sayılar ve İşlemler", "Çarpanlar ve Katlar", "M.8.1.1", "Pozitif tam sayıların çarpanlarını bulur.", 3]]} label="Boş şablon indir" sheet="Müfredat" />
+            <ExportButton className={menuItem} fileName="müfredat şablonu" headers={CURRICULUM_COLUMNS.map((c) => c.label)} rows={[]} allowEmpty label="Boş şablon indir" sheet="Müfredat" />
           </ActionMenu>
           <Link href={q({ new: "1" })} className="btn-primary">+ Müfredat ekle</Link>
         </>
@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <div className="mb-4">
           <FirstUse title="Müfredatı ekleyin" actions={<Link href={q({ new: "1" })} className="btn-secondary">Elle gir</Link>}>
             Müfredat derslerin ünite, konu ve kazanım listesidir. Yıllık plan konuları buradan alır; soru havuzundaki sorular kazanımlarla
-            eşleşir. Aktar menüsünden Excel veya Markdown yükleyebilir, örnek müfredatı kullanabilir ya da konuları elle girebilirsiniz.
+            eşleşir. Aktar menüsünden Excel veya Markdown yükleyebilir ya da konuları elle girebilirsiniz.
           </FirstUse>
         </div>
         {importPanel}

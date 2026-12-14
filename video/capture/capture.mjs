@@ -9,7 +9,7 @@
  * Temiz görüntü için her seferinde taze bir test veritabanı kullanın.
  *
  * Kullanım (video/ klasöründen):
- *   BASE_URL=http://localhost:3120 ADMIN_EMAIL=… ADMIN_PASSWORD=… node capture/capture.mjs
+ *   BASE_URL=http://localhost:3120 VIDEO_DATABASE_URL=file:/tmp/video.db ADMIN_EMAIL=… ADMIN_PASSWORD=… node capture/capture.mjs
  *   Tarayıcı: CHROME=<chromium yolu> verilmezse playwright-core'un indirdiği Chromium kullanılır
  *   (npx playwright-core install chromium).
  *

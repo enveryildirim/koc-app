@@ -6,6 +6,8 @@ import { backfillCatalog } from "./catalog-backfill";
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === "production") throw new Error("Demo seed yalnızca yerel test veritabanı içindir.");
+
   // Demo hesabı silinmez, güncellenir: kimliği sabit kalır. Soru havuzu (QuestionSource / QuestionItem ve
   // storage/<ownerId>/ dosyaları) seed'e dahil değildir; hesap yeniden oluşturulsaydı sahipsiz kalırdı.
   const demo = { name: "Örnek Eğitim Kurumu", email: "demo@derstakip.com", passwordHash: await bcrypt.hash("demo1234", 10) };

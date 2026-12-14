@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
+import { isStudentNo, MAX_STUDENT_NO, STUDENT_NO_DIGITS } from "@/shared/student-number";
 import { parse, z } from "@/shared/validation";
 import { cleanStudent, normStudentNo, StudentInput } from "../studentInput";
 import { createClassroom, normClassName } from "./classrooms";
@@ -70,18 +71,16 @@ export async function studentNoMatcher(ownerId: string) {
   return (studentNo: string) => byNo.get(normStudentNo(studentNo));
 }
 
-const MAX_NO = 999_999; // optik formda 6 hane
-
 /** En büyük sayısal öğrenci numarası (yoksa 0). */
 async function maxStudentNo(ownerId: string) {
   const list = await prisma.student.findMany({ where: { ownerId }, select: { studentNo: true } });
-  return list.reduce((m, s) => Math.max(m, Number(s.studentNo) || 0), 0);
+  return list.reduce((m, s) => isStudentNo(s.studentNo) ? Math.max(m, Number(s.studentNo)) : m, 0);
 }
 
-/** Sıradaki öğrenci numarası: en büyük numara + 1. 6 haneyi aşarsa boş (elle girilir). */
+/** Sıradaki öğrenci numarası: en büyük geçerli numara + 1. Sınır dolduysa boş döner. */
 export async function nextStudentNo(ownerId: string) {
   const n = (await maxStudentNo(ownerId)) + 1;
-  return n <= MAX_NO ? String(n) : "";
+  return n <= MAX_STUDENT_NO ? String(n) : "";
 }
 
 async function assertClassroom(tx: Prisma.TransactionClient, ownerId: string, classroomId: string | null) {
@@ -142,14 +141,15 @@ export async function importStudents(ownerId: string, rows: unknown) {
   let updated = 0;
   let numbered = 0;
   const errors: string[] = [];
-  const noOf = (r: Record<string, unknown>) => String(r.studentNo ?? "").trim();
-  let next = Math.max(await maxStudentNo(ownerId), ...list.map((r) => Number(noOf(r)) || 0)) + 1;
+  const noOf = (r: Record<string, unknown>) => String(r.studentNo ?? "").replace(/\s+/g, "");
+  const numbers = list.map(noOf).filter(isStudentNo).map(Number);
+  let next = Math.max(await maxStudentNo(ownerId), ...numbers) + 1;
 
   for (const [i, row] of list.entries()) {
     let r = row;
     if (!noOf(r)) {
-      if (next > MAX_NO) {
-        errors.push(`Satır ${i + 2}: numara verilemedi (6 hane doldu); numarayı elle girin.`);
+      if (next > MAX_STUDENT_NO) {
+        errors.push(`Satır ${i + 2}: numara verilemedi (${STUDENT_NO_DIGITS} hane doldu); numarayı elle girin.`);
         continue;
       }
       r = { ...r, studentNo: String(next++) };

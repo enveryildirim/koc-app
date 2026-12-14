@@ -3,8 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
-import { LETTERS } from "../domain";
-import { contiguous, readLine, readerFormatError, writeLine, type ReaderFormat } from "../reader";
+import { contiguous, readLine, readerFormatError, type ReaderFormat } from "../reader";
 
 const norm = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "") || "0";
 
@@ -20,20 +19,16 @@ type Props = {
   /** Denemenin kitapçıkları; tek harfse kitapçık sütunu okunmaz. */
   booklets: string[];
   choices: number;
-  sampleNos: string[];
   students: Record<string, string>;
-  /** Kitapçık → tüm sorular boyunca anahtar */
-  keys: Record<string, string>;
 };
 
 /**
  * Optik okuyucu (FMT) TXT içe aktarma. Biçim bu sınava kaydedilir; sonraki yüklemelerde yeniden tanımlamak gerekmez.
  * Her bölümün cevapları ayrı sütundan başlayabilir.
  */
-export default function TxtImport({ examId, sections, format, saved, others, booklets, choices, sampleNos, students, keys }: Props) {
+export default function TxtImport({ examId, sections, format, saved, others, booklets, choices, students }: Props) {
   const router = useRouter();
   const bookletB = booklets.length > 1;
-  const total = sections.reduce((a, s) => a + s.count, 0);
   const [def, setDef] = useState<ReaderFormat>(format);
   const [dirty, setDirty] = useState(false);
   const [fmtMsg, setFmtMsg] = useState("");
@@ -76,26 +71,6 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
     let t = new TextDecoder("utf-8").decode(buf);
     if (t.includes("�")) t = new TextDecoder("windows-1254").decode(buf);
     setText(t);
-    setResult(null);
-  }
-
-  function sample() {
-    const out = sampleNos.slice(0, 25).map((no) => {
-      const bk = booklets[Math.floor(Math.random() * booklets.length)];
-      const key = keys[bk] ?? keys.A;
-      const skill = 0.35 + Math.random() * 0.6;
-      let ans = "";
-      for (let i = 0; i < total; i++) {
-        const r = Math.random();
-        if (r < 0.08) ans += " ";
-        else if (r < 0.09) ans += "*";
-        else if (Math.random() < skill && key[i]?.trim()) ans += key[i];
-        else ans += LETTERS[Math.floor(Math.random() * choices)];
-      }
-      const name = (students[norm(no)] ?? "").split(" (")[0].toLocaleUpperCase("tr-TR");
-      return writeLine({ name, studentNo: no, booklet: bookletB ? bk : "", answers: ans }, def, sections);
-    });
-    setText(out.join("\n"));
     setResult(null);
   }
 
@@ -194,7 +169,6 @@ export default function TxtImport({ examId, sections, format, saved, others, boo
             TXT / DAT dosyası seç
             <input type="file" accept=".txt,.dat,.csv,text/plain" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
-          <button className="btn-secondary" onClick={sample}>🧪 Örnek okuyucu dosyası üret</button>
         </div>
         <textarea
           className="input mt-3 font-mono text-xs"

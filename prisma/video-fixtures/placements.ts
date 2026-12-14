@@ -1,7 +1,7 @@
 import { prisma } from "@/shared/db";
 
 /**
- * Örnek kurum (sample modülü) için: öğrenciler bugün eklenir ama örnek veride yıl başından beri sınıftadırlar.
+ * Video çekiminde öğrenciler bugün eklenir ama örnek veride yıl başından beri sınıftadırlar.
  * Yılın sınıflarındaki, öncesi olmayan yerleşimleri eğitim yılının başlangıcına çeker; böylece geçmiş günlerin yoklaması,
  * denemesi ve raporu öğrenciyi o günkü sınıfında bulur. Gerçek kurum verisinde kullanılmaz.
  */

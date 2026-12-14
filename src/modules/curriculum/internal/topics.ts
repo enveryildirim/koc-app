@@ -4,7 +4,7 @@ import { parse } from "@/shared/validation";
 import { invalid } from "@/shared/errors";
 import { catalogResolver } from "@/modules/catalog/server";
 import { sameSubject } from "@/modules/catalog";
-import { gradeScope, gradeSortKey, planSourceOf, SAMPLE_CURRICULUM, topicKey, type CurriculumRow, type OutcomeRow } from "../index";
+import { gradeScope, gradeSortKey, planSourceOf, topicKey, type CurriculumRow, type OutcomeRow } from "../index";
 import { ImportInput, SaveSetInput, SetKeyInput } from "./schemas";
 
 /** Kurumun müfredat setleri (ders + sınıf), konu ve toplam hafta sayılarıyla. */
@@ -150,14 +150,6 @@ export async function importCurriculum(ownerId: string, input: unknown, tx: Pris
   const { rows: clean, mode } = parse(ImportInput, input);
   const { sets, subjects } = await writeSets(ownerId, clean, tx, mode);
   return { rows: clean.length, sets, subjects };
-}
-
-/** Örnek müfredatı yükler; kurumda zaten bulunan (ders, sınıf) setlerine dokunmaz. */
-export async function loadSampleCurriculum(ownerId: string, tx: Prisma.TransactionClient) {
-  const have = new Set((await curriculumSets(ownerId, tx)).map((s) => `${s.subject}\u0000${s.grade}`));
-  const rows = SAMPLE_CURRICULUM.filter((r) => !have.has(`${r.subject}\u0000${r.grade}`));
-  if (!rows.length) return { rows: 0, sets: 0, subjects: [] as string[] };
-  return { rows: rows.length, ...(await writeSets(ownerId, rows, tx)) };
 }
 
 /** Seti siler. Girdi: { subject, grade } (route sorgu parametrelerinden verir). */

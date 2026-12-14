@@ -7,7 +7,7 @@
  * 4. Form (mm) → görüntü (px) homografisi; sol kenardaki işaretin konumundan düzen sürümünü bulma
  * 5. Her baloncukta koyu piksel oranını ölçme; kimlik şeridi varsa numarayı oradan okuma
  */
-import { ID_CELL, Layout, MARKERS, VERSION_3_MARK, VERSION_MARK, VERSION_SIZE, type FormVersion } from "./layout";
+import { ID_CELL, Layout, MARKERS, VERSION_3_MARK, VERSION_4_MARK, VERSION_MARK, VERSION_SIZE, type FormVersion } from "./layout";
 import { applyH, locatePage, type ImageLike } from "./page-geometry";
 import { decodeStudentId } from "./idcode";
 
@@ -59,7 +59,8 @@ export function scanForm(img: ImageLike, layoutFor: Layout | ((v: FormVersion) =
   const { dark, markers, matrix: h, oriented, rotation, sampleSquare: square } = page;
   const project = (x: number, y: number) => applyH(h, x, y);
   let version: FormVersion = 1;
-  if (square(h, VERSION_3_MARK, VERSION_SIZE * 0.3) >= 0.6) version = 3;
+  if (square(h, VERSION_4_MARK, VERSION_SIZE * 0.3) >= 0.6) version = 4;
+  else if (square(h, VERSION_3_MARK, VERSION_SIZE * 0.3) >= 0.6) version = 3;
   else if (square(h, VERSION_MARK, VERSION_SIZE * 0.3) >= 0.6) version = 2;
   const layout = typeof layoutFor === "function" ? layoutFor(version) : layoutFor;
   const R = layout.r;

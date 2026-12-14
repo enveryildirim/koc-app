@@ -91,34 +91,22 @@ export default function CurriculumImport({
     }
   }
 
-  async function post(url: string, body?: unknown) {
+  async function importRows() {
+    if (!parsed || !canImport) return;
     setBusy(true);
     setMsg(null);
-    const r = await send<{ rows: number; sets: number }>(url, "POST", body);
+    const r = await send<{ rows: number; sets: number }>("/api/org/curriculum/import", "POST", { rows: parsed.rows, mode: mode ?? "append" });
     setBusy(false);
     if (!r.ok) {
       setMsg({ ok: false, text: r.error });
-      return null;
+      return;
     }
     router.refresh();
-    return r.data;
-  }
-
-  async function importRows() {
-    if (!parsed || !canImport) return;
-    const r = await post("/api/org/curriculum/import", { rows: parsed.rows, mode: mode ?? "append" });
-    if (r) {
-      setMsg({ ok: true, text: `${r.rows} konu, ${r.sets} sete aktarıldı.` });
-      setParsed(null);
-      setFile("");
-      setMarkdown("");
-      setMode(initialMode);
-    }
-  }
-
-  async function loadSample() {
-    const r = await post("/api/org/curriculum/sample");
-    if (r) setMsg({ ok: true, text: r.rows ? `Örnek müfredat yüklendi: ${r.sets} set, ${r.rows} konu.` : "Örnek setlerin hepsi zaten var." });
+    setMsg({ ok: true, text: `${r.data.rows} konu, ${r.data.sets} sete aktarıldı.` });
+    setParsed(null);
+    setFile("");
+    setMarkdown("");
+    setMode(initialMode);
   }
 
   // Dosyadaki setlerin özeti ve bunlardan kurumda zaten var olanlar
@@ -194,11 +182,6 @@ export default function CurriculumImport({
           </button>
         )}
         {file && <span className="min-w-0 text-[13px] text-lead wrap-anywhere">{file}</span>}
-        {!isMarkdown && (
-          <button className="btn-secondary" disabled={disabled} onClick={loadSample} title="8. sınıf, 12. sınıf ve TYT için örnek setler">
-            Örnek müfredatı yükle
-          </button>
-        )}
       </div>
       {isMarkdown && (
         <>

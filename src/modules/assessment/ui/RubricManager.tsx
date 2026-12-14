@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send as request, type Method } from "@/shared/ui/request";
 import { COURSE_KINDS, COURSE_KIND_KEYS } from "@/modules/schedule";
-import { RUBRIC_PRESETS, maxTotalOf, type Criterion } from "../index";
+import { maxTotalOf, type Criterion } from "../index";
 
 type Rubric = { id: string; name: string; kind: string; criteria: Criterion[] };
 type Draft = { name: string; kind: string; criteria: { name: string; max: string }[] };
@@ -11,13 +11,12 @@ type Draft = { name: string; kind: string; criteria: { name: string; max: string
 const toDraft = (r?: { name: string; kind: string; criteria: Criterion[] }): Draft =>
   r ? { name: r.name, kind: r.kind, criteria: r.criteria.map((c) => ({ name: c.name, max: String(c.max) })) } : { name: "", kind: "", criteria: [{ name: "", max: "" }] };
 
-/** Puan cetvelleri (yönetici): liste, düzenleme, hazır örneklerden ekleme. */
+/** Puan cetvelleri (yönetici): liste, ekleme ve düzenleme. */
 export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
   const router = useRouter();
   const [edit, setEdit] = useState<{ id: string | null; d: Draft } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const missingPresets = RUBRIC_PRESETS.filter((p) => !rubrics.some((r) => r.name === p.name));
 
   async function send(url: string, method: Method, body?: unknown) {
     setBusy(true);
@@ -94,7 +93,7 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
   );
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
+    <div className="max-w-3xl">
       <section className="card">
         <div className="flex items-center justify-between border-b border-rule/70 px-3.5 py-2.5">
           <h2 className="card-title">Puan cetvelleri <span className="font-normal text-lead">({rubrics.length})</span></h2>
@@ -118,25 +117,9 @@ export default function RubricManager({ rubrics }: { rubrics: Rubric[] }) {
               </li>
             ),
           )}
-          {rubrics.length === 0 && !edit && <li className="px-3.5 py-4 text-sm text-lead">Henüz cetvel yok. Sağdaki hazır örneklerden başlayabilirsiniz.</li>}
+          {rubrics.length === 0 && !edit && <li className="px-3.5 py-4 text-sm text-lead">Henüz puan cetveli yok.</li>}
         </ul>
       </section>
-      {missingPresets.length > 0 && (
-        <aside className="card p-3.5">
-          <h3 className="card-title">Hazır örnekler</h3>
-          <p className="mb-2 text-[13px] text-lead">Tek dokunuşla ekleyin, sonra kurumunuza göre değiştirin.</p>
-          <ul className="space-y-1.5">
-            {missingPresets.map((p) => (
-              <li key={p.name}>
-                <button className="btn-secondary w-full justify-between" disabled={busy} onClick={() => send("/api/org/rubrics", "POST", p)}>
-                  <span>{p.name}</span>
-                  <span className="num text-[12.5px] font-normal text-lead">{maxTotalOf(p.criteria)} puan</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      )}
     </div>
   );
 }

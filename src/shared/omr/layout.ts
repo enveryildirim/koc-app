@@ -6,9 +6,11 @@
  * böylece eski basılmış formlar da kendi ölçüleriyle okunur.
  * - 1: bilgi alanları uzun satırlar, öğrenci numarası sağda dikey, cevaplar 128 mm'den.
  * - 2: bilgiler tek satır, öğrenci numarası solda yatay, cevaplar 98 mm'den.
- * - 3 (varsayılan): bilgiler tek satır, öğrenci numarası solda dikey, cevaplar 123 mm'den.
+ * - 3: bilgiler tek satır, öğrenci numarası solda dikey, cevaplar 123 mm'den.
+ * - 4 (varsayılan): 12 sütunlu numara alanı ve 12 haneye uygun kimlik şeridi.
  */
-import { encodeStudentId, ID_BITS } from "./idcode";
+import { STUDENT_NO_DIGITS } from "@/shared/student-number";
+import { encodeStudentId, ID_BITS, LEGACY_ID_BITS } from "./idcode";
 import { FORM_CODE_MARK, FORM_CODE_MARK_SIZE, FORM_CODE_QR } from "./form-code";
 import type { QrMatrix } from "./qr";
 
@@ -33,29 +35,32 @@ export const ORIENT_MARK: [number, number] = [14, 25];
 export const ORIENT_SIZE = 4;
 
 /** Basılan yeni formların sürümü. */
-export const FORM_VERSION = 3;
-export type FormVersion = 1 | 2 | 3;
+export const FORM_VERSION = 4;
+export type FormVersion = 1 | 2 | 3 | 4;
 /**
  * Sürüm işaretleri: sol kenarda sürüme özgü konumda küçük dolu kareler. Sürüm 1'de işaret yoktur.
  * Konumlar yön ve sınav kodu işaretlerinden ayrıdır.
  */
 export const VERSION_MARK: [number, number] = [14, 67];
 export const VERSION_3_MARK: [number, number] = [14, 105];
+export const VERSION_4_MARK: [number, number] = [14, 115];
 export const VERSION_SIZE = 4;
 
 /** Kişisel formun kimlik şeridi (alt kenar, köşe kareleri arasında). Bkz. idcode.ts */
 const ID_X0 = 36;
 const ID_PITCH = 4.4;
+const WIDE_ID_X0 = 22;
+const WIDE_ID_PITCH = 3.2;
 const ID_Y = 283;
 export const ID_CELL = 2.8;
 
 export const CHOICES = ["A", "B", "C", "D", "E"];
 export const MAX_QUESTIONS = 180;
-export const STUDENT_DIGITS = 6;
+const LEGACY_STUDENT_DIGITS = 6;
 
 const AREA_X = 18;
 const AREA_W = 174;
-const ANSWER_TOP_V: Record<FormVersion, number> = { 1: 128, 2: 98, 3: 123 };
+const ANSWER_TOP_V: Record<FormVersion, number> = { 1: 128, 2: 98, 3: 123, 4: 123 };
 const ANSWER_BOTTOM = 274;
 const DX = 4.8;
 const MAX_ROW_H = 7.4;
@@ -67,7 +72,8 @@ const STUDENT_DY = 6.2;
 const S2 = { x0: 33, y0: 57, dx: 5.2, dy: 5, box: { x: 20, y: 49, w: 66, h: 36 } };
 /** Sürüm 3: öğrenci numarası dikey (her sütun bir hane, satırlar 0–9) */
 const S3 = { x0: 26, y0: 65.5, dx: 6.4, dy: 4.8, writeY: 60.6, box: { x: 20, y: 49, w: 44, h: 63 } };
-/** Sürüm 2 ve 3: kitapçık baloncukları (en fazla 4) */
+const S4 = { ...S3, dx: 5.4, box: { ...S3.box, w: 70 } };
+/** Sürüm 2 ve sonrası: kitapçık baloncukları (en fazla 4) */
 const B2 = { x0: 96, y: 59, dx: 7 };
 
 export type Bubble = { x: number; y: number; label: string };
@@ -113,7 +119,7 @@ export type Layout = {
   headers: { x: number; y: number; text: string; w: number }[];
   student: Bubble[][];
   booklet: Bubble[];
-  /** Kimlik şeridi hücre merkezleri (32). Her düzende vardır; yalnızca kişisel formda basılır. */
+  /** Kimlik şeridi hücre merkezleri. Her düzende vardır; yalnızca kişisel formda basılır. */
   idStrip: { x: number; y: number }[];
   answerBox: { x: number; y: number; w: number; h: number };
   studentBox: { x: number; y: number; w: number; h: number };
@@ -189,10 +195,13 @@ export function computeLayout(spec: FormSpec): Layout {
   // Kişisel formda numara alanı basılmaz (yerinde QR olur); okuyucu numarayı kimlik şeridinden okur.
   const v1 = version === 1;
   const horizontal = version === 2;
+  const wide = version === 4;
+  const studentDigits = wide ? STUDENT_NO_DIGITS : LEGACY_STUDENT_DIGITS;
+  const numberGrid = wide ? S4 : S3;
   const verticalGrid = v1
     ? { x0: STUDENT_X, y0: STUDENT_Y + 8, dx: STUDENT_DX, dy: STUDENT_DY, writeY: STUDENT_Y + 2.5 }
-    : S3;
-  const student = spec.personal || spec.studentNumber === false ? [] : Array.from({ length: STUDENT_DIGITS }, (_, c) =>
+    : numberGrid;
+  const student = spec.personal || spec.studentNumber === false ? [] : Array.from({ length: studentDigits }, (_, c) =>
     Array.from({ length: 10 }, (_, d) =>
       horizontal
         ? { x: S2.x0 + d * S2.dx, y: S2.y0 + c * S2.dy, label: String(d) }
@@ -204,8 +213,10 @@ export function computeLayout(spec: FormSpec): Layout {
     ? spec.booklets.slice(0, 4).map((label, k) => (v1 ? { x: 50 + k * 8, y: 112, label } : { x: B2.x0 + k * B2.dx, y: B2.y, label }))
     : [];
   const studentBox = v1
-    ? { x: STUDENT_X - 5, y: STUDENT_Y - 6, w: STUDENT_DIGITS * STUDENT_DX + 3.6, h: 8 + 10 * STUDENT_DY + 2 }
-    : version === 3 && student.length ? S3.box : S2.box;
+    ? { x: STUDENT_X - 5, y: STUDENT_Y - 6, w: studentDigits * STUDENT_DX + 3.6, h: 8 + 10 * STUDENT_DY + 2 }
+    : !horizontal && student.length ? numberGrid.box : S2.box;
+  const stripStart = wide ? WIDE_ID_X0 : ID_X0;
+  const stripPitch = wide ? WIDE_ID_PITCH : ID_PITCH;
 
   return {
     version,
@@ -215,10 +226,10 @@ export function computeLayout(spec: FormSpec): Layout {
     headers,
     student,
     booklet,
-    idStrip: Array.from({ length: ID_BITS }, (_, i) => ({ x: ID_X0 + i * ID_PITCH, y: ID_Y })),
+    idStrip: Array.from({ length: wide ? ID_BITS : LEGACY_ID_BITS }, (_, i) => ({ x: stripStart + i * stripPitch, y: ID_Y })),
     answerBox: { x: AREA_X - 2, y: ANSWER_TOP - 6, w: AREA_W + 4, h: R * rowH + 8 },
     studentBox,
-    studentWrite: Array.from({ length: STUDENT_DIGITS }, (_, c) =>
+    studentWrite: Array.from({ length: studentDigits }, (_, c) =>
       horizontal ? { x: 24.5, y: S2.y0 + c * S2.dy } : { x: verticalGrid.x0 + c * verticalGrid.dx, y: verticalGrid.writeY },
     ),
     nameAt: v1 ? { x: 49, y: 41.8 } : { x: 40, y: 40.2 },
@@ -245,7 +256,7 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?:
   }
   p.push({ kind: "rect", x: ORIENT_MARK[0] - ORIENT_SIZE / 2, y: ORIENT_MARK[1] - ORIENT_SIZE / 2, w: ORIENT_SIZE, h: ORIENT_SIZE, fill: "#000" });
   if (L.version >= 2) {
-    const [x, y] = L.version === 3 ? VERSION_3_MARK : VERSION_MARK;
+    const [x, y] = L.version === 4 ? VERSION_4_MARK : L.version === 3 ? VERSION_3_MARK : VERSION_MARK;
     p.push({ kind: "rect", x: x - VERSION_SIZE / 2, y: y - VERSION_SIZE / 2, w: VERSION_SIZE, h: VERSION_SIZE, fill: "#000" });
   }
 
@@ -288,9 +299,9 @@ export function buildForm(spec: FormSpec, layout = computeLayout(spec), examQr?:
 
 const TONES = { ink: "#1f2937", soft: "#9ca3af", rule: "#9ca3af", cellFill: "#f3f4f6", labelInk: "#374151", note: "#6b7280" };
 
-/** Kişisel formun kimlik şeridi (alt kenar; tüm sürümlerde aynı yerde). */
+/** Kişisel formun kimlik şeridi (alt kenar). */
 function drawIdStrip(p: Prim[], studentNo: string, L: Layout) {
-  encodeStudentId(studentNo).forEach((on, i) => {
+  encodeStudentId(studentNo, L.version === 4 ? ID_BITS : LEGACY_ID_BITS).forEach((on, i) => {
     const c = L.idStrip[i];
     if (on) p.push({ kind: "rect", x: c.x - ID_CELL / 2, y: c.y - ID_CELL / 2, w: ID_CELL, h: ID_CELL, fill: "#000" });
     else p.push({ kind: "rect", x: c.x - ID_CELL / 2, y: c.y - ID_CELL / 2, w: ID_CELL, h: ID_CELL, stroke: "#d1d5db", sw: 0.2 });
@@ -410,7 +421,7 @@ function headerV1(p: Prim[], spec: FormSpec, L: Layout) {
 }
 
 /**
- * Sürüm 2 ve 3 üst kısmı: bilgiler kutusuz tek satır; solda öğrenci numarası (sınav ayarıyla kaldırılabilir),
+ * Sürüm 2 ve sonrası üst kısmı: bilgiler kutusuz tek satır; solda öğrenci numarası (sınav ayarıyla kaldırılabilir),
  * sağında kitapçık türü; kişisel formda numara basılı kutuda ve en sağda QR.
  */
 function headerCompact(p: Prim[], spec: FormSpec, L: Layout) {
@@ -439,7 +450,8 @@ function headerCompact(p: Prim[], spec: FormSpec, L: Layout) {
     if (L.version === 2) {
       p.push({ kind: "text", x: B.x + B.w - 2, y: B.y + 3.6, text: "üstten başlayın, her satıra bir rakam", size: 2, fill: note, anchor: "end" });
     } else {
-      p.push({ kind: "text", x: B.x + 2, y: B.y + 7, text: "Her sütunda bir rakam işaretleyin.", size: 2, fill: note });
+      const instruction = L.version === 4 ? "Soldan başlayın, her sütuna bir rakam işaretleyin." : "Her sütunda bir rakam işaretleyin.";
+      p.push({ kind: "text", x: B.x + 2, y: B.y + 7, text: instruction, size: 2, fill: note });
     }
     L.student.forEach((digits, c) => {
       const w = L.studentWrite[c];

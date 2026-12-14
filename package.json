@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:setup": "prisma migrate deploy && prisma db seed",
+    "db:setup": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "setup": "npm run db:setup",
     "mcp": "tsx --tsconfig tsconfig.mcp.json src/mcp/server.ts",
