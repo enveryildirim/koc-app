@@ -17,6 +17,7 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
   const [term, setTerm] = useState("1");
   const [file, setFile] = useState<File | null>(null);
   const [replace, setReplace] = useState(false);
+  const [createMissingSubjects, setCreateMissingSubjects] = useState(false);
   const [students, setStudents] = useState<Record<number, string>>({});
   const [subjects, setSubjects] = useState<Record<number, string>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -37,7 +38,7 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
     setError("");
     const body = new FormData();
     body.set("file", file);
-    body.set("options", JSON.stringify({ academicYearId, term, students, subjects, replace, approval }));
+    body.set("options", JSON.stringify({ academicYearId, term, students, subjects, createMissingSubjects, replace, approval }));
     const result = await send<Preview>("/api/org/students/period-courses", "POST", body);
     setBusy(false);
     if (!result.ok) {
@@ -77,6 +78,13 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
         </fieldset>
         <p className="text-sm text-lead">Dosyanın “Detaylı Liste” sekmesi kullanılır. Eşleştirme için isteğe bağlı “Öğrenci No” sütunu ekleyebilirsiniz. Eksik dersleri <Link className="underline" href="/kurum/dersler?view=catalog">ders kataloğundan</Link> ekleyebilirsiniz.</p>
         <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={createMissingSubjects} disabled={busy} onChange={(e) => {
+            setCreateMissingSubjects(e.target.checked);
+            change();
+          }} />
+          Eksik dersleri katalogda oluştur
+        </label>
+        <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={replace} disabled={busy} onChange={(e) => { setReplace(e.target.checked); change(); }} />
           Seçili dönemi bu dosyayla değiştir. Dosyada bulunmayan dönem dersleri kaldırma önizlemesine eklenir.
         </label>
@@ -109,10 +117,16 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
                       <label key={row.row} className="grid gap-1 text-sm">
                         {row.code} · {row.name}
                         <select className="input" value={subjects[row.row] ?? row.id} onChange={(e) => {
-                          setSubjects((old) => ({ ...old, [row.row]: e.target.value }));
+                          const id = e.target.value;
+                          setSubjects((old) => {
+                            const next = { ...old };
+                            if (id) next[row.row] = id;
+                            else delete next[row.row];
+                            return next;
+                          });
                           change();
                         }}>
-                          <option value="">Katalog dersi seçin</option>
+                          <option value="">{row.create ? "Katalogda oluşturulacak" : "Katalog dersi seçin"}</option>
                           {preview.subjects.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
                         </select>
                       </label>
@@ -128,6 +142,16 @@ export default function PeriodCourseImport({ years }: { years: { id: string; yea
             <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
               {(Object.keys(labels) as Action[]).map((action) => <li key={action}>{labels[action]} <strong>{preview.counts[action]}</strong></li>)}
             </ul>
+            {preview.newSubjects.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">
+                  {preview.newSubjects.length} ders katalogda {preview.saved ? "oluşturuldu" : "oluşturulacak"}
+                </summary>
+                <ul className="mt-2 max-h-64 divide-y divide-rule overflow-auto text-sm">
+                  {preview.newSubjects.map(({ code, name }) => <li className="py-1" key={code}>{code} · {name}</li>)}
+                </ul>
+              </details>
+            )}
             {!!preview.issues.length && (
               <ul className="max-h-48 space-y-1 overflow-auto text-sm">
                 {preview.issues.map((issue, i) => <li key={i} className={issue.blocking ? "text-red-700" : "text-amber-800"}>{issue.row}. satır · {issue.message}</li>)}

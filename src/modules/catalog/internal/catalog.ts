@@ -166,6 +166,15 @@ const SubjectCreateInput = z.object({
   code: optCode,
   kind: z.preprocess((v) => v || undefined, kindField.default("SCHOOL")),
 });
+
+/** Kaynak dersin adını ve kodunu katalog biçimine çevirir. */
+export function codedSubjectDraft(input: { code: string; name: string }) {
+  const draft = SubjectCreateInput.safeParse(input);
+  if (!draft.success || !draft.data.code) return null;
+  const { name, code } = draft.data;
+  const key = subjectKey(name);
+  return key ? { name, code, key } : null;
+}
 /** Güncelleme: gönderilmeyen alan değişmez. */
 const SubjectUpdateInput = z.object({ name: nameField("Ders").optional(), code: codeField.optional(), kind: kindField.optional() });
 const LevelCreateInput = z.object({ name: levelName, code: optCode });
@@ -191,14 +200,15 @@ async function checkLevelKey(ownerId: string, key: string, exceptId?: string, db
 }
 
 /** Kataloğa ders ekler. Gövde: { name, code?, kind? } (kod boşsa addan önerilir). */
-export async function createSubject(ownerId: string, input: unknown) {
+export async function createSubject(ownerId: string, input: unknown, db: Prisma.TransactionClient = prisma) {
   const b = parse(SubjectCreateInput, input);
   const { name, kind } = b;
   const key = subjectKey(name);
-  await checkSubjectKey(ownerId, key);
-  const taken = new Set((await prisma.subject.findMany({ where: { ownerId }, select: { code: true } })).map((s) => s.code));
-  const code = b.code ?? suggestSubjectCode(name, taken);
-  return prisma.subject.create({ data: { ownerId, name, key, kind, code } }).catch((e) => uniqueError(e, "ders"));
+  await checkSubjectKey(ownerId, key, undefined, db);
+  const code = b.code ?? suggestSubjectCode(name, new Set((await db.subject.findMany({
+    where: { ownerId }, select: { code: true },
+  })).map((s) => s.code)));
+  return db.subject.create({ data: { ownerId, name, key, kind, code } }).catch((e) => uniqueError(e, "ders"));
 }
 
 /**

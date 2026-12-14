@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import writeExcel from "write-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
-import { createSubject } from "@/modules/catalog/server";
+import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, importStudents, nextStudentNo, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import {
@@ -72,7 +72,12 @@ function student(ownerId: string, studentNo: string, firstName: string, classroo
 
 type CourseRow = [studentNo: string, studentName: string, code: string, subject: string, credit: number, session: number, coursePeriod: number];
 
-async function rosterUpload(rows: CourseRow[], academicYearId: string, options: { approval?: string; replace?: boolean } = {}) {
+async function rosterUpload(rows: CourseRow[], academicYearId: string, options: {
+  approval?: string;
+  replace?: boolean;
+  createMissingSubjects?: boolean;
+  subjects?: Record<number, string>;
+} = {}) {
   const headings = ["Öğrenci No", "Ad Soyad", "Ders Kodu", "Ders Adı", "Kredi", "Oturum", "Ders Dönemi"];
   const sheet = [headings, ...rows].map((row) => row.map((value) => ({ value })));
   const buffer = await writeExcel(sheet, { sheet: "Detaylı Liste", buffer: true });
@@ -168,26 +173,60 @@ describe("Eğitim akışları", () => {
     const other = await institution("Başka Açık Lise");
     const first = await student(ownerId, "101", "Ali");
     const second = await student(ownerId, "102", "Ayşe");
-    await createSubject(ownerId, { name: "Matematik 1", code: "998" });
     const rows: CourseRow[] = [
       ["101", "Ali Test", "998", "Matematik 1", 5, 2, 1],
       ["102", "Ayşe Test", "998", "Matematik 1", 6, 1, 1],
     ];
-    const form = await rosterUpload(rows, academicYearId);
+    const missing = await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId));
+    expect(missing.approval).toBeNull();
+    expect(missing.issues).toContainEqual(expect.objectContaining({ blocking: true, message: expect.stringContaining("998") }));
+    const options = { createMissingSubjects: true };
+    const form = await rosterUpload(rows, academicYearId, options);
     await expect(importPeriodCourses(other.ownerId, form)).rejects.toMatchObject({ kind: "not_found" });
     const preview = await importPeriodCourses(ownerId, form);
+    expect(preview.newSubjects).toEqual([{ code: "998", name: "Matematik 1" }]);
     expect(preview.counts).toEqual({ add: 2, update: 0, same: 0, remove: 0 });
     expect(preview.issues).toContainEqual(expect.objectContaining({ blocking: false, message: expect.stringContaining("kredi") }));
     expect(await studentPeriodCourses(ownerId, first.id)).toEqual([]);
+    expect(await listSubjects(ownerId)).toEqual([]);
     expect(preview.approval).toBeTruthy();
     const approval = preview.approval ?? "";
     const changed: CourseRow[] = [["101", "Ali Test", "998", "Matematik 1", 7, 2, 1], rows[1]];
-    await expect(importPeriodCourses(ownerId, await rosterUpload(changed, academicYearId, { approval }))).rejects.toMatchObject({ kind: "conflict" });
-    await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId, { approval }));
-    expect((await importPeriodCourses(ownerId, form)).counts).toEqual({ add: 0, update: 0, same: 2, remove: 0 });
+    await expect(importPeriodCourses(ownerId, await rosterUpload(changed, academicYearId, { ...options, approval }))).rejects.toMatchObject({ kind: "conflict" });
+    expect(await listSubjects(ownerId)).toEqual([]);
+    const confirmed = await rosterUpload(rows, academicYearId, { ...options, approval });
+    await expect(importPeriodCourses(ownerId, confirmed)).resolves.toMatchObject({ saved: true });
+    await expect(importPeriodCourses(ownerId, confirmed)).resolves.toMatchObject({ saved: true, newSubjects: [] });
+    const again = await importPeriodCourses(ownerId, form);
+    expect(again.counts).toEqual({ add: 0, update: 0, same: 2, remove: 0 });
+    expect(await listSubjects(ownerId)).toMatchObject([{ code: "998", name: "Matematik 1" }]);
     expect(await studentPeriodCourses(ownerId, first.id)).toMatchObject([{ term: 1, coursePeriod: 1, credit: 5, session: "2" }]);
     expect(await studentPeriodCourses(ownerId, second.id)).toMatchObject([{ credit: 6 }]);
     expect(await studentPeriodCourses(other.ownerId, first.id)).toEqual([]);
+  });
+
+  it("Açık lise: çakışan katalog adı elle eşleştirilir ve mevcut dersin kodu korunur", async () => {
+    const { ownerId, academicYearId } = await institution("Açık Lise Ders Eşleştirme");
+    const first = await student(ownerId, "101", "Ali");
+    const existing = await createSubject(ownerId, { name: "Matematik 1", code: "MAT1" });
+    const rows: CourseRow[] = [
+      ["101", "Ali Test", "998", "MATEMATİK - 1", 5, 2, 1],
+      ["101", "Ali Test", "133", "Tarih 3", 2, 1, 3],
+    ];
+    const options = { createMissingSubjects: true };
+    const preview = await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId, options));
+    expect(preview.approval).toBeNull();
+    expect(preview.newSubjects).toEqual([{ code: "133", name: "Tarih 3" }]);
+    expect(preview.issues).toContainEqual(expect.objectContaining({ blocking: true, message: expect.stringContaining("MAT1") }));
+    expect(await listSubjects(ownerId)).toHaveLength(1);
+
+    const matching = { ...options, subjects: { 2: existing.id } };
+    const matched = await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId, matching));
+    const confirmed = await rosterUpload(rows, academicYearId, { ...matching, approval: matched.approval ?? "" });
+    await expect(importPeriodCourses(ownerId, confirmed)).resolves.toMatchObject({ saved: true });
+    expect((await studentPeriodCourses(ownerId, first.id)).find((row) => row.sourceCode === "998"))
+      .toMatchObject({ subjectId: existing.id, subject: { code: "MAT1" } });
+    expect(await listSubjects(ownerId)).toHaveLength(2);
   });
 
   it("Açık lise: tek denemede kişisel kitapçıklar korunur, optik doğru öğrenciye bağlanır ve anahtar düzeltmesi ders puanını yeniler", async () => {

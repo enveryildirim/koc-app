@@ -15,6 +15,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       steps: [
         "Eğitim yılı ve kayıt dönemini seçin.",
         "“Detaylı Liste” sekmesi olan Excel dosyasını seçip “Önizle” düğmesine basın.",
+        "Yeni dersleri dosyadan eklemek için “Eksik dersleri katalogda oluştur” seçeneğini işaretleyip önizleyin.",
         "Öğrenci ve ders eşleştirmelerini ve değişecek satırları kontrol edin. Eşleştirme değiştiyse önizlemeyi yenileyin.",
         "“Aktarımı onayla” düğmesine basın.",
       ],
