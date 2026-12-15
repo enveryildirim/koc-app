@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { isStudentNo, MAX_STUDENT_NO, STUDENT_NO_DIGITS } from "@/shared/student-number";
-import { parse, z } from "@/shared/validation";
+import { field, parse, z } from "@/shared/validation";
 import { cleanStudent, normStudentNo, StudentInput } from "../studentInput";
 import { createClassroom, normClassName } from "./classrooms";
 import { activeAcademicYear } from "./academicYears";
@@ -180,4 +180,51 @@ export async function importStudents(ownerId: string, rows: unknown) {
     }
   }
   return { created, updated, numbered, errors };
+}
+
+/**
+ * "Başka birimden ekle": kaynak birimin öğrencileri (kaynağa erişimi sayfa katmanı `identity > requireCopySource` ile
+ * denetler). `exists`: aynı numara bu birimde zaten kayıtlı.
+ */
+export async function studentsForCopy(ownerId: string, sourceOwnerId: string) {
+  const [source, numbers] = await Promise.all([
+    prisma.student.findMany({
+      where: { ownerId: sourceOwnerId, external: false },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      select: { id: true, studentNo: true, firstName: true, lastName: true, classroom: { select: { name: true } } },
+    }),
+    prisma.student.findMany({ where: { ownerId }, select: { studentNo: true } }),
+  ]);
+  const taken = new Set(numbers.map((s) => s.studentNo));
+  return source.map((s) => ({
+    id: s.id, studentNo: s.studentNo, name: `${s.firstName} ${s.lastName}`, className: s.classroom?.name ?? "", exists: taken.has(s.studentNo),
+  }));
+}
+
+const CopyStudentsInput = z.object({ studentIds: field.ids("Öğrenci seçin.").pipe(z.array(z.string()).max(500, "Tek seferde en fazla 500 öğrenci eklenebilir.")), classroomId: field.optId() });
+
+/**
+ * Seçilen öğrencileri kaynak birimden bu birime kopyalar: numara, ad, soyad, telefon ve veli bilgileri. Kayıtlar arasında
+ * bağ kurulmaz; sınavlar, yoklama ve notlar kopyalanmaz. Aynı numara bu birimde varsa öğrenci atlanır.
+ * Gövde: { studentIds, classroomId? } (sınıf: bu birimin etkin yılındaki sınıf).
+ */
+export async function copyStudents(ownerId: string, sourceOwnerId: string, input: unknown) {
+  const { studentIds, classroomId } = parse(CopyStudentsInput, input);
+  const source = await prisma.student.findMany({
+    where: { ownerId: sourceOwnerId, id: { in: studentIds }, external: false },
+    select: { studentNo: true, firstName: true, lastName: true, phone: true, parentName: true, parentPhone: true },
+  });
+  const taken = new Set((await prisma.student.findMany({ where: { ownerId }, select: { studentNo: true } })).map((s) => s.studentNo));
+  const ids: string[] = [];
+  const skipped: string[] = [];
+  for (const s of source) {
+    if (taken.has(s.studentNo)) {
+      skipped.push(`${s.firstName} ${s.lastName} (${s.studentNo})`);
+      continue;
+    }
+    const student = await writeStudent(ownerId, null, parse(StudentInput, { ...s, classroomId, external: false }));
+    taken.add(s.studentNo);
+    ids.push(student.id);
+  }
+  return { created: ids.length, ids, skipped };
 }

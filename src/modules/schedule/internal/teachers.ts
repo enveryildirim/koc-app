@@ -96,3 +96,42 @@ export async function teachesSubject(ownerId: string, teacherId: string, classro
   ]);
   return !!(slot || course);
 }
+
+const sameName = (name: string) => name.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
+
+/**
+ * "Başka birimden ekle": kaynak birimin öğretmen ve etüt mesulleri (kaynağa erişimi sayfa katmanı
+ * `identity > requireCopySource` ile denetler). `exists`: aynı adla bu birimde kayıtlı.
+ */
+export async function teachersForCopy(ownerId: string, sourceOwnerId: string) {
+  const [source, here] = await Promise.all([
+    prisma.teacher.findMany({ where: { ownerId: sourceOwnerId, archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, branch: true, role: true } }),
+    prisma.teacher.findMany({ where: { ownerId, archivedAt: null }, select: { name: true } }),
+  ]);
+  const taken = new Set(here.map((t) => sameName(t.name)));
+  return source.map((t) => ({ ...t, exists: taken.has(sameName(t.name)) }));
+}
+
+const CopyTeachersInput = z.object({ teacherIds: field.ids("Kişi seçin.").pipe(z.array(z.string()).max(200, "Tek seferde en fazla 200 kişi eklenebilir.")) });
+
+/**
+ * Seçilen kişileri kaynak birimden bu birime kopyalar: ad, branş ve rol. Kayıtlar arasında bağ kurulmaz; giriş linki,
+ * etüt mesulü hesabı, dersler ve program kopyalanmaz. Aynı adla bu birimde kayıtlı kişi atlanır. Gövde: { teacherIds }
+ */
+export async function copyTeachers(ownerId: string, sourceOwnerId: string, input: unknown) {
+  const { teacherIds } = parse(CopyTeachersInput, input);
+  const source = await prisma.teacher.findMany({ where: { ownerId: sourceOwnerId, id: { in: teacherIds }, archivedAt: null }, select: { name: true, branch: true, role: true } });
+  const taken = new Set((await prisma.teacher.findMany({ where: { ownerId, archivedAt: null }, select: { name: true } })).map((t) => sameName(t.name)));
+  const ids: string[] = [];
+  const skipped: string[] = [];
+  for (const t of source) {
+    if (taken.has(sameName(t.name))) {
+      skipped.push(t.name);
+      continue;
+    }
+    const teacher = await createTeacher(ownerId, t);
+    taken.add(sameName(t.name));
+    ids.push(teacher.id);
+  }
+  return { created: ids.length, ids, skipped };
+}

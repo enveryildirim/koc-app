@@ -205,6 +205,7 @@ Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Biri
 |---|---|
 | Oluşur | `/admin` (platform yöneticisi): **Kurum aç** → kurumu seç → **Birim aç** (ad + tür). Kurumun diğer birimlerindeki yöneticiler yeni birime de yönetici olarak eklenir. |
 | Düzenlenir | `/admin` → birim: ad, tür (açılıp kapanacak özelliklerin önizlemesiyle; veri silinmez), yetenekler, üyelikler. Kuruma bağlı olmayan eski kayıt "Bir kurumun birimi yap" ile kurum ve tür alır. |
+| Kişi aktarılır | Öğrenciler ve Personel → **Başka birimden ekle** (`?copy=1`, yan panel): aynı kurumun, yöneticisi olunan diğer biriminden kişiler seçilip bu birime kopyalanır. Öğrencide numara, ad, veli ve telefon (hedef sınıf seçilebilir), personelde ad, branş ve rol gelir; aynı numaralı öğrenci ya da aynı adlı kişi atlanır. İki kayıt birbirine bağlı değildir; sınav, yoklama, giriş linki kopyalanmaz. Düğme yalnızca böyle bir birim varken görünür. |
 | Kullanılır | Kenar çubuğundaki birim menüsü birimleri kurum adı altında, türüyle gruplar. Şimdilik yalnızca **Dönem dersleri** yeteneği ekranları açıp kapatır (dönemlik ders aktarımı, kişisel deneme); diğer yetenekler türe özel ekranlar geldikçe etkili olur. |
 | Atanmamış kayıt | Kurumu ve türü olmayan eski kayıt bugünkü gibi çalışır; dönem dersleri kayıt başına açılır. |
 | Kim | Yalnızca platform yöneticisi. |
@@ -240,7 +241,7 @@ Araçlar
   Soru havuzu             /kurum/soru-havuzu     Sorular (tür ve kullanım süzgeçleri, "sınıf görmedi", kartta cevap ve kullanım özeti → yan panelde geçmiş; yazılanda Düzenle) · Kaynaklar ve kesme
     └ Soru yaz            /kurum/soru-havuzu/yaz Tek tek yaz (önizlemeli) · Yapıştır ve böl (?mode=paste) · düzenleme (?id=)
 Yönetim
-  Öğrenciler              /kurum/ogrenciler      Liste; + Öğrenci ekle → yan panel; Excel'den yükle → listenin üstünde
+  Öğrenciler              /kurum/ogrenciler      Liste; + Öğrenci ekle → yan panel; Excel'den yükle → listenin üstünde; Başka birimden ekle → yan panel
   Personel                /kurum/personel        Sekmeler: Öğretmenler · Etüt mesulleri · Yönetici; + ekle / Düzenle → yan panel; giriş linki
   Sınıflar                /kurum/siniflar        Tablo (telefonda liste); + Yeni sınıf → yan panel
     └ Sınıf sayfası       /kurum/siniflar/[id]   Etüt mesulü, Dersler (salt okunur → Dersler), Öğrenciler

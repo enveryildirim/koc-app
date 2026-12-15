@@ -2,22 +2,25 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { classroomsOf, listStudents, nextStudentNo, type StudentFilter } from "@/modules/enrollment/server";
 import { resultCountsByStudent } from "@/modules/exams/server";
-import { hasCapability, requireUser } from "@/modules/identity/server";
+import { INSTITUTION_TYPE_LABELS } from "@/modules/identity";
+import { copySourceUnits, hasCapability, requireUser } from "@/modules/identity/server";
 import { PageHeader, th, td, Empty } from "@/shared/ui/kurum";
 import ImportStudents from "@/modules/enrollment/ui/ImportStudents";
+import CopyFromUnit from "@/shared/ui/CopyFromUnit";
 import StudentAdd from "@/modules/enrollment/ui/StudentAdd";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; class?: string; q?: string; new?: string; upload?: string; added?: string }>;
+type SP = Promise<{ tab?: string; class?: string; q?: string; new?: string; upload?: string; added?: string; copy?: string }>;
 
 /**
  * Öğrenciler: sayfa listedir. "+ Öğrenci ekle" yan panel (`?new=1`), "Excel'den yükle" listenin üstünde (`?upload=1`).
+ * "Başka birimden ekle" (`?copy=1`) aynı kurumun, yöneticisi olunan başka biriminden öğrenci kopyalar.
  * Panelden eklenenler listede vurgulanır (`?added=<id,…>`).
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const { id: ownerId, manager } = await requireUser();
-  const { tab, class: classId = "", q = "", new: adding, upload, added: addedIds = "" } = await searchParams;
+  const { tab, class: classId = "", q = "", new: adding, upload, added: addedIds = "", copy } = await searchParams;
   // Eski sekme adresleri
   if (tab === "yeni") redirect("/kurum/ogrenciler?new=1");
   if (tab === "ice-aktar") redirect("/kurum/ogrenciler?upload=1");
@@ -32,12 +35,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   const filter: StudentFilter =
     classId === "_external" ? { external: true } : classId === "_none" ? { classroomId: null, external: false } : classId ? { classroomId: classId } : {};
-  const [students, resultCounts, total, nextNo, periodPreparation] = await Promise.all([
+  const [students, resultCounts, total, nextNo, periodPreparation, copyUnits] = await Promise.all([
     listStudents(ownerId, { ...filter, q }),
     resultCountsByStudent(ownerId),
     classId || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
     nextStudentNo(ownerId),
     manager && hasCapability(ownerId, "periodCourses"),
+    copySourceUnits(ownerId),
   ]);
   const isEmpty = (total === -1 ? students.length : total) === 0;
   const added = new Set(addedIds.split(",").filter(Boolean));
@@ -52,6 +56,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         actions={
           <>
             {periodPreparation && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
+            {copyUnits.length > 0 && <Link href={link({ copy: "1" })} scroll={false} className="btn-secondary">Başka birimden ekle</Link>}
             <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
             <Link href={link({ new: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>
           </>
@@ -69,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       )}
 
       {isEmpty && upload !== "1" ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={`grid gap-3 ${copyUnits.length ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           <Link href={link({ new: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
             <div className="font-semibold">Tek tek ekle</div>
             <p className="mt-1 text-sm text-lead">Numara sırayla gelir; “Kaydet ve yenisini ekle” ile arka arkaya girin.</p>
@@ -78,6 +83,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             <div className="font-semibold">Excel&apos;den yükle</div>
             <p className="mt-1 text-sm text-lead">Ad, Soyad, Sınıf sütunları yeterli; numara boşsa sırayla verilir. Excel&apos;den kopyalayıp yapıştırabilirsiniz.</p>
           </Link>
+          {copyUnits.length > 0 && (
+            <Link href={link({ copy: "1" })} scroll={false} className="card block p-5 hover:ring-graphite/40">
+              <div className="font-semibold">Başka birimden ekle</div>
+              <p className="mt-1 text-sm text-lead">Kurumun diğer birimindeki öğrencileri seçip bu birime kopyalayın.</p>
+            </Link>
+          )}
         </div>
       ) : (
         <>
@@ -178,6 +189,15 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         nextNo={nextNo}
         defaultClassId={realClass}
       />
+      {copyUnits.length > 0 && (
+        <CopyFromUnit
+          open={copy === "1"}
+          units={copyUnits.map((u) => ({ id: u.id, name: u.name, detail: u.type ? INSTITUTION_TYPE_LABELS[u.type] : "" }))}
+          endpoint="/api/org/students/copy"
+          noun="öğrenci"
+          classes={classes.map((c) => ({ id: c.id, name: c.name }))}
+        />
+      )}
     </>
   );
 }

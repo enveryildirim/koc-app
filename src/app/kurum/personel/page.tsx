@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { accessLinksOf, getUser, isAccountOwner, mentorAccountsOf, requireManager } from "@/modules/identity/server";
+import { INSTITUTION_TYPE_LABELS } from "@/modules/identity";
+import { accessLinksOf, copySourceUnits, getUser, isAccountOwner, mentorAccountsOf, requireManager } from "@/modules/identity/server";
+import CopyFromUnit from "@/shared/ui/CopyFromUnit";
 import ArchiveList from "@/shared/ui/ArchiveList";
 import { listCourses, listTeachers } from "@/modules/schedule/server";
 import { PageHeader, Tabs } from "@/shared/ui/kurum";
@@ -8,7 +10,7 @@ import PersonnelManager from "@/modules/schedule/ui/PersonnelManager";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ role?: string; new?: string }>;
+type SP = Promise<{ role?: string; new?: string; copy?: string }>;
 
 /**
  * Personel: kuruma girişi olan kişiler, role göre sekmelerde (KROKI.md > Roller).
@@ -18,11 +20,11 @@ type SP = Promise<{ role?: string; new?: string }>;
  */
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const ownerId = await requireManager();
-  const { role = "teacher", new: adding } = await searchParams;
+  const { role = "teacher", new: adding, copy } = await searchParams;
   const tab = role === "mentor" || role === "admin" ? role : "teacher";
   const accountOwner = await isAccountOwner();
   // Giriş linkleri (token) yalnızca kurum hesabına gönderilir; etüt mesulü başkasının linkiyle giremesin
-  const [teachers, links, accounts, classrooms, courses, user, archived] = await Promise.all([
+  const [teachers, links, accounts, classrooms, courses, user, archived, copyUnits] = await Promise.all([
     listTeachers(ownerId),
     accountOwner ? accessLinksOf(ownerId) : new Map<string, never>(),
     mentorAccountsOf(ownerId),
@@ -30,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     listCourses(ownerId),
     getUser(),
     listTeachers(ownerId, { archived: true }),
+    copySourceUnits(ownerId),
   ]);
 
   const people = teachers.map((t) => {
@@ -62,7 +65,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <PageHeader
         title="Personel"
         sub={tab === "mentor" ? "Etüt mesulleri e-posta ve şifreyle kurum paneline girer; yönetim ekranları hariç her şeyi yapar" : "Öğretmenler telefondan kişisel linkle girer"}
-        actions={tab !== "admin" ? <Link href={`?${new URLSearchParams({ ...(tab === "mentor" ? { role: "mentor" } : {}), new: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link> : undefined}
+        actions={tab !== "admin" ? (
+          <>
+            {copyUnits.length > 0 && <Link href={`?${new URLSearchParams({ ...(tab === "mentor" ? { role: "mentor" } : {}), copy: "1" })}`} scroll={false} className="btn-secondary">Başka birimden ekle</Link>}
+            <Link href={`?${new URLSearchParams({ ...(tab === "mentor" ? { role: "mentor" } : {}), new: "1" })}`} scroll={false} className="btn-primary">{addLabel}</Link>
+          </>
+        ) : undefined}
       />
       <Tabs tabs={tabs} active={tab} />
 
@@ -90,6 +98,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             open={adding === "1"}
             canManageLinks={accountOwner}
           />
+          {copyUnits.length > 0 && (
+            <CopyFromUnit
+              open={copy === "1"}
+              units={copyUnits.map((u) => ({ id: u.id, name: u.name, detail: u.type ? INSTITUTION_TYPE_LABELS[u.type] : "" }))}
+              endpoint="/api/org/teachers/copy"
+              noun="kişi"
+            />
+          )}
           <ArchiveList
             restoreBase="/api/org/teachers"
             note="Yoklama aldığı dersler olduğu için silinmeyen kişiler. Geri alınca giriş linki yeniden oluşturulmalı; program ve dersler yeniden atanır."
