@@ -6,3 +6,4 @@ export * from "./readiness";
 export * from "./score";
 export * from "./weekly";
 export type { ParentReport } from "./internal/parentReport";
+export * from "./absence-notice";

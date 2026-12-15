@@ -99,4 +99,9 @@ export type Experience = {
    * lisede evet; ortaokulda geçme kuralı farklı olduğundan yalnızca devamsızlık uyarısı gösterilir.
    */
   schoolRisk?: boolean;
+  /**
+   * Yoklama ekranında "Gelmeyenler: veliye bildir": o gün gelmeyen öğrencinin velisine aynı gün mesaj (kurum türleri
+   * planı, 3.2). Ortaokulda evet.
+   */
+  absenceNotice?: boolean;
 };

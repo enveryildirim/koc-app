@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks } from "@/modules/homework/server";
 import { calendarFeed, createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, saveAbsenceLimits, saveGraduationSettings, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -757,4 +757,44 @@ describe("Eğitim akışları", () => {
     expect(feed.map((i) => i.kind)).toEqual(expect.arrayContaining(["PERFORMANS", "ODEV", "SCHOOL_EXAM"]));
   });
 
+  it("Ortaokul: gelmeyenin velisine aynı gün bildirim kaydı; notu düşen öğrenci Özet listesinde", async () => {
+    const { ownerId, academicYearId } = await institution("Ortaokul Takibi", "MIDDLE_SCHOOL");
+    const other = await institution("Başka Ortaokul", "MIDDLE_SCHOOL");
+    const classA = await createClassroom(ownerId, { name: "7-A" });
+    const a = await student(ownerId, "701", "Ali", classA.id);
+    const b = await student(ownerId, "702", "Banu", classA.id);
+    const teacher = await createTeacher(ownerId, { name: "Öğretmen" });
+    const math = await createCourse(ownerId, { classroomId: classA.id, name: "Matematik", kind: "SCHOOL", teacherId: teacher.id });
+    const turkish = await createCourse(ownerId, { classroomId: classA.id, name: "Türkçe", kind: "SCHOOL", teacherId: teacher.id });
+    const [first] = await createSlots(ownerId, { classroomId: classA.id, courseId: turkish.id, teacherId: teacher.id, dayOfWeek: 1, startTime: "10:40", endTime: "11:20" });
+    const [second] = await createSlots(ownerId, { classroomId: classA.id, courseId: math.id, teacherId: teacher.id, dayOfWeek: 1, startTime: "09:00", endTime: "09:40" });
+    await takeAttendance(ownerId, { date: schoolDay, slotId: first, statuses: { [a.id]: "ABSENT", [b.id]: "LATE" } });
+    await takeAttendance(ownerId, { date: schoolDay, slotId: second, statuses: { [a.id]: "ABSENT", [b.id]: "PRESENT" } });
+
+    const list = await absenceNotices(ownerId, schoolDay);
+    expect(list).toEqual([expect.objectContaining({ id: a.id, className: "7-A", lessons: [{ startTime: "09:00", subject: "Matematik" }, { startTime: "10:40", subject: "Türkçe" }], notice: null })]);
+    expect(await absenceNotices(other.ownerId, schoolDay)).toEqual([]);
+    await expect(updateAbsenceNotice(other.ownerId, { action: "sent", date: schoolDay, channel: "COPY", studentId: a.id })).rejects.toMatchObject({ kind: "not_found" });
+    await updateAbsenceNotice(ownerId, { action: "sent", date: schoolDay, channel: "WHATSAPP", studentId: a.id, message: "Sayın Velimiz" });
+    await updateAbsenceNotice(ownerId, { action: "sent", date: schoolDay, channel: "COPY", studentId: a.id, message: "Sayın Velimiz" });
+    expect((await absenceNotices(ownerId, schoolDay))[0].notice).toMatchObject({ channel: "COPY" });
+    await updateAbsenceNotice(ownerId, { action: "unsent", date: schoolDay, studentId: a.id });
+    expect((await absenceNotices(ownerId, schoolDay))[0].notice).toBeNull();
+
+    const [term1, term2] = await saveAcademicTerms(ownerId, academicYearId, { terms: [
+      { name: "1. dönem", startsOn: "2026-09-07", endsOn: "2027-01-22" }, { name: "2. dönem", startsOn: "2027-02-08", endsOn: "2027-06-25" },
+    ] });
+    const subject = (await schoolGradeSheet(ownerId, classA.id, term1.id)).subjects.find((s) => s.name === "Matematik")?.id ?? "";
+    const grade = (termId: string, studentId: string, field: "exam1" | "exam2", value: number) => setSchoolGrade(ownerId, { termId, studentId, subjectId: subject, field, value });
+    await grade(term1.id, a.id, "exam1", 85);
+    await grade(term1.id, a.id, "exam2", 64);
+    await grade(term1.id, b.id, "exam1", 90);
+    await grade(term1.id, b.id, "exam2", 80);
+    await grade(term2.id, b.id, "exam1", 60);
+    const watch = await schoolWatchList(ownerId, { includeRisk: false });
+    expect(watch?.drops).toEqual([
+      { studentId: b.id, name: "Banu Test", drops: [{ subject: "Matematik", from: "1. dönem puanı", to: "2. dönem puanı", before: 85, after: 60 }] },
+      { studentId: a.id, name: "Ali Test", drops: [{ subject: "Matematik", from: "1. yazılı", to: "2. yazılı", before: 85, after: 64 }] },
+    ]);
+  });
 });

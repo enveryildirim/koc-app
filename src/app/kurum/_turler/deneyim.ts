@@ -35,6 +35,8 @@ export type Profile = {
   help: HelpNote[];
   /** Okul kayıtlarında kalma ve sorumluluk riski gösterilir (okul kayıtları açıksa). */
   schoolRisk: boolean;
+  /** Yoklama ekranında gelmeyenlerin velisine aynı gün bildirim (yoklama ve veli raporları açıksa). */
+  absenceNotice: boolean;
 };
 
 /** Sayfa yardımına eklenen türe özgü paragraf: `path` yardım konusunun adres kalıbı. */
@@ -83,6 +85,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     terms: experience.terms,
     help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
     schoolRisk: !!experience.schoolRisk && !!capabilities.schoolRecords,
+    absenceNotice: !!experience.absenceNotice && !!capabilities.attendance && !!capabilities.parentReports,
   };
 }
 

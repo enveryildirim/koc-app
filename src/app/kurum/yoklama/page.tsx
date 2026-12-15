@@ -2,7 +2,10 @@ import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { DAYS } from "@/modules/schedule";
-import { requireUser } from "@/modules/identity/server";
+import { institutionName, requireUser } from "@/modules/identity/server";
+import { absenceNotices } from "@/modules/reporting/server";
+import AbsenceNoticePanel from "@/modules/reporting/ui/parent/AbsenceNoticePanel";
+import { experienceFor } from "../_turler/sunucu";
 import { lessonsOn, listCourses, listSlots, listTeachers } from "@/modules/schedule/server";
 import { holidaysOn } from "@/modules/planning/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
@@ -28,6 +31,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     holidaysOn(ownerId, date),
     listCourses(ownerId),
   ]);
+  // Ortaokul: o gün gelmeyenlerin velisine aynı gün bildirim (türün deneyiminden)
+  const { absenceNotice } = await experienceFor(ownerId);
+  const [notices, institution] = absenceNotice ? await Promise.all([absenceNotices(ownerId, date), institutionName(ownerId)]) : [[], ""];
   const holidayFor = (classroomId: string) => holidays.find((h) => !h.classroomId || h.classroomId === classroomId);
   const rows = lessons.map((l) => {
     const holiday = l.taken ? undefined : holidayFor(l.classroomId);
@@ -87,6 +93,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <Link href={`/kurum/takvim?view=month&month=${date.slice(0, 7)}`} className="font-semibold underline decoration-ink/40 underline-offset-4">Takvimde gör</Link>
         </p>
       )}
+
+      {notices.length > 0 && <AbsenceNoticePanel key={date} date={date} today={today} institution={institution} rows={notices} />}
 
       {rows.length === 0 ? (
         (await listSlots(ownerId)).length === 0 ? (

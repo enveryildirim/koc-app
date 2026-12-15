@@ -453,6 +453,7 @@ model Student {
   homeworks      HomeworkStatus[]
   attendances    Attendance[]
   dispatches     ParentDispatch[]
+  absenceNotices AbsenceNotice[]
   memberships    ClassMember[]
   placements     StudentPlacement[]
   yearExclusions AcademicYearExclusion[]
@@ -1007,6 +1008,24 @@ model ParentDispatch {
 
   @@unique([studentId, weekStart])
   @@index([ownerId, weekStart])
+}
+
+/// Veliye aynı gün devamsızlık bildirimi (reporting): öğrencinin o gün gelmediği dersler için veliye gönderilen mesajın kaydı.
+/// Gönderim tarayıcıda yapılır (WhatsApp, kopyalama); burada yalnızca kaydı tutulur.
+model AbsenceNotice {
+  id        String   @id @default(cuid())
+  ownerId   String
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD
+  date      String
+  /// WHATSAPP | COPY | MANUAL
+  channel   String   @default("")
+  message   String   @default("")
+  sentAt    DateTime @default(now())
+
+  @@unique([studentId, date])
+  @@index([ownerId, date])
 }
 
 /// Puan cetveli (yönetici tanımlar). Değerlendirme açılınca kriterler değerlendirmeye kopyalanır.

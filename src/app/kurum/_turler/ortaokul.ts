@@ -22,7 +22,9 @@ export default {
   ],
   labels: { classroom: "Sınıf", exam: "Deneme", term: "Dönem" },
   terms: ["1. dönem", "2. dönem"],
+  absenceNotice: true,
   help: [
+    { path: "/kurum/yoklama", text: "Ortaokulda yoklamada “gelmedi” işaretlenen öğrenciler sayfanın üstünde “Gelmeyenler: veliye bildir” listesinde toplanır. Her veliye o gün gelinmeyen dersleri yazan tek mesaj gider; WhatsApp ya da kopyala ile gönderilir, bildirildi kaydı tutulur.", needs: ["attendance"] },
     { path: "/kurum", text: "Ortaokulda “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşanlar ve notu düşen öğrenciler görünür: aynı derste son not (2. yazılı, 2. performans ya da dönem puanı) öncekinden 15 puan ya da daha fazla düşükse.", needs: ["schoolRecords"] },
     { path: "/kurum/odevler", text: "Ortaokulda yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"] },
     { path: "/kurum/takvim", text: "Okul yazılılarını “Tür” alanında “Okul yazılısı” seçerek girin; sınıfa bağlayabilirsiniz. Özet’te “yazılıya X gün” görünür.", needs: ["schoolRecords"] },
