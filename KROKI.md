@@ -219,6 +219,7 @@ Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Biri
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
 | Hazırlık eşikleri (`Setting > readiness`) | Hazırlık → Eşikleri değiştir (kurum yöneticisi; varsayılan hazır 60, geçme 50) | `modules/reporting/` |
 | Resmî sınav sonucu (`OfficialExamResult`: dönem + öğrenci + ders, puan ya da girmedi) | Hazırlık → Resmî sonuçlar → Excel ile sonuç aktar, ya da öğrenci kartı → Dönemlik dersler → "Resmî sınav" kutusu (kurum yöneticisi). Geçme 50 sabittir. Dönem dersleri yeniden aktarılınca silinmez | `modules/enrollment/` |
+| Önceki kredi (`Student.priorCredit`) ve mezuniyet ayarları (`Setting > graduation`, varsayılan 170 kredi, dönemde 35) | Hazırlık → Kredi → Önceki kredileri aktar ya da öğrenci kartı → Kredi ve mezuniyet; ayarlar Kredi sekmesinde (kurum yöneticisi) | `modules/enrollment/`, `modules/reporting/` |
 
 ---
 
@@ -235,8 +236,9 @@ Giriş
   Denemeler ve optik      /kurum/denemeler       Yeni deneme, havuzdan, optik, TXT, raporlar
 Takibat
   Takip                   /kurum/takip           Dikkat isteyenler; Sınıflar / Dersler / Öğretmenler sekmeleri
-  Hazırlık                /kurum/hazirlik        Açık lise: öğrenci × ders son dönem denemesi puanı, eşiğe göre renk; Öğrenciler / Dersler / Resmî sonuçlar (deneme × resmî sonuç); eşikler; en yakın resmî sınava kalan gün (Özet’te de)
+  Hazırlık                /kurum/hazirlik        Açık lise: öğrenci × ders son dönem denemesi puanı, eşiğe göre renk; Öğrenciler / Dersler / Resmî sonuçlar (deneme × resmî sonuç) / Kredi (mezuniyete kalan, ders önerisi); eşikler; en yakın resmî sınava kalan gün (Özet’te de)
     Resmî sonuçlar        /kurum/hazirlik/resmi-sonuclar  Açık lise: dönem sınavı sonuçlarının Excel aktarımı (şablon dönemin öğrenci–dersleriyle dolu)
+    Önceki krediler       /kurum/hazirlik/onceki-krediler Açık lise: öğrencinin bizden önce kazandığı toplam kredinin Excel aktarımı
   Analiz                  /kurum/analiz          Başarı Skoru, sınıf gelişimi, devam raporları, açık lisede Dönem denemeleri ve Ders dağılımı …
   Veli karnesi            /kurum/veli-karnesi    Veli linki üret
   Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderildi olarak işaretleme

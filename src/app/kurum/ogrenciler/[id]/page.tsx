@@ -13,7 +13,8 @@ import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
 import ParentCard from "@/modules/reporting/ui/parent/ParentCard";
 import { combinedTopics, topicStatKey } from "@/modules/exams";
-import { defaultPeriod, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
+import { creditOverview, defaultPeriod, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
+import StudentCreditCard from "@/modules/reporting/ui/credits/StudentCreditCard";
 import ScoreCard from "@/modules/reporting/ui/score/ScoreCard";
 import { studentAssessments } from "@/modules/assessment/server";
 import StudentAssessments from "@/modules/assessment/ui/StudentAssessments";
@@ -25,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, { period: coursePeriod, subject: focusSubject, exam: focusExam }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager] = await Promise.all([
+  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager, credits] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
@@ -37,7 +38,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     hasCapability(ownerId, "periodCourses"),
     studentOfficialResults(ownerId, id),
     isAccountOwner(),
+    creditOverview(ownerId, [id]),
   ]);
+  const credit = periodPreparation ? credits.students[0] : undefined;
   const period = defaultPeriod();
 
   // Sınav türüne göre gruplanmış sonuçlar (birleştirilmiş karne)
@@ -115,6 +118,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod}
         results={periodPreparation ? officialResults : undefined} editable={periodPreparation && manager} />}
+      {credit && <StudentCreditCard studentId={st.id} summary={credit.summary} settings={credits.settings} editable={manager} />}
       {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} focusSubject={focusSubject} focusExam={focusExam} />}
 
       <section id="sinavlar" className="scroll-mt-4">

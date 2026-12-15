@@ -251,6 +251,14 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         ],
       },
       {
+        title: "Mezuniyete kalan krediyi görmek",
+        steps: [
+          "“Kredi” sekmesini açın. Liste mezuniyete en az kredisi kalan öğrenciden başlar.",
+          "Önceki kredisi girilmemiş öğrencilerin kredisini “Önceki kredileri aktar” ile ya da öğrenci kartından girin.",
+          "Öğrencinin adına basınca kartında sonraki dönem için ders önerisi görünür.",
+        ],
+      },
+      {
         title: "Eşikleri değiştirmek",
         steps: [
           "“Eşikleri değiştir” bağlantısını açın (yalnızca kurum yöneticisi görür).",
@@ -276,6 +284,30 @@ export const TOPICS_TAKIP: HelpTopic[] = [
       { href: "/kurum/hazirlik/resmi-sonuclar", label: "Resmî sınav sonuçları" },
       { href: "/kurum/denemeler", label: "Dönem denemeleri" },
       { href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" },
+    ],
+  },
+  {
+    paths: ["/kurum/hazirlik/onceki-krediler"],
+    title: "Önceki krediler",
+    purpose: "Açık lise öğrencilerinin bizden önce kazandığı toplam krediyi Excel ile girer. Mezuniyete kalan kredi bu sayıyla hesaplanır.",
+    tasks: [
+      {
+        title: "Önceki kredileri Excel ile girmek",
+        steps: [
+          "“Excel şablonunu indir” düğmesine basın. Şablonda dönemlik dersi olan öğrenciler vardır.",
+          "“Önceki Kredi” sütununa öğrencinin bize gelmeden önce kazandığı toplam krediyi yazın.",
+          "Dosyayı seçip “Önizle”, ardından “Aktarımı onayla” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Önceki krediyi nereden bulurum?",
+        a: "Öğrencinin AÖL not döküm belgesindeki toplam kredi. Bizde resmî sonucu girilen dersler ayrıca sayılır; onları önceki krediye eklemeyin.",
+      },
+    ],
+    related: [
+      { href: "/kurum/hazirlik?view=kredi", label: "Hazırlık · Kredi" },
     ],
   },
   {

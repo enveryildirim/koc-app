@@ -46,3 +46,8 @@ export function parseOfficialScore(cell: unknown): number | null | undefined {
 export function formatOfficialScore(score: number | null | undefined) {
   return score === undefined ? "—" : score === null ? "Girmedi" : String(score);
 }
+
+/** Önceki kredi aktarımı (açık lise): öğrencinin bizden önce kazandığı toplam kredi. */
+export const PRIOR_CREDIT_SHEET = "Önceki Krediler";
+export const PRIOR_CREDIT_HEADERS = { studentNo: "Öğrenci No", studentName: "Ad Soyad", credit: "Önceki Kredi" } as const;
+export const PRIOR_CREDIT_MAX = 400;

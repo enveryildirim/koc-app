@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { curriculumTracking, parentReports, readinessOverview, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, parentReports, readinessOverview, saveGraduationSettings, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -390,6 +390,29 @@ describe("Eğitim akışları", () => {
     await setOfficialResult(ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: "clear" });
     expect((await readinessOverview(ownerId)).students[0].courses[0].official).toBeUndefined();
     await expect(setOfficialResult(other.ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: 90 })).rejects.toMatchObject({ kind: "not_found" });
+
+    // Kredi: önceki kredi elle ve Excel ile; geçilen dersin kredisi sayılır, kalınan ders önerilir
+    await setOfficialResult(ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: 30 });
+    await setPriorCredit(ownerId, { studentId: first.id, priorCredit: 120 });
+    await expect(setPriorCredit(other.ownerId, { studentId: first.id, priorCredit: 1 })).rejects.toMatchObject({ kind: "not_found" });
+    const creditUpload = async (lines: (string | number)[][], approval?: string) => {
+      const sheet = [["Öğrenci No", "Önceki Kredi"], ...lines].map((row) => row.map((value) => ({ value })));
+      const form = new FormData();
+      form.set("file", new File([new Uint8Array(await writeExcel(sheet, { sheet: "Önceki Krediler", buffer: true }))], "kredi.xlsx"));
+      form.set("options", JSON.stringify({ approval }));
+      return form;
+    };
+    const creditPreview = await importPriorCredits(ownerId, await creditUpload([["101", 120], ["102", 150], ["103", ""]]));
+    expect(creditPreview).toMatchObject({ counts: { add: 1, update: 0, same: 1 }, skipped: 1, saved: false });
+    await importPriorCredits(ownerId, await creditUpload([["101", 120], ["102", 150], ["103", ""]], creditPreview.approval ?? ""));
+    await saveGraduationSettings(ownerId, { required: 160, termMax: 30 });
+    const credit = await creditOverview(ownerId);
+    expect(credit.settings).toEqual({ required: 160, termMax: 30 });
+    expect(credit.students.map((s) => [s.id, s.summary.total, s.summary.failed.length, s.summary.suggested.length])).toEqual([
+      [first.id, 120, 1, 1],
+      [second.id, 155, 0, 0],
+    ]);
+    expect(credit.students[1].summary).toMatchObject({ earnedHere: 5, passedCount: 1, remaining: 5 });
 
     // Resmî sınav: en yakın kurum geneli sınav ve kalan gün; geçmiş, sınıfa bağlı ve başka birimin sınavı sayılmaz
     const group = await createClassroom(ownerId, { name: "Grup A" });

@@ -353,6 +353,8 @@ model Student {
   parentViewedAt DateTime?
   /// Veli karnesinde gösterilen öğretmen / rehberlik görüşü
   parentNote     String            @default("")
+  /// Açık lise: bizden önce kazanılmış toplam kredi (diploma notu dökümünden). null = girilmedi
+  priorCredit    Int?
   createdAt      DateTime          @default(now())
   results        ExamResult[]
   individualExams Exam[]          @relation("IndividualExamStudent")

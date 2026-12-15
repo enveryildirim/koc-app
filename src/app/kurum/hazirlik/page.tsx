@@ -5,7 +5,9 @@ import { nextOfficialExam } from "@/modules/planning/server";
 import { fmtDay, ymd } from "@/shared/date";
 import { filterReadinessStudents, isReadinessStatus, officialComparison, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
 import { OFFICIAL_OUTCOME_LABELS, OFFICIAL_OUTCOMES, OFFICIAL_PASS_SCORE } from "@/modules/enrollment";
-import { readinessOverview } from "@/modules/reporting/server";
+import { creditOverview, readinessOverview } from "@/modules/reporting/server";
+import GraduationSettingsForm from "@/modules/reporting/ui/credits/GraduationSettingsForm";
+import ExportButton from "@/shared/ui/ExportButton";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
 import ReadinessThresholdsForm from "@/modules/reporting/ui/readiness/ReadinessThresholdsForm";
 import FilterPanel from "@/shared/ui/FilterPanel";
@@ -37,7 +39,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
   const { scope, thresholds, totals } = data;
-  const view = sp.view === "dersler" || sp.view === "sonuclar" ? sp.view : "ogrenciler";
+  const view = sp.view === "dersler" || sp.view === "sonuclar" || sp.view === "kredi" ? sp.view : "ogrenciler";
+  const credits = view === "kredi" ? await creditOverview(ownerId) : null;
   const subjectId = data.subjects.some((s) => s.id === sp.ders) ? sp.ders : undefined;
   const status = isReadinessStatus(sp.durum) ? sp.durum : undefined;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
@@ -115,6 +118,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         { key: "ogrenciler", label: "Öğrenciler", href: href({ ders: subjectId, durum: status, q }) },
         { key: "dersler", label: "Dersler", href: href({ view: "dersler" }) },
         { key: "sonuclar", label: "Resmî sonuçlar", href: href({ view: "sonuclar" }) },
+        { key: "kredi", label: "Kredi", href: href({ view: "kredi" }) },
       ]} />
 
       {view === "ogrenciler" ? (
@@ -199,6 +203,58 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : credits ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-lead">
+              Toplam = önceki kredi + resmî sınavda geçilen derslerin kredisi. Mezuniyet {credits.settings.required} kredi; öneride dönem sınırı {credits.settings.termMax} kredi.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <ExportButton fileName="kredi-durumu" headers={["Öğrenci No", "Ad Soyad", "Önceki", "Bizde", "Toplam", "Kalan", "Bu dönem kredi", "Kalınan ders", "Önerilen kredi"]}
+                rows={credits.students.map(({ studentNo, name, summary: c }) => [studentNo, name, c.prior ?? "", c.earnedHere, c.total, c.remaining, c.inProgressCredit, c.failed.length, c.suggestedCredit])} />
+              {user.manager && <Link href="/kurum/hazirlik/onceki-krediler" className="btn-secondary">Önceki kredileri aktar</Link>}
+            </div>
+          </div>
+          {user.manager && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-graphite underline decoration-ink/30 underline-offset-4">Mezuniyet ayarları</summary>
+              <div className="mt-3"><GraduationSettingsForm initial={credits.settings} /></div>
+            </details>
+          )}
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Kpi label="Önceki kredisi girilmemiş" value={credits.students.filter((s) => s.summary.prior === null).length} hint="öğrenci; kalan kredi eksik hesaplanır" />
+            <Kpi label="Bu dönem geçerse mezun" value={credits.students.filter((s) => s.summary.remainingAfterCurrent === 0).length} hint="öğrenci" />
+            <Kpi label="Kalınan dersi olan" value={credits.students.filter((s) => s.summary.failed.length > 0).length} hint={`öğrenci, ${credits.students.reduce((n, s) => n + s.summary.failed.length, 0)} ders`} />
+            <Kpi label="Ortalama kalan" value={credits.students.length ? Math.round(credits.students.reduce((n, s) => n + s.summary.remaining, 0) / credits.students.length) : "—"} hint="kredi" />
+          </div>
+          <div className="overflow-x-auto rounded-lg ring-1 ring-rule">
+            <table className="w-full text-sm">
+              <thead className="bg-mist">
+                <tr>
+                  <th className={th}>Öğrenci</th>
+                  {["Önceki", "Bizde", "Toplam", "Kalan", "Bu dönem", "Kalınan", "Öneri"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule">
+                {[...credits.students].sort((a, b) => a.summary.remaining - b.summary.remaining || a.name.localeCompare(b.name, "tr")).map(({ id, name, studentNo, summary: c }) => (
+                  <tr key={id}>
+                    <td className={td}>
+                      <Link href={`/kurum/ogrenciler/${id}#kredi`} className="font-medium hover:underline">{name}</Link>
+                      <span className="block text-xs text-lead">{studentNo}</span>
+                    </td>
+                    <td className={`${td} num text-right`}>{c.prior ?? <span className="text-amber-800">—</span>}</td>
+                    <td className={`${td} num text-right`}>{c.earnedHere}</td>
+                    <td className={`${td} num text-right font-semibold`}>{c.total}</td>
+                    <td className={`${td} num text-right`}>{c.remaining}</td>
+                    <td className={`${td} num text-right`} title={`${c.inProgress.length} ders`}>{c.inProgressCredit}</td>
+                    <td className={`${td} num text-right`}>{c.failed.length || <span className="text-lead">0</span>}</td>
+                    <td className={`${td} num text-right`} title={c.suggested.map((x) => x.code).join(", ")}>{c.suggested.length ? `${c.suggested.length} ders, ${c.suggestedCredit} kr.` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : comparison.entered === 0 ? (
         <Empty>
