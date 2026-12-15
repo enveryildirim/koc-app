@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
+import { hasCapability, requireOwner } from "@/modules/identity/server";
 import { listAcademicYears } from "@/modules/enrollment/server";
 import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { listExams, listPeriodExamDrafts } from "@/modules/exams/server";
@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     listExams(ownerId, "desc", selected),
     listCourses(ownerId, { academicYearId: selected?.id }),
     listPeriodExamDrafts(ownerId),
-    periodExamPreparationEnabled(ownerId),
+    hasCapability(ownerId, "periodCourses"),
   ]);
   const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 100) : "";
   const needle = query.toLocaleLowerCase("tr");

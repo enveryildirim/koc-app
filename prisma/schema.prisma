@@ -23,11 +23,26 @@ model User {
   invites         Invite[]
 }
 
+/// Ekranda "kurum": birimlerin çatısı (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Birimlerin verisini okumaz.
+model InstitutionGroup {
+  id           String        @id @default(cuid())
+  name         String
+  createdAt    DateTime      @default(now())
+  institutions Institution[]
+}
+
+/// Ekranda "birim" (kurum paneli ve eski kayıtlar için "kurum"). Veri ayrımı (ownerId) bu kayıttır.
+/// groupId ve type geçiş süresince boş olabilir: türü boş kayıt "atanmamış" sayılır ve bugünkü gibi çalışır.
 model Institution {
   id          String                  @id @default(cuid())
   name        String
   createdAt   DateTime                @default(now())
-  periodExamPreparation Boolean      @default(false)
+  groupId     String?
+  group       InstitutionGroup?       @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  /// MIDDLE_SCHOOL | HIGH_SCHOOL | OPEN_HIGH_SCHOOL | INTERNAL_COURSES (identity > INSTITUTION_TYPES)
+  type        String?
+  /// JSON: türün varsayılanından farklı ayarlanan yetenekler, ör. { "periodCourses": true }
+  features    String                  @default("{}")
   periodExamDrafts PeriodExamDraft[]
   memberships InstitutionMembership[]
   submissions PersonalQuestion[]
@@ -35,6 +50,8 @@ model Institution {
   supportTickets SupportTicket[]
   sample      SampleInstitution?
   invites     Invite[]
+
+  @@index([groupId])
 }
 
 /// Test ve video çekimi için örnek kurum işareti.

@@ -16,7 +16,7 @@ import {
   findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, previewPeriodExam,
   periodExamCandidates, periodExamQuestions, savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
-import { periodExamPreparationEnabled, requirePeriodExamPreparation } from "@/modules/identity/server";
+import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
@@ -355,10 +355,10 @@ describe("Eğitim akışları", () => {
   it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {
     const { ownerId, academicYearId } = await institution("Açık Lise Taslakları");
     const other = await institution("Taslağı Görmeyen Kurum");
-    expect(await periodExamPreparationEnabled(ownerId)).toBe(false);
-    await expect(requirePeriodExamPreparation(ownerId)).rejects.toMatchObject({ kind: "forbidden" });
-    await prisma.institution.update({ where: { id: ownerId }, data: { periodExamPreparation: true } });
-    await expect(requirePeriodExamPreparation(ownerId)).resolves.toBeUndefined();
+    expect(await hasCapability(ownerId, "periodCourses")).toBe(false);
+    await expect(requireCapability(ownerId, "periodCourses")).rejects.toMatchObject({ kind: "forbidden" });
+    await prisma.institution.update({ where: { id: ownerId }, data: { features: JSON.stringify({ periodCourses: true }) } });
+    await expect(requireCapability(ownerId, "periodCourses")).resolves.toBeUndefined();
 
     const first = await student(ownerId, "201", "Can");
     const second = await student(ownerId, "202", "Ece");

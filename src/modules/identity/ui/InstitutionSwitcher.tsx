@@ -1,10 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { send } from "@/shared/ui/request";
+import { INSTITUTION_TYPE_LABELS, type InstitutionType } from "@/modules/identity";
 
-type Choice = { id: string; name: string; role: "OWNER" | "MENTOR" | "MEMBER" };
+/** Kişinin girebildiği birim; `group`: bağlı olduğu kurum (atanmamış kayıtta yok). */
+type Choice = { id: string; name: string; role: "OWNER" | "MENTOR" | "MEMBER"; type?: InstitutionType | null; group?: { id: string; name: string } | null };
+
+/**
+ * Birimleri kurumlarına göre gruplar; sıra ilk görünüşe göre korunur. Kuruma bağlı olmayan kayıtlar başlıksız
+ * bölümlerde kalır: hiçbir kayıt bir kuruma bağlı değilse liste bugünküyle aynıdır.
+ */
+function sections(choices: Choice[]) {
+  const list: { group: { id: string; name: string } | null; items: Choice[] }[] = [];
+  for (const choice of choices) {
+    const group = choice.group ?? null;
+    const last = list.at(-1);
+    const existing = group ? list.find((s) => s.group?.id === group.id) : last && !last.group ? last : undefined;
+    if (existing) existing.items.push(choice);
+    else list.push({ group, items: [choice] });
+  }
+  return list;
+}
 
 /** Seçilen kuruma geçer; başarılıysa sayfayı yeniden açar, değilse hata iletisini döndürür. */
 async function switchTo(institutionId: string, fromPanel: boolean): Promise<string | null> {
@@ -14,7 +32,7 @@ async function switchTo(institutionId: string, fromPanel: boolean): Promise<stri
   return null;
 }
 
-/** Kurum seçimi formu: seç, "Kurum değiştir" ile geç. Soru havuzu paylaşım ekranı kullanır. */
+/** Kurum seçimi formu: seç, "Kurum değiştir" ile geç. Soru havuzu paylaşım ekranı kullanır. Birimler kurum adı altında gruplanır. */
 export default function InstitutionSwitcher({ institutions, activeId, fromPanel = false }: {
   institutions: Choice[]; activeId: string | null; fromPanel?: boolean;
 }) {
@@ -38,7 +56,10 @@ export default function InstitutionSwitcher({ institutions, activeId, fromPanel 
         Aktif kurum
         <select className="input mt-1 w-full" value={selected} onChange={(e) => setSelected(e.target.value)} disabled={busy}>
           {!activeId && <option value="">Kurum seçin</option>}
-          {institutions.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}</option>)}
+          {sections(institutions).map(({ group, items }) => {
+            const options = items.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}</option>);
+            return group ? <optgroup key={group.id} label={group.name}>{options}</optgroup> : options;
+          })}
         </select>
       </label>
       {selected && selected !== activeId && <button className="btn-secondary w-full" disabled={busy}>Kurum değiştir</button>}
@@ -49,7 +70,8 @@ export default function InstitutionSwitcher({ institutions, activeId, fromPanel 
 
 /**
  * Kenar çubuğundaki kurum menüsü: logonun altında kurum adı satırı; tıklayınca kurum listesi açılır,
- * bir kuruma tıklamak doğrudan oraya geçer. Ok tuşları listede gezinir, Esc kapatır.
+ * bir kuruma tıklamak doğrudan oraya geçer. Ok tuşları listede gezinir, Esc kapatır. Bir kurumun birimleri
+ * kurum adı altında, türleriyle gruplanır ("YEB › Açık lise").
  */
 export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
   institutions: Choice[]; activeId: string | null; fromPanel?: boolean;
@@ -121,25 +143,36 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
           aria-label="Kurumlarım"
           className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg bg-surface p-1 shadow-[0_6px_20px_-8px_rgb(38_42_46/0.25)] ring-1 ring-rule"
         >
-          {institutions.map((i) => {
-            const current = i.id === activeId;
+          {sections(institutions).map(({ group, items }, index) => {
+            const buttons = items.map((i) => {
+              const current = i.id === activeId;
+              const detail = [i.group && i.type ? INSTITUTION_TYPE_LABELS[i.type] : null, i.role === "MENTOR" ? "Etüt mesulü" : i.role === "MEMBER" ? "Üye" : null].filter(Boolean).join(" · ");
+              return (
+                <button
+                  key={i.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={current}
+                  disabled={busyId !== null}
+                  onClick={() => choose(i.id)}
+                  className={`flex w-full items-start gap-2 rounded-md py-1.5 pr-2 text-left text-[13.5px] leading-snug text-graphite hover:bg-sidebar focus-visible:bg-sidebar disabled:opacity-60 ${group ? "pl-4" : "pl-2"}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={current ? "font-semibold" : ""}>{i.name}</span>
+                    {detail && <span className="block text-[12px] text-lead">{detail}</span>}
+                    {busyId === i.id && <span className="block text-[12px] text-lead">Geçiliyor…</span>}
+                  </span>
+                  {current && <Check aria-hidden="true" size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-brand-600" />}
+                </button>
+              );
+            });
+            if (!group) return <Fragment key={`none-${index}`}>{buttons}</Fragment>;
+            const headingId = `institution-group-${group.id}`;
             return (
-              <button
-                key={i.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={current}
-                disabled={busyId !== null}
-                onClick={() => choose(i.id)}
-                className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-[13.5px] leading-snug text-graphite hover:bg-sidebar focus-visible:bg-sidebar disabled:opacity-60"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className={current ? "font-semibold" : ""}>{i.name}</span>
-                  {i.role !== "OWNER" && <span className="block text-[12px] text-lead">{i.role === "MENTOR" ? "Etüt mesulü" : "Üye"}</span>}
-                  {busyId === i.id && <span className="block text-[12px] text-lead">Geçiliyor…</span>}
-                </span>
-                {current && <Check aria-hidden="true" size={15} strokeWidth={2} className="mt-0.5 shrink-0 text-brand-600" />}
-              </button>
+              <div key={group.id} role="group" aria-labelledby={headingId}>
+                <p id={headingId} className="px-2 pb-0.5 pt-1.5 text-[12px] font-semibold text-lead">{group.name}</p>
+                {buttons}
+              </div>
             );
           })}
         </div>

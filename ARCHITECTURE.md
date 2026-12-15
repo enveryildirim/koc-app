@@ -22,7 +22,7 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 
 | Modül | Sahip olduğu tablolar | Bağımlı olduğu modüller | Ekranlar |
 |---|---|---|---|
-| `identity` | User, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
+| `identity` | User, InstitutionGroup (kurum), Institution (birim: tür ve yetenek ayarı), InstitutionMembership, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
 | `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
 | `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember, StudentPeriodCourse | identity, catalog | `/kurum/ogrenciler`, `/kurum/siniflar/[id]`, `/api/org/{classes,students}` |
 | `exams` | Exam, ExamResult, ExamPersonalization, ExamParticipant, ExamQuestionImage | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
@@ -98,8 +98,8 @@ Kodda İngilizce ad, ekranda Türkçe ad:
 
 | Kod | Ekran | | Kod | Ekran |
 |---|---|---|---|---|
-| owner / org | kurum | | session | ders (oturum), yoklama alınan ders |
-| institution | kurum (yönetici paneli) | | slot | ders programı satırı |
+| owner / org | kurum paneli: birim (eski adıyla kurum) | | session | ders (oturum), yoklama alınan ders |
+| institution group / institution | kurum / birim (yönetici paneli) | | slot | ders programı satırı |
 | classroom / class | sınıf | | attendance | yoklama |
 | subject | ders (katalog) | | assessment | değerlendirme (yazılı/sözlü not) |
 | level | düzey | | rubric | ölçek |
@@ -135,6 +135,15 @@ Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspe
 2. Fonksiyonu `internal/` içine yazın, `server.ts`'ten dışa açın. İlk parametre `ownerId` olsun.
 3. Sayfa veya route bu fonksiyonu çağırsın. Route ise `api()` ile sarın.
 4. Yeni bir modül gerekiyorsa `eslint.config.mjs > MODULES` tablosuna ekleyin.
+
+## Kurum, birim ve yetenek
+
+- **Kurum ve birim:** `InstitutionGroup` (ekranda "kurum") birimleri bir araya getiren bir addır; birimlerin verisini okumaz. `Institution` (ekranda "birim") veri ayrımının (`ownerId`) kendisidir; öğrenci, sınav ve rapor sorguları birim içindedir. Aynı kişi iki birimde iki ayrı kayıttır. `groupId` ve `type` geçiş süresince boş olabilir: ikisi de boş kayıt **atanmamış** sayılır ve bugünkü gibi çalışır. Kurumu olan birimin türü olmak zorundadır, türü olanın da kurumu.
+- **Tür ve yetenek:** türler (`MIDDLE_SCHOOL`, `HIGH_SCHOOL`, `OPEN_HIGH_SCHOOL`, `INTERNAL_COURSES`), yetenekler ve türlerin varsayılanları `identity/institution-types.ts` dosyasında saf veridir (`TYPE_DEFAULTS`: açık · kapalı ama açılabilir · bu türde yok). `Institution.features` yalnızca varsayılandan farklı ayarları saklar (JSON). Çözüm `resolveCapabilities`; sunucuda `institutionProfile(ownerId)` (istek başına bir kez), `hasCapability`, `requireCapability` (kapalıysa 403).
+- **Modüller türe bakmaz.** Modül yetenek okur ya da değeri parametre olarak alır; `src/modules/**` içinde (identity hariç) tür kodu yazmak ESLint hatasıdır. Türlerin varsayılanları `institution-types.test.ts` anlık görüntüsündedir: bir türün satırı değişince görüntü de bilerek güncellenir.
+- **Kapalı yetenek:** yeni kayıt açılmaz (route `requireCapability`); var olan kayıt kendi adresinden açılır ve okunur. Tür değişince yalnızca `type` yazılır; veri silinmez, taşınmaz, yetenek ayarı kalır.
+- **Yönetim:** platform yöneticisi `/admin`'de kurum açar (`POST /api/admin/institution-groups`), kuruma birim açar (`POST …/[id]/institutions`; kurumun diğer birimlerindeki OWNER üyelikleri kopyalanır), eski kaydı bir kurumun birimi yapar ve türünü, yeteneklerini değiştirir (`PATCH /api/admin/institutions/[id]` `{ name?, groupId?, type?, features? }`). Birimi olan kurum silinmez. Kurumsuz kayıt açan `POST /api/admin/institutions` çekim ve test betikleri için kalır.
+- **Oturum:** `InstitutionChoice` birimin `type` ve `group` bilgisini taşır; birim menüsü birimleri kurum adı altında gruplar.
 
 ## Ders, sınıf üyeliği ve etüt mesulü
 

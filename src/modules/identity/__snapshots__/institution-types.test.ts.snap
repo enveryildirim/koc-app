@@ -1,0 +1,116 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`birim türleri > türlerin varsayılan yetenekleri > HIGH_SCHOOL 1`] = `
+{
+  "assessments": "on",
+  "attendance": "on",
+  "commonExams": "on",
+  "credits": "none",
+  "externalCourses": "on",
+  "homework": "on",
+  "levelPromotion": "none",
+  "memorization": "none",
+  "mentors": "on",
+  "parentReports": "on",
+  "performanceTasks": "on",
+  "periodCourses": "none",
+  "readiness": "none",
+  "schedule": "on",
+  "schoolRecords": "on",
+  "successScore": "on",
+  "writtenItems": "off",
+  "yearPlan": "on",
+}
+`;
+
+exports[`birim türleri > türlerin varsayılan yetenekleri > INTERNAL_COURSES 1`] = `
+{
+  "assessments": "on",
+  "attendance": "on",
+  "commonExams": "on",
+  "credits": "none",
+  "externalCourses": "off",
+  "homework": "on",
+  "levelPromotion": "on",
+  "memorization": "on",
+  "mentors": "on",
+  "parentReports": "on",
+  "performanceTasks": "none",
+  "periodCourses": "none",
+  "readiness": "none",
+  "schedule": "on",
+  "schoolRecords": "none",
+  "successScore": "on",
+  "writtenItems": "on",
+  "yearPlan": "on",
+}
+`;
+
+exports[`birim türleri > türlerin varsayılan yetenekleri > MIDDLE_SCHOOL 1`] = `
+{
+  "assessments": "on",
+  "attendance": "on",
+  "commonExams": "on",
+  "credits": "none",
+  "externalCourses": "on",
+  "homework": "on",
+  "levelPromotion": "none",
+  "memorization": "none",
+  "mentors": "on",
+  "parentReports": "on",
+  "performanceTasks": "on",
+  "periodCourses": "none",
+  "readiness": "none",
+  "schedule": "on",
+  "schoolRecords": "on",
+  "successScore": "on",
+  "writtenItems": "off",
+  "yearPlan": "on",
+}
+`;
+
+exports[`birim türleri > türlerin varsayılan yetenekleri > OPEN_HIGH_SCHOOL 1`] = `
+{
+  "assessments": "none",
+  "attendance": "off",
+  "commonExams": "off",
+  "credits": "on",
+  "externalCourses": "none",
+  "homework": "off",
+  "levelPromotion": "none",
+  "memorization": "none",
+  "mentors": "off",
+  "parentReports": "on",
+  "performanceTasks": "none",
+  "periodCourses": "on",
+  "readiness": "on",
+  "schedule": "off",
+  "schoolRecords": "none",
+  "successScore": "none",
+  "writtenItems": "none",
+  "yearPlan": "off",
+}
+`;
+
+exports[`birim türleri > türlerin varsayılan yetenekleri > atanmamış 1`] = `
+{
+  "assessments": "on",
+  "attendance": "on",
+  "commonExams": "on",
+  "credits": "none",
+  "externalCourses": "on",
+  "homework": "on",
+  "levelPromotion": "none",
+  "memorization": "none",
+  "mentors": "on",
+  "parentReports": "on",
+  "performanceTasks": "none",
+  "periodCourses": "off",
+  "readiness": "none",
+  "schedule": "on",
+  "schoolRecords": "none",
+  "successScore": "on",
+  "writtenItems": "none",
+  "yearPlan": "on",
+}
+`;

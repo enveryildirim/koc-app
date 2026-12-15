@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
+import { hasCapability, requireOwner } from "@/modules/identity/server";
 import { listExams, listPeriodExamDrafts } from "@/modules/exams/server";
 import NewExam from "@/modules/exams/ui/NewExam";
 import { listCourses } from "@/modules/schedule/server";
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     { href: "/kurum/denemeler/yeni?yontem=hazir", label: "Hazır deneme kaydet", description: "Elinizdeki denemeyi kaydedin ve cevap anahtarını girin." },
     { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
   ];
-  const periodPreparation = await periodExamPreparationEnabled(ownerId);
+  const periodPreparation = await hasCapability(ownerId, "periodCourses");
   const drafts = periodPreparation ? await listPeriodExamDrafts(ownerId) : [];
 
   return (

@@ -32,7 +32,7 @@ const MODULES = {
   support: ["identity"],
 };
 const TABLES = {
-  identity: ["user", "institution", "institutionMembership", "platformAdmin", "apiKey", "mcpOAuthClient", "mcpOAuthGrant", "invite", "accessLink"],
+  identity: ["user", "institutionGroup", "institution", "institutionMembership", "platformAdmin", "apiKey", "mcpOAuthClient", "mcpOAuthGrant", "invite", "accessLink"],
   catalog: ["subject", "level"],
   enrollment: ["academicYear", "academicYearExclusion", "classroom", "studentPlacement", "classMember", "student", "studentPeriodCourse"],
   exams: ["exam", "examResult", "examPersonalization", "examParticipant", "examQuestionImage"],
@@ -118,15 +118,31 @@ const boundaryRules = {
 };
 
 /** Takvim günü her zaman shared/date üzerinden: `toISOString().slice(0, 10)` UTC günü verir (İstanbul'da gece 00:00–03:00 arası dün). */
+const dateSyntax = {
+  selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.callee.property.name='toISOString']",
+  message: "toISOString() UTC günü verir; takvim günü için shared/date > ymd() kullanın.",
+};
 const dateRules = {
   files: ["src/**/*.{ts,tsx}"],
   ignores: ["src/shared/date.ts"],
+  rules: { "no-restricted-syntax": ["error", dateSyntax] },
+};
+
+/**
+ * Birim türleri birbirini etkilemesin (kurum türleri planı, 2.5): modüller tür adına bakmaz, yalnızca yetenek okur
+ * (`identity > hasCapability`). Tür kodu yalnızca identity'de ve sayfa katmanındaki tür dosyalarında geçer.
+ * Aynı dosyalarda tarih kuralı da geçerli kalsın diye ikisi birlikte yazılır (no-restricted-syntax tek ayardır).
+ */
+const typeRules = {
+  files: ["src/modules/**/*.{ts,tsx}"],
+  ignores: ["src/modules/identity/**"],
   rules: {
     "no-restricted-syntax": [
       "error",
+      dateSyntax,
       {
-        selector: "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.callee.property.name='toISOString']",
-        message: "toISOString() UTC günü verir; takvim günü için shared/date > ymd() kullanın.",
+        selector: "Literal[value=/^(MIDDLE_SCHOOL|HIGH_SCHOOL|OPEN_HIGH_SCHOOL|INTERNAL_COURSES)$/]",
+        message: "Modüller birim türüne bakmaz; yetenek okuyun (identity > hasCapability) ya da değeri parametre olarak alın.",
       },
     ],
   },
@@ -144,6 +160,7 @@ const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   boundaryRules,
   dateRules,
+  typeRules,
   strictnessRules,
   {
     ignores: [

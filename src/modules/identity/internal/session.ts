@@ -4,14 +4,21 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
 import { authSecret, secureCookies } from "../config";
+import { isInstitutionType, type InstitutionType } from "../institution-types";
 
 const COOKIE = "sk_session";
 
 export type Staff = { teacherId: string; name: string; role: "TEACHER" | "MENTOR"; linkId: string };
 /** OWNER: kurum yöneticisi. MENTOR: etüt mesulü (kurum paneli, yönetim ekranları hariç). MEMBER: soru havuzu. */
 export type MembershipRole = "OWNER" | "MENTOR" | "MEMBER";
-/** `teacherId`: MENTOR üyeliğinde mesulün personel kaydı */
-type InstitutionChoice = { id: string; name: string; role: MembershipRole; teacherId?: string };
+/**
+ * Kişinin girebildiği birim. `teacherId`: MENTOR üyeliğinde mesulün personel kaydı. `type` ve `group`: birimin türü ve
+ * bağlı olduğu kurum; atanmamış kayıtta (geçiş dönemi) ikisi de null.
+ */
+export type InstitutionChoice = {
+  id: string; name: string; role: MembershipRole; teacherId?: string;
+  type: InstitutionType | null; group: { id: string; name: string } | null;
+};
 type Account = { id: string; name: string; email: string };
 type AccountSession = {
   account: Account;
@@ -59,18 +66,22 @@ async function accountSession(userId: string, requested: unknown, version: unkno
     select: {
       id: true, name: true, email: true, sessionVersion: true,
       platformAdmin: { select: { id: true } },
-      memberships: { orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }], select: { role: true, teacherId: true, institution: { select: { id: true, name: true } } } },
+      memberships: {
+        orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }],
+        select: { role: true, teacherId: true, institution: { select: { id: true, name: true, type: true, group: { select: { id: true, name: true } } } } },
+      },
     },
   });
   // Sürümü olmayan eski token'lar 0 sayılır: ilk "Tüm cihazlardan çık" ile onlar da kapanır
   if (!user || (typeof version === "number" ? version : 0) !== user.sessionVersion) return null;
   const { memberships, platformAdmin } = user;
   const account = { id: user.id, name: user.name, email: user.email };
-  const institutions = memberships.flatMap<InstitutionChoice>(({ institution, role, teacherId }) =>
-    role === "OWNER" || role === "MEMBER" ? [{ ...institution, role }]
-      : role === "MENTOR" && teacherId ? [{ ...institution, role, teacherId }]
-      : [],
-  );
+  const institutions = memberships.flatMap<InstitutionChoice>(({ institution: { type, ...institution }, role, teacherId }) => {
+    const choice = { ...institution, type: isInstitutionType(type) ? type : null };
+    return role === "OWNER" || role === "MEMBER" ? [{ ...choice, role }]
+      : role === "MENTOR" && teacherId ? [{ ...choice, role, teacherId }]
+      : [];
+  });
   const active = typeof requested === "string" ? institutions.find((institution) => institution.id === requested) ?? null : institutions[0] ?? null;
   return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1 };
 }

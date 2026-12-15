@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { classroomsOf, listStudents, nextStudentNo, type StudentFilter } from "@/modules/enrollment/server";
 import { resultCountsByStudent } from "@/modules/exams/server";
-import { periodExamPreparationEnabled, requireUser } from "@/modules/identity/server";
+import { hasCapability, requireUser } from "@/modules/identity/server";
 import { PageHeader, th, td, Empty } from "@/shared/ui/kurum";
 import ImportStudents from "@/modules/enrollment/ui/ImportStudents";
 import StudentAdd from "@/modules/enrollment/ui/StudentAdd";
@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     resultCountsByStudent(ownerId),
     classId || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
     nextStudentNo(ownerId),
-    manager && periodExamPreparationEnabled(ownerId),
+    manager && hasCapability(ownerId, "periodCourses"),
   ]);
   const isEmpty = (total === -1 ? students.length : total) === 0;
   const added = new Set(addedIds.split(",").filter(Boolean));

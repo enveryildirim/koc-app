@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
 import { classroomsOf, findStudent, studentPeriodCourses } from "@/modules/enrollment/server";
 import { HOMEWORK } from "@/modules/homework";
-import { institutionName, periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
+import { institutionName, hasCapability, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     individualExams(ownerId, st.id),
     studentPeriodCourses(ownerId, st.id),
     studentPeriodExamHistory(ownerId, st.id),
-    periodExamPreparationEnabled(ownerId),
+    hasCapability(ownerId, "periodCourses"),
   ]);
   const period = defaultPeriod();
 

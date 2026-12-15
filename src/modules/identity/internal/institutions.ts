@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
-import { conflict, forbidden, notFound, unauthorized } from "@/shared/errors";
+import { conflict, forbidden, invalid, notFound, unauthorized } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
+import { featureOverrides, INSTITUTION_TYPES, isCapability, isInstitutionType, parseFeatures, type Features } from "../institution-types";
 import { createSession, getSession } from "./session";
 
 export async function switchInstitution(institutionId: string) {
@@ -29,21 +30,35 @@ export async function requireAdmin() {
 
 export async function listInstitutionsForAdmin() {
   await adminOrThrow();
-  return prisma.institution.findMany({
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    include: { memberships: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true } } } } },
-  });
+  const [groups, institutions] = await Promise.all([
+    prisma.institutionGroup.findMany({ orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
+    prisma.institution.findMany({
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      include: { memberships: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true } } } } },
+    }),
+  ]);
+  return {
+    groups,
+    institutions: institutions.map(({ features, type, ...institution }) => ({
+      ...institution,
+      type: isInstitutionType(type) ? type : null,
+      features: parseFeatures(features),
+    })),
+  };
 }
 
+const nameInput = (message: string) => z
+  .string(message)
+  .transform((n) => n.trim().replace(/\s+/g, " "))
+  .pipe(z.string().min(1, message).max(120, message));
 const INSTITUTION_NAME_MSG = "1–120 karakterlik bir kurum adı girin.";
-const InstitutionInput = z.object({
-  name: z
-    .string(INSTITUTION_NAME_MSG)
-    .transform((n) => n.trim().replace(/\s+/g, " "))
-    .pipe(z.string().min(1, INSTITUTION_NAME_MSG).max(120, INSTITUTION_NAME_MSG)),
-});
+const InstitutionInput = z.object({ name: nameInput(INSTITUTION_NAME_MSG) });
+const InstitutionTypeInput = z.enum(INSTITUTION_TYPES, "Geçerli bir birim türü seçin.");
 
-/** Gövde: { name } */
+/**
+ * Kurumsuz ve türsüz (atanmamış) kayıt açar. Yönetim ekranı yeni birimi kurumun içinde açar
+ * (`addInstitutionToGroup`); bu yol çekim ve test betikleri için kalır. Gövde: { name }
+ */
 export async function createInstitution(input: unknown) {
   await adminOrThrow();
   const { name } = parse(InstitutionInput, input ?? {});
@@ -51,29 +66,91 @@ export async function createInstitution(input: unknown) {
 }
 
 /** Gövde: { name } */
-export async function renameInstitution(id: string, input: unknown) {
+export async function createInstitutionGroup(input: unknown) {
   await adminOrThrow();
   const { name } = parse(InstitutionInput, input ?? {});
-  const result = await prisma.institution.updateMany({ where: { id }, data: { name } });
+  return prisma.institutionGroup.create({ data: { name }, select: { id: true, name: true } });
+}
+
+/** Gövde: { name } */
+export async function renameInstitutionGroup(id: string, input: unknown) {
+  await adminOrThrow();
+  const { name } = parse(InstitutionInput, input ?? {});
+  const result = await prisma.institutionGroup.updateMany({ where: { id }, data: { name } });
   if (!result.count) throw notFound("Kurum bulunamadı.");
   return { id, name };
 }
 
-export async function periodExamPreparationEnabled(ownerId: string) {
-  const row = await prisma.institution.findUnique({ where: { id: ownerId }, select: { periodExamPreparation: true } });
-  return row?.periodExamPreparation ?? false;
-}
-
-export async function requirePeriodExamPreparation(ownerId: string) {
-  if (!await periodExamPreparationEnabled(ownerId)) throw forbidden("Bu kurumda dönem dersleriyle deneme hazırlama kapalı.");
-}
-
-export async function setPeriodExamPreparation(id: string, input: unknown) {
+/** Yalnızca birimi olmayan kurum silinir (yanlış açılan kurum için). Birimler ve verileri bu yoldan silinmez. */
+export async function deleteInstitutionGroup(id: string) {
   await adminOrThrow();
-  const { periodExamPreparation } = parse(z.object({ periodExamPreparation: z.boolean() }), input);
-  const result = await prisma.institution.updateMany({ where: { id }, data: { periodExamPreparation } });
-  if (!result.count) throw notFound("Kurum bulunamadı.");
-  return { id, periodExamPreparation };
+  const group = await prisma.institutionGroup.findUnique({ where: { id }, select: { _count: { select: { institutions: true } } } });
+  if (!group) throw notFound("Kurum bulunamadı.");
+  if (group._count.institutions) throw conflict("Bu kurumun birimleri var. Birimi olan kurum silinemez.");
+  await prisma.institutionGroup.delete({ where: { id } });
+}
+
+const NewUnitInput = z.object({ name: nameInput("1–120 karakterlik bir birim adı girin."), type: InstitutionTypeInput });
+
+/**
+ * Kuruma yeni birim açar. Kurumun diğer birimlerindeki yöneticiler (OWNER) yeni birime de yönetici olarak eklenir;
+ * platform yöneticisi üyelikleri sonradan değiştirebilir. Gövde: { name, type }
+ */
+export async function addInstitutionToGroup(groupId: string, input: unknown) {
+  await adminOrThrow();
+  const { name, type } = parse(NewUnitInput, input ?? {});
+  return prisma.$transaction(async (tx) => {
+    const group = await tx.institutionGroup.findUnique({
+      where: { id: groupId },
+      select: { institutions: { select: { memberships: { where: { role: "OWNER" }, select: { userId: true } } } } },
+    });
+    if (!group) throw notFound("Kurum bulunamadı.");
+    const owners = [...new Set(group.institutions.flatMap((institution) => institution.memberships.map((m) => m.userId)))];
+    const institution = await tx.institution.create({ data: { name, groupId, type }, select: { id: true } });
+    if (owners.length) {
+      await tx.institutionMembership.createMany({ data: owners.map((userId) => ({ userId, institutionId: institution.id, role: "OWNER" })) });
+    }
+    return { id: institution.id, owners: owners.length };
+  });
+}
+
+const InstitutionUpdate = z.object({
+  name: nameInput(INSTITUTION_NAME_MSG).optional(),
+  groupId: field.id("Kurum seçin.").optional(),
+  type: InstitutionTypeInput.optional(),
+  features: z.record(z.string(), z.boolean("Yetenek açık ya da kapalı olmalı.")).optional(),
+});
+
+/**
+ * Birimin adı, kurumu, türü ve yetenek ayarı; yalnızca gönderilen alanlar değişir. Gövde: { name?, groupId?, type?, features? }
+ * - `groupId`: kurumsuz kaydı bir kurumun birimi yapar. Başka kuruma taşıma yoktur.
+ * - `type`: yalnızca türü yazar; veri silinmez, taşınmaz, yetenek ayarı olduğu gibi kalır. Kurumu olan birimin türü olmalıdır.
+ * - `features`: { yetenek: açık mı }; türün varsayılanından farklı olanlar saklanır, gönderilmeyenlerde mevcut ayar kalır.
+ */
+export async function updateInstitution(id: string, input: unknown) {
+  await adminOrThrow();
+  const data = parse(InstitutionUpdate, input ?? {});
+  const current = await prisma.institution.findUnique({ where: { id }, select: { groupId: true, type: true, features: true } });
+  if (!current) throw notFound("Kurum bulunamadı.");
+  if (data.groupId && current.groupId && data.groupId !== current.groupId) throw conflict("Bu kayıt başka bir kurumun birimi.");
+  if (data.groupId && !current.groupId && !await prisma.institutionGroup.findUnique({ where: { id: data.groupId }, select: { id: true } })) {
+    throw notFound("Kurum bulunamadı.");
+  }
+  const groupId = data.groupId ?? current.groupId;
+  const type = data.type ?? (isInstitutionType(current.type) ? current.type : null);
+  if (groupId && !type) throw invalid("Birimin türünü seçin.");
+  if (type && !groupId) throw invalid("Tür seçmek için kaydı önce bir kuruma bağlayın.");
+  let features: string | undefined;
+  if (data.features) {
+    const unknown = Object.keys(data.features).find((key) => !isCapability(key));
+    if (unknown) throw invalid(`Bilinmeyen yetenek: ${unknown}`);
+    features = JSON.stringify(featureOverrides(type, parseFeatures(current.features), data.features as Features));
+  }
+  await prisma.institution.update({
+    where: { id },
+    data: { name: data.name, groupId: data.groupId, type: data.type, features },
+  });
+  return { id };
 }
 
 const RemoveMemberInput = z.object({ action: z.literal("remove"), userId: field.id("Üye seçin.") });

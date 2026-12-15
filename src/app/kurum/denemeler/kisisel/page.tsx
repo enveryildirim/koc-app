@@ -3,7 +3,7 @@ import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { periodCourseScopes } from "@/modules/enrollment/server";
 import { findPeriodExamDraft, periodExamQuestions, periodExamRoster } from "@/modules/exams/server";
 import PeriodExamBuilder from "@/modules/exams/ui/PeriodExamBuilder";
-import { periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
+import { hasCapability, requireOwner } from "@/modules/identity/server";
 import { ymd } from "@/shared/date";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
 
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ period?: string; student?: string; draft?: string }> }) {
   const ownerId = await requireOwner();
   const back = { href: "/kurum/denemeler", label: "Denemeler" };
-  if (!await periodExamPreparationEnabled(ownerId)) {
+  if (!await hasCapability(ownerId, "periodCourses")) {
     return <>
       <PageHeader title="Dönem derslerinden deneme hazırla" back={back} />
       <Empty>Bu kurumda dönem dersleriyle deneme hazırlama kapalı. Kayıtlı denemeler listede açılmaya devam eder. <Link href="/kurum/denemeler" className="underline">Denemelere dön</Link></Empty>

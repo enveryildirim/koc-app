@@ -4,7 +4,7 @@ Bu dosya ürünü anlatır: hangi kayıt nerede oluşur, nerede kullanılır, ha
 
 **Kural:** Bir ekran ya da kayıt akışı değişince bu dosya da aynı commit'te güncellenir. ⚠ işareti bilinen tutarsızlıktır; koddaki karşılığı [notes/yonetim-duzenleme-plani.md](notes/yonetim-duzenleme-plani.md) dosyasındadır (U1… numaraları).
 
-Son güncelleme: 8 Kasım 2026.
+Son güncelleme: 16 Aralık 2026.
 
 ---
 
@@ -197,6 +197,18 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 | Derse bağlama | Deneme başlığındaki ders listesi (kimlik ile) |
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/exams/` |
+
+### Kurum ve birim (`InstitutionGroup`, `Institution`)
+Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Birim, kurum panelinde bugün "kurum" diye görünen kayıttır: öğrenciler, öğretmenler, raporlar birim içindedir ve birimler birbirinin verisini görmez. Her birimin bir türü vardır: Ortaokul, Örgün lise, Açık lise, Dahili ders. Tür, birimin hangi özellikleri (yetenek) kullandığını belirler. Plan: `notes/kurum-turleri-plani.md`.
+
+| | |
+|---|---|
+| Oluşur | `/admin` (platform yöneticisi): **Kurum aç** → kurumu seç → **Birim aç** (ad + tür). Kurumun diğer birimlerindeki yöneticiler yeni birime de yönetici olarak eklenir. |
+| Düzenlenir | `/admin` → birim: ad, tür (açılıp kapanacak özelliklerin önizlemesiyle; veri silinmez), yetenekler, üyelikler. Kuruma bağlı olmayan eski kayıt "Bir kurumun birimi yap" ile kurum ve tür alır. |
+| Kullanılır | Kenar çubuğundaki birim menüsü birimleri kurum adı altında, türüyle gruplar. Şimdilik yalnızca **Dönem dersleri** yeteneği ekranları açıp kapatır (dönemlik ders aktarımı, kişisel deneme); diğer yetenekler türe özel ekranlar geldikçe etkili olur. |
+| Atanmamış kayıt | Kurumu ve türü olmayan eski kayıt bugünkü gibi çalışır; dönem dersleri kayıt başına açılır. |
+| Kim | Yalnızca platform yöneticisi. |
+| Kod | `modules/identity/institution-types.ts` (türler, yetenekler, varsayılanlar) · `identity > institutionProfile / hasCapability / requireCapability` · `ui/AdminInstitutions.tsx` · `app/api/admin/{institution-groups,institutions}/*` |
 
 ### Diğerleri
 | Kayıt | Oluşur | Kod |

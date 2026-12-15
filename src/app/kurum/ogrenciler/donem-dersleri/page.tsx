@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { periodExamPreparationEnabled, requireManager } from "@/modules/identity/server";
+import { hasCapability, requireManager } from "@/modules/identity/server";
 import { listAcademicYears } from "@/modules/enrollment/server";
 import PeriodCourseImport from "@/modules/enrollment/ui/PeriodCourseImport";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const ownerId = await requireManager();
-  if (!await periodExamPreparationEnabled(ownerId)) return <Empty>Bu kurumda dönemlik ders aktarımı kapalı. <Link href="/kurum/ogrenciler" className="underline">Öğrencilere dön</Link></Empty>;
+  if (!await hasCapability(ownerId, "periodCourses")) return <Empty>Bu kurumda dönemlik ders aktarımı kapalı. <Link href="/kurum/ogrenciler" className="underline">Öğrencilere dön</Link></Empty>;
   const years = await listAcademicYears(ownerId);
   return (
     <>

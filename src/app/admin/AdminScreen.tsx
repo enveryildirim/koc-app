@@ -3,9 +3,9 @@
 import AdminInstitutions from "@/modules/identity/ui/AdminInstitutions";
 import InstitutionTransfer from "@/modules/transfer/ui/InstitutionTransfer";
 
-type Institution = Parameters<typeof AdminInstitutions>[0]["institutions"][number];
+type Props = Omit<Parameters<typeof AdminInstitutions>[0], "renderDetail">;
 
-/** Yönetim paneli: kurumlar ve hesaplar (identity) + seçili kurumda kurum taşıma (transfer). */
-export default function AdminScreen({ institutions }: { institutions: Institution[] }) {
-  return <AdminInstitutions institutions={institutions} renderDetail={(i) => <InstitutionTransfer institution={i} />} />;
+/** Yönetim paneli: kurumlar, birimler ve hesaplar (identity) + seçili birimde kurum taşıma (transfer). */
+export default function AdminScreen(props: Props) {
+  return <AdminInstitutions {...props} renderDetail={(i) => <InstitutionTransfer institution={i} />} />;
 }
