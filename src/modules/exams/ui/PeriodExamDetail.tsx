@@ -22,8 +22,8 @@ const resultFilters = [
 ];
 const resultLabels = { recorded: "Sonuç kaydedildi", pending: "Sonuç bekleniyor", unassigned: "Kitapçık oluşmadı" };
 
-export default function PeriodExamDetail({ exam, studentId, manager, canCopy, scan, analysis, subjectId, status, sort }: {
-  exam: PeriodExam; studentId?: string; manager: boolean; canCopy: boolean; scan: boolean; analysis: boolean; subjectId?: string; status?: string; sort?: string;
+export default function PeriodExamDetail({ exam, studentId, manager, canCopy, scan, analysis, subjectId, status, sort, view }: {
+  exam: PeriodExam; studentId?: string; manager: boolean; canCopy: boolean; scan: boolean; analysis: boolean; subjectId?: string; status?: string; sort?: string; view?: string;
 }) {
   const base = `/kurum/denemeler/${exam.id}`;
   const selected = exam.participants.find((p) => p.studentId === studentId);
@@ -44,7 +44,8 @@ export default function PeriodExamDetail({ exam, studentId, manager, canCopy, sc
     return `${base}${params.size ? `?${params}` : ""}#${student ? "sonuc" : "sonuclar"}`;
   };
   const entryHref = resultHref(filter.key, selected?.studentId);
-  const analysisHref = (subject?: string, order?: string) => `${base}?${new URLSearchParams({ tab: "analysis", ...(subject ? { subject } : {}), ...(order ? { sort: order } : {}) })}`;
+  const analysisHref = (subject?: string, order?: string, detail?: string) =>
+    `${base}?${new URLSearchParams({ tab: "analysis", ...(subject ? { subject } : {}), ...(order ? { sort: order } : {}), ...(subject && detail ? { view: detail } : {}) })}`;
   const header = <>
     <PageHeader title={exam.name}
       sub={`${exam.archivedAt ? "Arşivde · " : ""}${fmtDate(exam.date)} · ${exam.academicYear}–${exam.academicYear + 1}, ${exam.term}. kayıt dönemi · ${results}/${ready} sonuç${pending.length ? ` · ${pending.length} sonuç bekleniyor` : ""}${hasBooklet ? "" : " · Geçmişten aktarıldı"}`}
@@ -59,7 +60,7 @@ export default function PeriodExamDetail({ exam, studentId, manager, canCopy, sc
       { key: "analysis", label: "Analiz", href: analysisHref() },
     ]} />
   </>;
-  if (analysis) return <div className="space-y-4">{header}<PeriodExamAnalysis exam={exam} subjectId={subjectId} sort={sort} href={analysisHref} /></div>;
+  if (analysis) return <div className="space-y-4">{header}<PeriodExamAnalysis exam={exam} subjectId={subjectId} sort={sort} view={view} href={analysisHref} /></div>;
   return (
     <div className="space-y-4">
       {header}
@@ -130,7 +131,7 @@ export default function PeriodExamDetail({ exam, studentId, manager, canCopy, sc
         </div>}
       </>}
       </section>
-      {manager && !!exam.keys.length && <details className="card p-4">
+      {manager && !!exam.keys.length && <details id="cevap-anahtarlari" className="card scroll-mt-4 p-4">
         <summary className="cursor-pointer font-semibold">Cevap anahtarları</summary>
         <p className="my-2 text-sm text-lead">Anahtar düzeltmesi kayıtlı sonuçları yeniden puanlar. Soruyu iptal etmek için ? girin.</p>
         <div className="grid gap-4 lg:grid-cols-2">

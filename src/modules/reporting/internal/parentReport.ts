@@ -9,6 +9,7 @@ import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { parseSections, round2 } from "@/modules/exams";
+import { periodExamResultsForStudents } from "@/modules/exams/server";
 import { listStudents, mainClassroomsByDate, type StudentFilter } from "@/modules/enrollment/server";
 import { classTopicsForPeriod, upcomingForStudent } from "@/modules/planning/server";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
@@ -36,7 +37,7 @@ async function loadPeriod(ownerId: string, students: StudentWithClass[], from: s
   const ids = students.map((s) => s.id);
   const start = startOfDay(from);
   const end = endOfDay(to);
-  const [institution, results, homeworks, attendance, assessScores, taken] = await Promise.all([
+  const [institution, results, homeworks, attendance, assessScores, taken, periodExams] = await Promise.all([
     prisma.institution.findUniqueOrThrow({ where: { id: ownerId }, select: { name: true } }),
     prisma.examResult.findMany({
       where: { studentId: { in: ids }, exam: { date: { gte: start, lte: end } } },
@@ -58,12 +59,13 @@ async function loadPeriod(ownerId: string, students: StudentWithClass[], from: s
       orderBy: { assessment: { date: "desc" } },
     }),
     prisma.examResult.findMany({ where: { studentId: { in: ids }, exam: { targetStudentId: null } }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
+    periodExamResultsForStudents(ownerId, ids, start, end),
   ]);
   const examIds = [...new Set(results.filter((r) => !r.exam.targetStudentId).map((r) => r.examId))];
   const peers = examIds.length
     ? await prisma.examResult.findMany({ where: { examId: { in: examIds } }, select: { examId: true, totalNet: true, stats: true, studentId: true } })
     : [];
-  return { institution: institution.name, results, homeworks, attendance, assessScores, taken, peers };
+  return { institution: institution.name, results, homeworks, attendance, assessScores, taken, peers, periodExams };
 }
 
 const groupBy = <T, K>(rows: T[], key: (r: T) => K) => {
@@ -180,6 +182,8 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         },
         period: { from, to },
         exams,
+        /** Dönem (AÖL) denemeleri: ders puanları ayrı tutulur, sınıf karşılaştırması yapılmaz. */
+        periodExams: d.periodExams.get(student.id) ?? [],
         assessments: assessScores.map((s) => ({
           id: s.id, date: s.assessment.date, title: s.assessment.title, type: s.assessment.type,
           course: s.assessment.course.name, percent: s.percent, absent: s.absent, note: s.note,

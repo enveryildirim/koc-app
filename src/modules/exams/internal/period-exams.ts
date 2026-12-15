@@ -329,3 +329,40 @@ export async function studentPeriodExamHistory(ownerId: string, studentId: strin
   }
   return [...bySubject.values()].sort((a, b) => a.name.localeCompare(b.name, "tr"));
 }
+
+/**
+ * Veli raporu için öğrencilerin tarih aralığındaki puanlanmış dönem denemeleri (sonucu girilmemiş olan listelenmez).
+ * Her deneme yalnızca öğrencinin kitapçığındaki dersleri taşır.
+ */
+export async function periodExamResultsForStudents(ownerId: string, studentIds: string[], from: Date, to: Date) {
+  if (!studentIds.length) return new Map<string, PeriodExamResultSummary[]>();
+  const rows = await prisma.examParticipant.findMany({
+    where: { studentId: { in: studentIds }, answers: { not: null }, student: { ownerId }, exam: { exam: { ownerId, date: { gte: from, lte: to } } } },
+    select: { studentId: true, answers: true, subjectIds: true, exam: { select: { subjects: true, exam: { select: { id: true, name: true, date: true, sections: true, wrongPer: true } } } } },
+    orderBy: [{ exam: { exam: { date: "asc" } } }, { examId: "asc" }],
+  });
+  const byStudent = new Map<string, PeriodExamResultSummary[]>();
+  for (const row of rows) {
+    const exam = row.exam.exam;
+    const sections = assignedSections(parseSections(exam.sections), JSON.parse(row.subjectIds) as string[]);
+    const grades = periodCourseGrades(sections, row.answers, exam.wrongPer);
+    if (!sections.length || !grades) continue;
+    const subjects = new Map((JSON.parse(row.exam.subjects) as ExamSubject[]).map((s) => [s.id, s]));
+    const list = byStudent.get(row.studentId) ?? [];
+    list.push({
+      examId: exam.id, name: exam.name, date: exam.date,
+      courses: sections.map((section, index) => {
+        const subject = section.subjectId ? subjects.get(section.subjectId) : undefined;
+        const grade = grades[index];
+        return { name: section.name, code: subject?.code ?? null, count: section.count, d: grade.d, y: grade.y, b: grade.b, score: grade.score };
+      }),
+    });
+    byStudent.set(row.studentId, list);
+  }
+  return byStudent;
+}
+
+export type PeriodExamResultSummary = {
+  examId: string; name: string; date: Date;
+  courses: { name: string; code: string | null; count: number; d: number; y: number; b: number; score: number | null }[];
+};

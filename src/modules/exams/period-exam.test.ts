@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "@/shared/omr/layout";
 import { periodExamFormSpec } from "./form-code";
-import { assignedSections, periodCourseGrades, periodExamLayout, periodExamSummary, periodResultStatus, sortPeriodCourses } from "./period-exam";
+import {
+  assignedSections, periodCourseAnswers, periodCourseComparison, periodCourseGrades, periodExamLayout, periodExamSummary, periodResultStatus,
+  periodWrongAndBlank, sortPeriodCourses,
+} from "./period-exam";
 
 const math = { subjectId: "math", name: "Matematik 1", count: 10, keyA: "AAAAAAAAAA", keyB: "" };
 const history = { subjectId: "history", name: "Tarih 3", count: 10, keyA: "BBBBBBBBBB", keyB: "" };
@@ -62,5 +65,29 @@ describe("kişisel kitapçık", () => {
     expect(sortPeriodCourses([...courses].reverse(), "average").map(({ id }) => id)).toEqual(["math", "history", "biology", "physics"]);
     expect(sortPeriodCourses([...courses].reverse(), "pending").map(({ id }) => id)).toEqual(["math", "biology", "physics", "history"]);
     expect(courses.map(({ id }) => id)).toEqual(["math", "history", "physics", "biology"]);
+  });
+
+  it("ders cevapları öğrencinin kendi kitapçık sırasından alınır; yanlış ve boşlar basılmış numarayla listelenir", () => {
+    const ali = { studentId: "ali", assigned: [math, { ...history, topics: ["", "Kaynak", ...Array(8).fill("")] }], answers: `${"A".repeat(10)}B C*BBBBBB` };
+    const ayse = { studentId: "ayse", assigned: [history], answers: null };
+    expect(periodCourseAnswers([ali, ayse], "history")).toEqual([{ studentId: "ali", answers: "B C*BBBBBB", booklet: "A" }]);
+    expect(periodWrongAndBlank(ali.assigned, ali.answers)).toMatchObject([
+      { course: "Tarih 3", number: 12, order: 2, status: "blank", expected: "B", topic: "Kaynak" },
+      { number: 13, order: 3, status: "wrong", answer: "C" },
+      { number: 14, order: 4, status: "wrong", answer: "*" },
+    ]);
+    expect(periodWrongAndBlank([{ ...math, keyA: "?AAAAAAAAA" }], " AAAAAAAAA")).toEqual([]);
+  });
+
+  it("iki deneme karşılaştırmasında fark yalnızca iki denemede de puanı olan öğrencilerle hesaplanır", () => {
+    const subjects = [{ id: "math", code: "998", name: "Matematik 1" }];
+    const graded = (studentId: string, answers: string | null) => ({ studentId, assigned: [math], answers, grades: periodCourseGrades([math], answers, 0) });
+    const first = { subjects, participants: [graded("ali", "AAAAA     "), graded("ayse", "AAAAAAAAAA"), graded("can", null)] };
+    const second = { subjects: [...subjects, { id: "history", code: "133", name: "Tarih 3" }],
+      participants: [graded("ali", "AAAAAAA   "), graded("can", "AAAAAAAAAA")] };
+    expect(periodCourseComparison(first, second)).toEqual([{
+      id: "math", code: "998", name: "Matematik 1",
+      first: { scored: 2, average: 75 }, second: { scored: 2, average: 85 }, common: 1, delta: 20,
+    }]);
   });
 });

@@ -10,6 +10,10 @@ export default function ParentReport({ r }: { r: ParentReport }) {
   const last = r.exams[r.exams.length - 1];
   const prev = last?.individual ? undefined : r.exams.filter((e) => !e.individual && e.type === last?.type).slice(-2)[0];
   const trend = last && prev && prev !== last ? last.totalNet - prev.totalNet : null;
+  // Yalnızca dönem denemesine giren (AÖL) öğrencide ilk kutu son dönem denemesinin ders ortalamasını gösterir.
+  const lastPeriod = last ? undefined : r.periodExams[r.periodExams.length - 1];
+  const periodScores = lastPeriod?.courses.flatMap((c) => c.score === null ? [] : [c.score]) ?? [];
+  const periodAverage = periodScores.length ? periodScores.reduce((a, b) => a + b, 0) / periodScores.length : null;
 
   return (
     <article className="karne mx-auto max-w-[210mm] bg-surface p-6 text-sm shadow-sm ring-1 ring-rule sm:p-8 print:p-6 print:shadow-none print:ring-0">
@@ -31,12 +35,17 @@ export default function ParentReport({ r }: { r: ParentReport }) {
       </header>
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-center sm:gap-3">
-        <Box
+        {lastPeriod ? <Box
+          label="Son dönem denemesi"
+          value={periodAverage === null ? "—" : fmtNet(periodAverage)}
+          hint={`${lastPeriod.name} · ders ortalaması / 100`}
+          tone="brand"
+        /> : <Box
           label="Son deneme neti"
           value={last ? fmtNet(last.totalNet) : "—"}
           hint={last ? (trend === null ? last.name : `${trend >= 0 ? "▲" : "▼"} ${fmtNet(Math.abs(trend))} önceki denemeye göre`) : "Bu dönemde deneme yok"}
           tone={trend === null ? "brand" : trend >= 0 ? "good" : "bad"}
-        />
+        />}
         <Box
           label="Derse devam"
           value={r.attendance.rate === null ? "—" : `%${r.attendance.rate}`}
@@ -78,7 +87,49 @@ export default function ParentReport({ r }: { r: ParentReport }) {
         </Section>
       )}
 
-      <Section title="Deneme sınavları">
+      {r.periodExams.length > 0 && (
+        <Section title="Dönem denemeleri">
+          <div className="space-y-3">
+            {r.periodExams.map((e) => (
+              <div key={e.examId} className="overflow-hidden rounded-lg ring-1 ring-rule">
+                <div className="bg-paper px-3 py-2">
+                  <b>{e.name}</b>
+                  <span className="ml-2 text-xs text-lead">{fmtDate(e.date)}</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="text-lead">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left font-medium">Ders</th>
+                        <th className="px-2 py-1.5 text-right font-medium">Soru</th>
+                        <th className="px-2 py-1.5 text-right font-medium">D</th>
+                        <th className="px-2 py-1.5 text-right font-medium">Y</th>
+                        <th className="px-2 py-1.5 text-right font-medium">B</th>
+                        <th className="px-3 py-1.5 text-right font-medium">Puan / 100</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-rule/70">
+                      {e.courses.map((c, i) => (
+                        <tr key={`${c.name}-${i}`}>
+                          <td className="px-3 py-1.5">{c.code ? `${c.code} · ` : ""}{c.name}</td>
+                          <td className="px-2 py-1.5 text-right text-lead">{c.count}</td>
+                          <td className="px-2 py-1.5 text-right text-emerald-700">{c.d}</td>
+                          <td className="px-2 py-1.5 text-right text-red-700">{c.y}</td>
+                          <td className="px-2 py-1.5 text-right text-lead">{c.b}</td>
+                          <td className="px-3 py-1.5 text-right font-bold">{c.score === null ? "İptal" : fmtNet(c.score)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))}
+            <p className="text-[10px] text-lead">Ders puanı o dersin geçerli soruları üzerinden 100&apos;lük olarak hesaplanır.</p>
+          </div>
+        </Section>
+      )}
+
+      {(r.exams.length > 0 || r.periodExams.length === 0) && <Section title="Deneme sınavları">
         {r.exams.length === 0 ? (
           <Muted>Bu dönemde girilen deneme yok.</Muted>
         ) : (
@@ -136,7 +187,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
             <p className="text-[10px] text-lead">Çubuk: dersteki net / soru sayısı · siyah çizgi: sınıf ortalaması · yeşil: ortalamanın üstü</p>
           </div>
         )}
-      </Section>
+      </Section>}
 
       {r.assessments.length > 0 && (
         <Section title="Sözlü ve yazılı">

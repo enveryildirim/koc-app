@@ -20,7 +20,7 @@ import { periodExamPreparationEnabled, requirePeriodExamPreparation } from "@/mo
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { curriculumTracking, studentOverview } from "@/modules/reporting/server";
+import { curriculumTracking, parentReports, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -343,6 +343,13 @@ describe("Eğitim akışları", () => {
     const corrected = await periodExamPrint(ownerId, id, second.id);
     if (!corrected) throw new Error("Düzeltmeden sonra aynı kitapçık açılmalı.");
     expect(periodExamFormSpec(corrected.exam, corrected.participants[0], corrected.formVersion).examCode).toBe(longCode);
+
+    const reports = await parentReports(ownerId, {}, schoolDay, schoolDay);
+    expect(reports.find((report) => report.student.id === second.id)?.periodExams).toMatchObject([
+      { examId: id, courses: [{ code: "998", d: 1, score: 100 }, { code: "133", d: 0, y: 0, score: null }] },
+    ]);
+    expect(reports.find((report) => report.student.id === first.id)?.periodExams).toEqual([]);
+    expect(await parentReports(ownerId, {}, "2026-12-15", "2026-12-20")).toSatisfy((list: { periodExams: unknown[] }[]) => list.every((report) => !report.periodExams.length));
   });
 
   it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {
