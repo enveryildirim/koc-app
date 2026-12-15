@@ -7,6 +7,8 @@ import { periodExamFormSpec } from "../form-code";
 import { examKeys } from "../omr";
 import { periodResultStatus } from "../period-exam";
 import type { PeriodExam } from "../server";
+import { ymd } from "@/shared/date";
+import PeriodExamActions from "./PeriodExamActions";
 import PeriodExamAnalysis from "./PeriodExamAnalysis";
 import PeriodExamEntry from "./PeriodExamEntry";
 import PeriodExamKey from "./PeriodExamKey";
@@ -20,8 +22,8 @@ const resultFilters = [
 ];
 const resultLabels = { recorded: "Sonuç kaydedildi", pending: "Sonuç bekleniyor", unassigned: "Kitapçık oluşmadı" };
 
-export default function PeriodExamDetail({ exam, studentId, manager, scan, analysis, subjectId, status, sort }: {
-  exam: PeriodExam; studentId?: string; manager: boolean; scan: boolean; analysis: boolean; subjectId?: string; status?: string; sort?: string;
+export default function PeriodExamDetail({ exam, studentId, manager, canCopy, scan, analysis, subjectId, status, sort }: {
+  exam: PeriodExam; studentId?: string; manager: boolean; canCopy: boolean; scan: boolean; analysis: boolean; subjectId?: string; status?: string; sort?: string;
 }) {
   const base = `/kurum/denemeler/${exam.id}`;
   const selected = exam.participants.find((p) => p.studentId === studentId);
@@ -29,6 +31,10 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan, analy
   const students = exam.participants.map((participant) => ({ ...participant, status: periodResultStatus(participant) }));
   const ready = students.filter((p) => p.status !== "unassigned").length;
   const results = students.filter((p) => p.status === "recorded").length;
+  const pending = students.filter((p) => p.status === "pending");
+  // Optik girişte sıradaki iş: seçili öğrenciden sonra gelen ilk sonuç bekleyen öğrenci (sona gelince baştan).
+  const at = selected ? students.findIndex((p) => p.studentId === selected.studentId) : -1;
+  const nextPending = [...students.slice(at + 1), ...students.slice(0, at + 1)].find((p) => p.status === "pending" && p.studentId !== selected?.studentId);
   const filter = resultFilters.find(({ key }) => key === status) ?? resultFilters[0];
   const rows = students.filter((p) => !filter.key || (filter.key === "booklets" ? p.status !== "unassigned" : p.status === filter.key));
   const choices = choicesFor(exam.type);
@@ -41,9 +47,13 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan, analy
   const analysisHref = (subject?: string, order?: string) => `${base}?${new URLSearchParams({ tab: "analysis", ...(subject ? { subject } : {}), ...(order ? { sort: order } : {}) })}`;
   const header = <>
     <PageHeader title={exam.name}
-      sub={`${fmtDate(exam.date)} · ${exam.academicYear}–${exam.academicYear + 1}, ${exam.term}. kayıt dönemi · ${ready} ${hasBooklet ? "kitapçık" : "katılımcı"} · ${results} sonuç${hasBooklet ? "" : " · Arşiv aktarımı"}`}
+      sub={`${exam.archivedAt ? "Arşivde · " : ""}${fmtDate(exam.date)} · ${exam.academicYear}–${exam.academicYear + 1}, ${exam.term}. kayıt dönemi · ${results}/${ready} sonuç${pending.length ? ` · ${pending.length} sonuç bekleniyor` : ""}${hasBooklet ? "" : " · Geçmişten aktarıldı"}`}
       back={{ href: "/kurum/denemeler", label: "Denemeler" }}
-      actions={hasBooklet && ready > 0 && <Link className="btn-secondary" href={`${base}/kitapcik`}>Kitapçık ve optikleri yazdır</Link>} />
+      actions={<>
+        {pending.length > 0 && !selected && <Link className="btn-primary" href={resultHref("pending", pending[0].studentId)}>Sonuç gir</Link>}
+        {hasBooklet && ready > 0 && <Link className="btn-secondary" href={`${base}/kitapcik`}>Kitapçık ve optikleri yazdır</Link>}
+        <PeriodExamActions examId={exam.id} name={exam.name} date={ymd(exam.date)} archived={!!exam.archivedAt} manager={manager} canCopy={canCopy} />
+      </>} />
     <Tabs active={analysis ? "analysis" : "results"} tabs={[
       { key: "results", label: "Sonuçlar", href: entryHref },
       { key: "analysis", label: "Analiz", href: analysisHref() },
@@ -59,6 +69,7 @@ export default function PeriodExamDetail({ exam, studentId, manager, scan, analy
             <h2 className="font-semibold">{selected.studentName} · {selected.studentNo}</h2>
             <div className="flex flex-wrap gap-2">
               {selected.answers !== null && selected.questionCount > 0 && <Link href={`${base}/karne/${selected.studentId}`} className="btn-primary" prefetch={false}>Karneyi aç</Link>}
+              {nextPending && <Link href={resultHref(filter.key, nextPending.studentId, scan)} className="btn-secondary">Sonraki bekleyen öğrenci · {nextPending.studentName}</Link>}
               <Link href={`/kurum/ogrenciler/${selected.studentId}#donem-denemeleri`} className="btn-secondary">Öğrenci geçmişi</Link>
             </div>
           </div>

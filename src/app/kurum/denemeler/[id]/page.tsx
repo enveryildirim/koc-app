@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { requireUser } from "@/modules/identity/server";
+import { periodExamPreparationEnabled, requireUser } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
 import { examKeyDrift, examReport, findExam, findPeriodExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
@@ -57,7 +57,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!exam) {
     const personal = await findPeriodExam(ownerId, id);
     if (!personal) notFound();
-    return <PeriodExamDetail exam={personal} studentId={sp.student} manager={manager} scan={sp.tab === "scan"}
+    const canCopy = await periodExamPreparationEnabled(ownerId);
+    return <PeriodExamDetail exam={personal} studentId={sp.student} manager={manager} canCopy={canCopy} scan={sp.tab === "scan"}
       analysis={sp.tab === "analysis"} subjectId={sp.subject} status={sp.status} sort={sp.sort} />;
   }
   const worksheet = exam.purpose === "WORKSHEET";
