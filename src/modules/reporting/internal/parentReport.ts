@@ -200,7 +200,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         })),
         homework: {
           ...homeworkSummary(homeworks),
-          list: homeworks.map((h) => ({ id: h.id, title: h.homework.title, subject: h.homework.subject, due: h.homework.dueDate, status: h.status, note: h.note })),
+          list: homeworks.map((h) => ({ id: h.id, title: h.homework.title, subject: h.homework.subject, kind: h.homework.kind, due: h.homework.dueDate, status: h.status, note: h.note })),
         },
         attendance: {
           ...attendanceSummary(attendance),

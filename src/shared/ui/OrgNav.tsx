@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BookOpen, BookOpenCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, DoorOpen, FileCheck2, GraduationCap,
-  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, ClipboardList, Ruler, Circle,
+  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, ClipboardList, Ruler, Circle, ListChecks, Target,
   type LucideIcon,
 } from "lucide-react";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
@@ -31,6 +31,8 @@ const ICONS: Record<string, LucideIcon> = {
   "/kurum": LayoutDashboard,
   "/kurum/yoklama": UserCheck,
   "/kurum/degerlendirme": NotebookPen,
+  "/kurum/hazirlik": Target,
+  "/kurum/ezber": ListChecks,
   "/kurum/odevler": BookOpenCheck,
   "/kurum/denemeler": FileCheck2,
   "/kurum/soru-havuzu": Library,

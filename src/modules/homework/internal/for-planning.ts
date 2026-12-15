@@ -9,7 +9,7 @@ export async function homeworkDueBetween(ownerId: string, from: string, to: stri
       dueDate: { gte: startOfDay(from), lte: endOfDay(to) },
       ...(classroomId !== undefined ? { classroomId: { in: ([] as string[]).concat(classroomId) } } : {}),
     },
-    select: { id: true, title: true, subject: true, dueDate: true, classroomId: true, classroom: { select: { name: true } } },
+    select: { id: true, kind: true, title: true, subject: true, dueDate: true, classroomId: true, classroom: { select: { name: true } } },
     orderBy: { dueDate: "asc" },
   });
 }

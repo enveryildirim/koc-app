@@ -558,6 +558,11 @@ model Homework {
   description String           @default("")
   assignedAt  DateTime         @default(now())
   dueDate     DateTime
+  /// HOMEWORK | MEMORIZATION (ezber parçası: durumlar verdi / eksik / veremedi olarak okunur)
+  kind        String           @default("HOMEWORK")
+  /// Bağlı plan satırı (ör. ezber parçası; planning > PlanItem.id); isteğe bağlı
+  planItemId  String?
+  planTopic   String           @default("")
   statuses    HomeworkStatus[]
 
   @@index([ownerId, dueDate])

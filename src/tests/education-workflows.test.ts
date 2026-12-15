@@ -18,7 +18,7 @@ import {
 } from "@/modules/exams/server";
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
-import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
+import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses } from "@/modules/homework/server";
 import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, readinessOverview, saveGraduationSettings, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
@@ -564,6 +564,36 @@ describe("Eğitim akışları", () => {
     const updated = await saveAcademicTerms(ownerId, academicYearId, { terms: [{ id: saved[0].id, name: "Birinci devre", startsOn: "2026-09-07", endsOn: "2027-01-22" }] });
     expect(updated).toMatchObject([{ id: saved[0].id, name: "Birinci devre" }]);
     await expect(saveAcademicTerms(other.ownerId, academicYearId, { terms: [] })).rejects.toMatchObject({ kind: "not_found" });
+  });
+
+  it("Ezber çizelgesi: teslimi geçmiş, verilmemiş parça borçtur; geç verilince borç kalkar; başka birimde görünmez", async () => {
+    const { ownerId } = await institution("Dahili Ezber", "INTERNAL_COURSES");
+    const other = await institution("Ezber Görmeyen Kurum");
+    const group = await createClassroom(ownerId, { name: "Seviye 2" });
+    const ali = await student(ownerId, "201", "Ali", group.id);
+    const veli = await student(ownerId, "202", "Veli", group.id);
+    const course = await createCourse(ownerId, { classroomId: group.id, name: "Kur’an-ı Kerîm", kind: "RELIGIOUS" });
+    await expect(createHomework(ownerId, { kind: "OTHER", classroomId: group.id, subject: course.name, title: "X", dueDate: schoolDay })).rejects.toMatchObject({ kind: "invalid" });
+    const later = await createHomework(ownerId, { kind: "MEMORIZATION", classroomId: group.id, subject: course.name, title: "Mülk 11–20", dueDate: "2026-12-18" });
+    const past = await createHomework(ownerId, { kind: "MEMORIZATION", classroomId: group.id, subject: course.name, title: "Mülk 1–10", dueDate: "2026-12-10" });
+    await createHomework(ownerId, { classroomId: group.id, subject: course.name, title: "Sıradan ödev", dueDate: "2026-12-10" });
+    await setHomeworkStatuses(ownerId, past.id, { updates: [{ studentId: ali.id, status: "NOT_DONE" }, { studentId: veli.id, status: "DONE" }] });
+    await setHomeworkStatuses(ownerId, later.id, { updates: [{ studentId: ali.id, status: "PARTIAL" }] });
+
+    const sheet = await memorizationSheet(ownerId, group.id, schoolDay);
+    expect(sheet.parts.map((p) => p.title)).toEqual(["Mülk 1–10", "Mülk 11–20"]);
+    expect(sheet.students.map((st) => [st.name, st.cells, st.debts])).toEqual([
+      ["Ali Test", ["NOT_DONE", "PARTIAL"], 1],
+      ["Veli Test", ["DONE", "PENDING"], 0],
+    ]);
+    expect(await memorizationDebts(ownerId, schoolDay)).toMatchObject([{ id: ali.id, parts: [{ title: "Mülk 1–10", status: "NOT_DONE" }] }]);
+    expect(await memorizationDebts(other.ownerId, schoolDay)).toEqual([]);
+    expect((await memorizationSheet(other.ownerId, group.id, schoolDay)).parts).toEqual([]);
+
+    await setHomeworkStatuses(ownerId, past.id, { updates: [{ studentId: ali.id, status: "DONE" }] });
+    expect(await memorizationDebts(ownerId, schoolDay)).toEqual([]);
+    // Teslim günü geçince eksik parça da borç olur
+    expect(await memorizationDebts(ownerId, "2026-12-19")).toMatchObject([{ id: ali.id, parts: [{ title: "Mülk 11–20", status: "PARTIAL" }] }]);
   });
 
 });

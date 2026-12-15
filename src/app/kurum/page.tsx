@@ -13,6 +13,7 @@ import { ALL_KINDS, behindTone, daysLeftLabel, termWeek, defaultPlanStart, schoo
 import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOverview } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
+import { memorizationDebts } from "@/modules/homework/server";
 import { experienceFor } from "./_turler/sunucu";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup, readiness, officialExam] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
@@ -45,6 +46,7 @@ export default async function Page() {
     user.manager ? setupSteps(ownerId, experience.setup) : null,
     can.readiness ? readinessOverview(ownerId) : null,
     nextOfficialExam(ownerId, today),
+    can.memorization ? memorizationDebts(ownerId, today) : null,
   ]);
   // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
   const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
@@ -253,7 +255,7 @@ export default async function Page() {
             )}
           </section>
 
-          {(can.successScore || can.yearPlan || can.attendance || can.homework) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
+          {(can.successScore || can.yearPlan || can.attendance || can.homework || can.memorization) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
             <h2 id="dikkat" className="mb-3 text-xl font-semibold">Dikkat isteyenler</h2>
             <div className="space-y-6">
               {can.successScore && <div>
@@ -282,6 +284,30 @@ export default async function Page() {
                         </Link>
                       </li>
                     ))}
+                  </ul>
+                )}
+              </div>}
+              {debts && <div>
+                <div className="mb-1.5 flex items-baseline justify-between">
+                  <h3 className="card-title">Ezberde geride kalanlar</h3>
+                  <Link href="/kurum/ezber" className="text-sm text-lead hover:text-graphite">Ezber çizelgesi</Link>
+                </div>
+                {debts.length === 0 ? (
+                  <p className="text-sm text-lead">Teslimi geçmiş, verilmemiş ezber parçası yok.</p>
+                ) : (
+                  <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
+                    {debts.slice(0, 5).map((s) => (
+                      <li key={s.id}>
+                        <Link href={`/kurum/ogrenciler/${s.id}`} className="block py-2 hover:text-ink">
+                          <span className="flex justify-between gap-3">
+                            <span>{s.name} <span className="text-lead">{s.parts[0].classroom}</span></span>
+                            <span className="num whitespace-nowrap text-red-700">{s.parts.length} parça borç</span>
+                          </span>
+                          <span className="block truncate text-[13px] text-lead">{s.parts.map((p) => p.title).join(", ")}</span>
+                        </Link>
+                      </li>
+                    ))}
+                    {debts.length > 5 && <li className="py-2 text-[13px] text-lead">ve {debts.length - 5} öğrenci daha</li>}
                   </ul>
                 )}
               </div>}

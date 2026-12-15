@@ -57,7 +57,7 @@ exports[`birim türlerinin deneyimi > INTERNAL_COURSES 1`] = `
     "term": "Devre",
   },
   "nav": [
-    "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Şifâhî ve tahriri (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
+    "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Şifâhî ve tahriri (/kurum/degerlendirme), Ezber çizelgesi (/kurum/ezber), Ödevler (/kurum/odevler)",
     "Sınavlar: Tahriri imtihanlar (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
     "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
     "Planlama: Ders programı (/kurum/ders-programi), Takvim ve haftalık plan (/kurum/takvim)",

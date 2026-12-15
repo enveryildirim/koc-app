@@ -22,6 +22,7 @@ export const EVENT_KINDS: Record<string, { label: string; cls: string; dot: stri
 export const FEED_KINDS: Record<string, { label: string; cls: string; dot: string }> = {
   DENEME: { label: "Deneme", cls: "bg-violet-600 text-surface ring-violet-600", dot: "bg-violet-700" },
   ODEV: { label: "Ödev teslimi", cls: "bg-amber-50 text-amber-800 ring-amber-200", dot: "bg-amber-500" },
+  EZBER: { label: "Ezber teslimi", cls: "bg-teal-50 text-teal-800 ring-teal-200", dot: "bg-teal-500" },
 };
 
 export const ALL_KINDS = { ...EVENT_KINDS, ...FEED_KINDS };

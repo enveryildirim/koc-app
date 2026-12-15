@@ -17,6 +17,7 @@ export const PAGES = {
   yoklama: { href: "/kurum/yoklama", label: "Yoklama", needs: ["attendance"] },
   degerlendirme: { href: "/kurum/degerlendirme", label: "Sözlü ve yazılı", needs: ["assessments"] },
   odevler: { href: "/kurum/odevler", label: "Ödevler", needs: ["homework"] },
+  ezber: { href: "/kurum/ezber", label: "Ezber çizelgesi", needs: ["memorization"] },
   denemeler: { href: "/kurum/denemeler", label: "Denemeler", needs: ["commonExams", "periodCourses"] },
   "soru-havuzu": { href: "/kurum/soru-havuzu", label: "Soru havuzu" },
   "yapay-zeka": { href: MCP_SETTINGS_PATH, label: "Yapay zekâ bağlantısı" },

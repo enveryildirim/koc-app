@@ -6,7 +6,7 @@ import { field, parse, z } from "@/shared/validation";
 import { getClassroom, listStudents } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
 import { resolveSubject } from "@/modules/catalog/server";
-import { HOMEWORK, emptyCounts, tally, type StatusCounts } from "../labels";
+import { HOMEWORK, HOMEWORK_KINDS, emptyCounts, isMemorizationDebt, tally, type StatusCounts } from "../labels";
 
 /** `teacherId`: öğretmen oturumu; yalnızca girdiği sınıf + dersin ödevleri. */
 type Opts = { teacherId?: string };
@@ -35,6 +35,10 @@ const HomeworkCreateInput = HomeworkInput.extend({
     .string()
     .nullish()
     .transform((v) => v ?? ""),
+  kind: z.enum(HOMEWORK_KINDS, "Geçersiz ödev türü.").default("HOMEWORK"),
+  /** Plan satırının sahipliği rotada (planning) doğrulanır. */
+  planItemId: z.string().max(40).nullish().transform((v) => v || null),
+  planTopic: z.string().max(300).nullish().transform((v) => v ?? ""),
 });
 
 const StatusesInput = z.object({
@@ -225,4 +229,67 @@ export async function homeworkByClassSubject(ownerId: string, days = 60) {
 /** Sınıfın ödev sayısı (arşivleme kararı için: ödevi olan sınıf silinmez). */
 export async function homeworkCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
   return db.homework.count({ where: { ownerId, classroomId } });
+}
+
+/**
+ * Teslim günü (YYYY-MM-DD). Teslim, oluşturulurken sunucu saatine göre günün 23.59'u olarak yazılır
+ * (HomeworkInput); gün de aynı saat diliminden okunur ki sunucu UTC'de çalışırken ertesi güne kaymasın.
+ */
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Sunucu saatine göre günün başı: teslimi bu andan önce olan parçanın teslim günü geçmiştir. */
+const localMidnight = (day: string) => new Date(`${day}T00:00:00`);
+
+/**
+ * Ezber çizelgesi: grubun ezber parçaları (teslim gününe göre) ve öğrenci × parça durumları. Öğrenciler grubun bugünkü
+ * öğrencileri ile durum kaydı olanlardır; kaydı olmayan "dinlenmedi" sayılır. `debts`: teslimi geçmiş, verilmemiş parça.
+ * `subjects` verilirse yalnızca o derslerin parçaları (öğretmen ekranı).
+ */
+export async function memorizationSheet(ownerId: string, classroomId: string, today: string, subjects?: string[]) {
+  const parts = await prisma.homework.findMany({
+    where: { ownerId, classroomId, kind: "MEMORIZATION", ...(subjects ? { subject: { in: subjects } } : {}) },
+    orderBy: [{ dueDate: "asc" }, { title: "asc" }],
+    select: { id: true, title: true, subject: true, planTopic: true, dueDate: true, statuses: { select: { studentId: true, status: true } } },
+  });
+  const inClass = await listStudents(ownerId, { inClass: classroomId });
+  const ids = [...new Set([...inClass.map((s) => s.id), ...parts.flatMap((p) => p.statuses.map((s) => s.studentId))])];
+  const students = ids.length ? await listStudents(ownerId, { ids }, "name") : [];
+  const status = new Map(parts.flatMap((p) => p.statuses.map((s) => [`${p.id}/${s.studentId}`, s.status] as const)));
+  return {
+    parts: parts.map((p) => ({ id: p.id, title: p.title, subject: p.subject, planTopic: p.planTopic, due: dayOf(p.dueDate) })),
+    students: students.map((st) => {
+      const cells = parts.map((p) => status.get(`${p.id}/${st.id}`) ?? "PENDING");
+      const debts = parts.filter((p, i) => isMemorizationDebt(cells[i], dayOf(p.dueDate), today)).length;
+      return { id: st.id, name: `${st.firstName} ${st.lastName}`, studentNo: st.studentNo, cells, done: cells.filter((c) => c === "DONE").length, debts };
+    }),
+  };
+}
+
+/**
+ * Kurumun ezber borcu olan öğrencileri, borcu çok olan önce: Özet ve karne için. Borç: teslim günü bugünden önce olan,
+ * "eksik" ya da "veremedi" durumundaki parça.
+ */
+export async function memorizationDebts(ownerId: string, today: string, studentIds?: string[]) {
+  const rows = await prisma.homeworkStatus.findMany({
+    where: {
+      homework: { ownerId, kind: "MEMORIZATION", dueDate: { lt: localMidnight(today) } },
+      status: { in: ["PARTIAL", "NOT_DONE"] },
+      ...(studentIds ? { studentId: { in: studentIds } } : {}),
+    },
+    select: {
+      status: true,
+      student: { select: { id: true, firstName: true, lastName: true } },
+      homework: { select: { id: true, title: true, dueDate: true, classroom: { select: { name: true } } } },
+    },
+  });
+  const byStudent = new Map<string, { id: string; name: string; parts: { id: string; title: string; due: string; status: string; classroom: string }[] }>();
+  for (const r of rows) {
+    const due = dayOf(r.homework.dueDate);
+    if (!isMemorizationDebt(r.status, due, today)) continue;
+    const entry = byStudent.get(r.student.id) ?? { id: r.student.id, name: `${r.student.firstName} ${r.student.lastName}`, parts: [] };
+    entry.parts.push({ id: r.homework.id, title: r.homework.title, due, status: r.status, classroom: r.homework.classroom.name });
+    byStudent.set(r.student.id, entry);
+  }
+  return [...byStudent.values()]
+    .map((s) => ({ ...s, parts: s.parts.sort((a, b) => a.due.localeCompare(b.due)) }))
+    .sort((a, b) => b.parts.length - a.parts.length || a.name.localeCompare(b.name, "tr"));
 }

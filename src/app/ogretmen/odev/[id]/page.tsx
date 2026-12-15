@@ -23,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div>
       <StatusEditor
         homeworkId={hw.id}
+        kind={hw.kind}
         rows={hw.roster.map(({ student: s, status, note }) => ({ studentId: s.id, studentNo: s.studentNo, name: fullName(s), status, note }))}
       />
     </div>

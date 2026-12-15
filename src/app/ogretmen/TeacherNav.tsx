@@ -3,17 +3,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LinkPending } from "@/shared/ui/LinkPending";
 
-const ITEMS = [
+const ITEMS: { href: string; label: string; match: (p: string) => boolean; memorization?: boolean }[] = [
   { href: "/ogretmen", label: "Bugün", match: (p: string) => p === "/ogretmen" || p.startsWith("/ogretmen/ders") || p.startsWith("/ogretmen/odev") },
   { href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı", match: (p: string) => p.startsWith("/ogretmen/degerlendirme") },
+  { href: "/ogretmen/ezber", label: "Ezber", match: (p: string) => p.startsWith("/ogretmen/ezber"), memorization: true },
 ];
 
-/** Öğretmen menüsü: kurum panelindeki sekmeyle aynı görünüm; aktif sayfa koyu dolgulu ve aria-current taşır. */
-export default function TeacherNav() {
+/** Öğretmen menüsü: kurum panelindeki sekmeyle aynı görünüm; aktif sayfa koyu dolgulu ve aria-current taşır. "Ezber" yalnızca ezber çizelgesi açık birimde. */
+export default function TeacherNav({ memorization = false }: { memorization?: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Öğretmen menüsü" className="mx-auto flex max-w-2xl gap-1 px-3 pt-3 sm:px-4">
-      {ITEMS.map((it) => {
+      {ITEMS.filter((it) => !it.memorization || memorization).map((it) => {
         const active = it.match(path);
         return (
           <Link

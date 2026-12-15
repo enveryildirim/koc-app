@@ -30,3 +30,23 @@ export function doneRate(c: Pick<StatusCounts, "DONE" | "PARTIAL" | "NOT_DONE">)
   const evaluated = c.DONE + c.PARTIAL + c.NOT_DONE;
   return evaluated ? Math.round((c.DONE / evaluated) * 100) : null;
 }
+
+/** Ödev türleri. Ezber parçasında hoca dinler; durumlar verdi / eksik / veremedi diye okunur (kurum türleri planı, 4b). */
+export const HOMEWORK_KINDS = ["HOMEWORK", "MEMORIZATION"] as const;
+export type HomeworkKind = (typeof HOMEWORK_KINDS)[number];
+
+export const MEMORIZATION_STATUS: Record<string, { label: string; cls: string; on: string }> = {
+  DONE: { ...STATUS.DONE, label: "Verdi" },
+  PARTIAL: { ...STATUS.PARTIAL, label: "Eksik" },
+  NOT_DONE: { ...STATUS.NOT_DONE, label: "Veremedi" },
+  PENDING: { ...STATUS.PENDING, label: "Dinlenmedi" },
+};
+
+/** Türün durum etiketleri (ödev ya da ezber). */
+export const statusesFor = (kind: string | null | undefined) => (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : STATUS);
+
+/**
+ * Ezber borcu: teslim günü geçmiş ve verilmemiş (eksik ya da veremedi) parça. Geç verilen parça "verdi" olur ve borç
+ * olmaktan çıkar. `today`: YYYY-MM-DD; teslim günü bugünden önceyse geçmiştir.
+ */
+export const isMemorizationDebt = (status: string, dueDay: string, today: string) => dueDay < today && (status === "PARTIAL" || status === "NOT_DONE");

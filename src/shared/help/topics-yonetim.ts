@@ -828,6 +828,39 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         q: "Kaydet düğmesi nerede?",
         a: "Gerek yok; her değişiklik anında kaydedilir.",
       },
+      {
+        q: "Ezber parçasında düğmeler neden farklı?",
+        a: "Ezber parçasında durumlar “Verdi”, “Eksik”, “Veremedi” ve “Dinlenmedi” diye okunur.",
+      },
+    ],
+    related: [{ href: "/ogretmen", label: "Bugün" }],
+  },
+  {
+    paths: ["/ogretmen/ezber"],
+    title: "Ezber çizelgesi",
+    purpose: "Girdiğiniz grupların ezber parçalarını ve her öğrencinin parçayı verip vermediğini gösterir; teslimi geçmiş, verilmemiş parça borçtur.",
+    tasks: [
+      {
+        title: "Dinleyip işaretlemek",
+        steps: [
+          "Üstten grubu seçin.",
+          "Öğrencinin satırında parçanın hücresine dokunun: her dokunuş sırayla “Verdi”, “Eksik”, “Veremedi”, “Dinlenmedi” yapar.",
+          "Değişiklik anında kaydedilir; not için parça adına dokunun.",
+        ],
+      },
+      {
+        title: "Parça eklemek",
+        steps: [
+          "“+ Parça ekle” düğmesine dokunun, dersi seçin.",
+          "İsterseniz “Plan konusu”ndan seçin; parça adı ve teslim günü dolar. “Parçayı ekle” ile kaydedin.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Öğrenci parçayı sonradan verirse?",
+        a: "Hücreyi “Verdi” yapın; borç kalkar ve veliye “Verdi” görünür.",
+      },
     ],
     related: [{ href: "/ogretmen", label: "Bugün" }],
   },

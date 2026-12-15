@@ -2,11 +2,11 @@ import type { Experience } from "./ortak";
 
 /**
  * Dahili ders: seviye grupları, devreler, haftalık müfredat, ezber, şifâhî ve tahriri imtihan (kurum türleri planı,
- * 3.4). Ezber çizelgesi ve devre karnesi dahili paketiyle (Aşama 4) eklenir.
+ * 3.4). Ezber çizelgesi Aşama 4b'de eklendi; devre karnesi aynı paketin sonraki parçasıdır.
  */
 export default {
   nav: [
-    { title: "Bugün", items: ["ozet", "yoklama", ["degerlendirme", "Şifâhî ve tahriri"], "odevler"] },
+    { title: "Bugün", items: ["ozet", "yoklama", ["degerlendirme", "Şifâhî ve tahriri"], "ezber", "odevler"] },
     { title: "Sınavlar", items: [["denemeler", "Tahriri imtihanlar"], "soru-havuzu", "yapay-zeka"] },
     { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
     { title: "Planlama", items: ["program", ["takvim", "Takvim ve haftalık plan"]] },
@@ -43,6 +43,11 @@ export default {
       needs: ["assessments"],
     },
     { path: "/kurum/denemeler", text: "Dahili derste denemeler menüde “Tahriri imtihanlar” adıyla görünür.", needs: ["commonExams"] },
+    {
+      path: "/kurum/odevler",
+      text: "Ezber parçaları da birer ödev olarak bu listede görünür; işaretlemesi “Ezber çizelgesi”nden toplu yapılır. Ezberde durumlar “Verdi”, “Eksik”, “Veremedi” diye okunur.",
+      needs: ["memorization"],
+    },
     {
       path: "/kurum/takvim/plan",
       text: "Dahili derste haftalık plan işlenen konuyu ve geride kalan dersi izlemek için kullanılır; izin haftaları takvimden okunur.",

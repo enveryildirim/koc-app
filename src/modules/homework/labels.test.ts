@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { isMemorizationDebt, statusesFor } from "./labels";
+
+describe("ezber etiketleri", () => {
+  it("ezberde durumlar verdi / eksik / veremedi diye okunur, ödevde değişmez", () => {
+    expect(statusesFor("MEMORIZATION").DONE.label).toBe("Verdi");
+    expect(statusesFor("MEMORIZATION").NOT_DONE.label).toBe("Veremedi");
+    expect(statusesFor("HOMEWORK").DONE.label).toBe("Yaptı");
+    expect(statusesFor(undefined).PENDING.label).toBe("Bekliyor");
+  });
+
+  it("borç: teslim günü bugünden önce ve verilmemiş; teslim günü ve verilen parça borç değildir", () => {
+    expect(isMemorizationDebt("NOT_DONE", "2026-12-14", "2026-12-15")).toBe(true);
+    expect(isMemorizationDebt("PARTIAL", "2026-12-14", "2026-12-15")).toBe(true);
+    expect(isMemorizationDebt("NOT_DONE", "2026-12-15", "2026-12-15")).toBe(false);
+    expect(isMemorizationDebt("DONE", "2026-12-01", "2026-12-15")).toBe(false);
+    expect(isMemorizationDebt("PENDING", "2026-12-01", "2026-12-15")).toBe(false);
+  });
+});

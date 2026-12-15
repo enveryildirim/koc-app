@@ -297,6 +297,43 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   },
 
   {
+    paths: ["/kurum/ezber"],
+    title: "Ezber çizelgesi",
+    purpose: "Grubun ezber parçalarını ve her öğrencinin parçayı verip vermediğini tek tabloda gösterir; teslimi geçmiş, verilmemiş parça borç sayılır.",
+    tasks: [
+      {
+        title: "Ezber parçası eklemek",
+        steps: [
+          "Üstten grubu seçin ve “+ Parça ekle” düğmesine basın.",
+          "“Ders” seçin; isterseniz “Plan konusu”ndan seçin, parça adı ve teslim günü kendiliğinden dolar.",
+          "“Parçayı ekle” düğmesine basın; parça gruptaki bütün öğrencilere “Dinlenmedi” durumuyla atanır.",
+        ],
+      },
+      {
+        title: "Dinleyip işaretlemek",
+        steps: [
+          "Öğrencinin satırında parçanın hücresine tıklayın: her tıklama sırayla “Verdi”, “Eksik”, “Veremedi”, “Dinlenmedi” yapar.",
+          "Değişiklik anında kaydedilir. Not eklemek için sütun başlığındaki parça adına tıklayın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Borç nedir, ne zaman kalkar?",
+        a: "Teslim günü geçtiği hâlde “Eksik” ya da “Veremedi” olan parça borçtur ve kırmızı çerçeveyle görünür. Öğrenci sonradan verince “Verdi” işaretleyin; borç kalkar, veliye de “Verdi” görünür.",
+      },
+      {
+        q: "Ezber parçaları ödev oranına katılır mı?",
+        a: "Evet. Ezber parçası “Ezber” türünde bir ödevdir; ödev listesinde ve raporlarında da yer alır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/odevler", label: "Ödevler" },
+      { href: "/kurum/takvim/plan", label: "Haftalık plan" },
+    ],
+  },
+
+  {
     paths: ["/kurum/odevler/[id]"],
     title: "Ödev",
     purpose: "Bir ödevin ayrıntılarını gösterir; her öğrencinin ödevi yapıp yapmadığı buradan işaretlenir.",

@@ -494,3 +494,19 @@ export async function copyAcademicYearTemplates(ownerId: string, yearId: string,
     }
   }, { timeout: 25_000 });
 }
+
+/**
+ * Sınıfın bu yılki planlarının satırları, ders ders (hafta sırasıyla). Ezber parçasını plan konusundan seçmek için;
+ * `endWeek`: konunun son haftasının pazartesisi.
+ */
+export async function classPlanItems(ownerId: string, classroomId: string, date: string) {
+  const plans = await prisma.lessonPlan.findMany({
+    where: { ownerId, classroomId, year: (await academicYearForDate(ownerId, date))?.year ?? schoolYearOf(date) },
+    include: { items: { orderBy: { order: "asc" } } },
+    orderBy: { subject: "asc" },
+  });
+  return plans.map((p) => ({
+    subject: p.subject,
+    items: byWeek(p.items).map((i) => ({ id: i.id, topic: i.topic, unit: i.unit, endWeek: i.endWeek ?? i.week })),
+  }));
+}

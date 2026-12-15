@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { STATUS, STATUS_ORDER } from "@/modules/homework";
+import { STATUS_ORDER, statusesFor } from "@/modules/homework";
 import { send as request } from "@/shared/ui/request";
 
 type Row = { studentId: string; studentNo: string; name: string; status: string; note: string };
@@ -9,7 +9,8 @@ type Patch = { status?: string; note?: string };
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 /** Öğrenci durumları: her değişiklik anında kaydedilir; satır yanında kayıt durumu görünür. */
-export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId: string; rows: Row[] }) {
+export default function StatusEditor({ homeworkId, rows: initial, kind }: { homeworkId: string; rows: Row[]; kind?: string }) {
+  const STATUS = statusesFor(kind);
   const router = useRouter();
   const [rows, setRows] = useState(initial);
   const [state, setState] = useState<Record<string, SaveState>>({});
@@ -79,7 +80,7 @@ export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId
             {bulk === "saving" ? "Kaydediliyor…" : bulk === "saved" ? "Toplu işlem kaydedildi ✓" : bulk === "error" ? "Toplu işlem kaydedilemedi" : "Değişiklikler anında kaydedilir"}
           </span>
           <button className="btn-secondary py-1.5" onClick={() => markAll("DONE")} disabled={locked}>
-            ✓ Tümünü “Yaptı” işaretle
+            ✓ Tümünü “{STATUS.DONE.label}” işaretle
           </button>
           <button className="btn-secondary py-1.5" onClick={() => markAll("PENDING")} disabled={locked}>
             Sıfırla
@@ -95,7 +96,7 @@ export default function StatusEditor({ homeworkId, rows: initial }: { homeworkId
           Yalnızca kontrol bekleyenler
         </label>
         {selectedRows.length > 0 && <button className="btn-secondary" disabled={locked}
-          onClick={() => markAll("DONE", selectedRows)}>Seçili {selectedRows.length} öğrenciyi “Yaptı” işaretle</button>}
+          onClick={() => markAll("DONE", selectedRows)}>Seçili {selectedRows.length} öğrenciyi “{STATUS.DONE.label}” işaretle</button>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

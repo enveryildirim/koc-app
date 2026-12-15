@@ -1,7 +1,7 @@
 import { fmtDay } from "@/shared/date";
 import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { ATTENDANCE } from "@/modules/schedule";
-import { HOMEWORK } from "@/modules/homework";
+import { statusesFor } from "@/modules/homework";
 import { ASSESSMENT_TYPES, fmtPercent, percentTone } from "@/modules/assessment";
 import { formatOfficialScore, officialOutcome, OFFICIAL_OUTCOME_LABELS } from "@/modules/enrollment";
 import type { ParentReport } from "../../internal/parentReport";
@@ -251,9 +251,9 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                 <li key={h.id} className="flex items-start justify-between gap-2 py-1.5">
                   <span>
                     <b className="font-medium">{h.title}</b>
-                    <span className="block text-lead">{h.subject} · teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
+                    <span className="block text-lead">{h.kind === "MEMORIZATION" && "Ezber · "}{h.subject} · teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
                   </span>
-                  <span className={`badge shrink-0 ${HOMEWORK[h.status]?.cls}`}>{HOMEWORK[h.status]?.label}</span>
+                  <span className={`badge shrink-0 ${statusesFor(h.kind)[h.status]?.cls}`}>{statusesFor(h.kind)[h.status]?.label}</span>
                 </li>
               ))}
             </ul>
@@ -295,6 +295,7 @@ const UPCOMING: Record<string, { label: string; cls: string }> = {
   MEETING: { label: "Toplantı", cls: "bg-sky-50 text-sky-700" },
   EVENT: { label: "Etkinlik", cls: "bg-emerald-50 text-emerald-700" },
   ODEV: { label: "Ödev teslimi", cls: "bg-amber-50 text-amber-800" },
+  EZBER: { label: "Ezber teslimi", cls: "bg-teal-50 text-teal-800" },
   OTHER: { label: "Duyuru", cls: "bg-mist text-graphite/90" },
 };
 

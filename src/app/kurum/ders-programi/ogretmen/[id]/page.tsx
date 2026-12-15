@@ -40,7 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     classIds.length ? calendarFeed(ownerId, { from: today, to: addDays(today, 14) }, classIds) : Promise.resolve([]),
   ]);
   // Öğretmeni ilgilendirmeyen ödevler (başka derslerin) çıkarılır
-  const upcoming = feed.filter((i) => i.kind !== "ODEV" || subjects.some((s) => sameSubject(i.subject ?? "", s)));
+  const upcoming = feed.filter((i) => (i.kind !== "ODEV" && i.kind !== "EZBER") || subjects.some((s) => sameSubject(i.subject ?? "", s)));
   const planned = plans.filter((p) => p.plan);
   const behind = plans.filter((p) => p.plan && p.plan.progress.behindWeeks > 0);
 

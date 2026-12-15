@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
 import { classroomsOf, findStudent, studentOfficialResults, studentPeriodCourses } from "@/modules/enrollment/server";
-import { HOMEWORK } from "@/modules/homework";
+import { statusesFor } from "@/modules/homework";
 import { institutionName, hasCapability, isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
@@ -238,7 +238,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <div className="text-xs text-lead">{h.homework.subject} · teslim {fmtDate(h.homework.dueDate)}</div>
                   </td>
                   <td className={`${td} text-right`}>
-                    <span className={`badge ${HOMEWORK[h.status]?.cls}`}>{HOMEWORK[h.status]?.label}</span>
+                    <span className={`badge ${statusesFor(h.homework.kind)[h.status]?.cls}`}>{statusesFor(h.homework.kind)[h.status]?.label}</span>
                   </td>
                 </tr>
               ))}
