@@ -15,7 +15,7 @@ npm run db:setup   # SQLite veritabanını oluşturur ve migration'ları uygular
 npm run dev        # http://localhost:3000
 ```
 
-`npm run db:seed` ayrı bir yerel test veritabanına örnek verileri ve `demo@derstakip.com` hesabını yükler.
+`npm run db:seed` ayrı bir yerel test veritabanına "Örnek Kurum"u (Örnek Lise: örgün lise, Örnek Dahili: dahili ders) ve `demo@derstakip.com` hesabını yükler.
 
 Platform yöneticisi `/admin` panelinden hesap ve kurum açar, ardından kullanıcıları kurumlara ekler. Mevcut bir hesabı platform yöneticisi yapmak için `npm run admin:set -- <e-posta>` çalıştırın. İlk yönetici hesabını boş veritabanında oluşturmak için dağıtım rehberindeki 5.6 adımını izleyin.
 

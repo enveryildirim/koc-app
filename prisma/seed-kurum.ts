@@ -1,4 +1,10 @@
-/** Kurum modülleri için test verisi: sınıflar, öğrenciler, denemeler, ödevler, ders programı ve yoklama. */
+/**
+ * Örnek Kurum'un iki birimi için test verisi (kurum türleri planı, Aşama 2):
+ * - Örnek Lise (Örgün lise): sınıflar, öğrenciler, LGS/TYT denemeleri, okul ve meslek dersleri, ödevler, program, yoklama.
+ * - Örnek Dahili (Dahili ders): Seviye-1 ve Seviye-2 grupları, dinî dersler, hafta sonu programı, sözlüler, tahriri imtihan.
+ * Dahili birimin öğrencileri lisedeki öğrencilerin bağımsız kopyalarıdır (aynı numara, ayrı kayıt); birimler veri paylaşmaz.
+ * Bütün adlar kurgusaldır.
+ */
 import { PrismaClient } from "@prisma/client";
 import { randomBytes } from "crypto";
 import { EXAM_TYPES, gradeExam, LETTERS, makeBooklet, resolveScoring } from "../src/modules/exams/domain";
@@ -29,9 +35,15 @@ const daysAgo = (n: number) => {
 const phone = () =>
   `05${30 + Math.floor(Math.random() * 30)} ${100 + Math.floor(Math.random() * 900)} ${10 + Math.floor(Math.random() * 90)} ${10 + Math.floor(Math.random() * 90)}`;
 
-export async function seedKurum(prisma: PrismaClient, ownerId: string) {
-  // Yalnızca bu kurumun (demo) verisi temizlenir: aynı veritabanındaki diğer kurumlara dokunulmaz.
-  // Kendi ownerId alanı olmayan tablolar üst kayıt üzerinden süzülür. Sıra, yabancı anahtarlara göre korunur.
+/** Seed'deki bir öğrencinin kopyalanabilir bilgileri (dahili birime aktarım). */
+export type SeedStudent = { id: string; studentNo: string; firstName: string; lastName: string; phone: string; parentName: string; parentPhone: string };
+type SeedClass = { id: string; name: string; students: SeedStudent[] };
+
+/**
+ * Yalnızca bu birimin verisi temizlenir: aynı veritabanındaki diğer birimlere dokunulmaz.
+ * Kendi ownerId alanı olmayan tablolar üst kayıt üzerinden süzülür. Sıra, yabancı anahtarlara göre korunur.
+ */
+async function clearUnit(prisma: PrismaClient, ownerId: string) {
   const own = { ownerId };
   await prisma.setting.deleteMany({ where: own });
   await prisma.parentDispatch.deleteMany({ where: own });
@@ -53,6 +65,159 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
   await prisma.exam.deleteMany({ where: own });
   await prisma.student.deleteMany({ where: own });
   await prisma.classroom.deleteMany({ where: own });
+}
+
+/** Son 7 haftanın yoklamaları: programdaki her ders için oturum ve sınıfın (ek üyeler dahil) yoklaması. */
+async function fillAttendance(
+  prisma: PrismaClient,
+  ownerId: string,
+  studentsByClass: Map<string, { id: string }[]>,
+  opts: { skip?: (teacherId: string, ago: number) => boolean; absentP: (studentId: string, ago: number) => number },
+) {
+  const allSlots = await prisma.scheduleSlot.findMany({ where: { ownerId } });
+  for (let ago = 49; ago >= 1; ago--) {
+    const d = daysAgo(ago);
+    const dow = ((d.getDay() + 6) % 7) + 1;
+    for (const slot of allSlots.filter((s) => s.dayOfWeek === dow)) {
+      if (opts.skip?.(slot.teacherId, ago)) continue;
+      const session = await prisma.lessonSession.create({
+        data: {
+          ownerId,
+          slotId: slot.id,
+          classroomId: slot.classroomId,
+          teacherId: slot.teacherId,
+          subject: slot.subject,
+          lessonType: slot.lessonType,
+          date: ymd(d),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+        },
+      });
+      await prisma.attendance.createMany({
+        data: studentsByClass.get(slot.classroomId)!.map((st) => {
+          const r = Math.random();
+          const absentP = opts.absentP(st.id, ago);
+          const status = r < absentP ? "ABSENT" : r < absentP + 0.04 ? "LATE" : r < absentP + 0.06 ? "EXCUSED" : "PRESENT";
+          return { sessionId: session.id, studentId: st.id, status };
+        }),
+      });
+    }
+  }
+}
+
+/** Takvim: resmî tatiller ve birimin kendi etkinlikleri. Yıllık planların atlayacağı tatilleri döndürür. */
+async function seedCalendar(prisma: PrismaClient, ownerId: string, extra: { kind: string; title: string; startDate: string; endDate: string; note?: string; classroomId?: string; parentVisible?: boolean }[]) {
+  const year = schoolYearOf(ymd(daysAgo(0)));
+  const events = [
+    ...nationalHolidays(year).map((h) => ({ ownerId, kind: "HOLIDAY", title: h.title, startDate: h.date, endDate: h.date, parentVisible: true })),
+    ...extra.map((e) => ({ ownerId, ...e })),
+  ];
+  await prisma.calendarEvent.createMany({ data: events });
+  const holidays = events.filter((e) => e.kind === "HOLIDAY" && !("classroomId" in e && e.classroomId)).map((e) => ({ start: e.startDate, end: e.endDate }));
+  return { year, holidays };
+}
+
+/** Yıllık plan: kaynak metinden haftalara yerleşir; `behind` kadar geride kalan konu işlenmemiş görünür. */
+async function seedPlan(
+  prisma: PrismaClient,
+  ownerId: string,
+  cal: { year: number; holidays: { start: string; end: string }[] },
+  pl: { classroomId: string; subject: string; behind: number; source: string },
+) {
+  const thisWeek = mondayOf(ymd(daysAgo(0)));
+  const startDate = defaultPlanStart(cal.year);
+  const slots = layoutPlan(parsePlan(pl.source).lines, startDate, cal.holidays);
+  const plan = await prisma.lessonPlan.create({
+    data: { ownerId, classroomId: pl.classroomId, subject: pl.subject, year: cal.year, startDate, source: pl.source },
+  });
+  const due = slots.filter((s) => s.endWeek < thisWeek);
+  const doneUpTo = due.length - pl.behind;
+  await prisma.planItem.createMany({
+    data: slots.map((s, i) => ({
+      planId: plan.id,
+      order: s.order,
+      topic: s.topic,
+      week: s.week,
+      endWeek: s.endWeek,
+      doneDate: i < doneUpTo ? ymd(new Date(new Date(s.endWeek + "T12:00:00").getTime() + 3 * 86400000)) : null,
+    })),
+  });
+}
+
+type AssessDef = { cls: string; course: string; rubric: string; type: string; days: number[]; share: number; title?: string; plan?: boolean };
+
+/**
+ * Hazır cetveller ve son haftalardan değerlendirmeler. Sözlülerde sınıfın bir kısmı değerlendirilir
+ * (sınıf sayfasında "değerlendirilmedi" uyarısı görünsün); her sınıftan bir öğrenci son notta düşer.
+ */
+async function seedAssessments(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: AssessDef[]) {
+  const rubricByName = new Map<string, { id: string; name: string; criteria: { name: string; max: number }[] }>();
+  for (const p of RUBRIC_PRESETS) {
+    const r = await prisma.rubric.create({ data: { ownerId, name: p.name, kind: p.kind, criteria: JSON.stringify(p.criteria) } });
+    rubricByName.set(p.name, { id: r.id, name: p.name, criteria: p.criteria });
+  }
+  const assessSkill = new Map<string, number>();
+  const skillOf = (id: string) => {
+    if (!assessSkill.has(id)) assessSkill.set(id, 0.45 + Math.random() * 0.5);
+    return assessSkill.get(id)!;
+  };
+  const dropping = new Set(classes.flatMap((c) => c.students.slice(2, 3).map((s) => s.id)));
+  for (const def of defs) {
+    const cls = classes.find((c) => c.name === def.cls)!;
+    const course = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: cls.id, name: def.course } } });
+    const rubric = rubricByName.get(def.rubric)!;
+    const doneItems = def.plan
+      ? (await prisma.planItem.findMany({ where: { plan: { classroomId: cls.id, subject: def.course }, doneDate: { not: null } }, orderBy: { order: "desc" } }))
+      : [];
+    for (const [k, ago] of def.days.entries()) {
+      const item = doneItems[k] ?? null;
+      const a = await prisma.assessment.create({
+        data: {
+          ownerId, courseId: course!.id, teacherId: course!.teacherId, date: ymd(daysAgo(ago)),
+          title: def.title ?? item?.topic ?? def.rubric, type: def.type, rubricName: rubric.name,
+          criteria: JSON.stringify(rubric.criteria), maxTotal: maxTotalOf(rubric.criteria),
+          planItemId: item?.id ?? null, planTopic: item?.topic ?? "",
+        },
+      });
+      const last = k === def.days.length - 1;
+      const picked = cls.students.filter(() => Math.random() < def.share);
+      // Uç değer demosu: Fizik ara sınavında bir öğrenci kâğıdı neredeyse boş vermiş (Takip → "Uç değer")
+      const blank = def.title === "Fizik ara sınavı" ? picked[picked.length - 1]?.id : undefined;
+      await prisma.assessmentScore.createMany({
+        data: picked.map((st) => {
+          if (st.id !== blank && Math.random() < 0.05) return { assessmentId: a.id, studentId: st.id, scores: "[]", absent: true };
+          const p = st.id === blank ? 0.06 : Math.min(1, Math.max(0.1, skillOf(st.id) + (Math.random() - 0.5) * 0.2 - (dropping.has(st.id) && last ? 0.3 : 0)));
+          const scores = rubric.criteria.map((c) => Math.round(c.max * Math.min(1, Math.max(0, p + (Math.random() - 0.5) * 0.15))));
+          const total = scores.reduce((x, y) => x + y, 0);
+          return { assessmentId: a.id, studentId: st.id, scores: JSON.stringify(scores), total, percent: Math.round((total * 1000) / maxTotalOf(rubric.criteria)) / 10, absent: false };
+        }),
+      });
+    }
+  }
+}
+
+/** Ödev ve öğrencilerin durumları; `markShare` kadarı işaretlenmiş, kalanı bekliyor. */
+async function seedHomework(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: { cls: string; subject: string; title: string; dueAgo: number; markShare: number }[]) {
+  for (const h of defs) {
+    const c = classes.find((x) => x.name === h.cls)!;
+    const due = daysAgo(h.dueAgo);
+    due.setHours(23, 59, 0, 0);
+    const hw = await prisma.homework.create({
+      data: { ownerId, classroomId: c.id, subject: h.subject, title: h.title, description: "", assignedAt: daysAgo(h.dueAgo + 7), dueDate: due },
+    });
+    await prisma.homeworkStatus.createMany({
+      data: c.students.map((st) => {
+        const r = Math.random();
+        const status = Math.random() >= h.markShare ? "PENDING" : r < 0.72 ? "DONE" : r < 0.85 ? "PARTIAL" : "NOT_DONE";
+        return { homeworkId: hw.id, studentId: st.id, status };
+      }),
+    });
+  }
+}
+
+/** Örnek Lise (Örgün lise). Dahili birime kopyalanacak sınıfları (9-A, 9-B, 10-A, 11-A) döndürür. */
+export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<SeedClass[]> {
+  await clearUnit(prisma, ownerId);
 
   /* ----------------------------- Sınıflar & öğrenciler ----------------------------- */
   const classDefs = [
@@ -329,8 +494,6 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
     ["Aylin Tekin", "Biyoloji"],
     ["Selin Akar", "Bilişim"],
     ["Cem Oral", "Bilişim"],
-    ["Mahmut Kara", "Din Eğitimi"],
-    ["Yasin Er", "Din Eğitimi"],
   ]) {
     const t = await prisma.teacher.create({ data: { ownerId, name, branch } });
     staff[name] = t.id;
@@ -346,7 +509,6 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
     { name: "11-A", level: "11", mentor: "Orhan Bilge", size: 15, courses: [] },
   ];
   const common = (m: string): CourseDef[] => [
-    { name: "İslam Tarihi", kind: "RELIGIOUS", teacher: "Mahmut Kara", weekly: 2 },
     { name: "Etüt", kind: "STUDY", teacher: m, weekly: 4 },
     { name: "Matematik", kind: "SCHOOL", teacher: m, weekly: 0, external: true },
   ];
@@ -437,23 +599,6 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
     await prisma.scheduleSlot.createMany({ data: slots });
   }
 
-  // Seviye-2: dini ders grubu. Öğrenciler ana sınıflarında (10-A, 11-A) kalır, buraya ek üye olarak katılır.
-  const seviye = await prisma.classroom.create({ data: { ownerId, name: "SEVİYE-2", level: "Seviye-2", mentorId: mentor["Hakan Toprak"] } });
-  const joiners = [...extraClasses[2].students.slice(0, 8), ...extraClasses[3].students.slice(0, 8)];
-  await prisma.classMember.createMany({ data: joiners.map((st) => ({ ownerId, classroomId: seviye.id, studentId: st.id })) });
-  const WEEKEND = [["09:00", "09:40"], ["09:50", "10:30"], ["10:40", "11:20"], ["11:30", "12:10"]];
-  const seviyeCourses: [string, string][] = [["Kur'ân-ı Kerîm", "Mahmut Kara"], ["Tecvid", "Mahmut Kara"], ["İlmihal", "Yasin Er"], ["Kitâbet", "Yasin Er"]];
-  const seviyeSlots = [];
-  for (const [i, [name, t]] of seviyeCourses.entries()) {
-    const course = await prisma.course.create({ data: { ownerId, classroomId: seviye.id, name, kind: "RELIGIOUS", teacherId: staff[t] } });
-    for (const day of [6, 7]) {
-      // Mahmut Kara ve Yasin Er aynı saatte iki derse girmesin diye sıralar kaydırılır
-      const p = day === 6 ? i : (i + 2) % 4;
-      seviyeSlots.push({ ownerId, classroomId: seviye.id, teacherId: staff[t], courseId: course.id, subject: name, lessonType: "GRUP", dayOfWeek: day, startTime: WEEKEND[p][0], endTime: WEEKEND[p][1] });
-    }
-  }
-  await prisma.scheduleSlot.createMany({ data: seviyeSlots });
-  extraClasses.push({ ...seviye, students: joiners });
 
   // Kişisel giriş linkleri: etüt mesulleri ve yeni öğretmenler (Ders programı → Öğretmenler'den kopyalanır)
   for (const [name, id] of [...Object.entries(mentor), ...Object.entries(staff)]) {
@@ -462,45 +607,20 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
     });
   }
   // Eksik giriş örneği: bu öğretmenlerin son günlerdeki bazı derslerinin yoklaması alınmamış olsun
-  const lateEntry = new Set([staff["Selin Akar"], staff["Mahmut Kara"], mentor["Ercan Sevim"]]);
+  const lateEntry = new Set([staff["Selin Akar"], staff["Gökhan Ural"], mentor["Ercan Sevim"]]);
 
   /* ------------------------- Son 7 haftanın yoklamaları ------------------------- */
-  const allSlots = await prisma.scheduleSlot.findMany({ where: { ownerId } });
   const studentsByClass = new Map([...classes, ...extraClasses].map((c) => [c.id, c.students]));
   const absentProne = new Set(
-    [...classes, ...extraClasses.slice(0, -1)]
+    [...classes, ...extraClasses]
       .flatMap((c) => c.students)
       .filter(() => Math.random() < 0.12)
       .map((s) => s.id),
   );
-  for (let ago = 49; ago >= 1; ago--) {
-    const d = daysAgo(ago);
-    const dow = ((d.getDay() + 6) % 7) + 1;
-    for (const slot of allSlots.filter((s) => s.dayOfWeek === dow)) {
-      if (ago <= 5 && lateEntry.has(slot.teacherId) && Math.random() < 0.6) continue;
-      const session = await prisma.lessonSession.create({
-        data: {
-          ownerId,
-          slotId: slot.id,
-          classroomId: slot.classroomId,
-          teacherId: slot.teacherId,
-          subject: slot.subject,
-          lessonType: slot.lessonType,
-          date: ymd(d),
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-        },
-      });
-      await prisma.attendance.createMany({
-        data: studentsByClass.get(slot.classroomId)!.map((st) => {
-          const r = Math.random();
-          const absentP = decliners.has(st.id) && ago <= DECLINE_DAYS ? 0.3 : absentProne.has(st.id) ? 0.25 : 0.04;
-          const status = r < absentP ? "ABSENT" : r < absentP + 0.04 ? "LATE" : r < absentP + 0.06 ? "EXCUSED" : "PRESENT";
-          return { sessionId: session.id, studentId: st.id, status };
-        }),
-      });
-    }
-  }
+  await fillAttendance(prisma, ownerId, studentsByClass, {
+    skip: (teacherId, ago) => ago <= 5 && lateEntry.has(teacherId) && Math.random() < 0.6,
+    absentP: (id, ago) => (decliners.has(id) && ago <= DECLINE_DAYS ? 0.3 : absentProne.has(id) ? 0.25 : 0.04),
+  });
 
   /* ------------------------------ Veli karnesi ------------------------------ */
   // 8-A'nın ilk yarısına bağlantı paylaşılmış, bir kısmı veli tarafından açılmış olsun; birkaç öğrenciye görüş yazılsın.
@@ -536,31 +656,19 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
   });
 
   /* ---------------------------------- Takvim ---------------------------------- */
-  const year = schoolYearOf(ymd(daysAgo(0)));
   const day = (n: number) => ymd(daysAgo(-n));
-  const events = [
-      ...nationalHolidays(year).map((h) => ({ ownerId, kind: "HOLIDAY", title: h.title, startDate: h.date, endDate: h.date, parentVisible: true })),
-      { ownerId, kind: "MEETING", title: "Veli toplantısı", startDate: day(9), endDate: day(9), note: "18:30, konferans salonu", parentVisible: true },
-      { ownerId, kind: "EXAM", title: "LGS kurum denemesi", startDate: day(16), endDate: day(16), classroomId: classes[0].id, parentVisible: true },
-      { ownerId, kind: "EXAM", title: "LGS kurum denemesi", startDate: day(16), endDate: day(16), classroomId: classes[1].id, parentVisible: true },
-      { ownerId, kind: "EVENT", title: "Üniversite tanıtım gezisi", startDate: day(23), endDate: day(23), classroomId: classes[2].id, parentVisible: true },
-      { ownerId, kind: "HOLIDAY", title: "Ara tatil (örnek)", startDate: mondayOf(day(28)), endDate: addDays(mondayOf(day(28)), 4), parentVisible: true },
-      { ownerId, kind: "MEETING", title: "Öğretmenler kurulu", startDate: day(2), endDate: day(2) },
-  ];
-  await prisma.calendarEvent.createMany({ data: events });
+  const cal = await seedCalendar(prisma, ownerId, [
+    { kind: "MEETING", title: "Veli toplantısı", startDate: day(9), endDate: day(9), note: "18:30, konferans salonu", parentVisible: true },
+    { kind: "EXAM", title: "LGS kurum denemesi", startDate: day(16), endDate: day(16), classroomId: classes[0].id, parentVisible: true },
+    { kind: "EXAM", title: "LGS kurum denemesi", startDate: day(16), endDate: day(16), classroomId: classes[1].id, parentVisible: true },
+    { kind: "EVENT", title: "Üniversite tanıtım gezisi", startDate: day(23), endDate: day(23), classroomId: classes[2].id, parentVisible: true },
+    { kind: "HOLIDAY", title: "Ara tatil (örnek)", startDate: mondayOf(day(28)), endDate: addDays(mondayOf(day(28)), 4), parentVisible: true },
+    { kind: "MEETING", title: "Öğretmenler kurulu", startDate: day(2), endDate: day(2) },
+  ]);
 
   /* ------------------------------ Yıllık ders planları ------------------------------ */
-  const holidays = events.filter((e) => e.kind === "HOLIDAY" && !("classroomId" in e)).map((e) => ({ start: e.startDate, end: e.endDate }));
-  const thisWeek = mondayOf(day(0));
   const byName = (n: string) => extraClasses.find((c) => c.name === n)!.id;
   const PLANS: { cls: number; classroomId?: string; subject: string; behind: number; source: string }[] = [
-    {
-      cls: -1,
-      classroomId: byName("SEVİYE-2"),
-      subject: "Tecvid",
-      behind: 1,
-      source: "Tecvidin tarifi, mevzuu ve gayesi\nKıraat imamı ve râvîsi\nMedd-i tabiî\nMedd-i muttasıl\nMedd-i munfasıl\nMedd-i lâzım\nMedd-i ârız\nGenel tekrar ve ara kontrol\nTenvin ve nûn-u sâkin: ihfâ\nİzhar\nİklâb\nİdğâm-ı mea'l-ğunne\nİdğâm-ı bilâ ğunne\nİdğâm-ı misleyn ve mütecâniseyn\nİdğâm-ı mütekâribeyn\nİdğâm-ı şemsiyye ve izhar-ı kameriyye\nKalkale\nHükmü'r-râ\nLafzatullah, zamir ve sekte\nGenel tekrar ve şifâhî imtihan | 2",
-    },
     {
       cls: -1,
       classroomId: byName("9-A"),
@@ -601,23 +709,7 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
     },
   ];
   for (const pl of PLANS) {
-    const startDate = defaultPlanStart(year);
-    const slots = layoutPlan(parsePlan(pl.source).lines, startDate, holidays);
-    const plan = await prisma.lessonPlan.create({
-      data: { ownerId, classroomId: pl.classroomId ?? classes[pl.cls].id, subject: pl.subject, year, startDate, source: pl.source },
-    });
-    const due = slots.filter((s) => s.endWeek < thisWeek);
-    const doneUpTo = due.length - pl.behind;
-    await prisma.planItem.createMany({
-      data: slots.map((s, i) => ({
-        planId: plan.id,
-        order: s.order,
-        topic: s.topic,
-        week: s.week,
-        endWeek: s.endWeek,
-        doneDate: i < doneUpTo ? ymd(new Date(new Date(s.endWeek + "T12:00:00").getTime() + 3 * 86400000)) : null,
-      })),
-    });
+    await seedPlan(prisma, ownerId, cal, { classroomId: pl.classroomId ?? classes[pl.cls].id, subject: pl.subject, behind: pl.behind, source: pl.source });
   }
 
   // Örnek müfredat (8. sınıf, 12. sınıf fizik, TYT); konu adları yukarıdaki plan ve deneme konularıyla uyumlu
@@ -632,97 +724,124 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
   });
 
   /* --------------------------- Sözlü / yazılı / uygulama --------------------------- */
-  // Hazır cetveller ve son haftalardan değerlendirmeler. Sözlülerde sınıfın bir kısmı değerlendirilir
-  // (sınıf sayfasında "değerlendirilmedi" uyarısı görünsün); bazı öğrenciler son notta düşer.
-  const rubricByName = new Map<string, { id: string; name: string; criteria: { name: string; max: number }[] }>();
-  for (const p of RUBRIC_PRESETS) {
-    const r = await prisma.rubric.create({ data: { ownerId, name: p.name, kind: p.kind, criteria: JSON.stringify(p.criteria) } });
-    rubricByName.set(p.name, { id: r.id, name: p.name, criteria: p.criteria });
-  }
-  const assessSkill = new Map<string, number>();
-  const skillOf = (id: string) => {
-    if (!assessSkill.has(id)) assessSkill.set(id, 0.45 + Math.random() * 0.5);
-    return assessSkill.get(id)!;
-  };
-  const dropping = new Set(extraClasses.flatMap((c) => c.students.slice(2, 3).map((s) => s.id)));
-  const ASSESS: { cls: string; course: string; rubric: string; type: string; days: number[]; share: number; title?: string; plan?: boolean }[] = [
-    { cls: "SEVİYE-2", course: "Kur'ân-ı Kerîm", rubric: "Kur'an okuma", type: "ORAL", days: [27, 20, 13, 6], share: 0.6 },
-    { cls: "SEVİYE-2", course: "Tecvid", rubric: "Bilgi sözlüsü", type: "ORAL", days: [24, 10], share: 0.7, plan: true },
+  await seedAssessments(prisma, ownerId, extraClasses, [
     { cls: "9-A", course: "Bilişim Teknolojileri", rubric: "Proje / uygulama", type: "PRACTICE", days: [24, 10], share: 1 },
     { cls: "9-A", course: "Matematik", rubric: "Yazılı (100 puan)", type: "WRITTEN", days: [12], share: 1, title: "Okul 1. yazılı" },
     { cls: "10-A", course: "Fizik", rubric: "Yazılı (100 puan)", type: "WRITTEN", days: [15], share: 1, title: "Fizik ara sınavı" },
     { cls: "11-A", course: "Web Tasarım", rubric: "Proje / uygulama", type: "PRACTICE", days: [8], share: 1, title: "Kişisel web sayfası projesi" },
-    { cls: "9-B", course: "İslam Tarihi", rubric: "Bilgi sözlüsü", type: "ORAL", days: [16], share: 0.5 },
-  ];
-  for (const def of ASSESS) {
-    const cls = extraClasses.find((c) => c.name === def.cls)!;
-    const course = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: cls.id, name: def.course } } });
-    const rubric = rubricByName.get(def.rubric)!;
-    const doneItems = def.plan
-      ? (await prisma.planItem.findMany({ where: { plan: { classroomId: cls.id, subject: def.course }, doneDate: { not: null } }, orderBy: { order: "desc" } }))
-      : [];
-    for (const [k, ago] of def.days.entries()) {
-      const item = doneItems[k] ?? null;
-      const a = await prisma.assessment.create({
-        data: {
-          ownerId, courseId: course!.id, teacherId: course!.teacherId, date: ymd(daysAgo(ago)),
-          title: def.title ?? item?.topic ?? def.rubric, type: def.type, rubricName: rubric.name,
-          criteria: JSON.stringify(rubric.criteria), maxTotal: maxTotalOf(rubric.criteria),
-          planItemId: item?.id ?? null, planTopic: item?.topic ?? "",
-        },
-      });
-      const last = k === def.days.length - 1;
-      const picked = cls.students.filter(() => Math.random() < def.share);
-      // Uç değer demosu: Fizik ara sınavında bir öğrenci kâğıdı neredeyse boş vermiş (Takip → "Uç değer")
-      const blank = def.title === "Fizik ara sınavı" ? picked[picked.length - 1]?.id : undefined;
-      await prisma.assessmentScore.createMany({
-        data: picked.map((st) => {
-          if (st.id !== blank && Math.random() < 0.05) return { assessmentId: a.id, studentId: st.id, scores: "[]", absent: true };
-          const p = st.id === blank ? 0.06 : Math.min(1, Math.max(0.1, skillOf(st.id) + (Math.random() - 0.5) * 0.2 - (dropping.has(st.id) && last ? 0.3 : 0)));
-          const scores = rubric.criteria.map((c) => Math.round(c.max * Math.min(1, Math.max(0, p + (Math.random() - 0.5) * 0.15))));
-          const total = scores.reduce((x, y) => x + y, 0);
-          return { assessmentId: a.id, studentId: st.id, scores: JSON.stringify(scores), total, percent: Math.round((total * 1000) / maxTotalOf(rubric.criteria)) / 10, absent: false };
-        }),
-      });
-    }
+    { cls: "9-B", course: "Coğrafya", rubric: "Bilgi sözlüsü", type: "ORAL", days: [16], share: 0.5 },
+  ]);
+
+  /* ------------------------------ Yeni sınıfların ödevleri ------------------------------ */
+  await seedHomework(prisma, ownerId, extraClasses, [
+    { cls: "9-A", subject: "Bilişim Teknolojileri", title: "Algoritma ve akış şeması çalışma kağıdı", dueAgo: 3, markShare: 0.6 },
+    { cls: "10-A", subject: "Programlama", title: "Döngüler: 10 alıştırma", dueAgo: 8, markShare: 1 },
+  ]);
+
+  return extraClasses;
+}
+
+
+/**
+ * Örnek Dahili (Dahili ders): lisedeki öğrencilerin bir kısmı hafta sonu dinî derslere de gelir. Dahili birimde ayrı ve
+ * bağımsız kayıtlardır (aynı numara); "Başka birimden ekle" ile aktarılmış gibi. Seviye-1: 9-A ve 9-B; Seviye-2: 10-A ve
+ * 11-A'nın ilk sekizer öğrencisi.
+ */
+export async function seedDahili(prisma: PrismaClient, ownerId: string, lise: SeedClass[]) {
+  await clearUnit(prisma, ownerId);
+  const from = (name: string) => lise.find((c) => c.name === name)!.students;
+
+  /* ------------------------------ Hocalar ve gruplar ------------------------------ */
+  const teachers: Record<string, string> = {};
+  for (const [name, branch, role] of [
+    ["Mahmut Kara", "Din Eğitimi", "TEACHER"],
+    ["Yasin Er", "Din Eğitimi", "TEACHER"],
+    ["Ercan Sevim", "Etüt", "MENTOR"],
+    ["Hakan Toprak", "Etüt", "MENTOR"],
+  ]) {
+    const t = await prisma.teacher.create({ data: { ownerId, name, branch, role } });
+    teachers[name] = t.id;
+    await prisma.accessLink.create({ data: { ownerId, teacherId: t.id, name, role, token: randomBytes(18).toString("base64url") } });
   }
 
+  const WEEKEND = [["09:00", "09:40"], ["09:50", "10:30"], ["10:40", "11:20"], ["11:30", "12:10"], ["13:30", "14:10"], ["14:20", "15:00"], ["15:10", "15:50"]];
+  const groupDefs: { name: string; level: string; mentor: string; students: SeedStudent[]; courses: [string, string][]; periods: number[] }[] = [
+    {
+      name: "SEVİYE-1", level: "Seviye-1", mentor: "Ercan Sevim", students: [...from("9-A"), ...from("9-B")],
+      courses: [["Kur'ân-ı Kerîm", "Mahmut Kara"], ["İlmihal", "Yasin Er"], ["İslam Tarihi", "Yasin Er"]],
+      periods: [4, 5, 6],
+    },
+    {
+      name: "SEVİYE-2", level: "Seviye-2", mentor: "Hakan Toprak", students: [...from("10-A").slice(0, 8), ...from("11-A").slice(0, 8)],
+      courses: [["Kur'ân-ı Kerîm", "Mahmut Kara"], ["Tecvid", "Mahmut Kara"], ["İlmihal", "Yasin Er"], ["Kitâbet", "Yasin Er"]],
+      periods: [0, 1, 2, 3],
+    },
+  ];
+  const groups: SeedClass[] = [];
+  for (const g of groupDefs) {
+    const cls = await prisma.classroom.create({ data: { ownerId, name: g.name, level: g.level, mentorId: teachers[g.mentor] } });
+    await prisma.student.createMany({
+      data: g.students.map(({ studentNo, firstName, lastName, phone, parentName, parentPhone }) => ({
+        ownerId, classroomId: cls.id, studentNo, firstName, lastName, phone, parentName, parentPhone,
+      })),
+    });
+    groups.push({ id: cls.id, name: g.name, students: await prisma.student.findMany({ where: { classroomId: cls.id }, orderBy: { studentNo: "asc" } }) });
+    const slots = [];
+    for (const [i, [name, t]] of g.courses.entries()) {
+      const course = await prisma.course.create({ data: { ownerId, classroomId: cls.id, name, kind: "RELIGIOUS", teacherId: teachers[t] } });
+      for (const day of [6, 7]) {
+        // Aynı hoca aynı saatte iki derse girmesin diye Pazar sıralar kaydırılır
+        const p = g.periods[day === 6 ? i : (i + 2) % g.courses.length];
+        slots.push({ ownerId, classroomId: cls.id, teacherId: teachers[t], courseId: course.id, subject: name, lessonType: "GRUP", dayOfWeek: day, startTime: WEEKEND[p][0], endTime: WEEKEND[p][1] });
+      }
+    }
+    await prisma.scheduleSlot.createMany({ data: slots });
+  }
 
-  /* -------------------- Okuyucu (FMT) örneği ve yeni sınıfların ödevleri -------------------- */
-  // notes/ornek-fmt.txt ile birebir: 3 bölüm, A/B kitapçık (B'de her bölümün sırası ters), biçim kayıtlı.
-  // Sonuç yok; dosya "Okuyucu dosyası (TXT)" sekmesinden yüklenerek denenir (öğrenci no 2001–2020).
+  /* ------------------------------ Yoklama, takvim, plan ------------------------------ */
+  const absentProne = new Set(groups.flatMap((c) => c.students).filter(() => Math.random() < 0.1).map((s) => s.id));
+  await fillAttendance(prisma, ownerId, new Map(groups.map((c) => [c.id, c.students])), {
+    skip: (teacherId, ago) => ago <= 5 && teacherId === teachers["Mahmut Kara"] && Math.random() < 0.6,
+    absentP: (id) => (absentProne.has(id) ? 0.25 : 0.05),
+  });
+  const day = (n: number) => ymd(daysAgo(-n));
+  const cal = await seedCalendar(prisma, ownerId, [
+    { kind: "MEETING", title: "Veli toplantısı (dahili)", startDate: day(12), endDate: day(12), note: "Cumartesi 13:00", parentVisible: true },
+    { kind: "EXAM", title: "Seviye-2 şifâhî imtihan", startDate: day(19), endDate: day(19), classroomId: groups[1].id, parentVisible: true },
+  ]);
+  await seedPlan(prisma, ownerId, cal, {
+    classroomId: groups[1].id,
+    subject: "Tecvid",
+    behind: 1,
+    source: "Tecvidin tarifi, mevzuu ve gayesi\nKıraat imamı ve râvîsi\nMedd-i tabiî\nMedd-i muttasıl\nMedd-i munfasıl\nMedd-i lâzım\nMedd-i ârız\nGenel tekrar ve ara kontrol\nTenvin ve nûn-u sâkin: ihfâ\nİzhar\nİklâb\nİdğâm-ı mea'l-ğunne\nİdğâm-ı bilâ ğunne\nİdğâm-ı misleyn ve mütecâniseyn\nİdğâm-ı mütekâribeyn\nİdğâm-ı şemsiyye ve izhar-ı kameriyye\nKalkale\nHükmü'r-râ\nLafzatullah, zamir ve sekte\nGenel tekrar ve şifâhî imtihan | 2",
+  });
+
+  /* ------------------------------ Şifâhî ve tahriri ------------------------------ */
+  await seedAssessments(prisma, ownerId, groups, [
+    { cls: "SEVİYE-2", course: "Kur'ân-ı Kerîm", rubric: "Kur'an okuma", type: "ORAL", days: [27, 20, 13, 6], share: 0.6 },
+    { cls: "SEVİYE-2", course: "Tecvid", rubric: "Bilgi sözlüsü", type: "ORAL", days: [24, 10], share: 0.7, plan: true },
+    { cls: "SEVİYE-1", course: "Kur'ân-ı Kerîm", rubric: "Kur'an okuma", type: "ORAL", days: [20, 6], share: 0.5 },
+    { cls: "SEVİYE-1", course: "İslam Tarihi", rubric: "Bilgi sözlüsü", type: "ORAL", days: [16], share: 0.5 },
+  ]);
+
+  // Okuyucu (FMT) örneği: notes/ornek-fmt.txt ile birebir; 3 bölüm, A/B kitapçık (B'de her bölümün sırası ters), biçim kayıtlı.
+  // Sonuç yok; dosya "Okuyucu dosyası (TXT)" sekmesinden yüklenerek denenir (öğrenci no 2001–2020, Seviye-1).
   const fmtSecs = [
     { name: "İlmihal", count: 15, keyA: "DDABCBBACABBDAC" },
     { name: "Siyer-i Nebî", count: 10, keyA: "BCBBCBDAAB" },
     { name: "Hadîs-i Şerîf", count: 10, keyA: "BADADBBBAD" },
   ].map((x) => ({ ...x, keyB: [...x.keyA].reverse().join(""), bOrder: Array.from({ length: x.count }, (_, j) => x.count - 1 - j) }));
-  const islam9 = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: extraClasses[0].id, name: "İslam Tarihi" } } });
+  const ilmihal = await prisma.course.findUnique({ where: { classroomId_name: { classroomId: groups[0].id, name: "İlmihal" } } });
   await prisma.exam.create({
     data: {
-      ownerId, name: "Ara kontrol sınavı (FMT örneği)", type: "SERBEST", date: daysAgo(1), sections: JSON.stringify(fmtSecs),
-      bookletB: true, booklets: 2, wrongPer: 0, courseId: islam9?.id ?? null,
+      ownerId, name: "Ara kontrol imtihanı (FMT örneği)", type: "SERBEST", date: daysAgo(1), sections: JSON.stringify(fmtSecs),
+      bookletB: true, booklets: 2, wrongPer: 0, courseId: ilmihal?.id ?? null,
       readerFormat: JSON.stringify({ nameStart: 7, nameLen: 20, noStart: 1, noLen: 6, bookletStart: 31, sectionStarts: [32, 52, 72] }),
     },
   });
-  const hwNew: { cls: string; subject: string; title: string; dueAgo: number; markShare: number }[] = [
-    { cls: "9-A", subject: "Bilişim Teknolojileri", title: "Algoritma ve akış şeması çalışma kağıdı", dueAgo: 3, markShare: 0.6 },
-    { cls: "10-A", subject: "Programlama", title: "Döngüler: 10 alıştırma", dueAgo: 8, markShare: 1 },
-    { cls: "SEVİYE-2", subject: "Kitâbet", title: "Etkinlik 12–14", dueAgo: -4, markShare: 0 },
-  ];
-  for (const h of hwNew) {
-    const c = extraClasses.find((x) => x.name === h.cls)!;
-    const due = daysAgo(h.dueAgo);
-    due.setHours(23, 59, 0, 0);
-    const hw = await prisma.homework.create({
-      data: { ownerId, classroomId: c.id, subject: h.subject, title: h.title, description: "", assignedAt: daysAgo(h.dueAgo + 7), dueDate: due },
-    });
-    await prisma.homeworkStatus.createMany({
-      data: c.students.map((st) => {
-        const r = Math.random();
-        const status = Math.random() >= h.markShare ? "PENDING" : r < 0.72 ? "DONE" : r < 0.85 ? "PARTIAL" : "NOT_DONE";
-        return { homeworkId: hw.id, studentId: st.id, status };
-      }),
-    });
-  }
 
+  await seedHomework(prisma, ownerId, groups, [
+    { cls: "SEVİYE-2", subject: "Kitâbet", title: "Etkinlik 12–14", dueAgo: -4, markShare: 0 },
+    { cls: "SEVİYE-1", subject: "İlmihal", title: "Abdest ve namaz bölümü tekrar", dueAgo: 6, markShare: 0.9 },
+  ]);
 }

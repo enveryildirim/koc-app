@@ -64,7 +64,7 @@ Düzey serbest metindir (9, 10, Seviye-2…). Aynı düzeydeki sınıfların pla
 |---|---|
 | Oluşur | Yönetim → **Öğrenciler** → "+ Öğrenci ekle" (yan panel, `?new=1`; "Kaydet ve yenisini ekle", Enter) ya da "Excel'den yükle" (listenin üstünde, `?upload=1`). Eklenenler listede yeşil (`?added=`) |
 | Düzenlenir | Öğrenci profili `/kurum/ogrenciler/[id]` |
-| Ek sınıf üyeliği | Sınıf sayfası → "+ Başka sınıftan ekle" (ör. SEVİYE-2) |
+| Ek sınıf üyeliği | Sınıf sayfası → "+ Başka sınıftan ekle" (ör. ana sınıfı 10-A olan öğrencinin katıldığı bir ders grubu) |
 | Kullanılır | Yoklama, Sözlü/yazılı, Ödev, Deneme sonuçları (öğrenci no ile eşleşir), Veli karnesi, Takip |
 | Kim | Yönetici, etüt mesulü |
 | Kod | `modules/enrollment/internal/students.ts` · `ui/StudentForm.tsx` · `ui/ImportStudents.tsx` |
