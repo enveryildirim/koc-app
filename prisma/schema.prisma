@@ -74,6 +74,7 @@ model AcademicYear {
   classrooms Classroom[]
   transferExclusions AcademicYearExclusion[]
   periodCourses StudentPeriodCourse[]
+  officialResults OfficialExamResult[]
 
   @@unique([ownerId, year])
 }
@@ -245,6 +246,7 @@ model Subject {
   homeworks Homework[]
   plans     LessonPlan[]
   periodCourses StudentPeriodCourse[]
+  officialResults OfficialExamResult[]
 
   @@unique([ownerId, code])
   @@unique([ownerId, key])
@@ -362,6 +364,7 @@ model Student {
   yearExclusions AcademicYearExclusion[]
   scores         AssessmentScore[]
   periodCourses  StudentPeriodCourse[]
+  officialResults OfficialExamResult[]
   examParticipants ExamParticipant[]
 
   @@unique([ownerId, studentNo])
@@ -380,6 +383,25 @@ model StudentPeriodCourse {
   category       String
   credit         Int?
   session        String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@id([academicYearId, term, studentId, subjectId])
+  @@index([studentId])
+  @@index([subjectId])
+}
+
+/// Resmî dönem sınavı (AÖL) sonucu: öğrencinin o kayıt döneminde aldığı ders için (enrollment).
+/// StudentPeriodCourse'a bağlı değil: dönem dersleri yeniden aktarılınca sonuç silinmez.
+model OfficialExamResult {
+  academicYearId String
+  term           Int
+  studentId      String
+  subjectId      String
+  /// 0–100; boşsa öğrenci sınava girmedi
+  score          Int?
+  updatedAt      DateTime     @updatedAt
   academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   subject        Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)

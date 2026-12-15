@@ -267,10 +267,43 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         q: "Varsayılan eşikler neden 60 ve 50?",
         a: "50, Açık Öğretim Lisesinde dersten geçme puanıdır. 60 ve üstü güvenli sayılır, 50–59 arası sınırdadır. İkisini de birim için değiştirebilirsiniz.",
       },
+      {
+        q: "“Resmî sonuçlar” sekmesi neyi gösterir?",
+        a: "Dönem sınavı sonuçları girildikten sonra, son denemede hazır, sınırda ya da hazır olmayan öğrencilerin resmî sınavda ne kadarının geçtiğini gösterir. Böylece denemelerin sınavı ne kadar iyi öngördüğü görülür.",
+      },
     ],
     related: [
+      { href: "/kurum/hazirlik/resmi-sonuclar", label: "Resmî sınav sonuçları" },
       { href: "/kurum/denemeler", label: "Dönem denemeleri" },
       { href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" },
+    ],
+  },
+  {
+    paths: ["/kurum/hazirlik/resmi-sonuclar"],
+    title: "Resmî sınav sonuçları",
+    purpose: "AÖL dönem sınavı sonuçlarını Excel ile toplu olarak girer. Sonuçlar Hazırlık sayfasında denemelerle karşılaştırılır.",
+    tasks: [
+      {
+        title: "Sonuçları Excel ile girmek",
+        steps: [
+          "“Excel şablonunu indir” düğmesine basın. Şablonda bu dönemin bütün öğrenci–dersleri vardır.",
+          "“Puan” sütununa 0–100 arası puanı, sınava girmeyen öğrenci için “G” yazın; boş bıraktığınız satırlar değişmez.",
+          "Dosyayı seçip “Önizle” düğmesine, özeti kontrol ettikten sonra “Aktarımı onayla” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Tek bir öğrencinin sonucunu nasıl düzeltirim?",
+        a: "Öğrencinin kartında “Dönemlik dersler” tablosundaki “Resmî sınav” kutusuna puanı ya da “G” yazıp Enter’a basın. Kutuyu boşaltırsanız sonuç silinir.",
+      },
+      {
+        q: "Geçme puanı nereden geliyor?",
+        a: "Açık Öğretim Kurumları Yönetmeliğine göre dersten geçme puanı 100 üzerinden 50’dir. Bu değer Hazırlık eşiklerinden bağımsızdır.",
+      },
+    ],
+    related: [
+      { href: "/kurum/hazirlik?view=sonuclar", label: "Hazırlık · Resmî sonuçlar" },
     ],
   },
   {

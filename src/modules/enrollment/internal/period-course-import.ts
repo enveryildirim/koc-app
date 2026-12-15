@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
-import { strFromU8, unzipSync } from "fflate";
-import readExcel, { readSheetNames } from "read-excel-file/node";
 import { cleanCode, foldName, subjectKey } from "@/modules/catalog";
 import { codedSubjectDraft, createSubject, listSubjects } from "@/modules/catalog/server";
 import { prisma } from "@/shared/db";
-import { AppError, conflict, invalid, notFound, tooLarge } from "@/shared/errors";
+import { conflict, invalid, notFound, tooLarge } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { fullName } from "../names";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "../period-course-template";
 import { normStudentNo } from "../studentInput";
+import { readWorkbookSheet } from "./workbook";
 import type { Prisma } from "@prisma/client";
 
 const MB = 1024 * 1024;
@@ -44,31 +43,7 @@ const headers = {
 };
 
 export async function readPeriodCourseWorkbook(bytes: Buffer) {
-  let matrix;
-  try {
-    let expanded = 0;
-    const sheets = unzipSync(bytes, { filter: ({ name, originalSize }) => {
-      expanded += originalSize;
-      if (expanded > 20 * MB) throw tooLarge("Excel içeriği çok büyük.");
-      return /^xl\/worksheets\/[^/]+\.xml$/.test(name);
-    } });
-    // Küçük XML dosyaları boş alanı çok büyük bildirirse Excel okuyucusu o alanı bellekte açar.
-    for (const sheet of Object.values(sheets)) {
-      const xml = strFromU8(sheet);
-      const references = xml.matchAll(/<(?:[\w.-]+:)?(?:dimension|c)\b[^>]*\s(?:ref|r)=["'](?:[A-Z]+[0-9]+:)?([A-Z]+)([0-9]+)["']/g);
-      for (const [, letters, row] of references) {
-        const column = [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0);
-        if (Number(row) > 10001 || column > 256) throw tooLarge("Excel sekmesi en fazla 10.000 veri satırı ve 256 sütun içerebilir.");
-      }
-    }
-    const sheetNames = await readSheetNames(bytes);
-    const sheet = [PERIOD_COURSE_SHEET, "Detaylı Liste"].find((name) => sheetNames.includes(name));
-    if (!sheet) throw invalid(`“${PERIOD_COURSE_SHEET}” sekmesi bulunamadı. Excel şablonunu kullanın.`);
-    matrix = await readExcel(bytes, { sheet });
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw invalid("Excel dosyası okunamadı. Geçerli bir .xlsx dosyası seçin.");
-  }
+  const matrix = await readWorkbookSheet(bytes, [PERIOD_COURSE_SHEET, "Detaylı Liste"], `“${PERIOD_COURSE_SHEET}” sekmesi bulunamadı. Excel şablonunu kullanın.`);
   if (matrix.length < 2 || matrix.length > 10001) throw invalid("Dosyada 1–10.000 ders satırı olmalı.");
   const columns = matrix[0].map((cell) => foldName(String(cell ?? "")));
   const col = (keys: string[]) => columns.findIndex((name) => keys.some((key) => foldName(key) === name));

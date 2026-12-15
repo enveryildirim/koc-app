@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
-import { classroomsOf, findStudent, studentPeriodCourses } from "@/modules/enrollment/server";
+import { classroomsOf, findStudent, studentOfficialResults, studentPeriodCourses } from "@/modules/enrollment/server";
 import { HOMEWORK } from "@/modules/homework";
-import { institutionName, hasCapability, requireOwner } from "@/modules/identity/server";
+import { institutionName, hasCapability, isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, { period: coursePeriod, subject: focusSubject, exam: focusExam }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation] = await Promise.all([
+  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
@@ -35,6 +35,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     studentPeriodCourses(ownerId, st.id),
     studentPeriodExamHistory(ownerId, st.id),
     hasCapability(ownerId, "periodCourses"),
+    studentOfficialResults(ownerId, id),
+    isAccountOwner(),
   ]);
   const period = defaultPeriod();
 
@@ -111,7 +113,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         }}
       />
 
-      {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod} />}
+      {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod}
+        results={periodPreparation ? officialResults : undefined} editable={periodPreparation && manager} />}
       {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} focusSubject={focusSubject} focusExam={focusExam} />}
 
       <section id="sinavlar" className="scroll-mt-4">

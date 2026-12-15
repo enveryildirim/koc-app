@@ -1,4 +1,4 @@
-import { currentPeriodScope, periodCourseRoster } from "@/modules/enrollment/server";
+import { currentPeriodScope, officialResultsFor, periodCourseRoster } from "@/modules/enrollment/server";
 import { latestPeriodScores, type LatestPeriodScore } from "@/modules/exams/server";
 import { prisma } from "@/shared/db";
 import { field, parse, z } from "@/shared/validation";
@@ -36,6 +36,8 @@ export async function saveReadinessSettings(ownerId: string, input: unknown): Pr
 export type ReadinessCell = {
   subjectId: string; code: string; name: string; credit: number | null;
   status: ReadinessStatus; score: number | null; previous: number | null; exam: string | null; date: Date | null;
+  /** Resmî sınav puanı: null girmedi, undefined sonuç girilmedi. */
+  official?: number | null;
 };
 export type ReadinessStudent = { id: string; name: string; studentNo: string; courses: ReadinessCell[]; counts: ReadinessCounts };
 export type ReadinessSubject = {
@@ -54,12 +56,16 @@ export async function readinessOverview(ownerId: string, requested?: string) {
   const [{ scope, scopes }, thresholds] = await Promise.all([currentPeriodScope(ownerId, requested), readinessSettings(ownerId)]);
   if (!scope) return { scope: null, scopes, thresholds, students: [] as ReadinessStudent[], subjects: [] as ReadinessSubject[], totals: emptyCounts() };
   const roster = await periodCourseRoster(ownerId, scope.academicYearId, scope.term);
-  const scores = await latestPeriodScores(ownerId, { year: roster.year, term: scope.term });
+  const [scores, official] = await Promise.all([
+    latestPeriodScores(ownerId, { year: roster.year, term: scope.term }),
+    officialResultsFor(ownerId, scope.academicYearId, scope.term),
+  ]);
   const subjectInfo = new Map(roster.subjects.map((s) => [s.id, s]));
   const subjectStats = new Map(roster.subjects.map((s) => [s.id, { counts: emptyCounts(), students: 0, sum: 0, scored: 0 }]));
   const totals = emptyCounts();
   const students = roster.students.map((student): ReadinessStudent => {
     const mine = scores.get(student.id) ?? new Map<string, LatestPeriodScore>();
+    const results = official.get(student.id);
     const counts = emptyCounts();
     const courses = student.subjectIds.flatMap((subjectId): ReadinessCell[] => {
       const subject = subjectInfo.get(subjectId);
@@ -78,6 +84,7 @@ export async function readinessOverview(ownerId: string, requested?: string) {
       return [{
         subjectId, code: subject.code, name: subject.name, credit: subject.credit, status,
         score: latest?.score ?? null, previous: latest?.previous ?? null, exam: latest?.exam ?? null, date: latest?.date ?? null,
+        ...(results?.has(subjectId) ? { official: results.get(subjectId) ?? null } : {}),
       }];
     });
     courses.sort((a, b) => order(a.status) - order(b.status) || (a.score ?? 101) - (b.score ?? 101) || a.name.localeCompare(b.name, "tr"));

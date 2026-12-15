@@ -3,7 +3,8 @@ import { hasCapability, requireUser } from "@/modules/identity/server";
 import { daysLeftLabel, schoolYearLabel } from "@/modules/planning";
 import { nextOfficialExam } from "@/modules/planning/server";
 import { fmtDay, ymd } from "@/shared/date";
-import { filterReadinessStudents, isReadinessStatus, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
+import { filterReadinessStudents, isReadinessStatus, officialComparison, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
+import { OFFICIAL_OUTCOME_LABELS, OFFICIAL_OUTCOMES, OFFICIAL_PASS_SCORE } from "@/modules/enrollment";
 import { readinessOverview } from "@/modules/reporting/server";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
 import ReadinessThresholdsForm from "@/modules/reporting/ui/readiness/ReadinessThresholdsForm";
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
   const { scope, thresholds, totals } = data;
-  const view = sp.view === "dersler" ? "dersler" : "ogrenciler";
+  const view = sp.view === "dersler" || sp.view === "sonuclar" ? sp.view : "ogrenciler";
   const subjectId = data.subjects.some((s) => s.id === sp.ders) ? sp.ders : undefined;
   const status = isReadinessStatus(sp.durum) ? sp.durum : undefined;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
@@ -51,6 +52,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const students = filterReadinessStudents(data.students, { subjectId, status, q });
   const subjects = [...data.subjects].sort((a, b) => b.counts.notReady - a.counts.notReady || b.counts.borderline - a.counts.borderline || a.name.localeCompare(b.name, "tr"));
   const untestedAll = totals.untested === pairs;
+  const comparison = officialComparison(data.students);
+  const passRate = (c: { passed: number; failed: number }) => (c.passed + c.failed ? `%${Math.round((c.passed * 100) / (c.passed + c.failed))}` : "—");
+  const importHref = `/kurum/hazirlik/resmi-sonuclar?donem=${encodeURIComponent(`${scope.academicYearId}:${scope.term}`)}`;
   const summary = [
     subjectId ? data.subjects.find((s) => s.id === subjectId)?.name : "Tüm dersler",
     status ? READINESS_LABELS[status] : "Tüm durumlar",
@@ -110,6 +114,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <Tabs active={view} tabs={[
         { key: "ogrenciler", label: "Öğrenciler", href: href({ ders: subjectId, durum: status, q }) },
         { key: "dersler", label: "Dersler", href: href({ view: "dersler" }) },
+        { key: "sonuclar", label: "Resmî sonuçlar", href: href({ view: "sonuclar" }) },
       ]} />
 
       {view === "ogrenciler" ? (
@@ -165,7 +170,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             </div>
           ) : <Empty>Süzgece uyan öğrenci yok.</Empty>}
         </div>
-      ) : (
+      ) : view === "dersler" ? (
         <div className="overflow-x-auto rounded-lg ring-1 ring-rule">
           <table className="w-full text-sm">
             <thead className="bg-mist">
@@ -194,6 +199,85 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : comparison.entered === 0 ? (
+        <Empty>
+          Bu dönem için resmî sınav sonucu girilmedi.{" "}
+          {user.manager && <><Link href={importHref} className="underline">Excel ile sonuç aktarın</Link> ya da öğrenci kartındaki “Dönemlik dersler” tablosundan tek tek girin.</>}
+        </Empty>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-lead">
+              {comparison.entered} / {pairs} öğrenci–ders için sonuç girildi. Geçme puanı {OFFICIAL_PASS_SCORE}; geçme oranı sınava girenler üzerinden.
+            </p>
+            {user.manager && <Link href={importHref} className="btn-secondary">Excel ile sonuç aktar</Link>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Kpi label="Geçme oranı" value={passRate(comparison.totals)} hint={`${comparison.totals.passed} geçti, ${comparison.totals.failed} kaldı`} />
+            <Kpi label="Girmedi" value={comparison.totals.absent} hint="öğrenci–ders" />
+            <Kpi label="Hazır olup geçen" value={passRate(comparison.matrix.ready)} hint="denemede hazır görünenler" />
+            <Kpi label="Hazır değilken geçen" value={passRate(comparison.matrix.notReady)} hint="denemede hazır olmayanlar" />
+          </div>
+
+          <section aria-labelledby="karsilastirma">
+            <h2 id="karsilastirma" className="mb-2 font-semibold">Deneme durumu ve resmî sonuç</h2>
+            <div className="overflow-x-auto rounded-lg ring-1 ring-rule">
+              <table className="w-full text-sm">
+                <thead className="bg-mist">
+                  <tr>
+                    <th className={th}>Son deneme</th>
+                    {OFFICIAL_OUTCOMES.map((o) => <th key={o} className={`${th} text-right`}>{OFFICIAL_OUTCOME_LABELS[o]}</th>)}
+                    <th className={`${th} text-right`}>Geçme oranı</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule">
+                  {READINESS_STATUSES.map((st) => (
+                    <tr key={st}>
+                      <td className={td}><span className={`inline-block rounded px-1.5 py-0.5 text-xs font-medium ring-1 ${READINESS_TONES[st]}`}>{READINESS_LABELS[st]}</span></td>
+                      {OFFICIAL_OUTCOMES.map((o) => <td key={o} className={`${td} num text-right`}>{comparison.matrix[st][o] || <span className="text-lead">0</span>}</td>)}
+                      <td className={`${td} num text-right font-semibold`}>{passRate(comparison.matrix[st])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section aria-labelledby="ders-sonuclari">
+            <h2 id="ders-sonuclari" className="mb-2 font-semibold">Derslere göre</h2>
+            <div className="overflow-x-auto rounded-lg ring-1 ring-rule">
+              <table className="w-full text-sm">
+                <thead className="bg-mist">
+                  <tr>
+                    <th className={th}>Ders</th>
+                    {OFFICIAL_OUTCOMES.map((o) => <th key={o} className={`${th} text-right`}>{OFFICIAL_OUTCOME_LABELS[o]}</th>)}
+                    <th className={`${th} text-right`}>Geçme oranı</th>
+                    <th className={`${th} text-right`} title="Sınava girenlerin resmî puan ortalaması">Resmî ort.</th>
+                    <th className={`${th} text-right`} title="Sınava girip denemesi olanların son deneme ortalaması">Deneme ort.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule">
+                  {[...data.subjects].sort((a, b) => a.name.localeCompare(b.name, "tr")).map((s) => {
+                    const r = comparison.subjects.get(s.id);
+                    if (!r) return null;
+                    return (
+                      <tr key={s.id}>
+                        <td className={td}>
+                          <Link href={href({ ders: s.id })} className="font-medium hover:underline">{s.name}</Link>
+                          {s.code && <span className="ml-2 text-xs text-lead">{s.code}</span>}
+                        </td>
+                        {OFFICIAL_OUTCOMES.map((o) => <td key={o} className={`${td} num text-right`}>{r.counts[o] || <span className="text-lead">0</span>}</td>)}
+                        <td className={`${td} num text-right`}>{passRate(r.counts)}</td>
+                        <td className={`${td} num text-right`}>{r.official ?? "—"}</td>
+                        <td className={`${td} num text-right`}>{r.exam ?? "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
     </div>

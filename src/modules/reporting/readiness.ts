@@ -1,3 +1,5 @@
+import { officialOutcome, type OfficialOutcome } from "@/modules/enrollment";
+
 /**
  * Açık lise hazırlık matrisi: öğrencinin bu dönem aldığı her dersteki son dönem denemesi puanı, eşiklere göre durum.
  * Saf kurallar (istemci ve sunucu için güvenli). Eşikler birim ayarıdır (kurum türleri planı, 4a kararları).
@@ -57,3 +59,45 @@ export function filterReadinessStudents<S extends MatrixStudent>(students: S[], 
 export function isReadinessStatus(value: unknown): value is ReadinessStatus {
   return typeof value === "string" && (READINESS_STATUSES as readonly string[]).includes(value);
 }
+
+type ComparedCourse = { subjectId: string; status: ReadinessStatus; score: number | null; official?: number | null };
+export type OutcomeCounts = Record<OfficialOutcome, number>;
+const emptyOutcomes = (): OutcomeCounts => ({ passed: 0, failed: 0, absent: 0, missing: 0 });
+
+/**
+ * Deneme ile resmî sınavın karşılaştırması: hazırlık durumu × resmî sonuç tablosu, ders bazında sonuç sayıları ve
+ * ortalamalar. Ortalamalar yalnızca sınava giren (puanı olan) öğrenci–derslerden; deneme ortalaması aynı çiftlerden.
+ */
+export function officialComparison(students: { courses: ComparedCourse[] }[]) {
+  const matrix = Object.fromEntries(READINESS_STATUSES.map((s) => [s, emptyOutcomes()])) as Record<ReadinessStatus, OutcomeCounts>;
+  const totals = emptyOutcomes();
+  const subjects = new Map<string, { counts: OutcomeCounts; officialSum: number; examSum: number; paired: number; sat: number }>();
+  for (const student of students) {
+    for (const c of student.courses) {
+      const outcome = officialOutcome(c.official);
+      matrix[c.status][outcome]++;
+      totals[outcome]++;
+      const stat = subjects.get(c.subjectId) ?? { counts: emptyOutcomes(), officialSum: 0, examSum: 0, paired: 0, sat: 0 };
+      stat.counts[outcome]++;
+      if (typeof c.official === "number") {
+        stat.sat++;
+        stat.officialSum += c.official;
+        if (c.score !== null) {
+          stat.paired++;
+          stat.examSum += c.score;
+        }
+      }
+      subjects.set(c.subjectId, stat);
+    }
+  }
+  const round = (n: number) => Math.round(n * 10) / 10;
+  return {
+    matrix, totals, entered: totals.passed + totals.failed + totals.absent,
+    subjects: new Map([...subjects].map(([id, s]) => [id, {
+      counts: s.counts,
+      official: s.sat ? round(s.officialSum / s.sat) : null,
+      exam: s.paired ? round(s.examSum / s.paired) : null,
+    }])),
+  };
+}
+

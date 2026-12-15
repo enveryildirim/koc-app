@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyCounts, filterReadinessStudents, normalizeReadiness, readinessStatus, READINESS_DEFAULTS } from "./readiness";
+import { emptyCounts, filterReadinessStudents, normalizeReadiness, officialComparison, readinessStatus, READINESS_DEFAULTS } from "./readiness";
 
 const t = { ready: 60, pass: 50 };
 
@@ -34,5 +34,27 @@ describe("hazırlık durumu", () => {
     expect(filterReadinessStudents(list, { status: "untested" }).map((s) => s.name)).toEqual(["Deniz"]);
     expect(filterReadinessStudents(list, { subjectId: "fiz", q: "den" }).map((s) => s.name)).toEqual(["Deniz"]);
     expect(filterReadinessStudents(list, { q: "2" }).map((s) => s.name)).toEqual(["Berk"]);
+  });
+
+  it("deneme durumu ile resmî sonuç karşılaştırılır; ortalamalar sınava girenlerden", () => {
+    const c = officialComparison([
+      { courses: [
+        { subjectId: "m", status: "ready", score: 80, official: 70 },
+        { subjectId: "f", status: "notReady", score: 30, official: 40 },
+      ] },
+      { courses: [
+        { subjectId: "m", status: "ready", score: 60, official: 45 },
+        { subjectId: "f", status: "untested", score: null, official: 55 },
+        { subjectId: "t", status: "borderline", score: 55, official: null },
+        { subjectId: "k", status: "ready", score: 90 },
+      ] },
+    ]);
+    expect(c.matrix.ready).toEqual({ passed: 1, failed: 1, absent: 0, missing: 1 });
+    expect(c.matrix.notReady).toEqual({ passed: 0, failed: 1, absent: 0, missing: 0 });
+    expect(c.totals).toEqual({ passed: 2, failed: 2, absent: 1, missing: 1 });
+    expect(c.entered).toBe(5);
+    expect(c.subjects.get("m")).toEqual({ counts: { passed: 1, failed: 1, absent: 0, missing: 0 }, official: 57.5, exam: 70 });
+    expect(c.subjects.get("f")).toMatchObject({ official: 47.5, exam: 30 });
+    expect(c.subjects.get("t")).toMatchObject({ official: null, exam: null });
   });
 });

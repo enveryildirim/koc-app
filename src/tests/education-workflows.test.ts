@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, importStudents, nextStudentNo, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -366,6 +366,30 @@ describe("Eğitim akışları", () => {
     await saveReadinessSettings(ownerId, { ready: 100, pass: 99 });
     expect((await readinessOverview(ownerId)).thresholds).toEqual({ ready: 100, pass: 99 });
     expect((await readinessOverview(other.ownerId)).scope).toBeNull();
+
+    // Resmî sonuçlar: şablon dönemin öğrenci–derslerinden; Excel önizle → onayla; elle giriş; başka birim yazamaz
+    expect(await officialResultTemplate(ownerId, academicYearId, 1)).toEqual([["101", "Ali Test", "998", math.name, ""], ["102", "Ayşe Test", "998", math.name, ""]]);
+    const resultUpload = async (lines: (string | number)[][], approval?: string) => {
+      const sheet = [["Öğrenci No", "Ad Soyad", "Ders Kodu", "Puan"], ...lines].map((row) => row.map((value) => ({ value })));
+      const form = new FormData();
+      form.set("file", new File([new Uint8Array(await writeExcel(sheet, { sheet: "Resmî Sonuçlar", buffer: true }))], "sonuc.xlsx"));
+      form.set("options", JSON.stringify({ academicYearId, term: 1, approval }));
+      return form;
+    };
+    const bad = await importOfficialResults(ownerId, await resultUpload([["101", "", "998", 120]]));
+    expect(bad).toMatchObject({ approval: null, issues: [{ row: 2, blocking: true }] });
+    const resultRows = [["101", "", "998", "G"], ["0102", "", "998", 72], ["999", "", "998", 50], ["101", "", "441", 40], ["102", "", "998", 72]];
+    const resultPreview = await importOfficialResults(ownerId, await resultUpload(resultRows));
+    expect(resultPreview).toMatchObject({ saved: false, counts: { add: 2, update: 0, same: 0 } });
+    expect(resultPreview.issues.map((i) => [i.row, i.blocking])).toEqual([[4, false], [5, false], [6, false]]);
+    expect(await importOfficialResults(ownerId, await resultUpload(resultRows, resultPreview.approval ?? ""))).toMatchObject({ saved: true });
+    expect((await readinessOverview(ownerId)).students.map((s) => s.courses.map((c) => c.official))).toEqual([[null], [72]]);
+    await expect(importOfficialResults(ownerId, await resultUpload([["102", "", "998", 30]], resultPreview.approval ?? ""))).rejects.toMatchObject({ kind: "conflict" });
+    await setOfficialResult(ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: 48 });
+    expect(await studentOfficialResults(ownerId, first.id)).toEqual(new Map([[`${academicYearId}:1:${math.id}`, 48]]));
+    await setOfficialResult(ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: "clear" });
+    expect((await readinessOverview(ownerId)).students[0].courses[0].official).toBeUndefined();
+    await expect(setOfficialResult(other.ownerId, { academicYearId, term: 1, studentId: first.id, subjectId: math.id, score: 90 })).rejects.toMatchObject({ kind: "not_found" });
 
     // Resmî sınav: en yakın kurum geneli sınav ve kalan gün; geçmiş, sınıfa bağlı ve başka birimin sınavı sayılmaz
     const group = await createClassroom(ownerId, { name: "Grup A" });
