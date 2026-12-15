@@ -27,7 +27,7 @@ describe("birim türlerinin deneyimi", () => {
   it("dönem denemeleri sekmesi yeteneği açık birimde her zaman, diğerlerinde rapor varsa görünür", () => {
     const keys = (type: InstitutionType, hasPeriodReports: boolean) =>
       analysisTabsFor(profileFor(type, resolveCapabilities(type, {})), { hasPeriodReports }).map((t) => t.key);
-    expect(keys("OPEN_HIGH_SCHOOL", false)).toEqual(["period"]);
+    expect(keys("OPEN_HIGH_SCHOOL", false)).toEqual(["period", "distribution"]);
     expect(keys("HIGH_SCHOOL", false)).not.toContain("period");
   });
 
@@ -36,8 +36,8 @@ describe("birim türlerinin deneyimi", () => {
     const opened = snapshot("OPEN_HIGH_SCHOOL", { attendance: true, commonExams: true });
     expect(closed.nav.join()).not.toContain("Yoklama");
     expect(opened.nav.join()).toContain("Yoklama (/kurum/yoklama)");
-    expect(closed.analysisTabs).toEqual(["period"]);
-    expect(opened.analysisTabs).toEqual(["period", "progress", "combined", "attendance"]);
+    expect(closed.analysisTabs).toEqual(["period", "distribution"]);
+    expect(opened.analysisTabs).toEqual(["period", "distribution", "progress", "combined", "attendance"]);
     expect(opened.newExam.common).toEqual(["Hazır deneme kaydet", "Soru havuzundan oluştur"]);
   });
 

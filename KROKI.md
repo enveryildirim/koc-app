@@ -217,6 +217,7 @@ Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Biri
 | Veli linki (`Student.parentToken`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
 | Haftalık veli raporu (`ParentDispatch`) | Takibat → Haftalık veli raporu | `modules/reporting/` |
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
+| Hazırlık eşikleri (`Setting > readiness`) | Hazırlık → Eşikleri değiştir (kurum yöneticisi; varsayılan hazır 60, geçme 50) | `modules/reporting/` |
 
 ---
 
@@ -233,7 +234,8 @@ Giriş
   Denemeler ve optik      /kurum/denemeler       Yeni deneme, havuzdan, optik, TXT, raporlar
 Takibat
   Takip                   /kurum/takip           Dikkat isteyenler; Sınıflar / Dersler / Öğretmenler sekmeleri
-  Analiz                  /kurum/analiz          Başarı Skoru, sınıf gelişimi, devam raporları …
+  Hazırlık                /kurum/hazirlik        Açık lise: öğrenci × ders son dönem denemesi puanı, eşiğe göre renk; Öğrenciler / Dersler; eşikler
+  Analiz                  /kurum/analiz          Başarı Skoru, sınıf gelişimi, devam raporları, açık lisede Dönem denemeleri ve Ders dağılımı …
   Veli karnesi            /kurum/veli-karnesi    Veli linki üret
   Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderildi olarak işaretleme
 Araçlar
@@ -251,7 +253,7 @@ Yönetim
   Puan cetvelleri         /kurum/puan-cetvelleri
 ```
 
-Yukarıdaki liste türü seçilmemiş birimin menüsüdür. Türü seçilmiş birimde menü, Raporlar sekmeleri, yeni deneme seçenekleri, kurulum rehberi adımları ve Özet bölümleri türün dosyasından ve açık yeteneklerinden gelir (`app/kurum/_turler/`); ör. Açık lisede Sınavlar → "Dönem denemeleri", Yönetim → "Dönem dersleri", "Öğretim grupları", "Ders kataloğu"; Dahili derste "Şifâhî ve tahriri", "Tahriri imtihanlar", "Gruplar", "Puan cetvelleri". Kuruma bağlı birimde panel başlığı "Kurum · Tür" olur. Sayfa yardımında ("?") türün adlandırmasını açıklayan kısa bir paragraf çıkar (ör. Dahili derste Sınıflar → "Gruplar"). Menüde olmayan sayfa adresinden açılmaya devam eder.
+Yukarıdaki liste bütün sayfaların haritasıdır. Birimin menüsü, Raporlar sekmeleri, yeni deneme seçenekleri, kurulum rehberi adımları ve Özet bölümleri türün dosyasından ve açık yeteneklerinden gelir (`app/kurum/_turler/`); ör. Açık lisede Bugün → "Hazırlık", Sınavlar → "Dönem denemeleri", Yönetim → "Dönem dersleri", "Öğretim grupları", "Ders kataloğu"; Dahili derste "Şifâhî ve tahriri", "Tahriri imtihanlar", "Gruplar", "Puan cetvelleri". Kuruma bağlı birimde panel başlığı "Kurum · Tür" olur. Sayfa yardımında ("?") türün adlandırmasını açıklayan kısa bir paragraf çıkar (ör. Dahili derste Sınıflar → "Gruplar"). Menüde olmayan sayfa adresinden açılmaya devam eder.
 
 Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 

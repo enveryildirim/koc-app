@@ -366,3 +366,38 @@ export type PeriodExamResultSummary = {
   examId: string; name: string; date: Date;
   courses: { name: string; code: string | null; count: number; d: number; y: number; b: number; score: number | null }[];
 };
+
+/** Bir öğrencinin bir dersteki son puanlanmış dönem denemesi ve ondan önceki puanı (hazırlık matrisi). */
+export type LatestPeriodScore = { score: number; previous: number | null; examId: string; exam: string; date: Date };
+
+/**
+ * Kayıt döneminin (eğitim yılı + dönem) dönem denemelerinden her öğrencinin her dersteki son puanı. Sonucu girilmemiş
+ * ya da o dersin puanlanmadığı deneme atlanır; `previous` aynı dersin bir önceki puanıdır. Anahtar: öğrenci → ders.
+ */
+export async function latestPeriodScores(ownerId: string, scope: { year: number; term: number }, studentIds?: string[]) {
+  const rows = await prisma.examParticipant.findMany({
+    where: {
+      answers: { not: null }, student: { ownerId }, ...(studentIds ? { studentId: { in: studentIds } } : {}),
+      exam: { academicYear: scope.year, term: scope.term, exam: { ownerId } },
+    },
+    select: { studentId: true, answers: true, subjectIds: true, exam: { select: { exam: { select: { id: true, name: true, date: true, sections: true, wrongPer: true } } } } },
+    orderBy: [{ exam: { exam: { date: "desc" } } }, { examId: "desc" }],
+  });
+  const result = new Map<string, Map<string, LatestPeriodScore>>();
+  for (const row of rows) {
+    const exam = row.exam.exam;
+    const sections = assignedSections(parseSections(exam.sections), JSON.parse(row.subjectIds) as string[]);
+    const grades = periodCourseGrades(sections, row.answers, exam.wrongPer);
+    if (!grades) continue;
+    const scores = result.get(row.studentId) ?? new Map<string, LatestPeriodScore>();
+    sections.forEach((section, index) => {
+      const score = grades[index]?.score;
+      if (!section.subjectId || score === null || score === undefined) return;
+      const latest = scores.get(section.subjectId);
+      if (!latest) scores.set(section.subjectId, { score, previous: null, examId: exam.id, exam: exam.name, date: exam.date });
+      else if (latest.previous === null && latest.examId !== exam.id) latest.previous = score;
+    });
+    result.set(row.studentId, scores);
+  }
+  return result;
+}

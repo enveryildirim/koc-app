@@ -13,6 +13,7 @@ import { MCP_SETTINGS_PATH } from "@/shared/mcp";
  */
 export const PAGES = {
   ozet: { href: "/kurum", label: "Özet" },
+  hazirlik: { href: "/kurum/hazirlik", label: "Hazırlık", needs: ["readiness"] },
   yoklama: { href: "/kurum/yoklama", label: "Yoklama", needs: ["attendance"] },
   degerlendirme: { href: "/kurum/degerlendirme", label: "Sözlü ve yazılı", needs: ["assessments"] },
   odevler: { href: "/kurum/odevler", label: "Ödevler", needs: ["homework"] },
@@ -40,6 +41,7 @@ export type PageKey = keyof typeof PAGES;
 export const ANALYSIS_TABS = {
   progress: { label: "Sınıf gelişimi", href: "/kurum/analiz?tab=progress", needs: ["commonExams"] },
   period: { label: "Dönem denemeleri", href: "/kurum/analiz?tab=period", needs: ["periodCourses"] },
+  distribution: { label: "Ders dağılımı", href: "/kurum/analiz?tab=distribution", needs: ["readiness"] },
   combined: { label: "Birleştirilmiş karne", href: "/kurum/analiz?tab=combined", needs: ["commonExams"] },
   score: { label: "Başarı skoru", href: "/kurum/analiz?tab=score", needs: ["successScore"] },
   teachers: { label: "Öğretmen ve dersler", href: "/kurum/analiz?tab=teachers", needs: ["schedule"] },

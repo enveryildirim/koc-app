@@ -128,13 +128,14 @@ exports[`birim türlerinin deneyimi > OPEN_HIGH_SCHOOL 1`] = `
 {
   "analysisTabs": [
     "period",
+    "distribution",
   ],
   "labels": {
     "classroom": "Öğretim grubu",
     "exam": "Deneme",
   },
   "nav": [
-    "Bugün: Özet (/kurum)",
+    "Bugün: Özet (/kurum), Hazırlık (/kurum/hazirlik)",
     "Sınavlar: Dönem denemeleri (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
     "Takip ve raporlar: Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
     "Planlama: Takvim (/kurum/takvim)",

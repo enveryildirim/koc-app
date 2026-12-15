@@ -14,5 +14,5 @@ export { findPeriodExamDraft, listPeriodExamDrafts, savePeriodExamDraft, deleteP
 export {
   periodExamRoster, periodExamCandidates, periodExamQuestions, previewPeriodExam, createPeriodExam,
   findPeriodExam, listPeriodExamReports, periodExamPrint, periodExamImage, savePeriodExamAnswers, savePeriodExamScans, correctPeriodExamKey, studentPeriodExamHistory, periodExamResultsForStudents,
-  type PeriodExam, type PeriodExamResultSummary,
+  latestPeriodScores, type LatestPeriodScore, type PeriodExam, type PeriodExamResultSummary,
 } from "./internal/period-exams";

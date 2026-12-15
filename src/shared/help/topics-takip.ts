@@ -238,6 +238,42 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     ],
   },
   {
+    paths: ["/kurum/hazirlik"],
+    title: "Hazırlık",
+    purpose: "Açık lisede her öğrencinin bu dönemki derslerinde son dönem denemesi puanını gösterir. Renkler sınava hazır, sınırda ya da hazır olmayan dersleri ayırır.",
+    tasks: [
+      {
+        title: "Bir dersten hazır olmayan öğrencileri bulmak",
+        steps: [
+          "“Dersler” sekmesini açın. Liste hazır olmayan öğrencisi çok olan dersten başlar.",
+          "Dersin satırındaki “Hazır değil” sayısına basın. Yalnızca o dersten hazır olmayan öğrenciler listelenir.",
+          "Öğrencinin adına basarak profiline geçin.",
+        ],
+      },
+      {
+        title: "Eşikleri değiştirmek",
+        steps: [
+          "“Eşikleri değiştir” bağlantısını açın (yalnızca kurum yöneticisi görür).",
+          "“Hazır” eşiğini ve geçme puanını yazıp “Eşikleri kaydet” düğmesine basın. Renkler hemen yeniden hesaplanır.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Puan hangi denemeden geliyor?",
+        a: "Öğrencinin o dersten girdiği, sonucu kaydedilmiş en son dönem denemesinden. Ok, aynı dersin bir önceki denemesine göre artışı ya da düşüşü gösterir. Hiç denemesi yoksa ders gri görünür.",
+      },
+      {
+        q: "Varsayılan eşikler neden 60 ve 50?",
+        a: "50, Açık Öğretim Lisesinde dersten geçme puanıdır. 60 ve üstü güvenli sayılır, 50–59 arası sınırdadır. İkisini de birim için değiştirebilirsiniz.",
+      },
+    ],
+    related: [
+      { href: "/kurum/denemeler", label: "Dönem denemeleri" },
+      { href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" },
+    ],
+  },
+  {
     paths: ["/kurum/analiz"],
     title: "Raporlar",
     purpose: "Deneme gelişimini, birleştirilmiş karneleri, başarı skorunu, öğretmen performansını ve yıllık plan durumunu gösterir.",

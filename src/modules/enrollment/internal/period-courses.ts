@@ -15,6 +15,17 @@ export async function periodCourseScopes(ownerId: string) {
   return rows.map(({ academicYear, ...row }) => ({ ...row, ...academicYear }));
 }
 
+/**
+ * Şu anki kayıt dönemi: etkin eğitim yılının en son dönemi; etkin yılda dönemlik ders yoksa en son kayıt dönemi.
+ * `requested` ("<yıl id>:<dönem>") verilir ve kayıtlıysa o dönem seçilir. Dönemlik ders yoksa null.
+ */
+export async function currentPeriodScope(ownerId: string, requested?: string) {
+  const scopes = await periodCourseScopes(ownerId);
+  const key = (scope: (typeof scopes)[number]) => `${scope.academicYearId}:${scope.term}`;
+  const scope = scopes.find((s) => key(s) === requested) ?? scopes.find((s) => s.active) ?? scopes[0] ?? null;
+  return { scope, scopes: scopes.map((s) => ({ ...s, key: key(s) })) };
+}
+
 export function studentPeriodCourses(ownerId: string, studentId: string) {
   return prisma.studentPeriodCourse.findMany({
     where: { studentId, student: { ownerId }, academicYear: { ownerId }, subject: { ownerId } },
@@ -31,13 +42,14 @@ export async function periodCourseRoster(ownerId: string, academicYearId: string
     select: {
       student: { select: { id: true, studentNo: true, firstName: true, lastName: true } },
       subject: { select: { id: true, name: true, code: true } },
+      credit: true, category: true,
     },
     orderBy: [{ student: { firstName: "asc" } }, { student: { lastName: "asc" } }, { studentId: "asc" }, { subjectId: "asc" }],
   });
-  const subjects = new Map<string, (typeof rows)[number]["subject"]>();
+  const subjects = new Map<string, (typeof rows)[number]["subject"] & { credit: number | null; category: string }>();
   const students = new Map<string, { id: string; name: string; studentNo: string; subjectIds: string[] }>();
-  for (const { student, subject } of rows) {
-    subjects.set(subject.id, subject);
+  for (const { student, subject, credit, category } of rows) {
+    if (!subjects.has(subject.id)) subjects.set(subject.id, { ...subject, credit, category });
     const entry = students.get(student.id) ?? { id: student.id, name: fullName(student), studentNo: student.studentNo, subjectIds: [] };
     entry.subjectIds.push(subject.id);
     students.set(student.id, entry);

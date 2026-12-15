@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { curriculumTracking, parentReports, studentOverview } from "@/modules/reporting/server";
+import { curriculumTracking, parentReports, readinessOverview, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -352,6 +352,20 @@ describe("Eğitim akışları", () => {
     ]);
     expect(reports.find((report) => report.student.id === first.id)?.periodExams).toEqual([]);
     expect(await parentReports(ownerId, {}, "2026-12-15", "2026-12-20")).toSatisfy((list: { periodExams: unknown[] }[]) => list.every((report) => !report.periodExams.length));
+
+    // Hazırlık matrisi: bu dönemin dersleri (Tarih listeden çıktı) ve son deneme puanı; başka birim görmez
+    const readiness = await readinessOverview(ownerId);
+    expect(readiness.scope).toMatchObject({ academicYearId, term: 1, year: 2026 });
+    expect(readiness.students.map((s) => ({ id: s.id, courses: s.courses.map((c) => [c.code, c.status, c.score]) }))).toEqual([
+      { id: first.id, courses: [["998", "untested", null]] },
+      { id: second.id, courses: [["998", "ready", 100]] },
+    ]);
+    expect(readiness.subjects).toMatchObject([{ id: math.id, students: 2, counts: { ready: 1, untested: 1, borderline: 0, notReady: 0 }, average: 100 }]);
+    expect(readiness.totals).toEqual({ ready: 1, borderline: 0, notReady: 0, untested: 1 });
+    await expect(saveReadinessSettings(ownerId, { ready: 50, pass: 60 })).rejects.toMatchObject({ kind: "invalid" });
+    await saveReadinessSettings(ownerId, { ready: 100, pass: 99 });
+    expect((await readinessOverview(ownerId)).thresholds).toEqual({ ready: 100, pass: 99 });
+    expect((await readinessOverview(other.ownerId)).scope).toBeNull();
   });
 
   it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {

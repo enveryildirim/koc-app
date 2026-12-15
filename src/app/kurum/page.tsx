@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/modules/identity/server";
-import { institutionDashboard, setupSteps, successScores } from "@/modules/reporting/server";
+import { institutionDashboard, readinessOverview, setupSteps, successScores } from "@/modules/reporting/server";
+import { READINESS_LABELS } from "@/modules/reporting";
+import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
 import SetupGuide from "@/modules/reporting/ui/SetupGuide";
 import { SCORE_RULES } from "@/modules/reporting";
 import { DAYS } from "@/modules/schedule";
@@ -31,14 +33,19 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
     planOverview(ownerId, year, today),
     successScores(ownerId),
     user.manager ? setupSteps(ownerId, experience.setup) : null,
+    can.readiness ? readinessOverview(ownerId) : null,
   ]);
+  // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
+  const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
+  const atRisk = readiness ? readiness.students.filter((s) => s.counts.notReady > 0)
+    .sort((a, b) => b.counts.notReady - a.counts.notReady || a.name.localeCompare(b.name, "tr")).slice(0, 6) : [];
   const { dow, exams, attendance, homework } = d;
   const lastExam = exams[0];
   const weekNo = Math.floor((Date.parse(today) - Date.parse(defaultPlanStart(year))) / (7 * 86400000)) + 1;
@@ -82,6 +89,11 @@ export default async function Page() {
         <Kpi label="Öğrenci" value={d.studentCount} hint={`${d.classCount} sınıfta`} />
         {can.attendance && <Kpi label="Derse devam" value={attendance.rate === null ? "—" : `%${attendance.rate}`} hint={`Son 30 günde ${attendance.absent} kez gelinmedi`} />}
         {can.homework && <Kpi label="Ödev yapma" value={homework.rate === null ? "—" : `%${homework.rate}`} hint={`Son 30 günde ${homework.notDone} ödev yapılmadı`} />}
+        {readiness?.scope && <Kpi
+          label="Sınava hazır ders"
+          value={readinessPairs ? `%${Math.round((readiness.totals.ready * 100) / readinessPairs)}` : "—"}
+          hint={`${readiness.totals.notReady} hazır değil, ${readiness.totals.borderline} sınırda`}
+        />}
         {can.commonExams && <Kpi
           label="Son deneme ortalaması"
           value={lastExam && lastExam.avgNet !== null ? fmtNet(lastExam.avgNet) : "—"}
@@ -91,7 +103,7 @@ export default async function Page() {
 
       {/* Masaüstünde iki sütun (solda dersler ve denemeler, sağda hafta ve dikkat); telefonda "Dikkat isteyenler" en üstte */}
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
-        <section aria-labelledby={can.schedule ? "bugun" : "denemeler-baslik"} className="xl:row-span-2">
+        <section aria-labelledby={can.schedule ? "bugun" : readiness?.scope ? "hazirlik-baslik" : "denemeler-baslik"} className="xl:row-span-2">
           {can.schedule && <>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="bugun" className="text-xl font-semibold">Bugünün dersleri</h2>
@@ -123,8 +135,39 @@ export default async function Page() {
           )}
           </>}
 
+          {readiness?.scope && <>
+          <div className={`${can.schedule ? "mt-10 " : ""}mb-3 flex flex-wrap items-baseline justify-between gap-3`}>
+            <h2 id="hazirlik-baslik" className="text-xl font-semibold">Sınava hazırlık</h2>
+            <Link href="/kurum/hazirlik" className="text-sm text-lead hover:text-graphite">Hazırlık matrisini aç</Link>
+          </div>
+          <p className="mb-3 flex flex-wrap gap-2 text-sm">
+            {(["notReady", "borderline", "ready", "untested"] as const).map((st) => (
+              <Link key={st} href={`/kurum/hazirlik?durum=${st}`} className={`rounded px-2 py-0.5 ring-1 ${READINESS_TONES[st]}`}>
+                {READINESS_LABELS[st]} <b className="num">{readiness.totals[st]}</b>
+              </Link>
+            ))}
+          </p>
+          {atRisk.length > 0 ? (
+            <ul className="divide-y divide-rule/70 rounded-lg ring-1 ring-rule">
+              {atRisk.map((s) => (
+                <li key={s.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-3 py-2">
+                  <Link href={`/kurum/ogrenciler/${s.id}`} className="w-44 shrink-0 font-semibold hover:text-ink">{s.name}</Link>
+                  <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                    {s.courses.filter((c) => c.status === "notReady").slice(0, 4).map((c) => (
+                      <ReadinessChip key={c.subjectId} name={c.name} status={c.status} score={c.score} previous={c.previous} exam={c.exam} />
+                    ))}
+                    {s.counts.notReady > 4 && <span className="text-xs text-lead">ve {s.counts.notReady - 4} ders daha</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-lead">{readiness.totals.untested === readinessPairs ? "Bu dönemde sonucu girilmiş dönem denemesi yok." : "Hazır olmayan ders yok."}</p>
+          )}
+          </>}
+
           {exams_ && <>
-          <h2 id="denemeler-baslik" className={`${can.schedule ? "mt-10 " : ""}mb-3 text-xl font-semibold`}>Son denemeler</h2>
+          <h2 id="denemeler-baslik" className={`${can.schedule || readiness?.scope ? "mt-10 " : ""}mb-3 text-xl font-semibold`}>Son denemeler</h2>
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

@@ -2,12 +2,12 @@ import type { Experience } from "./ortak";
 
 /**
  * Açık lise (AÖL): öğrencilerin dönem dersleri, kişisel denemeleri ve sınava hazırlığı (kurum türleri planı, 3.3).
- * Hazırlık matrisi, ders dağılımı ve kredi ekranları açık lise paketiyle (Aşama 4) eklenir. Takviye dersi, yoklama,
+ * Hazırlık matrisi ve ders dağılımı açık lise paketinin ilk parçasıyla geldi (Aşama 4a); kredi ekranı sonra. Takviye dersi, yoklama,
  * ödev ve ortak deneme isteğe bağlıdır: yeteneği açılırsa menüde görünür.
  */
 export default {
   nav: [
-    { title: "Bugün", items: ["ozet", "yoklama", "odevler"] },
+    { title: "Bugün", items: ["ozet", "hazirlik", "yoklama", "odevler"] },
     { title: "Sınavlar", items: [["denemeler", "Dönem denemeleri"], "soru-havuzu", "yapay-zeka"] },
     { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
     { title: "Planlama", items: ["program", ["takvim", "Takvim"]] },
@@ -16,7 +16,7 @@ export default {
       items: ["ogrenciler", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
     },
   ],
-  analysisTabs: ["period", "progress", "combined", "teachers", "plan", "attendance"],
+  analysisTabs: ["period", "distribution", "progress", "combined", "teachers", "plan", "attendance"],
   newExam: { title: "Yeni deneme", options: ["period", "ready", "bank"], commonHeading: "Ortak deneme" },
   setup: [
     { key: "egitim-yili", label: "Eğitim yılını ve AÖL dönemini açın" },
@@ -25,7 +25,7 @@ export default {
   ],
   labels: { classroom: "Öğretim grubu", exam: "Deneme" },
   help: [
-    { path: "/kurum", text: "Açık lisede Özet dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    { path: "/kurum", text: "Açık lisede Özet hazırlık durumunu ve dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
     {
       path: "/kurum/denemeler",
       text: "Açık lisede bu sayfa menüde “Dönem denemeleri” adıyla görünür. Her öğrenciye bu dönem aldığı derslerden kişisel kitapçık hazırlanır; öğrencilerin dersleri “Dönem dersleri” sayfasından gelir.",
@@ -37,6 +37,6 @@ export default {
       needs: ["periodCourses"],
     },
     { path: "/kurum/siniflar", text: "Açık lisede sınıflar menüde “Öğretim grupları” adıyla görünür." },
-    { path: "/kurum/analiz", text: "Açık lisede Raporlar “Dönem denemeleri” sekmesiyle açılır.", needs: ["periodCourses"] },
+    { path: "/kurum/analiz", text: "Açık lisede Raporlar “Dönem denemeleri” sekmesiyle açılır. “Ders dağılımı” bu dönem hangi dersi kaç öğrencinin aldığını gösterir.", needs: ["periodCourses"] },
   ],
 } satisfies Experience;
