@@ -9,7 +9,7 @@ function snapshot(type: InstitutionType, features = {}) {
   return {
     nav: profile.nav.map((g) => `${g.title}: ${g.links.map(([href, label]) => `${label} (${href})`).join(", ")}`),
     analysisTabs: profile.analysisTabs.map((t) => t.key),
-    newExam: { title: profile.newExam.title, period: profile.newExam.period?.label ?? null, common: profile.newExam.common.map((o) => o.label) },
+    newExam: { title: profile.newExam.title, period: profile.newExam.period?.label ?? null, common: profile.newExam.common.map((o) => o.label), types: profile.newExam.types },
     setup: profile.setup.map((s) => (typeof s === "string" ? s : `${s.key}${s.label ? `: ${s.label}` : ""}`)),
     labels: profile.labels,
   };

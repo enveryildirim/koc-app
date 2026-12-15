@@ -15,7 +15,7 @@ export default {
     { title: "Yönetim", items: ["ogrenciler", "siniflar", "personel", "dersler", "egitim-yillari", "mufredat"] },
   ],
   analysisTabs: ["attendance", "score", "progress", "combined", "teachers", "plan"],
-  newExam: { title: "Yeni deneme", options: ["ready", "bank"] },
+  newExam: { title: "Yeni deneme", options: ["ready", "bank"], types: ["TYT", "AYT", "SERBEST"] },
   setup: [
     "egitim-yili", "siniflar", { key: "personel", label: "Öğretmenleri ve etüt mesullerini ekleyin" }, "ogrenciler",
     { key: "dersler", hint: "Okulda alınan dersleri \"başka kurumda\" olarak işaretleyin; etüt mesulü notlarını girer." },
@@ -28,6 +28,6 @@ export default {
     { path: "/kurum/odevler", text: "Örgün lisede yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"] },
     { path: "/kurum/takvim", text: "Okul yazılılarını “Tür” alanında “Okul yazılısı” seçerek girin; sınıfa bağlayabilirsiniz. Özet’te “yazılıya X gün” görünür.", needs: ["schoolRecords"] },
     { path: "/kurum/veli-karnesi", text: "Örgün lisede karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması, okul devamsızlığı ve zayıf ders varsa sorumluluk ya da sınıf tekrarı riski.", needs: ["schoolRecords"] },
-    { path: "/kurum", text: "Örgün lisede “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşan ve yıl sonu ortalaması 50’nin altında dersi olan öğrenciler listelenir.", needs: ["schoolRecords"] },
+    { path: "/kurum", text: "Örgün lisede “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşan ve yıl sonu ortalaması 50’nin altında dersi olan öğrenciler listelenir. “Notu düşen öğrenciler”de son notu öncekinden 15 puan ya da daha fazla düşenler görünür.", needs: ["schoolRecords"] },
   ],
 } satisfies Experience;

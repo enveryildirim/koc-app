@@ -28,6 +28,45 @@ export function yearScore(termScores: (number | null)[]) {
   return values.length ? round2(values.reduce((a, b) => a + b, 0) / values.length) : null;
 }
 
+/** "Notu düşen" eşiği: aynı derste son girilen not öncekinden bu kadar puan ya da daha fazla düşükse. */
+export const GRADE_DROP = 15;
+
+/** `from` önceki notun, `to` düşen notun adı ("1. yazılı", "2. dönem puanı"). */
+export type GradeDrop = { from: string; to: string; before: number; after: number };
+
+/**
+ * Bir dersin not düşüşleri (kurum türleri planı, 3.2: Özet'te "notu düşen öğrenciler"). Notu olan son döneme bakılır:
+ * 2. yazılı 1. yazılıdan, 2. performans 1. performanstan ve bu dönemin puanı önceki dönemin puanından `threshold`
+ * ya da daha fazla düşükse birer kayıt döner. `terms` yılın dönem sırasıyla verilir.
+ */
+export function gradeDrops(terms: { name: string; grades: Grades | null | undefined }[], threshold = GRADE_DROP): GradeDrop[] {
+  const hasGrade = (g: Grades | null | undefined) => termScore(g) !== null;
+  let last = -1;
+  terms.forEach((t, i) => {
+    if (hasGrade(t.grades)) last = i;
+  });
+  if (last < 0) return [];
+  const g = terms[last].grades ?? {};
+  const drops: GradeDrop[] = [];
+  const pair = (from: GradeField, to: GradeField) => {
+    const before = g[from];
+    const after = g[to];
+    if (typeof before === "number" && typeof after === "number" && before - after >= threshold) {
+      drops.push({ from: GRADE_LABELS[from], to: GRADE_LABELS[to], before, after });
+    }
+  };
+  pair("exam1", "exam2");
+  pair("perf1", "perf2");
+  if (last > 0) {
+    const before = termScore(terms[last - 1].grades);
+    const after = termScore(g);
+    if (before !== null && after !== null && before - after >= threshold) {
+      drops.push({ from: `${terms[last - 1].name} puanı`, to: `${terms[last].name} puanı`, before, after });
+    }
+  }
+  return drops;
+}
+
 /** Puanı gösterir: tam sayı ya da en çok iki ondalık, Türkçe ondalık ayracıyla; yoksa "—". */
 export const formatSchoolScore = (n: number | null | undefined) =>
   n === null || n === undefined ? "—" : n.toLocaleString("tr-TR", { maximumFractionDigits: 2 });

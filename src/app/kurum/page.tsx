@@ -14,7 +14,7 @@ import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOvervi
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import { memorizationDebts, upcomingPerformanceTasks } from "@/modules/homework/server";
-import { ABSENCE_STATUS, SCHOOL_RISK } from "@/modules/enrollment";
+import { ABSENCE_STATUS, GRADE_DROP, SCHOOL_RISK, formatSchoolScore } from "@/modules/enrollment";
 import { experienceFor } from "./_turler/sunucu";
 
 export const dynamic = "force-dynamic";
@@ -356,6 +356,32 @@ export default async function Page() {
                       </li>
                     ))}
                     {schoolWatch.rows.length > 6 && <li className="py-2 text-[13px] text-lead">ve {schoolWatch.rows.length - 6} öğrenci daha</li>}
+                  </ul>
+                )}
+              </div>}
+              {can.schoolRecords && <div>
+                <div className="mb-1.5 flex items-baseline justify-between">
+                  <h3 className="card-title">Notu düşen öğrenciler</h3>
+                  <Link href="/kurum/okul-notlari" className="text-sm text-lead hover:text-graphite">Okul notları</Link>
+                </div>
+                {!schoolWatch?.drops.length ? (
+                  <p className="text-sm text-lead">Son notu öncekinden {GRADE_DROP} puan ya da daha fazla düşen öğrenci yok.</p>
+                ) : (
+                  <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
+                    {schoolWatch.drops.slice(0, 6).map((r) => (
+                      <li key={r.studentId}>
+                        <Link href={`/kurum/ogrenciler/${r.studentId}`} className="block py-2 hover:text-ink">
+                          <span className="flex justify-between gap-3">
+                            <span>{r.name}</span>
+                            <span className="num whitespace-nowrap text-amber-800">{r.drops.length === 1 ? r.drops[0].subject : `${r.drops.length} düşüş`}</span>
+                          </span>
+                          <span className="block truncate text-[13px] text-lead">
+                            {r.drops.map((d) => `${d.subject}: ${d.to} ${formatSchoolScore(d.after)} (${d.from} ${formatSchoolScore(d.before)})`).join(" · ")}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                    {schoolWatch.drops.length > 6 && <li className="py-2 text-[13px] text-lead">ve {schoolWatch.drops.length - 6} öğrenci daha</li>}
                   </ul>
                 )}
               </div>}

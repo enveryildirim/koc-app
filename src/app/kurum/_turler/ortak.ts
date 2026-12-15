@@ -79,7 +79,11 @@ export type Item<K extends string> = K | [K, string];
 export type Experience = {
   nav: { title: string; items: Item<PageKey>[] }[];
   analysisTabs: Item<AnalysisTabKey>[];
-  newExam: { title: string; options: Item<NewExamKey>[]; commonHeading?: string };
+  /**
+   * `types`: yeni deneme formlarında sunulan sınav şablonları (LGS, TYT, AYT, Serbest). Verilmezse hepsi. Kayıtlı bir
+   * denemenin türü listede olmasa da düzenlemede korunur.
+   */
+  newExam: { title: string; options: Item<NewExamKey>[]; commonHeading?: string; types?: string[] };
   setup: SetupSpec[];
   /** Ekrandaki adlar (kurum türleri planı, 2.6). Kodda tek kavram kalır. */
   labels: { classroom: string; exam: string; term: string };

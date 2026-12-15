@@ -7,11 +7,15 @@ import { EXAM_TYPES } from "../domain";
 
 type Opt = { id: string; label: string };
 
-/** Yeni deneme. `courses`: hocanın sınavı için ders; `formats`: okuyucu (FMT) biçimi kayıtlı sınavlar (kopyalamak için). */
-export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[]; formats?: { id: string; name: string }[] }) {
+/**
+ * Yeni deneme. `courses`: hocanın sınavı için ders; `formats`: okuyucu (FMT) biçimi kayıtlı sınavlar (kopyalamak için);
+ * `types`: sunulan sınav şablonları (birimin türünden; verilmezse hepsi).
+ */
+export default function NewExam({ courses = [], formats = [], types }: { courses?: Opt[]; formats?: { id: string; name: string }[]; types?: string[] }) {
   const router = useRouter();
+  const offered = Object.entries(EXAM_TYPES).filter(([k]) => !types?.length || types.includes(k));
   const [name, setName] = useState("");
-  const [type, setType] = useState("LGS");
+  const [type, setType] = useState(() => offered[0]?.[0] ?? "SERBEST");
   const [date, setDate] = useState(() => ymd());
   const [booklets, setBooklets] = useState(2);
   const [courseId, setCourseId] = useState("");
@@ -39,7 +43,7 @@ export default function NewExam({ courses = [], formats = [] }: { courses?: Opt[
         <div>
           <label htmlFor="sinav-turu" className="label">Tür</label>
           <select id="sinav-turu" className="input" value={type} onChange={(e) => setType(e.target.value)}>
-            {Object.entries(EXAM_TYPES).map(([k, v]) => (
+            {offered.map(([k, v]) => (
               <option key={k} value={k}>{v.label}</option>
             ))}
           </select>

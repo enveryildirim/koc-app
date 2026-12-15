@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const [ownerId, { yontem }] = await Promise.all([requireOwner(), searchParams]);
 
   if (yontem === "hazir") {
-    const [courses, exams] = await Promise.all([listCourses(ownerId), listExams(ownerId)]);
+    const [courses, exams, { newExam }] = await Promise.all([listCourses(ownerId), listExams(ownerId), experienceFor(ownerId)]);
     return (
       <>
         <PageHeader title="Hazır deneme kaydet" back={{ href: "/kurum/denemeler/yeni", label: "Yeni deneme" }} />
@@ -20,6 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
           <NewExam
             courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))}
             formats={exams.filter((e) => e.readerFormat).map((e) => ({ id: e.id, name: e.name }))}
+            types={newExam.types}
           />
         </div>
       </>

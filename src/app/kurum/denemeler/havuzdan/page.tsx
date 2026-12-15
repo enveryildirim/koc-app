@@ -13,6 +13,7 @@ import { Empty, PageHeader } from "@/shared/ui/kurum";
 import { schoolYearOf } from "@/modules/planning";
 import { examTopicPlans } from "@/modules/planning/server";
 import { studentExamCourses } from "@/modules/exams/ui/studentExamTopics";
+import { experienceFor } from "../../_turler/sunucu";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ course?: string; select?: string; purpose?: string; name?: string; edit?: string; student?: string }> }) {
   const ownerId = await requireOwner();
+  const { newExam } = await experienceFor(ownerId);
   const sp = await searchParams;
   const exam = sp.edit ? await findExam(ownerId, sp.edit) : null;
   if (sp.edit && !exam) notFound();
@@ -119,6 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
             .filter((c) => c.kind !== "STUDY")
             .map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}`, classroomId: c.classroomId, classroomName: c.classroomName, subject: c.name, level: levelOf.get(c.classroomId) ?? "" }))}
           initialCourse={!studentSetup && courses.some((c) => c.id === sp.course) ? sp.course : ""}
+          examTypes={newExam.types}
         />
       )}
     </div>

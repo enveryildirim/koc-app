@@ -23,10 +23,12 @@ export type BankExamBuilderProps = {
   studentSetup?: StudentExamSetup;
   /** Var olan denemenin sorularını düzenleme: bilgileri ve bölümleriyle açılır, kaydedince deneme güncellenir */
   edit?: { id: string; name: string; type: string; date: string; booklets: number; purpose: string; courseId: string; sections: { name: string; items: string[] }[] };
+  /** Sunulan sınav şablonları (birimin türünden); verilmezse hepsi */
+  examTypes?: string[];
 };
 
 /** Havuzdan deneme kurucusunun bütün durumu, türetilmiş değerleri ve işlemleri. */
-export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {}, grades = [], courses = [], initialCourse = "", preset, edit, studentSetup }: BankExamBuilderProps) {
+export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {}, grades = [], courses = [], initialCourse = "", preset, edit, studentSetup, examTypes }: BankExamBuilderProps) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const byId = useMemo(() => new Map(items.map((q) => [q.id, q])), [items]);
@@ -360,6 +362,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     courses,
     grades,
     studentSetup,
+    examTypes,
     isEdit: !!edit,
     // Deneme bilgileri
     meta,

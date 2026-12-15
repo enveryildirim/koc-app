@@ -3,7 +3,9 @@ import type { BankExamBuilderState } from "./useBankExamBuilder";
 
 /** Deneme bilgileri: ne hazırlandığı, kimin için, ad, tür, tarih, kitapçık. */
 export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
-  const { meta, setMeta, worksheet, courses, suggestedName, changeType, changeCourse, studentSetup } = b;
+  const { meta, setMeta, worksheet, courses, suggestedName, changeType, changeCourse, studentSetup, examTypes } = b;
+  // Birimin türünde sunulmayan şablon gizlenir; düzenlenen denemenin kendi türü her zaman listede kalır
+  const offered = Object.entries(EXAM_TYPES).filter(([k]) => !examTypes?.length || examTypes.includes(k) || k === meta.type);
   return (
     <div className="card mb-4 flex flex-wrap items-end gap-3 px-4 py-3">
       {!studentSetup && <div className="w-full">
@@ -45,7 +47,7 @@ export default function BankExamMeta({ b }: { b: BankExamBuilderState }) {
         <label>
           <span className="label">Sınav türü</span>
           <select className="input" value={meta.type} onChange={(e) => changeType(e.target.value)} title="LGS / TYT / AYT: bölümler ve soru sayıları şablondan gelir. Serbest: bölümleri siz belirlersiniz.">
-            {Object.entries(EXAM_TYPES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
+            {offered.map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
           </select>
         </label>
       )}

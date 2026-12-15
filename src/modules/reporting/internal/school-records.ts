@@ -1,7 +1,7 @@
 import { activeAcademicYear, listStudents, studentSchoolRecords } from "@/modules/enrollment/server";
 import {
-  SCHOOL_PASS_SCORE, absenceStatus, normalizeAbsenceLimits, schoolRisk, termScore, yearScore,
-  type AbsenceLimits, type AbsenceStatus, type SchoolRisk,
+  SCHOOL_PASS_SCORE, absenceStatus, gradeDrops, normalizeAbsenceLimits, schoolRisk, termScore, yearScore,
+  type AbsenceLimits, type AbsenceStatus, type GradeDrop, type Grades, type SchoolRisk,
 } from "@/modules/enrollment";
 import { prisma } from "@/shared/db";
 import { field, parse, z } from "@/shared/validation";
@@ -44,6 +44,8 @@ export type SchoolStanding = {
   subjects: { subjectId: string; name: string; terms: (number | null)[]; year: number | null }[];
   weak: string[];
   risk: SchoolRisk;
+  /** Notu düşen dersler: son dönemde yazılı, performans ya da dönem puanı düşüşü (`gradeDrops`). */
+  drops: (GradeDrop & { subject: string })[];
 };
 
 /**
@@ -60,19 +62,25 @@ export async function schoolStandings(ownerId: string, studentIds: string[]) {
   for (const id of studentIds) {
     const absences = records.absences.filter((a) => a.studentId === id);
     const absence = { excused: absences.reduce((n, a) => n + a.excused, 0), unexcused: absences.reduce((n, a) => n + a.unexcused, 0) };
-    const bySubject = new Map<string, { subjectId: string; name: string; terms: (number | null)[] }>();
+    const bySubject = new Map<string, { subjectId: string; name: string; terms: (number | null)[]; grades: (Grades | null)[] }>();
     for (const g of records.grades) {
       if (g.studentId !== id) continue;
-      const entry = bySubject.get(g.subjectId) ?? { subjectId: g.subjectId, name: g.subject, terms: records.terms.map(() => null) };
+      const entry = bySubject.get(g.subjectId) ?? { subjectId: g.subjectId, name: g.subject, terms: records.terms.map(() => null), grades: records.terms.map(() => null) };
       const i = termIndex.get(g.termId);
-      if (i !== undefined) entry.terms[i] = termScore(g.grades);
+      if (i !== undefined) {
+        entry.terms[i] = termScore(g.grades);
+        entry.grades[i] = g.grades;
+      }
       bySubject.set(g.subjectId, entry);
     }
     const subjects = [...bySubject.values()]
-      .map((s) => ({ ...s, year: yearScore(s.terms) }))
+      .map((s) => ({ subjectId: s.subjectId, name: s.name, terms: s.terms, year: yearScore(s.terms) }))
       .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    const drops = [...bySubject.values()]
+      .flatMap((s) => gradeDrops(records.terms.map((t, i) => ({ name: t.name, grades: s.grades[i] }))).map((d) => ({ ...d, subject: s.name })))
+      .sort((a, b) => b.before - b.after - (a.before - a.after));
     const weak = subjects.filter((s) => s.year !== null && s.year < SCHOOL_PASS_SCORE).map((s) => s.name);
-    standings.set(id, { studentId: id, absence: { ...absence, status: absenceStatus(absence, limits) }, subjects, weak, risk: schoolRisk(weak.length) });
+    standings.set(id, { studentId: id, absence: { ...absence, status: absenceStatus(absence, limits) }, subjects, weak, risk: schoolRisk(weak.length), drops });
   }
   return { year: { id: year.id, year: year.year }, terms: records.terms, limits, standings };
 }
@@ -93,5 +101,11 @@ export async function schoolWatchList(ownerId: string, { includeRisk }: { includ
     .filter((s) => weight(s) > 0)
     .map((s) => ({ ...s, name: nameOf.get(s.studentId) ?? "", weight: weight(s) }))
     .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name, "tr"));
-  return { limits: data.limits, rows };
+  // Notu düşenler: en büyük düşüş önce
+  const fall = (drops: GradeDrop[]) => (drops[0] ? drops[0].before - drops[0].after : 0);
+  const drops = [...data.standings.values()]
+    .filter((s) => s.drops.length > 0)
+    .map((s) => ({ studentId: s.studentId, name: nameOf.get(s.studentId) ?? "", drops: s.drops }))
+    .sort((a, b) => fall(b.drops) - fall(a.drops) || a.name.localeCompare(b.name, "tr"));
+  return { limits: data.limits, rows, drops };
 }

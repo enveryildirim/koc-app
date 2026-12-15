@@ -2,6 +2,7 @@
  * Birimin deneyimini çözer: türün dosyası + birimin açık yetenekleri → menü, rapor sekmeleri, yeni deneme seçenekleri,
  * kurulum adımları ve terimler. Saf fonksiyon; sunucuda `deneyimFor` (sunucu.ts) birimin profilini okuyup bunu çağırır.
  */
+import { EXAM_TYPES } from "@/modules/exams";
 import { INSTITUTION_TYPE_LABELS, type CapabilitySet, type InstitutionType } from "@/modules/identity";
 import { ANALYSIS_TABS, NEW_EXAM_OPTIONS, PAGES, type AnalysisTabKey, type Experience, type Item, type NewExamKey, type PageKey } from "./ortak";
 import ortaokul from "./ortaokul";
@@ -26,7 +27,7 @@ export type Profile = {
   capabilities: CapabilitySet;
   nav: NavGroup[];
   analysisTabs: AnalysisTab[];
-  newExam: { title: string; period: NewExamOption | null; common: NewExamOption[]; commonHeading?: string };
+  newExam: { title: string; period: NewExamOption | null; common: NewExamOption[]; commonHeading?: string; types: string[] };
   setup: Experience["setup"];
   labels: Experience["labels"];
   terms: string[];
@@ -75,6 +76,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
       period: options.find((o) => o.key === "period") ?? null,
       common: options.filter((o) => o.key !== "period"),
       commonHeading: experience.newExam.commonHeading,
+      types: (experience.newExam.types ?? Object.keys(EXAM_TYPES)).filter((t) => t in EXAM_TYPES),
     },
     setup: experience.setup,
     labels: experience.labels,

@@ -30,6 +30,11 @@ exports[`birim türlerinin deneyimi > HIGH_SCHOOL 1`] = `
     ],
     "period": null,
     "title": "Yeni deneme",
+    "types": [
+      "TYT",
+      "AYT",
+      "SERBEST",
+    ],
   },
   "setup": [
     "egitim-yili",
@@ -71,6 +76,12 @@ exports[`birim türlerinin deneyimi > INTERNAL_COURSES 1`] = `
     ],
     "period": null,
     "title": "Yeni tahriri imtihan",
+    "types": [
+      "LGS",
+      "TYT",
+      "AYT",
+      "SERBEST",
+    ],
   },
   "setup": [
     "egitim-yili: Eğitim yılını ve devreleri açın",
@@ -115,6 +126,10 @@ exports[`birim türlerinin deneyimi > MIDDLE_SCHOOL 1`] = `
     ],
     "period": null,
     "title": "Yeni deneme",
+    "types": [
+      "LGS",
+      "SERBEST",
+    ],
   },
   "setup": [
     "egitim-yili",
@@ -151,6 +166,12 @@ exports[`birim türlerinin deneyimi > OPEN_HIGH_SCHOOL 1`] = `
     "common": [],
     "period": "Dönem derslerinden deneme hazırla",
     "title": "Yeni deneme",
+    "types": [
+      "LGS",
+      "TYT",
+      "AYT",
+      "SERBEST",
+    ],
   },
   "setup": [
     "egitim-yili: Eğitim yılını ve AÖL dönemini açın",
