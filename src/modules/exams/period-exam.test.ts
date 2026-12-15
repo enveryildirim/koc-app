@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "@/shared/omr/layout";
 import { periodExamFormSpec } from "./form-code";
-import { assignedSections, periodCourseGrades, periodExamLayout } from "./period-exam";
+import { assignedSections, periodCourseGrades, periodExamLayout, periodExamSummary, periodResultStatus, sortPeriodCourses } from "./period-exam";
 
 const math = { subjectId: "math", name: "Matematik 1", count: 10, keyA: "AAAAAAAAAA", keyB: "" };
 const history = { subjectId: "history", name: "Tarih 3", count: 10, keyA: "BBBBBBBBBB", keyB: "" };
@@ -46,5 +46,21 @@ describe("kişisel kitapçık", () => {
     expect(periodCourseGrades([math], null, 0)).toBeNull();
     expect(periodCourseGrades([math], "          ", 0)?.[0]).toMatchObject({ b: 10, score: 0 });
     expect(periodCourseGrades([{ ...math, keyA: "??????????" }], "AAAAAAAAAA", 0)?.[0]).toMatchObject({ score: null });
+  });
+
+  it("sonuç filtreleri ve ders sıralaması 0 puanı, iptali ve bekleyen sonucu ayırır", () => {
+    const cancelledPhysics = { ...physics, keyA: "??????????" };
+    const subjectRows = [...sections, { subjectId: "biology", name: "Biyoloji 1" }]
+      .map((section) => ({ id: section.subjectId, code: section.subjectId, name: section.name }));
+    const rows = [
+      { assigned: [math, history, cancelledPhysics], answers: `${"B".repeat(20)}${"C".repeat(10)}` },
+      { assigned: [math], answers: null },
+      { assigned: [], answers: null },
+    ].map((p) => ({ ...p, questionCount: p.assigned.length * 10, grades: periodCourseGrades(p.assigned, p.answers, 0) }));
+    const { courses } = periodExamSummary(subjectRows, [math, history, cancelledPhysics], rows);
+    expect(rows.map(periodResultStatus)).toEqual(["recorded", "pending", "unassigned"]);
+    expect(sortPeriodCourses([...courses].reverse(), "average").map(({ id }) => id)).toEqual(["math", "history", "biology", "physics"]);
+    expect(sortPeriodCourses([...courses].reverse(), "pending").map(({ id }) => id)).toEqual(["math", "biology", "physics", "history"]);
+    expect(courses.map(({ id }) => id)).toEqual(["math", "history", "physics", "biology"]);
   });
 });

@@ -3,7 +3,8 @@ import { prisma } from "@/shared/db";
 import { endOfDay, startOfDay } from "@/shared/date";
 import { normalizeLevel } from "@/shared/cognitive";
 import { conflict, invalid, notFound } from "@/shared/errors";
-import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, mappedKey, orderFor, parseSections, resolveScoring, setBooklet, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
+import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, mappedKey, orderFor, parseSections, resolveScoring, setBooklet, totalQuestions, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
+import { assignedSections } from "../period-exam";
 import { readerFormatError } from "../reader";
 import { findCourse } from "@/modules/schedule/server";
 import { parse } from "@/shared/validation";
@@ -47,14 +48,18 @@ export async function listExams(ownerId: string, order: "asc" | "desc" = "desc",
   const where = { ownerId, date: year ? { gte: startOfDay(year.startsOn), lte: endOfDay(year.endsOn) } : undefined };
   const [exams, stats] = await Promise.all([
     prisma.exam.findMany({ where, orderBy: { date: order }, include: { personalization: {
-      select: { _count: { select: { participants: { where: { answers: { not: null } } } } } },
+      select: { archivedAt: true, participants: { where: { student: { ownerId } }, select: { subjectIds: true, answers: true } } },
     } } }),
     prisma.examResult.groupBy({ by: ["examId"], where: { exam: where }, _count: true, _avg: { totalNet: true } }),
   ]);
   const byExam = new Map(stats.map((s) => [s.examId, s]));
-  return exams.map((e) => {
+  return exams.map(({ personalization, ...e }) => {
     const s = byExam.get(e.id);
-    return { ...e, secs: parseSections(e.sections), resultCount: e.personalization?._count.participants ?? s?._count ?? 0, avgNet: s ? (s._avg.totalNet ?? 0) : null };
+    const secs = parseSections(e.sections);
+    // Kişisel denemede kitapçık: en az bir sorusu atanmış katılımcı; sonuç: cevabı kaydedilmiş kitapçık.
+    const booklets = personalization?.participants.filter((p) => totalQuestions(assignedSections(secs, JSON.parse(p.subjectIds) as string[])) > 0) ?? [];
+    const personal = personalization ? { booklets: booklets.length, results: booklets.filter((p) => p.answers !== null).length, archived: !!personalization.archivedAt } : null;
+    return { ...e, personalization: personal, secs, resultCount: personal?.results ?? s?._count ?? 0, avgNet: s ? (s._avg.totalNet ?? 0) : null };
   });
 }
 
@@ -231,7 +236,11 @@ export function assertExamLayout(exam: Pick<Awaited<ReturnType<typeof getExam>>,
 
 /** Denemeyi (ve sonuçlarını) siler. */
 export async function deleteExam(ownerId: string, id: string) {
-  await prisma.exam.delete({ where: { id, ownerId } });
+  const removed = await prisma.exam.deleteMany({ where: { id, ownerId, personalization: null } });
+  if (removed.count) return;
+  const personal = await prisma.examPersonalization.findFirst({ where: { examId: id, exam: { ownerId } }, select: { examId: true } });
+  if (personal) throw conflict("Dönem denemeleri arşivlenebilir.");
+  throw notFound("Deneme bulunamadı.");
 }
 
 /** Cevap anahtarı / puanlama değişince tüm sonuçları yeniden hesaplar. */

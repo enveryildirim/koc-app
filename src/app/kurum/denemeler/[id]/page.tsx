@@ -28,7 +28,7 @@ import DeleteResult from "@/modules/exams/ui/DeleteResult";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ tab?: string; class?: string; booklet?: string; outliers?: string; page?: string; student?: string }>;
+type SP = Promise<{ tab?: string; class?: string; booklet?: string; outliers?: string; page?: string; student?: string; subject?: string; status?: string; sort?: string }>;
 
 const EXAM_SECTIONS = [
   { key: "preparation", label: "Hazırlık", tabs: [{ key: "key", label: "Cevap anahtarı" }] },
@@ -57,7 +57,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!exam) {
     const personal = await findPeriodExam(ownerId, id);
     if (!personal) notFound();
-    return <PeriodExamDetail exam={personal} studentId={sp.student} manager={manager} scan={sp.tab === "scan"} />;
+    return <PeriodExamDetail exam={personal} studentId={sp.student} manager={manager} scan={sp.tab === "scan"}
+      analysis={sp.tab === "analysis"} subjectId={sp.subject} status={sp.status} sort={sp.sort} />;
   }
   const worksheet = exam.purpose === "WORKSHEET";
   const canViewSimilarity = manager && !worksheet && !exam.targetStudentId;

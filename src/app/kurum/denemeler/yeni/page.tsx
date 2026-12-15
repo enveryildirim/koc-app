@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireOwner } from "@/modules/identity/server";
+import { periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
 import { listExams } from "@/modules/exams/server";
 import NewExam from "@/modules/exams/ui/NewExam";
 import { listCourses } from "@/modules/schedule/server";
@@ -27,13 +27,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
 
   const options = [
     { href: "/kurum/denemeler/yeni?yontem=hazir", label: "Hazır deneme kaydet", description: "Elinizdeki denemeyi kaydedin ve cevap anahtarını girin." },
-    { href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden kişisel kitapçık", description: "Ders setlerini seçin. Her öğrenci için dönem derslerine göre kitapçık oluşturun." },
     { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
   ];
+  const periodPreparation = await periodExamPreparationEnabled(ownerId);
 
   return (
     <>
       <PageHeader title="Yeni deneme" back={{ href: "/kurum/denemeler", label: "Denemeler" }} />
+      {periodPreparation && <div className="mb-4 max-w-3xl space-y-4">
+        <Link href="/kurum/denemeler/kisisel" className="card block p-4 hover:bg-paper">
+          <span className="font-semibold">Dönem derslerinden deneme hazırla</span>
+          <p className="mt-1 text-sm text-lead">Ders setlerini seçin. Her öğrenciye kendi dönem derslerinden kitapçık hazırlayın.</p>
+        </Link>
+        <h2 className="font-semibold">Ortak deneme</h2>
+      </div>}
       <ul className="grid max-w-3xl gap-3 sm:grid-cols-2">
         {options.map(({ href, label, description }) => (
           <li key={href}>

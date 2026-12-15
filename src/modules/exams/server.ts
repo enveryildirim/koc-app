@@ -10,7 +10,9 @@ export * from "./internal/for-bank";
 export * from "./internal/for-practice";
 export * from "./internal/solutions";
 export * from "./internal/answer-similarity";
+export { findPeriodExamDraft, listPeriodExamDrafts, savePeriodExamDraft, deletePeriodExamDraft, copyPeriodExamToDraft, updatePeriodExamDetails, type PeriodDraftData } from "./internal/period-exam-drafts";
 export {
   periodExamRoster, periodExamCandidates, previewPeriodExam, createPeriodExam,
-  findPeriodExam, periodExamPrint, periodExamImage, savePeriodExamAnswers, savePeriodExamScans, correctPeriodExamKey, studentPeriodExamHistory,
+  findPeriodExam, listPeriodExamReports, periodExamPrint, periodExamImage, savePeriodExamAnswers, savePeriodExamScans, correctPeriodExamKey, studentPeriodExamHistory,
+  type PeriodExam,
 } from "./internal/period-exams";

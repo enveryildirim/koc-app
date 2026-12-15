@@ -9,14 +9,12 @@ import Signed from "./Signed";
 
 /* ================================ Sınıf gelişimi ================================ */
 
-export default async function Progress({ ownerId, type: askedType, section, uc, year }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; type?: string; section: string; uc: boolean }) {
-  const types = await examTypesOf(ownerId, year);
+export default async function Progress({ ownerId, type: askedType, section, uc, year, periodHref, examTypes }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; type?: string; section: string; uc: boolean; periodHref?: string; examTypes?: string[] }) {
+  const types = examTypes ?? await examTypesOf(ownerId, year);
   if (!types.length) {
     return (
       <Empty>
-        Henüz sonucu olan deneme yok. Bu arada{" "}
-        <Link href="/kurum/analiz?tab=plan" className="font-semibold text-brand-700">Yıllık plan</Link> ve{" "}
-        <Link href="/kurum/raporlar" className="font-semibold text-brand-700">Devamsızlık raporları</Link> sekmelerine bakabilirsiniz.
+        Seçilen yıllarda sonucu olan ortak deneme yok. {periodHref && <Link href={periodHref} className="font-semibold text-brand-700 underline">Dönem denemelerini gör</Link>}
       </Empty>
     );
   }

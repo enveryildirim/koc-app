@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { classroomsOf, listStudents, nextStudentNo, type StudentFilter } from "@/modules/enrollment/server";
 import { resultCountsByStudent } from "@/modules/exams/server";
-import { requireUser } from "@/modules/identity/server";
+import { periodExamPreparationEnabled, requireUser } from "@/modules/identity/server";
 import { PageHeader, th, td, Empty } from "@/shared/ui/kurum";
 import ImportStudents from "@/modules/enrollment/ui/ImportStudents";
 import StudentAdd from "@/modules/enrollment/ui/StudentAdd";
@@ -32,11 +32,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   const filter: StudentFilter =
     classId === "_external" ? { external: true } : classId === "_none" ? { classroomId: null, external: false } : classId ? { classroomId: classId } : {};
-  const [students, resultCounts, total, nextNo] = await Promise.all([
+  const [students, resultCounts, total, nextNo, periodPreparation] = await Promise.all([
     listStudents(ownerId, { ...filter, q }),
     resultCountsByStudent(ownerId),
     classId || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
     nextStudentNo(ownerId),
+    manager && periodExamPreparationEnabled(ownerId),
   ]);
   const isEmpty = (total === -1 ? students.length : total) === 0;
   const added = new Set(addedIds.split(",").filter(Boolean));
@@ -50,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         sub="Öğrenci listesi. Tek tek ekleyin ya da Excel ile toplu yükleyin."
         actions={
           <>
-            {manager && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
+            {periodPreparation && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
             <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
             <Link href={link({ new: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>
           </>

@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/modules/identity/server";
-import { examReport, resultSolutionTokens } from "@/modules/exams/server";
+import { examReport, findPeriodExam, resultSolutionTokens } from "@/modules/exams/server";
 import { publicOrigin } from "@/shared/origin";
 import Karne from "@/modules/exams/ui/Karne";
-import { PageHeader } from "@/shared/ui/kurum";
+import PeriodExamKarne from "@/modules/exams/ui/PeriodExamKarne";
+import { Empty, PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const { class: classId } = await searchParams;
   const report = await examReport(ownerId, id);
-  if (!report) notFound();
+  if (!report) {
+    const exam = await findPeriodExam(ownerId, id);
+    if (!exam) notFound();
+    const students = exam.participants.filter((student) => student.grades && student.questionCount > 0);
+    return (
+      <>
+        <PageHeader title={`Toplu karne · ${students.length} öğrenci`} sub={`${exam.name} · Sonucu kaydedilen öğrenciler`}
+          back={{ href: `/kurum/denemeler/${id}?tab=analysis`, label: "Deneme analizi" }}
+          actions={students.length > 0 && <PrintButton label="Öğrenci karnelerini yazdır" />} />
+        {students.length ? <div className="space-y-6 print:space-y-0">
+          {students.map((student) => <div key={student.studentId} className="print:break-after-page print:last:break-after-auto">
+            <PeriodExamKarne exam={exam} student={student} />
+          </div>)}
+        </div> : <Empty>Bu denemede henüz kaydedilmiş bir sonuç yok.</Empty>}
+      </>
+    );
+  }
   const rows = report.rows
     .filter((r) => !classId || r.classId === classId)
     .sort((a, b) => a.className.localeCompare(b.className, "tr") || a.studentNo.localeCompare(b.studentNo));

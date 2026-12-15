@@ -27,6 +27,8 @@ model Institution {
   id          String                  @id @default(cuid())
   name        String
   createdAt   DateTime                @default(now())
+  periodExamPreparation Boolean      @default(false)
+  periodExamDrafts PeriodExamDraft[]
   memberships InstitutionMembership[]
   submissions PersonalQuestion[]
   academicYears AcademicYear[]
@@ -423,8 +425,20 @@ model ExamPersonalization {
   subjects      String
   questions     String
   requestKey    String @unique
+  archivedAt    DateTime?
   participants  ExamParticipant[]
   images        ExamQuestionImage[]
+}
+
+model PeriodExamDraft {
+  id        String      @id @default(cuid())
+  ownerId   String
+  owner     Institution @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  data      String
+  revision  Int         @default(1)
+  updatedAt DateTime    @updatedAt
+
+  @@index([ownerId, updatedAt])
 }
 
 model ExamParticipant {

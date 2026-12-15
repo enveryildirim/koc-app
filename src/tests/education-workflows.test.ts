@@ -10,10 +10,13 @@ import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
 import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importPeriodCourses, importStudents, nextStudentNo, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
+import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
-  correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, examAbsentees, examReport, findPeriodExam,
-  getExam, importResults, listExams, periodExamPrint, previewPeriodExam, savePeriodExamScans, studentPeriodExamHistory, updateExam,
+  copyPeriodExamToDraft, correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, deleteExam, deletePeriodExamDraft, examAbsentees, examReport,
+  findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, previewPeriodExam,
+  savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
+import { periodExamPreparationEnabled, requirePeriodExamPreparation } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
@@ -257,6 +260,7 @@ describe("Eğitim akışları", () => {
 
   it("Açık lise: tek denemede kişisel kitapçıklar korunur, optik doğru öğrenciye bağlanır ve anahtar düzeltmesi ders puanını yeniler", async () => {
     const { ownerId, academicYearId } = await institution("Açık Lise Denemesi");
+    const other = await institution("Karnenin Açılmadığı Kurum");
     const first = await student(ownerId, "101", "Ali");
     const second = await student(ownerId, "102", "Ayşe");
     const math = await createSubject(ownerId, { name: "Matematik 1", code: "998" });
@@ -316,9 +320,93 @@ describe("Eğitim akışları", () => {
     await correctPeriodExamKey(ownerId, id, { subjectId: history.id, key: "C", version: key.version });
     expect((await studentPeriodExamHistory(ownerId, second.id)).find(({ id }) => id === history.id)?.attempts)
       .toMatchObject([{ status: "graded", score: 0 }]);
+    expect(await listPeriodExamReports(ownerId)).toMatchObject([{ id, academicYear: 2026, term: 1, results: 1 }]);
+    expect(await listPeriodExamReports(other.ownerId)).toEqual([]);
+    expect(await findPeriodExam(other.ownerId, id, second.id)).toBeNull();
+    expect((await findPeriodExam(ownerId, id, second.id))?.participants).toMatchObject([{ studentId: second.id, grades: [{ score: 100 }, { score: 0 }] }]);
+    const forReport = await findPeriodExam(ownerId, id);
+    if (!forReport) throw new Error("Dönem denemesi raporu bulunamadı.");
+    expect(periodExamSummary(forReport.subjects, forReport.sections, forReport.participants)).toMatchObject({
+      booklets: 2, results: 1, withoutBooklet: 0,
+      courses: [
+        { id: math.id, assigned: 2, received: 1, scored: 1, average: 100 },
+        { id: history.id, assigned: 1, received: 1, scored: 1, average: 0 },
+      ],
+    });
+    const correctedKey = forReport.keys.find(({ subjectId }) => subjectId === history.id);
+    if (!correctedKey) throw new Error("Düzeltilen Tarih anahtarı bulunamadı.");
+    await correctPeriodExamKey(ownerId, id, { subjectId: history.id, key: "?", version: correctedKey.version });
+    const cancelled = await findPeriodExam(ownerId, id);
+    if (!cancelled) throw new Error("İptal edilen dersin raporu bulunamadı.");
+    expect(periodExamSummary(cancelled.subjects, cancelled.sections, cancelled.participants).courses.find((course) => course.id === history.id))
+      .toMatchObject({ assigned: 1, received: 1, scored: 0, average: null });
     const corrected = await periodExamPrint(ownerId, id, second.id);
     if (!corrected) throw new Error("Düzeltmeden sonra aynı kitapçık açılmalı.");
     expect(periodExamFormSpec(corrected.exam, corrected.participants[0], corrected.formVersion).examCode).toBe(longCode);
+  });
+
+  it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {
+    const { ownerId, academicYearId } = await institution("Açık Lise Taslakları");
+    const other = await institution("Taslağı Görmeyen Kurum");
+    expect(await periodExamPreparationEnabled(ownerId)).toBe(false);
+    await expect(requirePeriodExamPreparation(ownerId)).rejects.toMatchObject({ kind: "forbidden" });
+    await prisma.institution.update({ where: { id: ownerId }, data: { periodExamPreparation: true } });
+    await expect(requirePeriodExamPreparation(ownerId)).resolves.toBeUndefined();
+
+    const first = await student(ownerId, "201", "Can");
+    const second = await student(ownerId, "202", "Ece");
+    const math = await createSubject(ownerId, { name: "Matematik 1", code: "998" });
+    const biology = await createSubject(ownerId, { name: "Biyoloji 1", code: "441" });
+    const rows: CourseRow[] = [
+      ["201", "Can Test", "998", math.name, 5, 1, 1],
+      ["202", "Ece Test", "441", biology.name, 2, 1, 1],
+    ];
+    const roster = await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId));
+    await importPeriodCourses(ownerId, await rosterUpload(rows, academicYearId, { approval: roster.approval ?? "" }));
+    const { ids: [mathItem, secondMath] } = await createWrittenItems(ownerId, [
+      question(math.name, "İki kere iki kaçtır?", "B"), question(math.name, "Üç eksi bir kaçtır?", "B"),
+    ], [null, null]);
+
+    const data = {
+      name: "Ara deneme", date: schoolDay, academicYearId, term: 1, choices: 4, studentIds: [first.id, second.id],
+      sets: [{ subjectId: math.id, items: [mathItem] }], excluded: [{ subjectId: biology.id, items: [] }],
+    };
+    const created = await savePeriodExamDraft(ownerId, { data });
+    expect(created).toMatchObject({ revision: 1, data: { name: "Ara deneme", sets: [{ items: [mathItem] }] } });
+    const ref = { id: created.id, revision: created.revision };
+    const saved = await savePeriodExamDraft(ownerId, { draft: ref, data: { ...data, sets: [{ subjectId: math.id, items: [secondMath, mathItem] }] } });
+    expect(saved).toMatchObject({ revision: 2, data: { sets: [{ items: [secondMath, mathItem] }] } });
+    await expect(savePeriodExamDraft(ownerId, { draft: ref, data })).rejects.toMatchObject({ kind: "conflict" });
+    await expect(deletePeriodExamDraft(ownerId, ref)).rejects.toMatchObject({ kind: "conflict" });
+    expect(await findPeriodExamDraft(other.ownerId, created.id)).toBeNull();
+    await expect(savePeriodExamDraft(other.ownerId, { draft: { id: created.id, revision: 2 }, data })).rejects.toMatchObject({ kind: "not_found" });
+    expect((await listPeriodExamDrafts(ownerId)).map(({ id }) => id)).toEqual([created.id]);
+
+    const setup = { ...data, sets: saved.data.sets };
+    const preview = await previewPeriodExam(ownerId, setup);
+    const stale = { ...setup, approval: preview.approval, requestId: preview.requestId, draft: ref };
+    await expect(createPeriodExam(ownerId, stale)).rejects.toMatchObject({ kind: "conflict" });
+    expect(await listExams(ownerId)).toEqual([]);
+    const { id } = await createPeriodExam(ownerId, { ...stale, draft: { id: created.id, revision: 2 } });
+    expect(await listPeriodExamDrafts(ownerId)).toEqual([]);
+    expect((await listExams(ownerId))[0]).toMatchObject({ id, resultCount: 0, personalization: { booklets: 1, results: 0, archived: false } });
+
+    await expect(deleteExam(ownerId, id)).rejects.toMatchObject({ kind: "conflict" });
+    await expect(deleteExam(other.ownerId, id)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(updatePeriodExamDetails(other.ownerId, id, { action: "archive", archived: true })).rejects.toMatchObject({ kind: "not_found" });
+    await updatePeriodExamDetails(ownerId, id, { action: "details", name: "Ara deneme (düzeltildi)", date: "2026-12-16" });
+    await updatePeriodExamDetails(ownerId, id, { action: "archive", archived: true });
+    expect((await listExams(ownerId))[0]).toMatchObject({ name: "Ara deneme (düzeltildi)", personalization: { archived: true } });
+    expect(await findPeriodExam(ownerId, id)).toMatchObject({ archivedAt: expect.any(Date) });
+    await updatePeriodExamDetails(ownerId, id, { action: "archive", archived: false });
+    expect((await listExams(ownerId))[0].personalization).toMatchObject({ archived: false });
+
+    const copy = await copyPeriodExamToDraft(ownerId, id);
+    expect(copy.data).toMatchObject({
+      name: "Ara deneme (düzeltildi) (kopya)", academicYearId, term: 1, studentIds: [first.id, second.id],
+      sets: [{ subjectId: math.id, items: [secondMath, mathItem] }],
+    });
+    await expect(copyPeriodExamToDraft(other.ownerId, id)).rejects.toMatchObject({ kind: "not_found" });
   });
 
   it("Ortaokul: 6. sınıfın yıllık planı ve ödevi ile 8. sınıfın LGS sonucu doğru düzeyde görünür", async () => {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
 import { classroomsOf, findStudent, studentPeriodCourses } from "@/modules/enrollment/server";
 import { HOMEWORK } from "@/modules/homework";
-import { institutionName, requireOwner } from "@/modules/identity/server";
+import { institutionName, periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
@@ -20,12 +20,12 @@ import StudentAssessments from "@/modules/assessment/ui/StudentAssessments";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ period?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ period?: string; subject?: string; exam?: string }> }) {
   const ownerId = await requireOwner();
-  const [{ id }, { period: coursePeriod }] = await Promise.all([params, searchParams]);
+  const [{ id }, { period: coursePeriod, subject: focusSubject, exam: focusExam }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams] = await Promise.all([
+  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
@@ -34,6 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     individualExams(ownerId, st.id),
     studentPeriodCourses(ownerId, st.id),
     studentPeriodExamHistory(ownerId, st.id),
+    periodExamPreparationEnabled(ownerId),
   ]);
   const period = defaultPeriod();
 
@@ -111,12 +112,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       />
 
       {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod} />}
-      {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} />}
+      {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} focusSubject={focusSubject} focusExam={focusExam} />}
 
       <section id="sinavlar" className="scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Sınavlar</h2>
-          <Link href={`/kurum/denemeler/havuzdan?student=${st.id}`} className="btn-secondary no-print">Özel deneme hazırla</Link>
+          <div className="no-print flex flex-wrap gap-2">
+            {periodPreparation && periodCourses[0] && <Link className="btn-secondary"
+              href={`/kurum/denemeler/kisisel?${new URLSearchParams({ period: `${periodCourses[0].academicYearId}:${periodCourses[0].term}`, student: st.id })}`}>Bu öğrenciyle dönem denemesi hazırla</Link>}
+            <Link href={`/kurum/denemeler/havuzdan?student=${st.id}`} className="btn-secondary">Özel deneme hazırla</Link>
+          </div>
         </div>
         {personal.length > 0 && (
           <div className="card mb-4 overflow-hidden">

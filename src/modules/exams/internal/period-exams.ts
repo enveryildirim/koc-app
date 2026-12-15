@@ -15,6 +15,7 @@ import { bookletFields } from "./exams";
 import { selectBankSections } from "./from-bank";
 import { marksToAnswers } from "./results";
 import { ScanBatch } from "./scan-results";
+import { DraftReference } from "./period-exam-drafts";
 
 const id = z.string().min(1).max(64);
 const limit = 2000;
@@ -26,7 +27,7 @@ const ExamInput = ScopeInput.extend({
   studentIds: z.array(id).min(1, "En az bir öğrenci seçin.").max(2000),
   sets: z.array(z.object({ subjectId: id, items: z.array(id).max(120) })).min(1, "En az bir ders seçin.").max(250),
 });
-const CreateInput = ExamInput.extend({ approval: z.string().length(64), requestId: z.uuid() });
+const CreateInput = ExamInput.extend({ approval: z.string().length(64), requestId: z.uuid(), draft: DraftReference.optional() });
 const CandidateInput = z.object({ subject: id, outcome: id.optional(), page: field.int(1, 10000, "Geçersiz sayfa.") });
 const AnswerInput = z.object({ answers: z.string().max(MAX_QUESTIONS), version: z.string().nullable() });
 const KeyInput = z.object({ subjectId: id, key: z.string().min(1).max(120), version: z.string() });
@@ -92,6 +93,10 @@ export async function createPeriodExam(ownerId: string, input: unknown) {
     if (existing) return { id: existing.examId };
     const prepared = await prepare(ownerId, body, tx);
     if (prepared.approval !== body.approval) throw conflict("Ders listesi veya sorular değişti. Denemeyi yeniden önizleyin.");
+    if (body.draft) {
+      const discarded = await tx.periodExamDraft.deleteMany({ where: { ...body.draft, ownerId } });
+      if (!discarded.count) throw conflict("Taslak değişti. Güncel taslağı açıp yeniden önizleyin.");
+    }
     const questions: SavedQuestion[] = prepared.questions.map(({ id, type, content, hasImage }) => ({ id, type, content, hasImage }));
     const images: Prisma.ExamQuestionImageCreateManyExamInput[] = [];
     for (const question of prepared.questions) {
@@ -120,15 +125,28 @@ export async function createPeriodExam(ownerId: string, input: unknown) {
   }, { timeout: 30_000 });
 }
 
-const info = { academicYear: true, term: true, formVersion: true, subjects: true } as const;
+const info = { academicYear: true, term: true, formVersion: true, subjects: true, archivedAt: true } as const;
 const examFields = { id: true, name: true, type: true, date: true, wrongPer: true, sections: true } as const;
 const participantFields = { studentId: true, studentName: true, studentNo: true, subjectIds: true, answers: true, gradedAt: true } as const;
 
-export async function findPeriodExam(ownerId: string, examId: string) {
+export async function listPeriodExamReports(ownerId: string) {
+  const exams = await prisma.examPersonalization.findMany({
+    where: { exam: { ownerId } },
+    select: {
+      academicYear: true, term: true,
+      exam: { select: { id: true, name: true, date: true } },
+      _count: { select: { participants: { where: { answers: { not: null }, student: { ownerId } } } } },
+    },
+    orderBy: [{ exam: { date: "desc" } }, { examId: "desc" }],
+  });
+  return exams.map(({ exam, academicYear, term, _count }) => ({ ...exam, academicYear, term, results: _count.participants }));
+}
+
+export async function findPeriodExam(ownerId: string, examId: string, studentId?: string) {
   const row = await prisma.examPersonalization.findFirst({
     where: { examId, exam: { ownerId } },
     select: { ...info, exam: { select: examFields },
-      participants: { where: { student: { ownerId } }, select: participantFields, orderBy: [{ studentName: "asc" }, { studentId: "asc" }] } },
+      participants: { where: { student: { ownerId }, studentId }, select: participantFields, orderBy: [{ studentName: "asc" }, { studentId: "asc" }] } },
   });
   if (!row) return null;
   const sections = parseSections(row.exam.sections);
@@ -143,10 +161,12 @@ export async function findPeriodExam(ownerId: string, examId: string) {
     };
   });
   return {
-    ...row.exam, academicYear: row.academicYear, term: row.term, formVersion: row.formVersion as FormVersion, participants, subjects, sections,
+    ...row.exam, academicYear: row.academicYear, term: row.term, formVersion: row.formVersion as FormVersion, archivedAt: row.archivedAt, participants, subjects, sections,
     keys: sections.flatMap((s) => s.subjectId ? [{ subjectId: s.subjectId, name: s.name, key: s.keyA, version: digest(s.keyA) }] : []),
   };
 }
+
+export type PeriodExam = NonNullable<Awaited<ReturnType<typeof findPeriodExam>>>;
 
 export async function periodExamPrint(ownerId: string, examId: string, studentId?: string) {
   const record = await prisma.examPersonalization.findFirst({

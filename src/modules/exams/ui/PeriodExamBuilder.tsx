@@ -12,8 +12,10 @@ type Preview = Awaited<ReturnType<typeof previewPeriodExam>>;
 type Pool = Awaited<ReturnType<typeof periodExamCandidates>>;
 type Candidate = Pool["items"][number];
 
-export default function PeriodExamBuilder({ students, subjects, academicYearId, term, date: today, outcomes }: Roster & {
+export default function PeriodExamBuilder({ students, subjects, institutionId, academicYearId, term, date: today, outcomes, initialStudentIds }: Roster & {
+  institutionId: string;
   academicYearId: string;
+  initialStudentIds?: string[];
   term: number;
   date: string;
   outcomes: { id: string; subjectId: string | null; topic: string }[];
@@ -22,7 +24,7 @@ export default function PeriodExamBuilder({ students, subjects, academicYearId, 
   const [name, setName] = useState("");
   const [date, setDate] = useState(today);
   const [choices, setChoices] = useState<4 | 5>(4);
-  const [studentIds, setStudentIds] = useState(students.map((s) => s.id));
+  const [studentIds, setStudentIds] = useState(initialStudentIds ?? students.map((s) => s.id));
   const [sets, setSets] = useState<Record<string, Candidate[]>>({});
   const [active, setActive] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -83,7 +85,7 @@ export default function PeriodExamBuilder({ students, subjects, academicYearId, 
     setBusy(true);
     setError("");
     const input = {
-      name, date, choices, studentIds, academicYearId, term,
+      institutionId, name, date, choices, studentIds, academicYearId, term,
       sets: Object.entries(sets).map(([subjectId, questions]) => ({ subjectId, items: questions.map((q) => q.id) })),
     };
     if (save) {

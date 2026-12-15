@@ -59,6 +59,23 @@ export async function renameInstitution(id: string, input: unknown) {
   return { id, name };
 }
 
+export async function periodExamPreparationEnabled(ownerId: string) {
+  const row = await prisma.institution.findUnique({ where: { id: ownerId }, select: { periodExamPreparation: true } });
+  return row?.periodExamPreparation ?? false;
+}
+
+export async function requirePeriodExamPreparation(ownerId: string) {
+  if (!await periodExamPreparationEnabled(ownerId)) throw forbidden("Bu kurumda dönem dersleriyle deneme hazırlama kapalı.");
+}
+
+export async function setPeriodExamPreparation(id: string, input: unknown) {
+  await adminOrThrow();
+  const { periodExamPreparation } = parse(z.object({ periodExamPreparation: z.boolean() }), input);
+  const result = await prisma.institution.updateMany({ where: { id }, data: { periodExamPreparation } });
+  if (!result.count) throw notFound("Kurum bulunamadı.");
+  return { id, periodExamPreparation };
+}
+
 const RemoveMemberInput = z.object({ action: z.literal("remove"), userId: field.id("Üye seçin.") });
 const SetMemberInput = z.object({
   role: z.enum(["OWNER", "MEMBER"], "Geçerli bir üyelik rolü seçin."),

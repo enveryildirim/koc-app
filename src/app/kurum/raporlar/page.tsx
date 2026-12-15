@@ -2,13 +2,14 @@ import { classroomsOf, findStudent } from "@/modules/enrollment/server";
 import { fullName } from "@/modules/enrollment";
 import { LESSON_TYPES, teacherSub } from "@/modules/schedule";
 import { requireOwner } from "@/modules/identity/server";
+import { listPeriodExamReports } from "@/modules/exams/server";
 import { absenceByStudent, absentees, lessonsByStudent, teacherLessonCounts, type LessonRange } from "@/modules/reporting/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 import ExportButton from "@/shared/ui/ExportButton";
 import Link from "next/link";
-import { ANALYSIS_TABS } from "../analiz/tabs";
+import { analysisTabs } from "../analiz/tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ const REPORTS = {
 } as const;
 type Key = keyof typeof REPORTS;
 
-type SP = Promise<{ report?: string; from?: string; to?: string; class?: string; student?: string }>;
+type SP = Promise<{ report?: string; from?: string; to?: string; class?: string; student?: string; year?: string }>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function Page({ searchParams }: { searchParams: SP }) {
@@ -30,20 +31,22 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const from = sp.from && DATE.test(sp.from) ? sp.from : addDays(ymd(), -30);
   const to = sp.to && DATE.test(sp.to) ? sp.to : ymd();
   const studentId = report === "absentees" && typeof sp.student === "string" ? sp.student : undefined;
-  const [classrooms, student] = await Promise.all([
+  const [classrooms, student, periodExams] = await Promise.all([
     classroomsOf(ownerId),
     studentId ? findStudent(ownerId, studentId) : null,
+    listPeriodExamReports(ownerId),
   ]);
   const classId = classrooms.find((c) => c.id === sp.class)?.id ?? "";
 
-  const qs = (r: string) => `/kurum/raporlar?report=${r}&from=${from}&to=${to}${classId ? `&class=${classId}` : ""}`;
+  const year = typeof sp.year === "string" ? sp.year : undefined;
+  const qs = (r: string) => `/kurum/raporlar?${new URLSearchParams({ report: r, from, to, ...(classId ? { class: classId } : {}), ...(year ? { year } : {}) })}`;
   const range: LessonRange = { from, to, classroomId: classId || undefined, studentId };
   const rangeLabel = `${fmt(from)} – ${fmt(to)}${classId ? ` · ${classrooms.find((c) => c.id === classId)?.name}` : " · tüm sınıflar"}`;
 
   return (
     <div>
       <PageHeader title="Raporlar" sub={`Devamsızlık raporları · ${rangeLabel}`} actions={<PrintButton />} />
-      <Tabs tabs={ANALYSIS_TABS} active="attendance" />
+      <Tabs tabs={analysisTabs(periodExams.length > 0, year)} active="attendance" />
       <div className="no-print mb-3 flex flex-wrap gap-1">
         {Object.entries(REPORTS).map(([k, label]) => (
           <Link key={k} href={qs(k)} className={k === report ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>{label}</Link>
@@ -52,6 +55,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <h1 className="hidden text-xl font-bold print:block">{REPORTS[report]}</h1>
       <form method="get" className="no-print card mb-6 flex flex-wrap items-end gap-3 p-4">
         <input type="hidden" name="report" value={report} />
+        {year && <input type="hidden" name="year" value={year} />}
         {studentId && <input type="hidden" name="student" value={studentId} />}
         {studentId && <Link href={qs(report)} className="btn-secondary">Öğrenci filtresini kaldır</Link>}
         <div>

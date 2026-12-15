@@ -11,7 +11,7 @@ const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a
  * Analiz → Birleştirilmiş karne: aynı türdeki birden fazla denemeyi birlikte değerlendirir. İki görünüm: seçili sınavların öğrenci
  * ortalamaları ve bir sınıfın deneme deneme karnesi. (Eskiden /kurum/denemeler/birlesik; o adres buraya yönlenir.)
  */
-export default async function Combined({ ownerId, view, type: askedType, examIds, classId, year }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; view?: string; type?: string; examIds?: string | string[]; classId: string }) {
+export default async function Combined({ ownerId, view, type: askedType, examIds, classId: askedClassId, year, periodHref }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; view?: string; type?: string; examIds?: string | string[]; classId: string; periodHref?: string }) {
   const tab = view === "class" ? "class" : "selected";
   const allExams = (await listExams(ownerId, "asc", year)).filter((exam) => !exam.targetStudentId && !exam.personalization);
   const types = [...new Set(allExams.map((e) => e.type))];
@@ -20,6 +20,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
   const picked = ([] as string[]).concat(examIds ?? []).filter((id) => exams.some((e) => e.id === id));
   const selected = picked.length ? exams.filter((e) => picked.includes(e.id)) : exams;
   const classes = await classroomsOf(ownerId, { academicYearId: year?.id });
+  const classId = classes.find((c) => c.id === askedClassId)?.id ?? "";
 
   const q = (p: Record<string, string | string[]>) => {
     const u = new URLSearchParams({ tab: "combined", year: year?.id ?? "all" });
@@ -35,7 +36,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
       <span className="text-sm text-lead">Aynı türdeki birden fazla denemeyi birlikte değerlendirin. Puanlar tahminidir.</span>
     </div>
   );
-  if (!examType || exams.length === 0) return <>{header}<Empty>Henüz deneme yok.</Empty></>;
+  if (!examType || exams.length === 0) return <>{header}<Empty>Seçilen yıllarda ortak deneme kaydı yok. {periodHref && <Link href={periodHref} className="underline">Dönem denemelerini gör</Link>}</Empty></>;
 
   // Bölüm adları (sıralı birleşim)
   const sectionNames: string[] = [];
@@ -56,20 +57,21 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
 
   const filters = (
     <form className="no-print card mb-4 space-y-3 p-4" action="/kurum/analiz">
-      <input type="hidden" name="tab" value="birlesik" />
+      <input type="hidden" name="tab" value="combined" />
+      <input type="hidden" name="year" value={year?.id ?? "all"} />
       <input type="hidden" name="view" value={tab} />
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="label">Sınav türü</label>
-          <select name="type" defaultValue={examType} className="input w-auto">
+          <label className="label" htmlFor="combined-type">Sınav türü</label>
+          <select id="combined-type" name="type" defaultValue={examType} className="input w-auto">
             {types.map((t) => (
               <option key={t} value={t}>{EXAM_TYPES[t]?.label ?? t}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="label">Sınıf</label>
-          <select name="class" defaultValue={classId} className="input w-auto">
+          <label className="label" htmlFor="combined-class">Sınıf</label>
+          <select id="combined-class" name="class" defaultValue={classId} className="input w-auto">
             {tab === "selected" && <option value="">Tüm sınıflar</option>}
             {tab === "class" && <option value="">— Sınıf seçin —</option>}
             {classes.map((c) => (
@@ -80,7 +82,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
         <button className="btn-primary">Uygula</button>
       </div>
       <div>
-        <div className="label">Dahil edilecek denemeler {picked.length === 0 && <span className="font-normal text-lead">(seçim yoksa hepsi)</span>}</div>
+        <div className="label">Dahil edilecek denemeler <span className="font-normal text-lead">{picked.length ? `(${picked.length} seçili)` : `(tüm ${exams.length} deneme)`}</span></div>
         <div className="flex flex-wrap gap-2">
           {exams.map((e) => (
             <label key={e.id} className="flex items-center gap-1.5 rounded-lg bg-paper px-3 py-1.5 text-sm ring-1 ring-rule">

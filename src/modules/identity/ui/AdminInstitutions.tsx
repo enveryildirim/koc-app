@@ -5,7 +5,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { send as request } from "@/shared/ui/request";
 
 type Member = { role: string; user: { id: string; name: string; email: string } };
-type Institution = { id: string; name: string; memberships: Member[] };
+type Institution = { id: string; name: string; periodExamPreparation: boolean; memberships: Member[] };
 
 /** renderDetail: seçili kurumun bölümünün sonuna başka modüllerin eklediği içerik (ör. kurum taşıma; sayfa katmanı birleştirir). */
 export default function AdminInstitutions({ institutions, renderDetail }: { institutions: Institution[]; renderDetail?: (institution: Institution) => ReactNode }) {
@@ -92,6 +92,17 @@ export default function AdminInstitutions({ institutions, renderDetail }: { inst
                 <button className="btn-primary" disabled={busy}>Adı kaydet</button>
               </form>
             </details>
+            <form key={String(active.periodExamPreparation)} className="mt-4 flex flex-wrap items-center gap-3" onSubmit={(e) => {
+              e.preventDefault();
+              const periodExamPreparation = new FormData(e.currentTarget).has("periodExamPreparation");
+              void send(`/api/admin/institutions/${active.id}`, { periodExamPreparation }, "Dönem denemesi ayarı kaydedildi.", "PATCH");
+            }}>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="periodExamPreparation" defaultChecked={active.periodExamPreparation} />
+                Dönem dersleriyle deneme hazırlama
+              </label>
+              <button className="btn-secondary" disabled={busy}>Ayarı kaydet</button>
+            </form>
             <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end" onSubmit={async (e) => {
               e.preventDefault();
               const form = e.currentTarget;

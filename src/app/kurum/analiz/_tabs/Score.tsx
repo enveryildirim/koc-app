@@ -23,6 +23,7 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
   const r = await successScores(ownerId, { classroomId: cls || undefined });
   const lv = LEVEL_FILTERS.some((f) => f.key === level) ? level : "";
   const rows = lv ? r.rows.filter((x) => x.level === lv) : r.rows;
+  const scored = r.rows.filter((row) => row.score !== null).length;
   const className = classes.find((c) => c.id === cls)?.name;
   const href = (q: Record<string, string>) => {
     const s = new URLSearchParams({ tab: "score", class: cls, level: lv, ...q });
@@ -33,8 +34,9 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        <Kpi label="Ortalama skor" value={r.average ?? "—"} hint={`${r.rows.length} öğrenci`} />
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+        <Kpi label="Ortalama skor" value={r.average ?? "—"} hint={`${scored}/${r.rows.length} öğrenci için hesaplandı`} />
+        <Kpi label="Skoru hesaplanamayan" value={r.rows.length - scored} hint="Yeterli ölçüm verisi yok" />
         <Kpi label={LEVELS.GOOD.label} value={r.levelCounts.GOOD} hint={`${r.settings.good} ve üstü`} />
         <Kpi label={LEVELS.WATCH.label} value={r.levelCounts.WATCH} hint={`${r.settings.watch}–${r.settings.good - 1}`} />
         <Kpi label={LEVELS.RISK.label} value={r.levelCounts.RISK} hint={`${r.settings.watch} altı`} />
@@ -93,7 +95,7 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
             <tbody className="divide-y divide-rule/70">
               {rows.map((x) => (
                 <tr key={x.id} className={x.level === "RISK" ? "bg-red-50/30" : ""}>
-                  <td className={td}><ScoreBadge score={x.score} level={x.level} /></td>
+                  <td className={td}>{x.score === null ? <span className="text-sm text-lead">Hesaplanamadı</span> : <ScoreBadge score={x.score} level={x.level} />}</td>
                   <td className={`${td} text-right`}><ScoreDelta delta={x.delta} /></td>
                   <td className={`${td} pin`}>
                     <Link href={`/kurum/ogrenciler/${x.id}`} className="font-medium hover:text-ink">{x.name}</Link>
