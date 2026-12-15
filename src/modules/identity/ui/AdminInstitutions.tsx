@@ -10,7 +10,7 @@ import {
 
 type Member = { role: string; user: { id: string; name: string; email: string } };
 type Group = { id: string; name: string };
-type Institution = { id: string; name: string; groupId: string | null; type: InstitutionType | null; features: Features; memberships: Member[] };
+type Institution = { id: string; name: string; groupId: string; type: InstitutionType; features: Features; memberships: Member[] };
 type Selection = { kind: "group" | "institution"; id: string };
 
 const typeOptions = INSTITUTION_TYPES.map((type) => <option key={type} value={type}>{INSTITUTION_TYPE_LABELS[type]}</option>);
@@ -18,18 +18,17 @@ const capabilityNames = (list: Capability[]) => list.map((c) => CAPABILITY_LABEL
 
 /**
  * Platform yöneticisi: hesaplar, kurumlar (birimlerin çatısı) ve birimler. Birim, kurum panelindeki "kurum" kaydıdır
- * (veri ayrımı birimdedir). Kurumu ve türü olmayan eski kayıtlar "atanmamış" listesinde durur ve bugünkü gibi çalışır.
+ * (veri ayrımı birimdedir). Her birim bir kurumun içinde ve bir türle açılır.
  * renderDetail: seçili birimin bölümünün sonuna başka modüllerin eklediği içerik (ör. kurum taşıma; sayfa katmanı birleştirir).
  */
 export default function AdminInstitutions({ groups, institutions, renderDetail }: {
   groups: Group[]; institutions: Institution[]; renderDetail?: (institution: Institution) => ReactNode;
 }) {
   const router = useRouter();
-  const first: Selection | null = groups[0] ? { kind: "group", id: groups[0].id } : institutions[0] ? { kind: "institution", id: institutions[0].id } : null;
+  const first: Selection | null = groups[0] ? { kind: "group", id: groups[0].id } : null;
   const [selection, setSelection] = useState<Selection | null>(first);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
-  const unassigned = institutions.filter((i) => !i.groupId);
   const unitsOf = (groupId: string) => institutions.filter((i) => i.groupId === groupId);
   const activeGroup = selection?.kind === "group" ? groups.find((g) => g.id === selection.id) : undefined;
   const activeInstitution = selection?.kind === "institution" ? institutions.find((i) => i.id === selection.id) : undefined;
@@ -102,16 +101,10 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
             <Fragment key={group.id}>
               {navButton({ kind: "group", id: group.id }, group.name, unitsOf(group.id).length)}
               {unitsOf(group.id).map((unit) => navButton({ kind: "institution", id: unit.id }, (
-                <>{unit.name}{unit.type && <span className="block text-xs font-normal text-lead">{INSTITUTION_TYPE_LABELS[unit.type]}</span>}</>
+                <>{unit.name}<span className="block text-xs font-normal text-lead">{INSTITUTION_TYPE_LABELS[unit.type]}</span></>
               ), unit.memberships.length, true))}
             </Fragment>
           ))}
-          {unassigned.length > 0 && (
-            <>
-              <p className="px-3 pb-1 pt-3 text-xs font-semibold text-lead">Kuruma bağlı olmayan kayıtlar</p>
-              {unassigned.map((institution) => navButton({ kind: "institution", id: institution.id }, institution.name, institution.memberships.length))}
-            </>
-          )}
         </nav>
       </aside>
       <section className="card self-start p-4 sm:p-6">
@@ -121,7 +114,7 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
         ) : activeInstitution ? (
           // Birim değişince bölüm baştan kurulur: açık düzenleme kutusu ve yarım kalan form sıfırlanır.
           <Fragment key={activeInstitution.id}>
-            <InstitutionDetail institution={activeInstitution} group={groups.find((g) => g.id === activeInstitution.groupId)} groups={groups}
+            <InstitutionDetail institution={activeInstitution} group={groups.find((g) => g.id === activeInstitution.groupId)}
               busy={busy} send={send} select={select} />
             {renderDetail?.(activeInstitution)}
           </Fragment>
@@ -167,13 +160,13 @@ function GroupDetail({ group, units, busy, send, select }: {
             <li key={unit.id}>
               <button type="button" onClick={() => select({ kind: "institution", id: unit.id })} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left text-sm hover:bg-mist">
                 <span className="font-medium">{unit.name}</span>
-                <span className="text-lead">{unit.type ? INSTITUTION_TYPE_LABELS[unit.type] : "Türü seçilmedi"}</span>
+                <span className="text-lead">{INSTITUTION_TYPE_LABELS[unit.type]}</span>
                 <span className="ml-auto text-lead tabular-nums">{unit.memberships.length} üye</span>
               </button>
             </li>
           ))}
         </ul>
-      ) : <p className="mt-2 text-sm text-lead">Bu kurumun henüz birimi yok. Yeni birim açın ya da kuruma bağlı olmayan bir kaydı seçip bu kuruma bağlayın.</p>}
+      ) : <p className="mt-2 text-sm text-lead">Bu kurumun henüz birimi yok. Aşağıdan ilk birimini açın.</p>}
 
       <form className="mt-6 grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end" onSubmit={async (e) => {
         e.preventDefault();
@@ -194,22 +187,21 @@ function GroupDetail({ group, units, busy, send, select }: {
   );
 }
 
-function InstitutionDetail({ institution, group, groups, busy, send, select }: {
-  institution: Institution; group?: Group; groups: Group[]; busy: boolean; send: Send; select: (s: Selection) => void;
+function InstitutionDetail({ institution, group, busy, send, select }: {
+  institution: Institution; group?: Group; busy: boolean; send: Send; select: (s: Selection) => void;
 }) {
   const base = `/api/admin/institutions/${institution.id}`;
-  const [nextType, setNextType] = useState<InstitutionType | "">(institution.type ?? "");
-  const changes = nextType && nextType !== institution.type ? capabilityChanges(institution.type, nextType, institution.features) : null;
+  const [nextType, setNextType] = useState<InstitutionType>(institution.type);
+  const changes = nextType !== institution.type ? capabilityChanges(institution.type, nextType, institution.features) : null;
   const defaults = capabilityDefaults(institution.type);
   const capabilities = resolveCapabilities(institution.type, institution.features);
-  // Atanmamış kayıtta yalnızca bugünkü ayar (dönem dersleri) gösterilir; diğerleri zaten açık ve ekranı etkileyen bir ayarları yok
-  const listed = CAPABILITIES.filter((c) => defaults[c] !== "none" && (institution.type || ACTIVE_CAPABILITIES.includes(c)));
+  const listed = CAPABILITIES.filter((c) => defaults[c] !== "none");
 
   return (
     <>
       <p className="text-xs font-semibold text-lead">
-        {group ? <button type="button" className="underline-offset-2 hover:underline" onClick={() => select({ kind: "group", id: group.id })}>{group.name}</button> : "Kuruma bağlı değil"}
-        {" › "}{institution.type ? INSTITUTION_TYPE_LABELS[institution.type] : "atanmamış"}
+        {group && <button type="button" className="underline-offset-2 hover:underline" onClick={() => select({ kind: "group", id: group.id })}>{group.name}</button>}
+        {" › "}{INSTITUTION_TYPE_LABELS[institution.type]}
       </p>
       <h2 className="text-xl font-semibold">{institution.name}</h2>
       <details className="mt-2">
@@ -225,43 +217,25 @@ function InstitutionDetail({ institution, group, groups, busy, send, select }: {
         </form>
       </details>
 
-      {group ? (
-        <form className="mt-6" onSubmit={(e) => {
-          e.preventDefault();
-          if (!changes) return;
-          void send(base, { type: nextType }, "Birimin türü değişti.", "PATCH");
-        }}>
-          <h3 className="text-sm font-semibold">Birim türü</h3>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <select className="input w-48" aria-label="Birim türü" value={nextType} onChange={(e) => setNextType(e.target.value as InstitutionType)}>{typeOptions}</select>
-            {changes && <button className="btn-primary" disabled={busy}>Türü değiştir</button>}
+      <form className="mt-6" onSubmit={(e) => {
+        e.preventDefault();
+        if (!changes) return;
+        void send(base, { type: nextType }, "Birimin türü değişti.", "PATCH");
+      }}>
+        <h3 className="text-sm font-semibold">Birim türü</h3>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <select className="input w-48" aria-label="Birim türü" value={nextType} onChange={(e) => setNextType(e.target.value as InstitutionType)}>{typeOptions}</select>
+          {changes && <button className="btn-primary" disabled={busy}>Türü değiştir</button>}
+        </div>
+        {changes && (
+          <div className="mt-2 space-y-1 text-sm">
+            {changes.enabled.length > 0 && <p><b>Açılacak:</b> {capabilityNames(changes.enabled)}</p>}
+            {changes.disabled.length > 0 && <p><b>Kapanacak:</b> {capabilityNames(changes.disabled)}</p>}
+            {!changes.enabled.length && !changes.disabled.length && <p>Açık özellikler aynı kalır.</p>}
+            <p className="text-lead">Hiçbir kayıt silinmez ya da taşınmaz; tür geri alınınca ekranlar ilk hâline döner.</p>
           </div>
-          {changes && (
-            <div className="mt-2 space-y-1 text-sm">
-              {changes.enabled.length > 0 && <p><b>Açılacak:</b> {capabilityNames(changes.enabled)}</p>}
-              {changes.disabled.length > 0 && <p><b>Kapanacak:</b> {capabilityNames(changes.disabled)}</p>}
-              {!changes.enabled.length && !changes.disabled.length && <p>Açık özellikler aynı kalır.</p>}
-              <p className="text-lead">Hiçbir kayıt silinmez ya da taşınmaz; tür geri alınınca ekranlar ilk hâline döner.</p>
-            </div>
-          )}
-        </form>
-      ) : (
-        <form className="mt-6" onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          void send(base, { groupId: data.get("groupId"), type: data.get("type") }, "Kayıt kurumun birimi oldu.", "PATCH");
-        }}>
-          <h3 className="text-sm font-semibold">Bir kurumun birimi yap</h3>
-          <p className="mt-1 text-sm text-lead">Bu kayıt atanmamış: kurumu ve türü yok, bugünkü gibi çalışır. Bağlayınca verisi olduğu gibi kalır.</p>
-          {groups.length ? (
-            <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
-              <label className="label">Kurum<select className="input mt-1 w-full" name="groupId" required defaultValue=""><option value="" disabled>Seçin</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-              <label className="label">Tür<select className="input mt-1 w-full" name="type" required defaultValue=""><option value="" disabled>Seçin</option>{typeOptions}</select></label>
-              <button className="btn-primary" disabled={busy}>Bağla</button>
-            </div>
-          ) : <p className="mt-2 text-sm text-lead">Önce soldan bir kurum açın.</p>}
-        </form>
-      )}
+        )}
+      </form>
 
       {listed.length > 0 && (
         <form key={JSON.stringify(institution.features) + institution.type} className="mt-6" onSubmit={(e) => {

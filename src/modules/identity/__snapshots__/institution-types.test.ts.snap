@@ -91,26 +91,3 @@ exports[`birim türleri > türlerin varsayılan yetenekleri > OPEN_HIGH_SCHOOL 1
   "yearPlan": "off",
 }
 `;
-
-exports[`birim türleri > türlerin varsayılan yetenekleri > atanmamış 1`] = `
-{
-  "assessments": "on",
-  "attendance": "on",
-  "commonExams": "on",
-  "credits": "none",
-  "externalCourses": "on",
-  "homework": "on",
-  "levelPromotion": "none",
-  "memorization": "none",
-  "mentors": "on",
-  "parentReports": "on",
-  "performanceTasks": "none",
-  "periodCourses": "off",
-  "readiness": "none",
-  "schedule": "on",
-  "schoolRecords": "none",
-  "successScore": "on",
-  "writtenItems": "none",
-  "yearPlan": "on",
-}
-`;

@@ -20,6 +20,12 @@ export function isInstitutionType(value: unknown): value is InstitutionType {
   return typeof value === "string" && (INSTITUTION_TYPES as readonly string[]).includes(value);
 }
 
+/** Veritabanındaki `Institution.type`. Her birimin türü vardır; bilinmeyen değer veri bozukluğudur ve hata verir. */
+export function toInstitutionType(value: string): InstitutionType {
+  if (!isInstitutionType(value)) throw new Error(`Bilinmeyen birim türü: ${value}`);
+  return value;
+}
+
 export const CAPABILITIES = [
   "commonExams", "periodCourses", "schedule", "attendance", "homework", "assessments", "yearPlan", "mentors",
   "externalCourses", "successScore", "parentReports",
@@ -89,21 +95,11 @@ export const TYPE_DEFAULTS: Record<InstitutionType, Defaults> = {
   },
 };
 
-/**
- * Atanmamış kayıt (türü boş; geçiş dönemi): bugünkü davranış. Bugün var olan bütün özellikler açık, dönem dersleri
- * kayıt başına açılır (eski "dönem dersleriyle deneme hazırlama" kutusu), yeni yetenekler yok.
- */
-export const UNASSIGNED_DEFAULTS: Defaults = {
-  commonExams: "on", periodCourses: "off", schedule: "on", attendance: "on", homework: "on", assessments: "on", yearPlan: "on",
-  mentors: "on", externalCourses: "on", successScore: "on", parentReports: "on",
-  schoolRecords: "none", performanceTasks: "none", writtenItems: "none", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none",
-};
-
 export type Features = Partial<Record<Capability, boolean>>;
 export type CapabilitySet = Record<Capability, boolean>;
 
-export function capabilityDefaults(type: InstitutionType | null): Defaults {
-  return type ? TYPE_DEFAULTS[type] : UNASSIGNED_DEFAULTS;
+export function capabilityDefaults(type: InstitutionType): Defaults {
+  return TYPE_DEFAULTS[type];
 }
 
 /** Veritabanındaki `features` JSON'u. Bozuk ya da bilinmeyen değer sessizce atlanır (okuma gevşek). */
@@ -121,7 +117,7 @@ export function parseFeatures(json: string | null | undefined): Features {
 }
 
 /** Birimin çözülmüş yetenekleri: türün varsayılanı + birim ayarı. Türde sunulmayan yetenek ayardan bağımsız kapalıdır. */
-export function resolveCapabilities(type: InstitutionType | null, features: Features): CapabilitySet {
+export function resolveCapabilities(type: InstitutionType, features: Features): CapabilitySet {
   const defaults = capabilityDefaults(type);
   return Object.fromEntries(CAPABILITIES.map((c) => [c, defaults[c] !== "none" && (features[c] ?? defaults[c] === "on")])) as CapabilitySet;
 }
@@ -130,7 +126,7 @@ export function resolveCapabilities(type: InstitutionType | null, features: Feat
  * Kaydedilecek birim ayarı: yalnızca türün varsayılanından farklı olanlar. Türde sunulmayan yetenek saklanmaz.
  * `chosen` içinde olmayan yetenekte mevcut ayar korunur.
  */
-export function featureOverrides(type: InstitutionType | null, current: Features, chosen: Features): Features {
+export function featureOverrides(type: InstitutionType, current: Features, chosen: Features): Features {
   const defaults = capabilityDefaults(type);
   const result: Features = {};
   for (const c of CAPABILITIES) {
@@ -142,7 +138,7 @@ export function featureOverrides(type: InstitutionType | null, current: Features
 }
 
 /** Tür değişince açılacak ve kapanacak yetenekler (yönetici önizlemesi). Ayar (features) olduğu gibi kalır. */
-export function capabilityChanges(from: InstitutionType | null, to: InstitutionType | null, features: Features) {
+export function capabilityChanges(from: InstitutionType, to: InstitutionType, features: Features) {
   const before = resolveCapabilities(from, features);
   const after = resolveCapabilities(to, features);
   return {

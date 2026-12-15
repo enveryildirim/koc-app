@@ -204,12 +204,11 @@ Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Biri
 | | |
 |---|---|
 | Oluşur | `/admin` (platform yöneticisi): **Kurum aç** → kurumu seç → **Birim aç** (ad + tür). Kurumun diğer birimlerindeki yöneticiler yeni birime de yönetici olarak eklenir. |
-| Düzenlenir | `/admin` → birim: ad, tür (açılıp kapanacak özelliklerin önizlemesiyle; veri silinmez), yetenekler, üyelikler. Kuruma bağlı olmayan eski kayıt "Bir kurumun birimi yap" ile kurum ve tür alır. |
+| Düzenlenir | `/admin` → birim: ad, tür (açılıp kapanacak özelliklerin önizlemesiyle; veri silinmez), yetenekler, üyelikler. Birim başka kuruma taşınmaz. |
 | Kişi aktarılır | Öğrenciler ve Personel → **Başka birimden ekle** (`?copy=1`, yan panel): aynı kurumun, yöneticisi olunan diğer biriminden kişiler seçilip bu birime kopyalanır. Öğrencide numara, ad, veli ve telefon (hedef sınıf seçilebilir), personelde ad, branş ve rol gelir; aynı numaralı öğrenci ya da aynı adlı kişi atlanır. İki kayıt birbirine bağlı değildir; sınav, yoklama, giriş linki kopyalanmaz. Düğme yalnızca böyle bir birim varken görünür. |
 | Kullanılır | Kenar çubuğundaki birim menüsü birimleri kurum adı altında, türüyle gruplar. Şimdilik yalnızca **Dönem dersleri** yeteneği ekranları açıp kapatır (dönemlik ders aktarımı, kişisel deneme); diğer yetenekler türe özel ekranlar geldikçe etkili olur. |
-| Atanmamış kayıt | Kurumu ve türü olmayan eski kayıt bugünkü gibi çalışır; dönem dersleri kayıt başına açılır. |
 | Kim | Yalnızca platform yöneticisi. |
-| Kod | `modules/identity/institution-types.ts` (türler, yetenekler, varsayılanlar) · `identity > institutionProfile / hasCapability / requireCapability` · `ui/AdminInstitutions.tsx` · `app/api/admin/{institution-groups,institutions}/*` |
+| Kod | `modules/identity/institution-types.ts` (türler, yetenekler, varsayılanlar) · `identity > institutionProfile / hasCapability / requireCapability` · `ui/AdminInstitutions.tsx` · `app/api/admin/{institution-groups,institutions}/*` · açılış denetimi `scripts/check-institution-types.mjs` |
 
 ### Diğerleri
 | Kayıt | Oluşur | Kod |

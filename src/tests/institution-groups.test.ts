@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  addInstitutionToGroup, createInstitution, createInstitutionGroup, deleteInstitutionGroup, institutionProfile, listInstitutionsForAdmin,
+  addInstitutionToGroup, createInstitutionGroup, deleteInstitutionGroup, institutionProfile, listInstitutionsForAdmin,
   requireCapability, updateInstitution,
 } from "@/modules/identity/server";
 import { POST as createPersonalizedExam } from "@/app/api/org/exams/personalized/route";
@@ -86,29 +86,24 @@ describe("kurum ve birim", () => {
     await expect(deleteInstitutionGroup(group.id)).rejects.toMatchObject({ kind: "conflict" });
   });
 
-  it("atanmamış kayıt bugünkü gibi çalışır, kuruma bağlanınca verisi ve ayarı kalır", async () => {
-    const legacy = await createInstitution({ name: "Eski Kayıt" });
-    await prisma.institution.update({ where: { id: legacy.id }, data: { features: JSON.stringify({ periodCourses: true }) } });
-    expect(await institutionProfile(legacy.id)).toMatchObject({ type: null, group: null, capabilities: { periodCourses: true, commonExams: true, schoolRecords: false } });
+  it("tür değişince yalnızca tür yazılır, geri alınınca ilk hâline döner; birim kurumunda kalır", async () => {
+    const group = await createInstitutionGroup({ name: "Tür Kurumu" });
+    const { id } = await addInstitutionToGroup(group.id, { name: "Tür AÖL", type: "OPEN_HIGH_SCHOOL" });
+    await updateInstitution(id, { features: { commonExams: true } });
+    const before = (await prisma.institution.findUniqueOrThrow({ where: { id } })).features;
 
-    // Tür kurumsuz seçilmez; kurum türsüz bağlanmaz
-    await expect(updateInstitution(legacy.id, { type: "OPEN_HIGH_SCHOOL" })).rejects.toMatchObject({ kind: "invalid" });
-    const group = await createInstitutionGroup({ name: "Bağlanan Kurum" });
-    await expect(updateInstitution(legacy.id, { groupId: group.id })).rejects.toMatchObject({ kind: "invalid" });
+    await updateInstitution(id, { type: "INTERNAL_COURSES" });
+    expect((await institutionProfile(id)).capabilities.periodCourses).toBe(false);
+    expect((await prisma.institution.findUniqueOrThrow({ where: { id } })).features).toBe(before);
+    await updateInstitution(id, { type: "OPEN_HIGH_SCHOOL" });
+    expect(await institutionProfile(id)).toMatchObject({ type: "OPEN_HIGH_SCHOOL", capabilities: { periodCourses: true, commonExams: true } });
 
-    await updateInstitution(legacy.id, { groupId: group.id, type: "OPEN_HIGH_SCHOOL" });
-    expect(await institutionProfile(legacy.id)).toMatchObject({ type: "OPEN_HIGH_SCHOOL", group: { name: "Bağlanan Kurum" }, capabilities: { periodCourses: true } });
+    // Başka kuruma taşıma yok: gövdedeki groupId yok sayılır
     const other = await createInstitutionGroup({ name: "Başka Kurum" });
-    await expect(updateInstitution(legacy.id, { groupId: other.id })).rejects.toMatchObject({ kind: "conflict" });
+    await updateInstitution(id, { groupId: other.id });
+    expect((await institutionProfile(id)).group.id).toBe(group.id);
     await deleteInstitutionGroup(other.id);
-
-    // Tür değişince yalnızca tür yazılır; geri alınınca ilk hâline döner
-    const before = (await prisma.institution.findUniqueOrThrow({ where: { id: legacy.id } })).features;
-    await updateInstitution(legacy.id, { type: "INTERNAL_COURSES" });
-    expect((await institutionProfile(legacy.id)).capabilities.periodCourses).toBe(false);
-    expect((await prisma.institution.findUniqueOrThrow({ where: { id: legacy.id } })).features).toBe(before);
-    await updateInstitution(legacy.id, { type: "OPEN_HIGH_SCHOOL" });
-    expect((await institutionProfile(legacy.id)).capabilities.periodCourses).toBe(true);
+    await expect(updateInstitution(id, { type: "GENERAL" })).rejects.toMatchObject({ kind: "invalid" });
   });
 
   it("yetenek ayarı yalnızca varsayılandan farkı saklar; bilinmeyen yetenek reddedilir", async () => {

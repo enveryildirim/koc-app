@@ -16,6 +16,7 @@ import {
   findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, previewPeriodExam,
   periodExamCandidates, periodExamQuestions, savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
+import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
 import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
@@ -63,8 +64,9 @@ afterAll(async () => {
   await rm(database.directory, { recursive: true, force: true });
 });
 
-async function institution(name: string) {
-  const { id: ownerId } = await prisma.institution.create({ data: { name } });
+async function institution(name: string, type: InstitutionType = "HIGH_SCHOOL", features: Features = {}) {
+  const { id: groupId } = await prisma.institutionGroup.create({ data: { name } });
+  const { id: ownerId } = await prisma.institution.create({ data: { name, groupId, type, features: JSON.stringify(features) } });
   const year = await createAcademicYear(ownerId, academicYear);
   await activateAcademicYear(ownerId, year.id);
   return { ownerId, academicYearId: year.id };
@@ -115,7 +117,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Dahili ders: ek grup üyesi yoklama ve sözlüye girer, grup dışındaki öğrenciye kayıt düşmez", async () => {
-    const { ownerId } = await institution("Dahili Dersler");
+    const { ownerId } = await institution("Dahili Dersler", "INTERNAL_COURSES");
     const home = await createClassroom(ownerId, { name: "Ana Grup" });
     const group = await createClassroom(ownerId, { name: "Kur’an Grubu" });
     const member = await student(ownerId, "101", "Ali", home.id);
@@ -173,8 +175,8 @@ describe("Eğitim akışları", () => {
   });
 
   it("Açık lise: Excel önizlemesi onay bekler, aynı dosya kayıt çoğaltmaz ve kurumlar birbirinin dönemine erişemez", async () => {
-    const { ownerId, academicYearId } = await institution("Açık Lise Aktarım");
-    const other = await institution("Başka Açık Lise");
+    const { ownerId, academicYearId } = await institution("Açık Lise Aktarım", "OPEN_HIGH_SCHOOL");
+    const other = await institution("Başka Açık Lise", "OPEN_HIGH_SCHOOL");
     const first = await student(ownerId, "101", "Ali");
     const second = await student(ownerId, "102", "Ayşe");
     const rows: CourseRow[] = [
@@ -210,7 +212,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Açık lise: standart Excel şablonu sütun sırasından bağımsız olarak asgari bilgilerle aktarılır", async () => {
-    const { ownerId, academicYearId } = await institution("Açık Lise Excel Şablonu");
+    const { ownerId, academicYearId } = await institution("Açık Lise Excel Şablonu", "OPEN_HIGH_SCHOOL");
     const first = await student(ownerId, "101", "Ali");
     const math = await createSubject(ownerId, { name: "Matematik 1", code: "998" });
     const headings = [PERIOD_COURSE_HEADERS.code, PERIOD_COURSE_HEADERS.studentNo, PERIOD_COURSE_HEADERS.subjectName];
@@ -235,7 +237,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Açık lise: çakışan katalog adı elle eşleştirilir ve mevcut dersin kodu korunur", async () => {
-    const { ownerId, academicYearId } = await institution("Açık Lise Ders Eşleştirme");
+    const { ownerId, academicYearId } = await institution("Açık Lise Ders Eşleştirme", "OPEN_HIGH_SCHOOL");
     const first = await student(ownerId, "101", "Ali");
     const existing = await createSubject(ownerId, { name: "Matematik 1", code: "MAT1" });
     const rows: CourseRow[] = [
@@ -259,7 +261,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Açık lise: tek denemede kişisel kitapçıklar korunur, optik doğru öğrenciye bağlanır ve anahtar düzeltmesi ders puanını yeniler", async () => {
-    const { ownerId, academicYearId } = await institution("Açık Lise Denemesi");
+    const { ownerId, academicYearId } = await institution("Açık Lise Denemesi", "OPEN_HIGH_SCHOOL");
     const other = await institution("Karnenin Açılmadığı Kurum");
     const first = await student(ownerId, "101", "Ali");
     const second = await student(ownerId, "102", "Ayşe");
@@ -353,7 +355,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {
-    const { ownerId, academicYearId } = await institution("Açık Lise Taslakları");
+    const { ownerId, academicYearId } = await institution("Açık Lise Taslakları", "OPEN_HIGH_SCHOOL", { periodCourses: false });
     const other = await institution("Taslağı Görmeyen Kurum");
     expect(await hasCapability(ownerId, "periodCourses")).toBe(false);
     await expect(requireCapability(ownerId, "periodCourses")).rejects.toMatchObject({ kind: "forbidden" });
@@ -427,7 +429,7 @@ describe("Eğitim akışları", () => {
   });
 
   it("Ortaokul: 6. sınıfın yıllık planı ve ödevi ile 8. sınıfın LGS sonucu doğru düzeyde görünür", async () => {
-    const { ownerId } = await institution("Ortaokul");
+    const { ownerId } = await institution("Ortaokul", "MIDDLE_SCHOOL");
     const sixth = await createClassroom(ownerId, { name: "6-A", level: "6" });
     const eighth = await createClassroom(ownerId, { name: "8-A", level: "8" });
     const younger = await student(ownerId, "101", "Deniz", sixth.id);

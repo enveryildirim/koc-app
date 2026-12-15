@@ -296,15 +296,33 @@ Yerelde aynı seçenekleri `npx tsx scripts/import-aol-history.ts` ile kullanabi
 
 Aktarılan sınavlar **Denemeler** ekranında ve öğrencinin dönem denemesi geçmişinde görünür. JSON raporu, CSV'ye giren dersler için ortalama puanı ve soru bazında doğru, yanlış, boş ve çift işaret sayılarını verir. Çift işaretler yanlış sayısına da dahildir. Soru metni, görseli ve soru havuzu kullanım geçmişi için havuz kaydı gerekir.
 
-## 11. Türü olmayan birimlerin kaldırılması
+## 11. Her birimin kurumu ve türü olmalı (v0.5.0 ve sonrası)
 
-Kurum türlerine geçişte (`notes/kurum-turleri-plani.md`, Aşama 2) bir kuruma bağlanmayan, türü olmayan birimler bütün verisiyle kaldırılır. Bu işlem geri alınamaz; hangi birimin kaldırılacağına kullanıcı listeye bakarak karar verir.
+v0.5.0 ile her birimin bir kurumu ve türü zorunlu oldu (`20261217100000_institution_group_and_type_required`). Kurumsuz ya da türsüz birim artık açılamaz.
 
-1. Önizleme (hiçbir şeyi değiştirmez): `docker exec <container> node scripts/remove-unassigned-institutions.mjs`. Her birim için öğrenci, deneme, soru, dosya sayısı ve yalnızca o birime üye hesaplar listelenir.
-2. Tek birimi kaldırma: `docker exec <container> node scripts/remove-unassigned-institutions.mjs --owner <birim id> --name "<birim adı>" --apply`. Betik önce `/app/data/backups/kaldirma-<birim>-<zaman>.db` yedeğini alır ve birimin dosya klasörünü aynı yere taşır, sonra kayıtları tek işlemde siler.
-3. Çıktıdaki `dogrulama` alanı `TAMAM` olmalı: diğer birimlerin kayıt sayıları değişmemiştir, kaldırılan birimde kayıt kalmamıştır. Hesaplar silinmez, yalnızca birimdeki üyelikleri kalkar.
+**Açılış denetimi.** Konteyner açılırken, migration'lardan önce `scripts/check-institution-types.mjs` çalışır. Kurumu ya da türü olmayan birim varsa adlarını günlüğe yazar ve konteyner açılmaz. Günlükte şu satır görünür:
 
-Geri dönüş için yedek veritabanı dosyası ve taşınan dosya klasörü kullanılır (bölüm 7).
+```
+Kurumu ya da türü olmayan birim var; migration başlatılmadı, veritabanı değişmedi.
+- <birim adı> (<birim id>)
+```
+
+Bu durumda veritabanına dokunulmamıştır:
+
+1. Dokploy'da önceki sürüme dönün (bölüm 7, **Rollback**). v0.4.x sürümünde türsüz birimler açılır.
+2. Listedeki her birim için karar verin:
+   - **Bağlamak:** `/admin` → birim → **Bir kurumun birimi yap** (kurum ve tür seçilir; verisi olduğu gibi kalır).
+   - **Kaldırmak:** v0.4.x'te `docker exec <container> node scripts/remove-unassigned-institutions.mjs` önizlemeyi verir. `--owner <birim id> --name "<birim adı>" --apply` birimi önce yedek alıp bütün verisiyle siler. Bu işlem geri alınamaz.
+3. Önizleme boş liste verince yeni sürümü yeniden dağıtın.
+
+v0.3.0'dan eski bir veritabanında birim varsa denetim yine durur. Önce v0.4.x'e geçip birimleri bağlayın.
+
+**Elle migration.** Konteyner dışında `prisma migrate deploy` çalıştırılırsa denetim devreye girmez. Bu durumda migration kendi korumasıyla, hiçbir şeyi değiştirmeden şu hatayla durur: `CHECK constraint failed: turu_ya_da_kurumu_olmayan_birim_var`. Birimler düzeltildikten sonra migration'ı geri alınmış işaretleyip yeniden uygulayın:
+
+```
+npx prisma migrate resolve --rolled-back 20261217100000_institution_group_and_type_required
+npx prisma migrate deploy
+```
 
 ---
 

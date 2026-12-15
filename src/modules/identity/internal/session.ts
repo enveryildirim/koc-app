@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
 import { authSecret, secureCookies } from "../config";
-import { isInstitutionType, type InstitutionType } from "../institution-types";
+import { toInstitutionType, type InstitutionType } from "../institution-types";
 
 const COOKIE = "sk_session";
 
@@ -13,11 +13,11 @@ export type Staff = { teacherId: string; name: string; role: "TEACHER" | "MENTOR
 export type MembershipRole = "OWNER" | "MENTOR" | "MEMBER";
 /**
  * Kişinin girebildiği birim. `teacherId`: MENTOR üyeliğinde mesulün personel kaydı. `type` ve `group`: birimin türü ve
- * bağlı olduğu kurum; atanmamış kayıtta (geçiş dönemi) ikisi de null.
+ * bağlı olduğu kurum.
  */
 export type InstitutionChoice = {
   id: string; name: string; role: MembershipRole; teacherId?: string;
-  type: InstitutionType | null; group: { id: string; name: string } | null;
+  type: InstitutionType; group: { id: string; name: string };
 };
 type Account = { id: string; name: string; email: string };
 type AccountSession = {
@@ -77,7 +77,7 @@ async function accountSession(userId: string, requested: unknown, version: unkno
   const { memberships, platformAdmin } = user;
   const account = { id: user.id, name: user.name, email: user.email };
   const institutions = memberships.flatMap<InstitutionChoice>(({ institution: { type, ...institution }, role, teacherId }) => {
-    const choice = { ...institution, type: isInstitutionType(type) ? type : null };
+    const choice = { ...institution, type: toInstitutionType(type) };
     return role === "OWNER" || role === "MEMBER" ? [{ ...choice, role }]
       : role === "MENTOR" && teacherId ? [{ ...choice, role, teacherId }]
       : [];

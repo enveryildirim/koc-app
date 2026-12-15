@@ -192,7 +192,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       {copyUnits.length > 0 && (
         <CopyFromUnit
           open={copy === "1"}
-          units={copyUnits.map((u) => ({ id: u.id, name: u.name, detail: u.type ? INSTITUTION_TYPE_LABELS[u.type] : "" }))}
+          units={copyUnits.map((u) => ({ id: u.id, name: u.name, detail: INSTITUTION_TYPE_LABELS[u.type] }))}
           endpoint="/api/org/students/copy"
           noun="öğrenci"
           classes={classes.map((c) => ({ id: c.id, name: c.name }))}

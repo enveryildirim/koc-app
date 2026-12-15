@@ -4,7 +4,6 @@
  */
 import { INSTITUTION_TYPE_LABELS, type CapabilitySet, type InstitutionType } from "@/modules/identity";
 import { ANALYSIS_TABS, NEW_EXAM_OPTIONS, PAGES, type AnalysisTabKey, type Experience, type Item, type NewExamKey, type PageKey } from "./ortak";
-import atanmamis from "./atanmamis";
 import ortaokul from "./ortaokul";
 import orgunLise from "./orgun-lise";
 import acikLise from "./acik-lise";
@@ -23,8 +22,7 @@ export type AnalysisTab = { key: AnalysisTabKey; label: string; href: string };
 export type NewExamOption = { key: NewExamKey; href: string; label: string; description: string };
 
 export type Profile = {
-  /** null: türü seçilmemiş (atanmamış) birim, bugünkü gibi çalışır. */
-  type: InstitutionType | null;
+  type: InstitutionType;
   capabilities: CapabilitySet;
   nav: NavGroup[];
   analysisTabs: AnalysisTab[];
@@ -42,8 +40,8 @@ const split = <K extends string>(item: Item<K>): [K, string | undefined] => (typ
 const allowed = (needs: readonly string[] | undefined, capabilities: CapabilitySet) =>
   !needs?.length || needs.some((c) => capabilities[c as keyof CapabilitySet]);
 
-export function profileFor(type: InstitutionType | null, capabilities: CapabilitySet): Profile {
-  const experience: Experience = type ? EXPERIENCES[type] : atanmamis;
+export function profileFor(type: InstitutionType, capabilities: CapabilitySet): Profile {
+  const experience: Experience = EXPERIENCES[type];
   const nav = experience.nav
     .map(({ title, items }) => ({
       title,
@@ -57,8 +55,7 @@ export function profileFor(type: InstitutionType | null, capabilities: Capabilit
   const analysisTabs = experience.analysisTabs.flatMap((item) => {
     const [key, label] = split<AnalysisTabKey>(item);
     const tab = ANALYSIS_TABS[key];
-    // Türü seçilmemiş birimde sekmeler bugünkü gibi: dönem denemeleri sekmesini veri belirler (analysisTabsFor)
-    return !type || allowed(tab.needs, capabilities) ? [{ key, label: label ?? tab.label, href: tab.href }] : [];
+    return allowed(tab.needs, capabilities) ? [{ key, label: label ?? tab.label, href: tab.href }] : [];
   });
   const options = experience.newExam.options.flatMap((item) => {
     const [key, label] = split<NewExamKey>(item);
@@ -84,13 +81,13 @@ export function profileFor(type: InstitutionType | null, capabilities: Capabilit
 
 /**
  * Raporlar sayfasının sekme şeridi. Dönem denemeleri sekmesi yeteneği açık birimde her zaman, diğerlerinde yalnızca
- * dönem denemesi raporu varsa görünür. Türü seçilmiş birimde türün listesinde olmayan sekme de kendi adresinden açılır
- * (veri kaybolmaz): seçiliyse şeridin sonuna eklenir. Dönem denemeleri sekmesi bunun için rapor ister.
+ * dönem denemesi raporu varsa görünür. Türün listesinde olmayan sekme de kendi adresinden açılır (veri kaybolmaz):
+ * seçiliyse şeridin sonuna eklenir. Dönem denemeleri sekmesi bunun için rapor ister.
  */
 export function analysisTabsFor(profile: Profile, { hasPeriodReports, yearId, active }: { hasPeriodReports: boolean; yearId?: string; active?: string }) {
   const tabs: { key: AnalysisTabKey; label: string; href: string }[] = profile.analysisTabs
-    .filter((tab) => tab.key !== "period" || hasPeriodReports || (profile.type !== null && profile.capabilities.periodCourses));
-  const hidden = profile.type && active && active in ANALYSIS_TABS && !tabs.some((tab) => tab.key === active) ? (active as AnalysisTabKey) : null;
+    .filter((tab) => tab.key !== "period" || hasPeriodReports || profile.capabilities.periodCourses);
+  const hidden = active && active in ANALYSIS_TABS && !tabs.some((tab) => tab.key === active) ? (active as AnalysisTabKey) : null;
   if (hidden && (hidden !== "period" || hasPeriodReports)) tabs.push({ key: hidden, label: ANALYSIS_TABS[hidden].label, href: ANALYSIS_TABS[hidden].href });
   return tabs.map((tab) => ({
     ...tab,
@@ -98,7 +95,7 @@ export function analysisTabsFor(profile: Profile, { hasPeriodReports, yearId, ac
   }));
 }
 
-/** Panel başlığı: kuruma bağlı birimde "Kurum · Tür" (ör. "YEB · Açık lise"), diğerlerinde birimin adı. */
-export function panelTitle(name: string, type: InstitutionType | null, group: { name: string } | null) {
-  return group && type ? `${group.name} · ${INSTITUTION_TYPE_LABELS[type]}` : name;
+/** Panel başlığı: "Kurum · Tür" (ör. "YEB · Açık lise"). */
+export function panelTitle(type: InstitutionType, group: { name: string }) {
+  return `${group.name} · ${INSTITUTION_TYPE_LABELS[type]}`;
 }

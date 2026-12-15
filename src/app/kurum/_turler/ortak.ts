@@ -1,6 +1,6 @@
 /**
  * Tür dosyalarının ortak tabanı: kurum panelindeki sayfaların, rapor sekmelerinin ve yeni deneme seçeneklerinin
- * kataloğu ve bir türün deneyim tanımının biçimi. Tür dosyaları (ortaokul, orgun-lise, acik-lise, dahili, atanmamis)
+ * kataloğu ve bir türün deneyim tanımının biçimi. Tür dosyaları (ortaokul, orgun-lise, acik-lise, dahili)
  * yalnızca bu dosyayı import eder; birbirini import etmez (ESLint). İş kuralı içermez, yalnızca seçim ve ad içerir.
  */
 import type { Capability } from "@/modules/identity";

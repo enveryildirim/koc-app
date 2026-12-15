@@ -1,25 +1,20 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { send } from "@/shared/ui/request";
 import { INSTITUTION_TYPE_LABELS, type InstitutionType } from "@/modules/identity";
 
-/** Kişinin girebildiği birim; `group`: bağlı olduğu kurum (atanmamış kayıtta yok). */
-type Choice = { id: string; name: string; role: "OWNER" | "MENTOR" | "MEMBER"; type?: InstitutionType | null; group?: { id: string; name: string } | null };
+/** Kişinin girebildiği birim; `group`: bağlı olduğu kurum. */
+type Choice = { id: string; name: string; role: "OWNER" | "MENTOR" | "MEMBER"; type: InstitutionType; group: { id: string; name: string } };
 
-/**
- * Birimleri kurumlarına göre gruplar; sıra ilk görünüşe göre korunur. Kuruma bağlı olmayan kayıtlar başlıksız
- * bölümlerde kalır: hiçbir kayıt bir kuruma bağlı değilse liste bugünküyle aynıdır.
- */
+/** Birimleri kurumlarına göre gruplar; sıra ilk görünüşe göre korunur. */
 function sections(choices: Choice[]) {
-  const list: { group: { id: string; name: string } | null; items: Choice[] }[] = [];
+  const list: { group: { id: string; name: string }; items: Choice[] }[] = [];
   for (const choice of choices) {
-    const group = choice.group ?? null;
-    const last = list.at(-1);
-    const existing = group ? list.find((s) => s.group?.id === group.id) : last && !last.group ? last : undefined;
+    const existing = list.find((s) => s.group.id === choice.group.id);
     if (existing) existing.items.push(choice);
-    else list.push({ group, items: [choice] });
+    else list.push({ group: choice.group, items: [choice] });
   }
   return list;
 }
@@ -58,7 +53,7 @@ export default function InstitutionSwitcher({ institutions, activeId, fromPanel 
           {!activeId && <option value="">Kurum seçin</option>}
           {sections(institutions).map(({ group, items }) => {
             const options = items.map((institution) => <option key={institution.id} value={institution.id}>{institution.name}</option>);
-            return group ? <optgroup key={group.id} label={group.name}>{options}</optgroup> : options;
+            return <optgroup key={group.id} label={group.name}>{options}</optgroup>;
           })}
         </select>
       </label>
@@ -143,10 +138,10 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
           aria-label="Kurumlarım"
           className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg bg-surface p-1 shadow-[0_6px_20px_-8px_rgb(38_42_46/0.25)] ring-1 ring-rule"
         >
-          {sections(institutions).map(({ group, items }, index) => {
+          {sections(institutions).map(({ group, items }) => {
             const buttons = items.map((i) => {
               const current = i.id === activeId;
-              const detail = [i.group && i.type ? INSTITUTION_TYPE_LABELS[i.type] : null, i.role === "MENTOR" ? "Etüt mesulü" : i.role === "MEMBER" ? "Üye" : null].filter(Boolean).join(" · ");
+              const detail = [INSTITUTION_TYPE_LABELS[i.type], i.role === "MENTOR" ? "Etüt mesulü" : i.role === "MEMBER" ? "Üye" : null].filter(Boolean).join(" · ");
               return (
                 <button
                   key={i.id}
@@ -155,7 +150,7 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
                   aria-checked={current}
                   disabled={busyId !== null}
                   onClick={() => choose(i.id)}
-                  className={`flex w-full items-start gap-2 rounded-md py-1.5 pr-2 text-left text-[13.5px] leading-snug text-graphite hover:bg-sidebar focus-visible:bg-sidebar disabled:opacity-60 ${group ? "pl-4" : "pl-2"}`}
+                  className={`flex w-full items-start gap-2 rounded-md py-1.5 pr-2 text-left text-[13.5px] leading-snug text-graphite hover:bg-sidebar focus-visible:bg-sidebar pl-4 disabled:opacity-60`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className={current ? "font-semibold" : ""}>{i.name}</span>
@@ -166,7 +161,6 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
                 </button>
               );
             });
-            if (!group) return <Fragment key={`none-${index}`}>{buttons}</Fragment>;
             const headingId = `institution-group-${group.id}`;
             return (
               <div key={group.id} role="group" aria-labelledby={headingId}>

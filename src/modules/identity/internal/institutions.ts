@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
 import { conflict, forbidden, invalid, notFound, unauthorized } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { featureOverrides, INSTITUTION_TYPES, isCapability, isInstitutionType, parseFeatures, type Features } from "../institution-types";
+import { featureOverrides, INSTITUTION_TYPES, isCapability, parseFeatures, toInstitutionType, type Features } from "../institution-types";
 import { createSession, getSession } from "./session";
 
 export async function switchInstitution(institutionId: string) {
@@ -41,7 +41,7 @@ export async function listInstitutionsForAdmin() {
     groups,
     institutions: institutions.map(({ features, type, ...institution }) => ({
       ...institution,
-      type: isInstitutionType(type) ? type : null,
+      type: toInstitutionType(type),
       features: parseFeatures(features),
     })),
   };
@@ -54,16 +54,6 @@ const nameInput = (message: string) => z
 const INSTITUTION_NAME_MSG = "1–120 karakterlik bir kurum adı girin.";
 const InstitutionInput = z.object({ name: nameInput(INSTITUTION_NAME_MSG) });
 const InstitutionTypeInput = z.enum(INSTITUTION_TYPES, "Geçerli bir birim türü seçin.");
-
-/**
- * Kurumsuz ve türsüz (atanmamış) kayıt açar. Yönetim ekranı yeni birimi kurumun içinde açar
- * (`addInstitutionToGroup`); bu yol çekim ve test betikleri için kalır. Gövde: { name }
- */
-export async function createInstitution(input: unknown) {
-  await adminOrThrow();
-  const { name } = parse(InstitutionInput, input ?? {});
-  return prisma.institution.create({ data: { name } });
-}
 
 /** Gövde: { name } */
 export async function createInstitutionGroup(input: unknown) {
@@ -116,40 +106,29 @@ export async function addInstitutionToGroup(groupId: string, input: unknown) {
 
 const InstitutionUpdate = z.object({
   name: nameInput(INSTITUTION_NAME_MSG).optional(),
-  groupId: field.id("Kurum seçin.").optional(),
   type: InstitutionTypeInput.optional(),
   features: z.record(z.string(), z.boolean("Yetenek açık ya da kapalı olmalı.")).optional(),
 });
 
 /**
- * Birimin adı, kurumu, türü ve yetenek ayarı; yalnızca gönderilen alanlar değişir. Gövde: { name?, groupId?, type?, features? }
- * - `groupId`: kurumsuz kaydı bir kurumun birimi yapar. Başka kuruma taşıma yoktur.
- * - `type`: yalnızca türü yazar; veri silinmez, taşınmaz, yetenek ayarı olduğu gibi kalır. Kurumu olan birimin türü olmalıdır.
+ * Birimin adı, türü ve yetenek ayarı; yalnızca gönderilen alanlar değişir. Gövde: { name?, type?, features? }
+ * Birim açıldığı kurumda kalır; başka kuruma taşıma yoktur.
+ * - `type`: yalnızca türü yazar; veri silinmez, taşınmaz, yetenek ayarı olduğu gibi kalır.
  * - `features`: { yetenek: açık mı }; türün varsayılanından farklı olanlar saklanır, gönderilmeyenlerde mevcut ayar kalır.
  */
 export async function updateInstitution(id: string, input: unknown) {
   await adminOrThrow();
   const data = parse(InstitutionUpdate, input ?? {});
-  const current = await prisma.institution.findUnique({ where: { id }, select: { groupId: true, type: true, features: true } });
+  const current = await prisma.institution.findUnique({ where: { id }, select: { type: true, features: true } });
   if (!current) throw notFound("Kurum bulunamadı.");
-  if (data.groupId && current.groupId && data.groupId !== current.groupId) throw conflict("Bu kayıt başka bir kurumun birimi.");
-  if (data.groupId && !current.groupId && !await prisma.institutionGroup.findUnique({ where: { id: data.groupId }, select: { id: true } })) {
-    throw notFound("Kurum bulunamadı.");
-  }
-  const groupId = data.groupId ?? current.groupId;
-  const type = data.type ?? (isInstitutionType(current.type) ? current.type : null);
-  if (groupId && !type) throw invalid("Birimin türünü seçin.");
-  if (type && !groupId) throw invalid("Tür seçmek için kaydı önce bir kuruma bağlayın.");
+  const type = data.type ?? toInstitutionType(current.type);
   let features: string | undefined;
   if (data.features) {
     const unknown = Object.keys(data.features).find((key) => !isCapability(key));
     if (unknown) throw invalid(`Bilinmeyen yetenek: ${unknown}`);
     features = JSON.stringify(featureOverrides(type, parseFeatures(current.features), data.features as Features));
   }
-  await prisma.institution.update({
-    where: { id },
-    data: { name: data.name, groupId: data.groupId, type: data.type, features },
-  });
+  await prisma.institution.update({ where: { id }, data: { name: data.name, type: data.type, features } });
   return { id };
 }
 

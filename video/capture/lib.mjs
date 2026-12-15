@@ -98,7 +98,10 @@ export async function setupSampleInstitution() {
     await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
     const acc = await admin.post("/api/admin/accounts", { data: OWNER });
     if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
-    const sample = await ok(await admin.post("/api/admin/institutions", { data: { name: INSTITUTION } }), "Çekim kurumu");
+    // Her birim bir kurumun içinde ve bir türle açılır; çekim verisi okul ve etüt derslerini birlikte içerir (Örgün lise)
+    const group = await ok(await admin.post("/api/admin/institution-groups", { data: { name: INSTITUTION } }), "Çekim kurumu");
+    const unit = await ok(await admin.post(`/api/admin/institution-groups/${group.id}/institutions`, { data: { name: INSTITUTION, type: "HIGH_SCHOOL" } }), "Çekim birimi");
+    const sample = { id: unit.id, name: INSTITUTION };
     await promisify(execFile)(process.execPath, ["--import", "tsx", "prisma/seed-video.ts", sample.id], {
       cwd: fileURLToPath(new URL("../../", import.meta.url)),
       env: { ...process.env, DATABASE_URL: databaseUrl, TSX_TSCONFIG_PATH: "tsconfig.mcp.json" },

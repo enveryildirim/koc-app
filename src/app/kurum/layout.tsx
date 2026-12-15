@@ -16,7 +16,7 @@ export default async function OrgLayout({ children }: { children: React.ReactNod
   ) : undefined;
   // Destek talebi hesapla açılır; kişisel giriş linkiyle gelen etüt mesulü görmez
   const support = session?.account && session.active ? <SupportLink count={await unreadForRequester()} /> : undefined;
-  const shellUser = { name: panelTitle(user.name, experience.type, experience.group), email: user.email, staff: user.staff ? { name: user.staff.name } : null, manager: user.manager, account: !!session?.account };
+  const shellUser = { name: panelTitle(experience.type, experience.group), email: user.email, staff: user.staff ? { name: user.staff.name } : null, manager: user.manager, account: !!session?.account };
     const nav = experience.nav;
   return (
     <OrgShell user={shellUser} nav={nav} version={packageInfo.version} add={<SidebarTools nav={nav} manager={user.manager} help={experience.help} />}

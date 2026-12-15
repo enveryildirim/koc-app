@@ -31,16 +31,15 @@ model InstitutionGroup {
   institutions Institution[]
 }
 
-/// Ekranda "birim" (kurum paneli ve eski kayıtlar için "kurum"). Veri ayrımı (ownerId) bu kayıttır.
-/// groupId ve type geçiş süresince boş olabilir: türü boş kayıt "atanmamış" sayılır ve bugünkü gibi çalışır.
+/// Ekranda "birim" (kurum panelinde "kurum"). Veri ayrımı (ownerId) bu kayıttır. Her birim bir kurumun içinde ve bir türle açılır.
 model Institution {
   id          String                  @id @default(cuid())
   name        String
   createdAt   DateTime                @default(now())
-  groupId     String?
-  group       InstitutionGroup?       @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  groupId     String
+  group       InstitutionGroup        @relation(fields: [groupId], references: [id], onDelete: Restrict)
   /// MIDDLE_SCHOOL | HIGH_SCHOOL | OPEN_HIGH_SCHOOL | INTERNAL_COURSES (identity > INSTITUTION_TYPES)
-  type        String?
+  type        String
   /// JSON: türün varsayılanından farklı ayarlanan yetenekler, ör. { "periodCourses": true }
   features    String                  @default("{}")
   periodExamDrafts PeriodExamDraft[]

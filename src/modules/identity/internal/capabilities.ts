@@ -1,12 +1,11 @@
 import { cache } from "react";
 import { prisma } from "@/shared/db";
-import { forbidden } from "@/shared/errors";
-import { CAPABILITY_LABELS, isInstitutionType, parseFeatures, resolveCapabilities, type Capability, type CapabilitySet, type InstitutionType } from "../institution-types";
+import { forbidden, notFound } from "@/shared/errors";
+import { CAPABILITY_LABELS, parseFeatures, toInstitutionType, resolveCapabilities, type Capability, type CapabilitySet, type InstitutionType } from "../institution-types";
 
 export type InstitutionProfile = {
-  /** null: atanmamış kayıt (geçiş dönemi), bugünkü gibi çalışır. */
-  type: InstitutionType | null;
-  group: { id: string; name: string } | null;
+  type: InstitutionType;
+  group: { id: string; name: string };
   capabilities: CapabilitySet;
 };
 
@@ -16,8 +15,9 @@ export const institutionProfile = cache(async (ownerId: string): Promise<Institu
     where: { id: ownerId },
     select: { type: true, features: true, group: { select: { id: true, name: true } } },
   });
-  const type = isInstitutionType(row?.type) ? row.type : null;
-  return { type, group: row?.group ?? null, capabilities: resolveCapabilities(type, parseFeatures(row?.features)) };
+  if (!row) throw notFound("Kurum bulunamadı.");
+  const type = toInstitutionType(row.type);
+  return { type, group: row.group, capabilities: resolveCapabilities(type, parseFeatures(row.features)) };
 });
 
 export async function hasCapability(ownerId: string, capability: Capability) {

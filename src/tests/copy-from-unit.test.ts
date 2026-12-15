@@ -51,13 +51,14 @@ beforeAll(async () => {
   ids.owner = (await user("yonetici")).id;
   ids.other = (await user("baska")).id;
   const group = await prisma.institutionGroup.create({ data: { name: "Örnek Kurum" } });
-  const unit = (name: string, type: string | null, groupId: string | null) =>
+  const otherGroup = await prisma.institutionGroup.create({ data: { name: "Başka Kurum" } });
+  const unit = (name: string, type: string, groupId: string) =>
     prisma.institution.create({ data: { name, type, groupId } }).then((i) => i.id);
   ids.lise = await unit("Örnek Lise", "HIGH_SCHOOL", group.id);
   ids.dahili = await unit("Örnek Dahili", "INTERNAL_COURSES", group.id);
   ids.aol = await unit("Örnek AÖL", "OPEN_HIGH_SCHOOL", group.id);
-  ids.yalniz = await unit("Bağımsız", null, null);
-  // Yönetici Lise, Dahili ve bağımsız birimde OWNER; AÖL'de yalnız başka hesap OWNER
+  ids.yalniz = await unit("Başka Kurumun Lisesi", "HIGH_SCHOOL", otherGroup.id);
+  // Yönetici Lise, Dahili ve başka kurumun birimi Lisede OWNER; AÖL'de yalnız başka hesap OWNER
   for (const institutionId of [ids.lise, ids.dahili, ids.yalniz]) {
     await prisma.institutionMembership.create({ data: { userId: ids.owner, institutionId, role: "OWNER" } });
   }
@@ -98,7 +99,7 @@ describe("copySourceUnits", () => {
     expect((await copySourceUnits(ids.dahili)).map((u) => u.name)).toEqual(["Örnek Lise"]);
   });
 
-  it("kuruma bağlı olmayan birimde boştur", async () => {
+  it("kurumunda yöneticisi olunan başka birim yoksa boştur", async () => {
     session.active = ids.yalniz;
     expect(await copySourceUnits(ids.yalniz)).toEqual([]);
   });

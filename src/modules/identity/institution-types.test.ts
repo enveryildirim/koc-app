@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACTIVE_CAPABILITIES, CAPABILITIES, INSTITUTION_TYPES, TYPE_DEFAULTS, UNASSIGNED_DEFAULTS, capabilityChanges, featureOverrides, parseFeatures,
-  resolveCapabilities,
+  CAPABILITIES, INSTITUTION_TYPES, TYPE_DEFAULTS, capabilityChanges, featureOverrides, parseFeatures, resolveCapabilities, toInstitutionType,
 } from "./institution-types";
 
 describe("birim türleri", () => {
@@ -11,17 +10,15 @@ describe("birim türleri", () => {
    */
   it("türlerin varsayılan yetenekleri", () => {
     for (const type of INSTITUTION_TYPES) expect(TYPE_DEFAULTS[type], type).toMatchSnapshot(type);
-    expect(UNASSIGNED_DEFAULTS).toMatchSnapshot("atanmamış");
   });
 
   it("her tür her yeteneği tanımlar", () => {
-    for (const defaults of [...Object.values(TYPE_DEFAULTS), UNASSIGNED_DEFAULTS]) expect(Object.keys(defaults).sort()).toEqual([...CAPABILITIES].sort());
+    for (const defaults of Object.values(TYPE_DEFAULTS)) expect(Object.keys(defaults).sort()).toEqual([...CAPABILITIES].sort());
   });
 
-  it("atanmamış kayıt bugünkü gibi çalışır: ekranı etkileyen yetenekler eski ayarla aynı", () => {
-    expect(resolveCapabilities(null, {}).periodCourses).toBe(false);
-    expect(resolveCapabilities(null, parseFeatures('{"periodCourses":true}')).periodCourses).toBe(true);
-    for (const c of ACTIVE_CAPABILITIES.filter((c) => c !== "periodCourses")) expect(resolveCapabilities(null, {})[c]).toBe(true);
+  it("veritabanındaki tür okunurken bilinmeyen değer hata verir", () => {
+    expect(toInstitutionType("OPEN_HIGH_SCHOOL")).toBe("OPEN_HIGH_SCHOOL");
+    expect(() => toInstitutionType("GENERAL")).toThrow("Bilinmeyen birim türü: GENERAL");
   });
 });
 
@@ -44,15 +41,14 @@ describe("yetenek çözümü", () => {
     expect(featureOverrides("OPEN_HIGH_SCHOOL", {}, { periodCourses: true, commonExams: true })).toEqual({ commonExams: true });
     expect(featureOverrides("OPEN_HIGH_SCHOOL", { commonExams: true }, { homework: true })).toEqual({ commonExams: true, homework: true });
     expect(featureOverrides("HIGH_SCHOOL", {}, { periodCourses: true })).toEqual({});
-    expect(featureOverrides(null, {}, { periodCourses: true })).toEqual({ periodCourses: true });
   });
 
   it("tür değişiminin önizlemesi", () => {
     const features = { periodCourses: true };
-    expect(capabilityChanges(null, "OPEN_HIGH_SCHOOL", features).disabled).toEqual(
-      ["commonExams", "schedule", "attendance", "homework", "assessments", "yearPlan", "mentors", "externalCourses", "successScore"],
+    expect(capabilityChanges("HIGH_SCHOOL", "OPEN_HIGH_SCHOOL", features).disabled).toEqual(
+      ["commonExams", "schedule", "attendance", "homework", "assessments", "yearPlan", "mentors", "externalCourses", "successScore", "schoolRecords", "performanceTasks"],
     );
-    expect(capabilityChanges(null, "OPEN_HIGH_SCHOOL", features).enabled).toEqual(["readiness", "credits"]);
+    expect(capabilityChanges("HIGH_SCHOOL", "OPEN_HIGH_SCHOOL", features).enabled).toEqual(["periodCourses", "readiness", "credits"]);
     expect(capabilityChanges("OPEN_HIGH_SCHOOL", "OPEN_HIGH_SCHOOL", features)).toEqual({ enabled: [], disabled: [] });
   });
 });
