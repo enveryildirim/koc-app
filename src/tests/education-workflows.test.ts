@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks } from "@/modules/homework/server";
 import { calendarFeed, createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -780,6 +780,17 @@ describe("Eğitim akışları", () => {
     expect((await absenceNotices(ownerId, schoolDay))[0].notice).toMatchObject({ channel: "COPY" });
     await updateAbsenceNotice(ownerId, { action: "unsent", date: schoolDay, studentId: a.id });
     expect((await absenceNotices(ownerId, schoolDay))[0].notice).toBeNull();
+
+    // Rapor sıklığı: ayar yoksa türün varsayılanı; haftada iki aralığında devam yalnızca o günlerden
+    expect(await reportPeriod(ownerId, "HALF_WEEK")).toBe("HALF_WEEK");
+    await expect(saveReportPeriod(ownerId, { period: "DAILY" })).rejects.toMatchObject({ kind: "invalid" });
+    await saveReportPeriod(ownerId, { period: "BIWEEKLY" });
+    expect(await reportPeriod(ownerId, "HALF_WEEK")).toBe("BIWEEKLY");
+    const [ali] = await weeklyReports(ownerId, { ids: [a.id] }, schoolDay, addDays(schoolDay, 2));
+    expect(ali.digest.attendance).toMatchObject({ total: 2, absent: 2 });
+    expect(ali.digest.attendance.absentSubjects.sort()).toEqual(["Matematik", "Türkçe"]);
+    const [later] = await weeklyReports(ownerId, { ids: [a.id] }, addDays(schoolDay, 3), addDays(schoolDay, 6));
+    expect(later.digest.attendance.total).toBe(0);
 
     const [term1, term2] = await saveAcademicTerms(ownerId, academicYearId, { terms: [
       { name: "1. dönem", startsOn: "2026-09-07", endsOn: "2027-01-22" }, { name: "2. dönem", startsOn: "2027-02-08", endsOn: "2027-06-25" },

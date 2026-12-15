@@ -445,7 +445,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
       },
     ],
     related: [
-      { href: "/kurum/veli-bulteni", label: "Haftalık veli raporu" },
+      { href: "/kurum/veli-bulteni", label: "Düzenli veli raporu" },
       { href: "/kurum/ogrenciler", label: "Öğrenciler" },
     ],
   },
@@ -466,24 +466,24 @@ export const TOPICS_TAKIP: HelpTopic[] = [
   },
   {
     paths: ["/kurum/veli-bulteni"],
-    title: "Haftalık veli raporu",
-    purpose: "Haftanın deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderir, kime gittiğini izlersiniz.",
+    title: "Düzenli veli raporu",
+    purpose: "Haftanın (ya da birimin rapor sıklığındaki aralığın) deneme, ödev ve devam özetini her veliye kısa bir mesajla gönderir, kime gittiğini izlersiniz.",
     video: HELP_VIDEOS.parentReport,
     tasks: [
       {
-        title: "Haftalık mesajları göndermek",
+        title: "Rapor mesajlarını göndermek",
         steps: [
-          "Ok düğmeleriyle haftayı, üstteki düğmelerden sınıfı seçin.",
+          "Ok düğmeleriyle rapor aralığını, üstteki düğmelerden sınıfı seçin.",
           "“Sıradaki: …, WhatsApp” düğmesine basarak mesajları sırayla gönderin.",
           "WhatsApp kullanmıyorsanız “Bekleyen … mesajı kopyala” ile hepsini birden alın.",
           "Mesajı ilettikten sonra öğrencinin kartında “Gönderildi olarak işaretle” düğmesine basın.",
         ],
       },
       {
-        title: "Bir veliye haftalık not eklemek",
+        title: "Bir veliye not eklemek",
         steps: [
           "Öğrencinin kartında “Öğretmen notu ekle” düğmesine basın.",
-          "Notu yazıp “Notu kaydet” düğmesine basın; not o haftanın mesajına eklenir.",
+          "Notu yazıp “Notu kaydet” düğmesine basın; not o aralığın mesajına eklenir.",
         ],
       },
       {
@@ -502,6 +502,10 @@ export const TOPICS_TAKIP: HelpTopic[] = [
       {
         q: "Mesajda karne bağlantısı yoksa ne yapmalıyım?",
         a: "Üstteki “… öğrenciye karne bağlantısı oluştur” düğmesine basın. Bağlantısı olmayan öğrencilerin mesajı bağlantısız gider.",
+      },
+      {
+        q: "Rapor haftada bir değil de daha sık gidebilir mi?",
+        a: "Evet. Kurum yöneticisi sayfanın üstündeki “Rapor sıklığı”ndan haftalık, haftada iki (Pazartesi–Çarşamba, Perşembe–Pazar) ya da iki haftada bir seçer.",
       },
     ],
     related: [

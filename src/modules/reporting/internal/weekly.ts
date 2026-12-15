@@ -14,17 +14,20 @@ import { parentReports, parentShares } from "./parentReport";
 import {
   DEFAULT_WEEKLY_TEMPLATE,
   DISPATCH_CHANNELS,
-  isWeekStart,
+  REPORT_PERIODS,
+  isReportPeriod,
   normalizeWeeklyTemplate,
   type DispatchChannel,
+  type ReportPeriod,
   type WeeklyDigest,
   type WeeklyTemplate,
 } from "../weekly";
 
 const TEMPLATE_KEY = "weekly";
+const PERIOD_KEY = "parentReportPeriod";
 
-const WEEK_START = "Hafta başlangıcı Pazartesi olan bir tarih olmalı.";
-const weekStart = z.string(WEEK_START).refine(isWeekStart, WEEK_START);
+// Rapor aralığının ilk günü (sıklığa göre Pazartesi ya da Perşembe olabilir)
+const weekStart = field.ymd("Rapor aralığının başlangıcı geçerli bir tarih olmalı.");
 const templateText = (def: string) => z.string().max(500, "En fazla 500 karakter girin.").default(def);
 const studentIds = z
   .array(z.string())
@@ -64,9 +67,27 @@ export async function weeklyTemplate(ownerId: string): Promise<WeeklyTemplate> {
   }
 }
 
-/** Filtredeki öğrencilerin hafta özeti, paylaşım bilgisi ve o haftanın gönderim kaydı. */
-export async function weeklyReports(ownerId: string, filter: StudentFilter, weekStart: string) {
-  const weekEnd = addDays(weekStart, 6);
+/** Birimin veli raporu sıklığı; ayar yoksa `fallback` (türün varsayılanı). */
+export async function reportPeriod(ownerId: string, fallback: ReportPeriod = "WEEKLY"): Promise<ReportPeriod> {
+  const row = await prisma.setting.findUnique({ where: { ownerId_key: { ownerId, key: PERIOD_KEY } } });
+  return isReportPeriod(row?.value) ? row.value : fallback;
+}
+
+const PeriodInput = z.object({ period: z.enum(Object.keys(REPORT_PERIODS) as [ReportPeriod, ...ReportPeriod[]], "Geçersiz rapor sıklığı.") });
+
+/** Gövde: { period: "WEEKLY" | "HALF_WEEK" | "BIWEEKLY" }. */
+export async function saveReportPeriod(ownerId: string, input: unknown): Promise<ReportPeriod> {
+  const { period } = parse(PeriodInput, input);
+  await prisma.setting.upsert({
+    where: { ownerId_key: { ownerId, key: PERIOD_KEY } },
+    create: { ownerId, key: PERIOD_KEY, value: period },
+    update: { value: period },
+  });
+  return period;
+}
+
+/** Filtredeki öğrencilerin rapor aralığı özeti, paylaşım bilgisi ve o aralığın gönderim kaydı. */
+export async function weeklyReports(ownerId: string, filter: StudentFilter, weekStart: string, weekEnd = addDays(weekStart, 6)) {
   const today = ymd();
   const horizon = addDays(today > weekEnd ? today : weekEnd, 7);
   const [reports, shares] = await Promise.all([parentReports(ownerId, filter, weekStart, weekEnd), parentShares(ownerId, filter)]);

@@ -4,7 +4,7 @@
  * kurumun şablonu ve haftanın öğretmen notuyla birleştirilerek üretilir. Not yazılırken
  * önizleme tarayıcıda aynı fonksiyonla güncellenir.
  */
-import { addDays, dayOfWeek, fmtDay, ymd } from "@/shared/date";
+import { addDays, atNoon, dayOfWeek, fmtDay, ymd } from "@/shared/date";
 import { fmtNet } from "@/modules/exams";
 
 export type WeeklyDigest = {
@@ -23,7 +23,7 @@ export type WeeklyTemplate = { intro: string; outro: string };
 
 /** Yer tutucular: {veli}, {ogrenci}, {hafta}, {kurum}. */
 export const DEFAULT_WEEKLY_TEMPLATE: WeeklyTemplate = {
-  intro: "Sayın {veli}, {ogrenci} için {hafta} haftasının özeti:",
+  intro: "Sayın {veli}, {ogrenci} için {hafta} tarihlerinin özeti:",
   outro: "İyi haftalar dileriz.\n{kurum}",
 };
 
@@ -51,8 +51,54 @@ export function weekLabel(weekStart: string) {
   return `${dm(weekStart)} – ${dm(addDays(weekStart, 6))}`;
 }
 
-/** Özetin madde satırları (başında "• "). */
-export function weeklyLines(d: WeeklyDigest): string[] {
+/**
+ * Veli raporunun sıklığı (birim ayarı, `Setting > parentReportPeriod`). Kurum türleri planı, 3.2: ortaokulda veliye daha
+ * sık rapor gider; varsayılanı türün deneyimi verir, kurum yöneticisi değiştirir. Rapor aralığının ilk günü
+ * ParentDispatch'te `weekStart` olarak saklanır.
+ */
+export const REPORT_PERIODS = {
+  WEEKLY: "Haftalık",
+  HALF_WEEK: "Haftada iki (Pazartesi–Çarşamba, Perşembe–Pazar)",
+  BIWEEKLY: "İki haftada bir",
+} as const;
+export type ReportPeriod = keyof typeof REPORT_PERIODS;
+export const isReportPeriod = (v: unknown): v is ReportPeriod => typeof v === "string" && v in REPORT_PERIODS;
+
+/** İki haftalık aralıklar bu Pazartesi'den başlayarak sayılır. */
+const BIWEEK_ANCHOR = "2024-01-01";
+const daysBetween = (from: string, to: string) => Math.round((atNoon(to).getTime() - atNoon(from).getTime()) / 86_400_000);
+const validDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+
+/** Tarihin içinde bulunduğu rapor aralığının ilk günü. */
+export function periodStartOf(date: string, period: ReportPeriod) {
+  const monday = mondayOf(date);
+  if (period === "HALF_WEEK") return dayOfWeek(date) <= 3 ? monday : addDays(monday, 3);
+  if (period === "BIWEEKLY") return (((daysBetween(BIWEEK_ANCHOR, monday) / 7) % 2) + 2) % 2 === 0 ? monday : addDays(monday, -7);
+  return monday;
+}
+
+/** Rapor aralığının son günü. */
+export function periodEnd(start: string, period: ReportPeriod) {
+  if (period === "HALF_WEEK") return addDays(start, dayOfWeek(start) === 1 ? 2 : 3);
+  return addDays(start, period === "BIWEEKLY" ? 13 : 6);
+}
+
+export const nextPeriodStart = (start: string, period: ReportPeriod) => addDays(periodEnd(start, period), 1);
+export const previousPeriodStart = (start: string, period: ReportPeriod) => periodStartOf(addDays(start, -1), period);
+
+/** Varsayılan rapor aralığı: içinde bulunulandan önceki (tamamlanmış) aralık. */
+export const lastPeriodStart = (period: ReportPeriod, today = ymd()) => previousPeriodStart(periodStartOf(today, period), period);
+
+export const isPeriodStart = (s: unknown, period: ReportPeriod): s is string => validDay(s) && periodStartOf(s, period) === s;
+
+/** "28 Ekim – 3 Kasım" */
+export function periodLabel(start: string, period: ReportPeriod) {
+  return `${dm(start)} – ${dm(periodEnd(start, period))}`;
+}
+
+/** Özetin madde satırları (başında "• "). `weekly` değilse "bu hafta" yerine "bu aralıkta" yazılır. */
+export function weeklyLines(d: WeeklyDigest, weekly = true): string[] {
+  const span = weekly ? "Bu hafta" : "Bu aralıkta";
   const lines: string[] = [];
   for (const e of d.exams) {
     lines.push(`• ${e.name}: ${fmtNet(e.totalNet)} net${e.classAvg === null ? "" : ` (sınıf ortalaması ${fmtNet(e.classAvg)})`}${e.score > 0 ? `, tahmini puan ${fmtNet(e.score)}` : ""}`);
@@ -84,12 +130,12 @@ export function weeklyLines(d: WeeklyDigest): string[] {
       lines.push(`• Devam: ${parts.join(", ")}.`);
     }
   }
-  if (!lines.length) lines.push("• Bu hafta deneme, sözlü/yazılı, ödev ve yoklama kaydı yok.");
+  if (!lines.length) lines.push(`• ${span} deneme, sözlü/yazılı, ödev ve yoklama kaydı yok.`);
   const topicBlock = (title: string, pick: (t: { done: string[]; next: string[] }) => string[]) => {
     const list = (d.topics ?? []).filter((t) => pick(t).length);
     if (list.length) lines.push([`• ${title}:`, ...list.map((t) => `   – ${t.subject}: ${pick(t).join("; ")}`)].join("\n"));
   };
-  topicBlock("Bu hafta sınıfta işlenen konular", (t) => t.done);
+  topicBlock(`${span} sınıfta işlenen konular`, (t) => t.done);
   topicBlock("Sıradaki konular", (t) => t.next);
   if (d.upcoming.length) {
     lines.push(`• Önümüzdeki günlerde: ${d.upcoming.map((u) => `${u.title} (${dm(u.start, "short")})`).join(", ")}`);
@@ -103,14 +149,17 @@ export function weeklyMessage(p: {
   digest: WeeklyDigest;
   template: WeeklyTemplate;
   weekStart: string;
+  /** Rapor aralığı haftalık değilse verilir (varsayılan Haftalık). */
+  period?: ReportPeriod;
   studentName: string;
   parentName: string;
   institution: string;
   note: string;
   url: string | null;
 }) {
-  const vars = { veli: p.parentName || "Velimiz", ogrenci: p.studentName, hafta: weekLabel(p.weekStart), kurum: p.institution };
-  const parts = [fill(p.template.intro, vars).trim(), weeklyLines(p.digest).join("\n")];
+  const period = p.period ?? "WEEKLY";
+  const vars = { veli: p.parentName || "Velimiz", ogrenci: p.studentName, hafta: periodLabel(p.weekStart, period), kurum: p.institution };
+  const parts = [fill(p.template.intro, vars).trim(), weeklyLines(p.digest, period === "WEEKLY").join("\n")];
   if (p.note.trim()) parts.push(`Öğretmen notu: ${p.note.trim()}`);
   if (p.url) parts.push(`Ayrıntılı karne: ${p.url}`);
   const outro = fill(p.template.outro, vars).trim();

@@ -9,13 +9,15 @@ import {
   DEFAULT_WEEKLY_TEMPLATE,
   DISPATCH_CHANNELS,
   LEVELS,
+  periodEnd,
   weeklyMessage,
   type DispatchChannel,
+  type ReportPeriod,
   type ScoreLevel,
   type WeeklyDigest,
   type WeeklyTemplate,
 } from "@/modules/reporting";
-import { addDays, fmtDateTime } from "@/shared/date";
+import { fmtDateTime } from "@/shared/date";
 import { manageLinks, whatsappUrl, type ShareStudent } from "./share";
 
 export type WeeklyPanelRow = ShareStudent & {
@@ -24,7 +26,7 @@ export type WeeklyPanelRow = ShareStudent & {
   risk: { level: ScoreLevel | null; reasons: string[] } | null;
 };
 
-type Props = { institution: string; weekStart: string; template: WeeklyTemplate; rows: WeeklyPanelRow[] };
+type Props = { institution: string; weekStart: string; period?: ReportPeriod; template: WeeklyTemplate; rows: WeeklyPanelRow[] };
 
 async function post(body: Record<string, unknown>) {
   const res = await fetch("/api/org/parent-links/weekly", {
@@ -39,7 +41,7 @@ async function post(body: Record<string, unknown>) {
 
 const fmt = (iso: string) => fmtDateTime(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default function WeeklyPanel({ institution, weekStart, template: initialTemplate, rows: initial }: Props) {
+export default function WeeklyPanel({ institution, weekStart, period = "WEEKLY", template: initialTemplate, rows: initial }: Props) {
   const [rows, setRows] = useState(initial);
   const [template, setTemplate] = useState(initialTemplate);
   const [draftTemplate, setDraftTemplate] = useState(initialTemplate);
@@ -48,7 +50,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
   const [busy, setBusy] = useState(false);
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [flash, setFlash] = useState("");
-  const weekEnd = addDays(weekStart, 6);
+  const weekEnd = periodEnd(weekStart, period);
   // Bağlantının alan adı tarayıcıda belli olur; sunucu çıktısıyla uyuşsun diye yüklemeden sonra eklenir.
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -63,6 +65,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
       digest: r.digest,
       template,
       weekStart,
+      period,
       studentName: r.name,
       parentName: r.parentName,
       institution,
@@ -195,7 +198,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
         <ul className="no-print space-y-1 text-[13px] text-lead">
           {riskNoNote.length > 0 && (
             <li>
-              <b className="text-red-700">{riskNoNote.length} öğrenci risk altında</b> ve bu hafta için öğretmen notu yok. Veliye kısa bir not eklemeniz önerilir; skor
+              <b className="text-red-700">{riskNoNote.length} öğrenci risk altında</b> ve bu rapor için öğretmen notu yok. Veliye kısa bir not eklemeniz önerilir; skor
               veliye gösterilmez.
             </li>
           )}
@@ -261,7 +264,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
                         value={noteDraft}
                         maxLength={1000}
                         autoFocus
-                        placeholder="Bu haftaya özel öğretmen notu"
+                        placeholder="Bu rapora özel öğretmen notu"
                         onChange={(e) => setNoteDraft(e.target.value)}
                       />
                       {r.risk && r.risk.reasons.length > 0 && (
@@ -308,7 +311,7 @@ export default function WeeklyPanel({ institution, weekStart, template: initialT
       <details className="no-print card p-4">
         <summary className="cursor-pointer card-title">Mesaj şablonu</summary>
         <p className="mt-2 text-xs text-lead">
-          Ortadaki özet otomatik hazırlanır. Kullanılabilecek alanlar: {"{veli}"}, {"{ogrenci}"}, {"{hafta}"}, {"{kurum}"}.
+          Ortadaki özet otomatik hazırlanır. Kullanılabilecek alanlar: {"{veli}"}, {"{ogrenci}"}, {"{hafta}"} (raporun tarih aralığı), {"{kurum}"}.
         </p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <label className="block">

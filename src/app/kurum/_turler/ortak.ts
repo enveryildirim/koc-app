@@ -3,6 +3,7 @@
  * kataloğu ve bir türün deneyim tanımının biçimi. Tür dosyaları (ortaokul, orgun-lise, acik-lise, dahili)
  * yalnızca bu dosyayı import eder; birbirini import etmez (ESLint). İş kuralı içermez, yalnızca seçim ve ad içerir.
  */
+import type { ReportPeriod } from "@/modules/reporting";
 import type { Capability } from "@/modules/identity";
 import type { SetupSpec } from "@/modules/reporting/server";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
@@ -104,4 +105,6 @@ export type Experience = {
    * planı, 3.2). Ortaokulda evet.
    */
   absenceNotice?: boolean;
+  /** Veli raporunun varsayılan sıklığı; kurum yöneticisi Veli raporları sayfasında değiştirir. Verilmezse Haftalık. */
+  reportPeriod?: ReportPeriod;
 };

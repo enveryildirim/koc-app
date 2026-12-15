@@ -3,6 +3,7 @@
  * kurulum adımları ve terimler. Saf fonksiyon; sunucuda `deneyimFor` (sunucu.ts) birimin profilini okuyup bunu çağırır.
  */
 import { EXAM_TYPES } from "@/modules/exams";
+import type { ReportPeriod } from "@/modules/reporting";
 import { INSTITUTION_TYPE_LABELS, type CapabilitySet, type InstitutionType } from "@/modules/identity";
 import { ANALYSIS_TABS, NEW_EXAM_OPTIONS, PAGES, type AnalysisTabKey, type Experience, type Item, type NewExamKey, type PageKey } from "./ortak";
 import ortaokul from "./ortaokul";
@@ -37,6 +38,8 @@ export type Profile = {
   schoolRisk: boolean;
   /** Yoklama ekranında gelmeyenlerin velisine aynı gün bildirim (yoklama ve veli raporları açıksa). */
   absenceNotice: boolean;
+  /** Veli raporunun varsayılan sıklığı (birim ayarı yoksa). */
+  reportPeriod: ReportPeriod;
 };
 
 /** Sayfa yardımına eklenen türe özgü paragraf: `path` yardım konusunun adres kalıbı. */
@@ -86,6 +89,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
     schoolRisk: !!experience.schoolRisk && !!capabilities.schoolRecords,
     absenceNotice: !!experience.absenceNotice && !!capabilities.attendance && !!capabilities.parentReports,
+    reportPeriod: experience.reportPeriod ?? "WEEKLY",
   };
 }
 

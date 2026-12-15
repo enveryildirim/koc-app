@@ -28,7 +28,7 @@ const SUBPAGES: [href: string, label: string, section: string, parent: string][]
   ["/kurum/denemeler/yeni", "Yeni deneme", "Sınavlar", "/kurum/denemeler"],
   ["/kurum/puan-cetvelleri", "Puan cetvelleri", "Sözlü ve yazılı", "/kurum/degerlendirme"],
   ["/kurum/raporlar", "Devamsızlık raporları", "Raporlar", "/kurum/analiz"],
-  ["/kurum/veli-bulteni", "Haftalık veli raporu", "Veli raporları", "/kurum/veli-karnesi"],
+  ["/kurum/veli-bulteni", "Düzenli veli raporu", "Veli raporları", "/kurum/veli-karnesi"],
 ];
 function pagesOf(nav: NavGroup[]): Hit[] {
   const pages: Hit[] = nav.flatMap((g, i) => g.links.map(([href, label]) => ({ key: `p${href}`, label, sub: i === 0 ? "Sayfa" : `Sayfa · ${g.title}`, href, group: "Sayfalar" })));

@@ -23,7 +23,9 @@ export default {
   labels: { classroom: "Sınıf", exam: "Deneme", term: "Dönem" },
   terms: ["1. dönem", "2. dönem"],
   absenceNotice: true,
+  reportPeriod: "HALF_WEEK",
   help: [
+    { path: "/kurum/veli-bulteni", text: "Ortaokulda veli raporu varsayılan olarak haftada iki kez hazırlanır: Pazartesi–Çarşamba ve Perşembe–Pazar. Kurum yöneticisi sayfanın üstündeki “Rapor sıklığı”ndan haftalık ya da iki haftalık yapabilir.", needs: ["parentReports"] },
     { path: "/kurum/yoklama", text: "Ortaokulda yoklamada “gelmedi” işaretlenen öğrenciler sayfanın üstünde “Gelmeyenler: veliye bildir” listesinde toplanır. Her veliye o gün gelinmeyen dersleri yazan tek mesaj gider; WhatsApp ya da kopyala ile gönderilir, bildirildi kaydı tutulur.", needs: ["attendance"] },
     { path: "/kurum", text: "Ortaokulda “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşanlar ve notu düşen öğrenciler görünür: aynı derste son not (2. yazılı, 2. performans ya da dönem puanı) öncekinden 15 puan ya da daha fazla düşükse.", needs: ["schoolRecords"] },
     { path: "/kurum/odevler", text: "Ortaokulda yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"] },
