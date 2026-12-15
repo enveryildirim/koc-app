@@ -208,5 +208,6 @@ export async function teacherPerformance(ownerId: string) {
     };
   });
   unmatched.sort((a, b) => a.teacher.localeCompare(b.teacher, "tr"));
-  return { teachers, rows, unmatched };
+  // Boş ekranda neyin eksik olduğunu ayırmak için: programda öğretmenli ders var mı, sonucu olan ortak deneme var mı.
+  return { teachers, rows, unmatched, year: year ? { year: year.year } : null, lessons: triples.size, exams: parsed.length };
 }

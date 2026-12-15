@@ -7,6 +7,7 @@ import { absenceByStudent, absentees, lessonsByStudent, teacherLessonCounts, typ
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
+import FilterPanel from "@/shared/ui/FilterPanel";
 import ExportButton from "@/shared/ui/ExportButton";
 import Link from "next/link";
 import { analysisTabs } from "../analiz/tabs";
@@ -45,15 +46,31 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <div>
-      <PageHeader title="Raporlar" sub={`Devamsızlık raporları · ${rangeLabel}`} actions={<PrintButton />} />
+      <PageHeader title="Raporlar" sub={`${REPORTS[report]} · ${rangeLabel}`} actions={<PrintButton />} />
       <Tabs tabs={analysisTabs(periodExams.length > 0, year)} active="attendance" />
-      <div className="no-print mb-3 flex flex-wrap gap-1">
+      {/* Telefonda dört rapor adı tek satıra sığmaz: seçili rapor açılır bir listede durur. */}
+      <details className="no-print group relative mb-3 sm:hidden">
+        <summary className="btn-secondary flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm">
+          <span><span className="text-lead">Rapor:</span> <b>{REPORTS[report]}</b></span>
+          <span aria-hidden className="text-lead transition group-open:rotate-180">▾</span>
+        </summary>
+        <ul className="mt-1 overflow-hidden rounded-lg bg-surface text-sm shadow-sm ring-1 ring-rule">
+          {Object.entries(REPORTS).map(([k, label]) => (
+            <li key={k}>
+              <Link href={qs(k)} aria-current={k === report ? "page" : undefined}
+                className={`block px-3 py-2 ${k === report ? "bg-paper font-semibold" : "hover:bg-paper"}`}>{label}</Link>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <div className="no-print mb-3 hidden flex-wrap gap-1 sm:flex">
         {Object.entries(REPORTS).map(([k, label]) => (
           <Link key={k} href={qs(k)} className={k === report ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs"}>{label}</Link>
         ))}
       </div>
       <h1 className="hidden text-xl font-bold print:block">{REPORTS[report]}</h1>
-      <form method="get" className="no-print card mb-6 flex flex-wrap items-end gap-3 p-4">
+      <FilterPanel summary={rangeLabel}>
+      <form method="get" className="card mb-6 flex flex-wrap items-end gap-3 p-4">
         <input type="hidden" name="report" value={report} />
         {year && <input type="hidden" name="year" value={year} />}
         {studentId && <input type="hidden" name="student" value={studentId} />}
@@ -75,6 +92,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         </div>
         <button className="btn-primary">Uygula</button>
       </form>
+      </FilterPanel>
       <h2 className="mb-3 hidden text-xl font-bold print:block">{REPORTS[report]} · {rangeLabel}</h2>
       {student && <h2 className="mb-3 text-lg font-semibold">{fullName(student)} · Devam kayıtları</h2>}
       {report === "absence" && <Absence ownerId={ownerId} range={range} />}
@@ -92,19 +110,21 @@ async function Absence({ ownerId, range }: P) {
   const { records, rows } = await absenceByStudent(ownerId, range);
   if (!records) return <Empty>Seçilen aralıkta yoklama kaydı yok.</Empty>;
   const totalAbs = rows.reduce((x, r) => x + r.absent, 0);
-  const avgRate = Math.round(rows.filter((r) => r.rate !== null).reduce((x, r) => x + (r.rate ?? 0), 0) / Math.max(1, rows.filter((r) => r.rate !== null).length));
+  const rated = rows.filter((r) => r.rate !== null);
+  const avgRate = rated.length ? Math.round(rated.reduce((x, r) => x + (r.rate ?? 0), 0) / rated.length) : null;
+  const noRecord = rows.length - rated.length;
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Kpi label="Öğrenci" value={rows.length} />
+        <Kpi label="Öğrenci" value={rows.length} hint={noRecord ? `${noRecord} öğrencinin bu aralıkta yoklama kaydı yok` : undefined} />
         <Kpi label="Yoklama kaydı" value={records} />
         <Kpi label="Toplam devamsızlık" value={totalAbs} />
-        <Kpi label="Ortalama devam" value={`%${avgRate}`} />
+        <Kpi label="Ortalama devam" value={avgRate === null ? "—" : `%${avgRate}`} hint="yoklama kaydı olan öğrenciler" />
       </div>
       <ExportBar
         fileName="devamsizlik_raporu"
         headers={["Sıra", "Öğrenci No", "Ad Soyad", "Sınıf", "Ders", "Gelmedi", "Geç", "İzinli", "Devam %"]}
-        rows={rows.map((r, i) => [i + 1, r.s.studentNo, fullName(r.s), r.s.classroom?.name ?? "", r.total, r.absent, r.late, r.excused, r.rate])}
+        rows={rows.map((r, i) => [i + 1, r.s.studentNo, fullName(r.s), r.s.classroom?.name ?? "", r.total, r.total ? r.absent : "", r.total ? r.late : "", r.total ? r.excused : "", r.rate ?? "Kayıt yok"])}
       />
       <Table head={["#", "Öğrenci", "Sınıf", "Ders", "Gelmedi", "Geç", "İzinli", "Devam %"]} pin={1} hideOnMobile={0}>
         {rows.map((r, i) => (
@@ -114,11 +134,12 @@ async function Absence({ ownerId, range }: P) {
               <span className="num text-xs text-lead">{r.s.studentNo}</span> {fullName(r.s)}
             </td>
             <td className={td}>{r.s.classroom?.name ?? "—"}</td>
-            <td className={td}>{r.total}</td>
-            <td className={td + " font-semibold text-red-700"}>{r.absent || "—"}</td>
-            <td className={td + " text-amber-700"}>{r.late || "—"}</td>
-            <td className={td + " text-sky-700"}>{r.excused || "—"}</td>
-            <td className={td}>{r.rate === null ? "—" : <RateBar v={r.rate} />}</td>
+            {/* Kayıt yok ile 0 devamsızlık ayrı: kaydı olmayan öğrencide sayılar boş, devam sütununda "Kayıt yok". */}
+            <td className={td}>{r.total || <span className="text-lead">—</span>}</td>
+            <td className={td + (r.absent ? " font-semibold text-red-700" : " text-lead")}>{r.total ? r.absent : "—"}</td>
+            <td className={td + (r.late ? " text-amber-700" : " text-lead")}>{r.total ? r.late : "—"}</td>
+            <td className={td + (r.excused ? " text-sky-700" : " text-lead")}>{r.total ? r.excused : "—"}</td>
+            <td className={td}>{r.rate === null ? <span className="text-xs text-lead">Kayıt yok</span> : <RateBar v={r.rate} />}</td>
           </tr>
         ))}
       </Table>

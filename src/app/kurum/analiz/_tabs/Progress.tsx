@@ -5,6 +5,8 @@ import { Empty, td, th } from "@/shared/ui/kurum";
 import ExportButton from "@/shared/ui/ExportButton";
 import { OutlierToggle } from "@/shared/ui/Outliers";
 import LineChart, { SERIES_COLORS } from "@/modules/reporting/ui/LineChart";
+import FilterPanel from "@/shared/ui/FilterPanel";
+import DroppedFilters from "./DroppedFilters";
 import Signed from "./Signed";
 
 /* ================================ Sınıf gelişimi ================================ */
@@ -20,6 +22,10 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
   }
   const type = askedType && types.includes(askedType) ? askedType : types[0];
   const p = await classProgress(ownerId, type, section, uc, year);
+  const dropped = [
+    ...(askedType && askedType !== type ? ["sınav türü"] : []),
+    ...(section && section !== p.section ? [`“${section}” dersi`] : []),
+  ];
   const href = (q: Record<string, string>) => {
     const s = new URLSearchParams({ tab: "progress", year: year?.id ?? "all", type, ...(p.section ? { section: p.section } : {}), ...(uc ? { outliers: "1" } : {}), ...q });
     for (const [k, v] of [...s.entries()]) if (!v) s.delete(k);
@@ -29,6 +35,9 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
   const max = p.exams.reduce((a, e) => Math.max(a, e.max), 0);
   const metricLabel = p.section ? `${p.section} neti` : "Toplam net";
   const lastIdx = p.exams.length - 1;
+  // Tek denemede gelişim sütunu anlamsız; farklı soru sayılarında netler soru adediyle birlikte okunmalı.
+  const single = p.exams.length < 2;
+  const mixedCounts = new Set(p.exams.map((e) => e.max)).size > 1;
 
   const exportRows = [
     ...p.rows.map((r) => [r.name, ...r.cells.map((c) => c?.net ?? null), ...(p.section ? [] : [r.cells[lastIdx]?.score ?? null])]),
@@ -37,7 +46,9 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
 
   return (
     <div className="space-y-4">
-      <div className="no-print card flex flex-wrap items-center gap-3 p-4">
+      <DroppedFilters items={dropped} />
+      <FilterPanel summary={`${EXAM_TYPES[type]?.label ?? type} · ${p.section || "Toplam net"}${uc ? " · uç değerler ayrıldı" : ""}`}>
+      <div className="card flex flex-wrap items-center gap-3 p-4">
         <span className="text-sm font-medium text-lead">Sınav türü</span>
         <div className="flex flex-wrap gap-1">
           {types.map((t) => (
@@ -59,11 +70,20 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
           <OutlierToggle on={uc} href={href({ outliers: uc ? "" : "1" })} />
           <ExportButton
             fileName={`sinif_gelisimi_${type}${p.section ? "_" + p.section : ""}${uc ? "_uc_degerler_ayrildi" : ""}`}
-            headers={["Sınıf", ...p.exams.map((e) => `${e.name} (${fmtDate(e.date)})`), ...(p.section ? [] : ["Son deneme ort. tahmini puan"])]}
+            headers={["Sınıf", ...p.exams.map((e) => `${e.name} (${fmtDate(e.date)} · ${e.max} soru)`), ...(p.section ? [] : ["Son deneme ort. tahmini puan"])]}
             rows={exportRows}
           />
         </div>
       </div>
+      </FilterPanel>
+
+      {(single || mixedCounts) && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+          {single
+            ? "Bu türde sonucu olan tek deneme var; gelişimi görmek için ikinci deneme gerekli."
+            : `Denemelerin ${p.section ? "bu dersteki " : ""}soru sayısı farklı (${[...new Set(p.exams.map((e) => e.max))].join(", ")} soru). Netleri başlıktaki soru sayısıyla birlikte okuyun; ilk → son farkı soru sayısı değişimini de içerir.`}
+        </p>
+      )}
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -73,10 +93,10 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
               {p.exams.map((e) => (
                 <th key={e.id} className={`${th} text-right`}>
                   <Link href={`/kurum/denemeler/${e.id}?tab=classes`} className="hover:text-brand-600">{e.name}</Link>
-                  <div className="font-normal normal-case text-lead">{fmtDate(e.date)}</div>
+                  <div className="font-normal normal-case text-lead">{fmtDate(e.date)} · {e.max} soru</div>
                 </th>
               ))}
-              <th className={`${th} text-right`}>İlk → son</th>
+              {!single && <th className={`${th} text-right`}>İlk → son</th>}
               {!p.section && <th className={`${th} text-right`}>Son ort. puan</th>}
             </tr>
           </thead>
@@ -109,7 +129,7 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
                       )}
                     </td>
                   ))}
-                  <td className={`${td} text-right tabular-nums`}>{change === null ? "—" : <Signed v={change} />}</td>
+                  {!single && <td className={`${td} text-right tabular-nums`}>{change === null ? "—" : <Signed v={change} />}</td>}
                   {!p.section && <td className={`${td} text-right tabular-nums`}>{netOrDash(r.cells[lastIdx]?.score)}</td>}
                 </tr>
               );
@@ -123,12 +143,12 @@ export default async function Progress({ ownerId, type: askedType, section, uc, 
                   {c.removed > 0 && <div className="text-[10px] font-normal text-amber-700">{c.removed} ayrıldı</div>}
                 </td>
               ))}
-              <td className={`${td} text-right tabular-nums`}>
+              {!single && <td className={`${td} text-right tabular-nums`}>
                 {(() => {
                   const v = p.total.map((x) => x.net).filter((x): x is number => x !== null);
                   return v.length > 1 ? <Signed v={v[v.length - 1] - v[0]} /> : "—";
                 })()}
-              </td>
+              </td>}
               {!p.section && <td className={`${td} text-right tabular-nums`}>{netOrDash(p.total[lastIdx]?.score)}</td>}
             </tr>
           </tbody>

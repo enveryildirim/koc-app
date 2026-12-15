@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
 import { teacherPerformance } from "@/modules/reporting/server";
 import { Empty, td, th } from "@/shared/ui/kurum";
@@ -7,12 +8,21 @@ import Signed from "./Signed";
 /* ============================ Öğretmen & ders performansı ============================ */
 
 export default async function Teachers({ ownerId }: { ownerId: string }) {
-  const { teachers, rows, unmatched } = await teacherPerformance(ownerId);
-  if (!teachers.length && !unmatched.length) return <Empty>Ders programında öğretmen veya eşleşen deneme yok.</Empty>;
+  const { teachers, rows, unmatched, year, lessons, exams } = await teacherPerformance(ownerId);
+  const yearLabel = year ? `${year.year}–${year.year + 1} eğitim yılı` : "";
+  if (!lessons) return <Empty>
+    Ders programında öğretmen atanmış ders yok{yearLabel && ` (${yearLabel})`}. <Link href="/kurum/ders-programi" className="font-semibold text-brand-700 underline">Ders programına git</Link>
+  </Empty>;
+  if (!exams) return <Empty>{yearLabel ? `${yearLabel} içinde s` : "S"}onucu girilmiş ortak deneme yok. Öğretmenlerin dersleri, ortak denemenin aynı adlı bölümüyle eşleşir.</Empty>;
 
   return (
     <div className="space-y-4">
-      <div className="no-print flex justify-end">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-sm text-lead">
+          {yearLabel && `${yearLabel} · `}Ders programındaki {lessons} öğretmen–sınıf–ders eşleşmesi, sınıfın girdiği {exams} ortak denemenin ilgili bölümüyle karşılaştırılır.
+          {teachers.length > 0 && ` ${teachers.length} öğretmenin dersi eşleşti.`}
+        </p>
+        {rows.length > 0 && <div className="no-print">
         <ExportButton
           fileName="ogretmen_ders_performansi"
           headers={["Öğretmen", "Branş", "Sınıf", "Ders", "Deneme bölümü", "Tür", "Deneme sayısı", "İlk deneme", "İlk ort. net", "Son deneme", "Son ort. net", "Değişim", "Kurum ort. (son)", "Kurum farkı", "Başarı %"]}
@@ -34,7 +44,10 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
             r.success,
           ])}
         />
+        </div>}
       </div>
+
+      {!teachers.length && <Empty>Programdaki derslerle eşleşen ortak deneme bölümü bulunamadı. Ders adlarını aşağıdaki listeden kontrol edin.</Empty>}
 
       {teachers.map((t) => (
         <div key={t.id} className="card overflow-hidden">

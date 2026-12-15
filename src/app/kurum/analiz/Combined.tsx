@@ -1,4 +1,6 @@
 import Link from "next/link";
+import FilterPanel from "@/shared/ui/FilterPanel";
+import DroppedFilters from "./_tabs/DroppedFilters";
 import { classroomsOf, listStudents } from "@/modules/enrollment/server";
 import { examResults, listExams } from "@/modules/exams/server";
 import { EXAM_TYPES, fmtDate, fmtNet, round2 } from "@/modules/exams";
@@ -21,6 +23,12 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
   const selected = picked.length ? exams.filter((e) => picked.includes(e.id)) : exams;
   const classes = await classroomsOf(ownerId, { academicYearId: year?.id });
   const classId = classes.find((c) => c.id === askedClassId)?.id ?? "";
+  const askedExams = ([] as string[]).concat(examIds ?? []);
+  const dropped = [
+    ...(askedType && askedType !== examType ? ["sınav türü"] : []),
+    ...(askedExams.length > picked.length ? [`${askedExams.length - picked.length} deneme`] : []),
+    ...(askedClassId && !classId ? ["sınıf"] : []),
+  ];
 
   const q = (p: Record<string, string | string[]>) => {
     const u = new URLSearchParams({ tab: "combined", year: year?.id ?? "all" });
@@ -55,8 +63,12 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
     });
   };
 
+  const className = classes.find((c) => c.id === classId)?.name;
   const filters = (
-    <form className="no-print card mb-4 space-y-3 p-4" action="/kurum/analiz">
+    <div className="mb-4 space-y-2">
+    <DroppedFilters items={dropped} />
+    <FilterPanel summary={`${EXAM_TYPES[examType]?.label ?? examType} · ${className ?? "Tüm sınıflar"} · ${picked.length ? `${picked.length} seçili deneme` : `tüm ${exams.length} deneme`}`}>
+    <form className="card space-y-3 p-4" action="/kurum/analiz">
       <input type="hidden" name="tab" value="combined" />
       <input type="hidden" name="year" value={year?.id ?? "all"} />
       <input type="hidden" name="view" value={tab} />
@@ -93,6 +105,8 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
         </div>
       </div>
     </form>
+    </FilterPanel>
+    </div>
   );
 
   /* ------------------------- Seçili sınavlar ortalaması ------------------------- */
@@ -141,7 +155,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
                 <tr>
                   <th className={th}>Sıra</th>
                   <th className={th}>No</th>
-                  <th className={th}>Ad Soyad</th>
+                  <th className={`${th} pin`}>Ad Soyad</th>
                   <th className={th}>Sınıf</th>
                   <th className={`${th} text-right`}>Girdiği</th>
                   {sectionNames.map((n) => (
@@ -156,7 +170,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
                   <tr key={r.id} className="hover:bg-paper">
                     <td className={`${td} font-bold`}>{i + 1}</td>
                     <td className={`${td} num`}>{r.no}</td>
-                    <td className={td}>
+                    <td className={`${td} pin`}>
                       <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${r.id}/birlesik?type=${examType}`}>{r.name}</Link>
                     </td>
                     <td className={td}>{r.cls}</td>
@@ -221,7 +235,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
         <table className="w-full text-xs">
           <thead className="bg-paper">
             <tr>
-              <th className={th}>Deneme</th>
+              <th className={`${th} pin`}>Deneme</th>
               <th className={th}>Tarih</th>
               <th className={`${th} text-right`}>Katılım</th>
               {sectionNames.map((n) => (
@@ -237,7 +251,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
               const prev = perExam[i - 1];
               return (
                 <tr key={p.exam.id}>
-                  <td className={`${td} font-medium`}>
+                  <td className={`${td} pin font-medium`}>
                     <Link href={`/kurum/denemeler/${p.exam.id}?class=${cls.id}`} className="hover:text-brand-600">{p.exam.name}</Link>
                   </td>
                   <td className={`${td} text-lead`}>{fmtDate(p.exam.date)}</td>
@@ -255,7 +269,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
               );
             })}
             <tr className="border-t-2 border-graphite bg-paper font-semibold">
-              <td className={td} colSpan={3}>Ortalama</td>
+              <td className={`${td} pin`} colSpan={3}>Ortalama</td>
               {sectionNames.map((_, j) => (
                 <td key={j} className={`${td} text-right tabular-nums`}>{fmtNet(avg(perExam.map((p) => p.sections[j])))}</td>
               ))}
@@ -280,7 +294,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
           <thead className="bg-paper">
             <tr>
               <th className={th}>No</th>
-              <th className={th}>Ad Soyad</th>
+              <th className={`${th} pin`}>Ad Soyad</th>
               {selected.map((e) => (
                 <th key={e.id} className={`${th} text-right`}>{e.name}</th>
               ))}
@@ -292,7 +306,7 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
             {matrix.map((m) => (
               <tr key={m.st.id}>
                 <td className={`${td} num`}>{m.st.studentNo}</td>
-                <td className={td}>
+                <td className={`${td} pin`}>
                   <Link className="font-medium hover:text-brand-600" href={`/kurum/ogrenciler/${m.st.id}/birlesik?type=${examType}`}>{m.st.firstName} {m.st.lastName}</Link>
                 </td>
                 {m.nets.map((n, j) => (

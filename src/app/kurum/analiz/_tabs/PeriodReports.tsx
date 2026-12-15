@@ -1,3 +1,5 @@
+import FilterPanel from "@/shared/ui/FilterPanel";
+import DroppedFilters from "./DroppedFilters";
 import Link from "next/link";
 import { fmtDate, fmtNet } from "@/modules/exams";
 import { periodCourseComparison } from "@/modules/exams/period-exam";
@@ -40,9 +42,17 @@ export default async function PeriodReports({ ownerId, year, exams, term, examId
   })}`;
 
   if (!picked || !exam) return <Empty>Seçilen yıllarda dönem denemesi kaydı yok.</Empty>;
+  const dropped = [
+    ...(term && !activeTerm ? ["kayıt dönemi"] : []),
+    ...(examId && examId !== picked.id ? ["seçili deneme"] : []),
+    ...(compareId && !other ? ["karşılaştırılan deneme"] : []),
+  ];
+  const summary = [activeTerm ? `${activeTerm}. kayıt dönemi` : "Tüm dönemler", picked.name, ...(other ? [`↔ ${other.name}`] : []), ...(search ? [`“${search}”`] : [])].join(" · ");
   return (
     <div className="space-y-4">
-      <form action="/kurum/analiz" className="no-print card flex flex-wrap items-end gap-3 p-4">
+      <DroppedFilters items={dropped} />
+      <FilterPanel summary={summary}>
+      <form action="/kurum/analiz" className="card flex flex-wrap items-end gap-3 p-4">
         <input type="hidden" name="tab" value="period" />
         <input type="hidden" name="year" value={yearId} />
         {(sort === "average" || sort === "pending") && <input type="hidden" name="sort" value={sort} />}
@@ -69,6 +79,7 @@ export default async function PeriodReports({ ownerId, year, exams, term, examId
         <button className="btn-primary">Uygula</button>
         <Link href={`/kurum/denemeler/${exam.id}?tab=analysis`} className="btn-secondary">Deneme detayına git</Link>
       </form>
+      </FilterPanel>
       {compared && <Comparison first={exam} second={compared} search={search} />}
       <PeriodExamAnalysis exam={exam} subjectId={subjectId} search={search} sort={sort} view={view} href={href} />
     </div>

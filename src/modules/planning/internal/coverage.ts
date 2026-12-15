@@ -80,7 +80,11 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
       return { classroomId, classroom: c.name, students: c.rows.length, sections, summary: { done: count("done"), late: count("late"), notYet: count("notYet"), unplanned: count("unplanned") } };
     });
 
-  return { exam: { id: report.exam.id, name: report.exam.name, date: examDate }, hasTopics: secs.length > 0, classes };
+  return {
+    exam: { id: report.exam.id, name: report.exam.name, date: examDate }, hasTopics: secs.length > 0, classes,
+    /** Hiçbir sorusu konuya veya kazanıma bağlanmamış bölümler: plan uyumu bu bölümlerde hesaplanamaz. */
+    untopicedSections: report.secs.filter((s) => !secs.includes(s)).map((s) => s.name),
+  };
 }
 
 /**
@@ -98,9 +102,11 @@ export async function planAlerts(ownerId: string, today: string, days = 45) {
   const from = ymd(new Date(Date.parse(today) - days * 86400000));
   const exams = await examsBetween(ownerId, from, today);
   const late: { examId: string; exam: string; date: string; classroomId: string; classroom: string; section: string; planId: string; topic: string; plannedWeek: string | null; rate: number; questions: number }[] = [];
+  const untopiced: { examId: string; exam: string; date: string; sections: string[] }[] = [];
   for (const e of exams) {
     const cov = await examPlanCoverage(ownerId, e.id);
     if (!cov) continue;
+    if (cov.untopicedSections.length) untopiced.push({ examId: e.id, exam: e.name, date: cov.exam.date, sections: cov.untopicedSections });
     for (const c of cov.classes)
       for (const s of c.sections)
         for (const t of s.topics)
@@ -116,5 +122,6 @@ export async function planAlerts(ownerId: string, today: string, days = 45) {
     pairCount: overview.length,
     behind,
     late,
+    untopiced: untopiced.sort((a, b) => b.date.localeCompare(a.date)),
   };
 }
