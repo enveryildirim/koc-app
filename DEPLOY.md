@@ -317,6 +317,16 @@ Yerelde aynı seçenekleri `npx tsx scripts/import-aol-history.ts` ile kullanabi
 
 Aktarılan sınavlar **Denemeler** ekranında ve öğrencinin dönem denemesi geçmişinde görünür. JSON raporu, CSV'ye giren dersler için ortalama puanı ve soru bazında doğru, yanlış, boş ve çift işaret sayılarını verir. Çift işaretler yanlış sayısına da dahildir. Soru metni, görseli ve soru havuzu kullanım geçmişi için havuz kaydı gerekir.
 
+## 11. Türü olmayan birimlerin kaldırılması
+
+Kurum türlerine geçişte (`notes/kurum-turleri-plani.md`, Aşama 2) bir kuruma bağlanmayan, türü olmayan birimler bütün verisiyle kaldırılır. Bu işlem geri alınamaz; hangi birimin kaldırılacağına kullanıcı listeye bakarak karar verir.
+
+1. Önizleme (hiçbir şeyi değiştirmez): `docker exec <container> node scripts/remove-unassigned-institutions.mjs`. Her birim için öğrenci, deneme, soru, dosya sayısı ve yalnızca o birime üye hesaplar listelenir.
+2. Tek birimi kaldırma: `docker exec <container> node scripts/remove-unassigned-institutions.mjs --owner <birim id> --name "<birim adı>" --apply`. Betik önce `/app/data/backups/kaldirma-<birim>-<zaman>.db` yedeğini alır ve birimin dosya klasörünü aynı yere taşır, sonra kayıtları tek işlemde siler.
+3. Çıktıdaki `dogrulama` alanı `TAMAM` olmalı: diğer birimlerin kayıt sayıları değişmemiştir, kaldırılan birimde kayıt kalmamıştır. Hesaplar silinmez, yalnızca birimdeki üyelikleri kalkar.
+
+Geri dönüş için yedek veritabanı dosyası ve taşınan dosya klasörü kullanılır (bölüm 7).
+
 ---
 
 Kaynaklar:
