@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/modules/identity/server";
-import { institutionDashboard, readinessOverview, setupSteps, successScores } from "@/modules/reporting/server";
+import { institutionDashboard, readinessOverview, schoolWatchList, setupSteps, successScores } from "@/modules/reporting/server";
 import { READINESS_LABELS } from "@/modules/reporting";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
 import SetupGuide from "@/modules/reporting/ui/SetupGuide";
@@ -14,6 +14,7 @@ import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOvervi
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import { memorizationDebts } from "@/modules/homework/server";
+import { ABSENCE_STATUS, SCHOOL_RISK } from "@/modules/enrollment";
 import { experienceFor } from "./_turler/sunucu";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts, schoolWatch] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
@@ -47,6 +48,7 @@ export default async function Page() {
     can.readiness ? readinessOverview(ownerId) : null,
     nextOfficialExam(ownerId, today),
     can.memorization ? memorizationDebts(ownerId, today) : null,
+    can.schoolRecords ? schoolWatchList(ownerId, { includeRisk: experience.schoolRisk }) : null,
   ]);
   // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
   const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
@@ -255,7 +257,7 @@ export default async function Page() {
             )}
           </section>
 
-          {(can.successScore || can.yearPlan || can.attendance || can.homework || can.memorization) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
+          {(can.successScore || can.yearPlan || can.attendance || can.homework || can.memorization || can.schoolRecords) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
             <h2 id="dikkat" className="mb-3 text-xl font-semibold">Dikkat isteyenler</h2>
             <div className="space-y-6">
               {can.successScore && <div>
@@ -284,6 +286,39 @@ export default async function Page() {
                         </Link>
                       </li>
                     ))}
+                  </ul>
+                )}
+              </div>}
+              {can.schoolRecords && <div>
+                <div className="mb-1.5 flex items-baseline justify-between">
+                  <h3 className="card-title">{experience.schoolRisk ? "Okulda devamsızlık ve zayıf ders" : "Okulda devamsızlık sınırı"}</h3>
+                  <Link href="/kurum/okul-devamsizligi" className="text-sm text-lead hover:text-graphite">Okul devamsızlığı</Link>
+                </div>
+                {!schoolWatch?.rows.length ? (
+                  <p className="text-sm text-lead">
+                    {experience.schoolRisk ? "Devamsızlık sınırına yaklaşan ya da zayıf dersi olan öğrenci yok." : "Devamsızlık sınırına yaklaşan öğrenci yok."}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
+                    {schoolWatch.rows.slice(0, 6).map((r) => (
+                      <li key={r.studentId}>
+                        <Link href={`/kurum/ogrenciler/${r.studentId}`} className="block py-2 hover:text-ink">
+                          <span className="flex justify-between gap-3">
+                            <span>{r.name}</span>
+                            <span className={`whitespace-nowrap ${r.absence.status === "over" || r.risk === "repeat" ? "text-red-700" : "text-amber-800"}`}>
+                              {[r.absence.status !== "ok" && ABSENCE_STATUS[r.absence.status], experience.schoolRisk && r.risk !== "none" && SCHOOL_RISK[r.risk]].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                          <span className="block truncate text-[13px] text-lead">
+                            {[
+                              r.absence.status !== "ok" && `Özürsüz ${r.absence.unexcused.toLocaleString("tr-TR")}/${schoolWatch.limits.unexcused}, toplam ${(r.absence.excused + r.absence.unexcused).toLocaleString("tr-TR")}/${schoolWatch.limits.total} gün`,
+                              experience.schoolRisk && r.weak.length > 0 && `Zayıf: ${r.weak.join(", ")}`,
+                            ].filter(Boolean).join(" · ")}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                    {schoolWatch.rows.length > 6 && <li className="py-2 text-[13px] text-lead">ve {schoolWatch.rows.length - 6} öğrenci daha</li>}
                   </ul>
                 )}
               </div>}

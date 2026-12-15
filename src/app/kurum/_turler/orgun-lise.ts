@@ -2,13 +2,14 @@ import type { Experience } from "./ortak";
 
 /**
  * Örgün lise: liseye giden öğrencilerin etüdü, ödevi, okul notları ve devamı (kurum türleri planı, 3.1). Birim okulun
- * kendisi değil; okul dersleri "başka kurumda alınan ders" olarak takip edilir. Okul notları, okul devamsızlığı ve
- * performans görevi ekranları okul takibi paketiyle (Aşama 4) eklenir.
+ * kendisi değil; okul dersleri "başka kurumda alınan ders" olarak takip edilir. Okul notları ve okul devamsızlığı
+ * Aşama 4c'de geldi; performans görevi ekranı aynı paketle eklenir.
  */
 export default {
   nav: [
     { title: "Bugün", items: ["ozet", "yoklama", "degerlendirme", "odevler"] },
     { title: "Sınavlar", items: ["denemeler", "soru-havuzu", "yapay-zeka"] },
+    { title: "Okul", items: ["okul-notlari", "okul-devamsizligi"] },
     { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
     { title: "Planlama", items: [["program", "Ders ve etüt programı"], "takvim"] },
     { title: "Yönetim", items: ["ogrenciler", "siniflar", "personel", "dersler", "egitim-yillari", "mufredat"] },
@@ -22,4 +23,9 @@ export default {
   ],
   labels: { classroom: "Sınıf", exam: "Deneme", term: "Dönem" },
   terms: ["1. dönem", "2. dönem"],
+  schoolRisk: true,
+  help: [
+    { path: "/kurum/veli-karnesi", text: "Örgün lisede karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması, okul devamsızlığı ve zayıf ders varsa sorumluluk ya da sınıf tekrarı riski.", needs: ["schoolRecords"] },
+    { path: "/kurum", text: "Örgün lisede “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşan ve yıl sonu ortalaması 50’nin altında dersi olan öğrenciler listelenir.", needs: ["schoolRecords"] },
+  ],
 } satisfies Experience;

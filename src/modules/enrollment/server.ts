@@ -14,3 +14,4 @@ export { creditRecords, importPriorCredits, priorCreditTemplate, setPriorCredit,
 export { academicTermOn, allAcademicTerms, findAcademicTerm, listAcademicTerms, saveAcademicTerms } from "./internal/academic-terms";
 export { levelDecisions, placePromotedStudents, promotionPlacement, saveLevelDecisions } from "./internal/level-decisions";
 export { readWorkbookSheet } from "./internal/workbook";
+export { importSchoolRecords, schoolGradeSheet, schoolRecordTemplate, schoolSubjects, setSchoolAbsence, setSchoolGrade, studentSchoolRecords } from "./internal/school-records";

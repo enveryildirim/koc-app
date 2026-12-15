@@ -1,4 +1,5 @@
 import { fmtDay } from "@/shared/date";
+import { ABSENCE_STATUS, SCHOOL_PASS_SCORE, SCHOOL_RISK, formatSchoolScore } from "@/modules/enrollment";
 import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { ATTENDANCE } from "@/modules/schedule";
 import { statusesFor } from "@/modules/homework";
@@ -68,6 +69,8 @@ export default function ParentReport({ r }: { r: ParentReport }) {
           <p className="mt-1 whitespace-pre-line text-graphite">{r.student.note}</p>
         </section>
       )}
+
+      {r.school && (r.school.subjects.length > 0 || r.school.absence.excused + r.school.absence.unexcused > 0) && <SchoolRecords s={r.school} />}
 
       {r.preparation && r.preparation.courses.length > 0 && <Preparation p={r.preparation} />}
 
@@ -305,6 +308,48 @@ const STATUS_CLS = {
   ready: "bg-emerald-50 text-emerald-800 ring-emerald-200",
   untested: "bg-mist text-graphite ring-rule",
 } as const;
+
+/** Örgün lise ve ortaokul: okul notları (dönem puanları, yıl sonu ortalaması), okul devamsızlığı ve kalma/sorumluluk riski. */
+function SchoolRecords({ s }: { s: NonNullable<ParentReport["school"]> }) {
+  const total = s.absence.excused + s.absence.unexcused;
+  const day = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return (
+    <Section title="Okul notları ve devamsızlığı">
+      <div className="space-y-3 rounded-lg p-3 ring-1 ring-rule">
+        {s.risk !== "none" && (
+          <p className={`rounded px-2 py-1 text-xs font-semibold ring-1 ${s.risk === "repeat" ? "bg-red-50 text-red-800 ring-red-200" : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
+            {SCHOOL_RISK[s.risk]}: {s.weak.join(", ")} {s.weak.length > 1 ? "derslerinde" : "dersinde"} yıl sonu ortalaması {SCHOOL_PASS_SCORE}’nin altında.
+          </p>
+        )}
+        {s.subjects.length > 0 && (
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-rule text-left text-lead">
+                <th className="py-1 font-medium">Ders</th>
+                {s.terms.map((t) => <th key={t} className="py-1 text-right font-medium">{t}</th>)}
+                <th className="py-1 text-right font-medium">Ortalama</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-rule/70">
+              {s.subjects.map((x) => (
+                <tr key={x.name}>
+                  <td className="py-1">{x.name}</td>
+                  {x.terms.map((v, i) => <td key={s.terms[i]} className="py-1 text-right tabular-nums">{formatSchoolScore(v)}</td>)}
+                  <td className={`py-1 text-right font-semibold tabular-nums ${x.year !== null && x.year < SCHOOL_PASS_SCORE ? "text-red-700" : ""}`}>{formatSchoolScore(x.year)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="text-xs">
+          Okul devamsızlığı (bu eğitim yılı): <b>{day(s.absence.unexcused)}</b> gün özürsüz, toplam <b>{day(total)}</b> gün
+          <span className="text-lead"> (sınır özürsüz {s.limits.unexcused}, toplam {s.limits.total} gün)</span>
+          {s.absence.status !== "ok" && <b className={s.absence.status === "over" ? "text-red-700" : "text-amber-800"}> · {ABSENCE_STATUS[s.absence.status]}</b>}
+        </p>
+      </div>
+    </Section>
+  );
+}
 
 /** Açık lise: bu dönemki derslerde sınava hazırlık, resmî sınava kalan gün, resmî sonuçlar ve kredi özeti. */
 function Preparation({ p }: { p: NonNullable<ParentReport["preparation"]> }) {

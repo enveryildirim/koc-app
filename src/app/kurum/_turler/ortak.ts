@@ -18,6 +18,8 @@ export const PAGES = {
   degerlendirme: { href: "/kurum/degerlendirme", label: "Sözlü ve yazılı", needs: ["assessments"] },
   odevler: { href: "/kurum/odevler", label: "Ödevler", needs: ["homework"] },
   ezber: { href: "/kurum/ezber", label: "Ezber çizelgesi", needs: ["memorization"] },
+  "okul-notlari": { href: "/kurum/okul-notlari", label: "Okul notları", needs: ["schoolRecords"] },
+  "okul-devamsizligi": { href: "/kurum/okul-devamsizligi", label: "Okul devamsızlığı", needs: ["schoolRecords"] },
   denemeler: { href: "/kurum/denemeler", label: "Denemeler", needs: ["commonExams", "periodCourses"] },
   "soru-havuzu": { href: "/kurum/soru-havuzu", label: "Soru havuzu" },
   "yapay-zeka": { href: MCP_SETTINGS_PATH, label: "Yapay zekâ bağlantısı" },
@@ -88,4 +90,9 @@ export type Experience = {
    * Yalnızca ekranda olanı anlatır; `needs` verilirse yetenek kapalıyken gösterilmez.
    */
   help?: { path: string; text: string; needs?: Capability[] }[];
+  /**
+   * Okul kayıtlarında kalma ve sorumluluk riski (yıl sonu ortalaması 50'nin altındaki dersler) gösterilir mi. Örgün
+   * lisede evet; ortaokulda geçme kuralı farklı olduğundan yalnızca devamsızlık uyarısı gösterilir.
+   */
+  schoolRisk?: boolean;
 };

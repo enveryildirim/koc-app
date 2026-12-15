@@ -15,3 +15,4 @@ export * from "./internal/curriculumTracking";
 export * from "./internal/topicTracking";
 export * from "./internal/agenda";
 export * from "./internal/followup";
+export * from "./internal/school-records";

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assessmentSheet, createAssessment, createRubric, importWrittenResults, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, saveLevelDecisions, promotionPlacement, placePromotedStudents, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, saveLevelDecisions, promotionPlacement, placePromotedStudents, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, importSchoolRecords, schoolGradeSheet, setSchoolAbsence, setSchoolGrade, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses } from "@/modules/homework/server";
 import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, saveGraduationSettings, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, saveAbsenceLimits, saveGraduationSettings, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -672,6 +672,69 @@ describe("Eğitim akışları", () => {
     const again = await importWrittenResults(ownerId, upload({}));
     expect(again.approval).toBeNull();
     expect(again.issues.some((i) => i.blocking)).toBe(true);
+  });
+
+  it("Okul notları ve devamsızlığı: elle ve Excel'den girilir, boş hücre notu silmez; risk ve devamsızlık uyarısı yıllık hesaplanır", async () => {
+    const { ownerId, academicYearId } = await institution("Okul Kayıtları");
+    const other = await institution("Okul Kaydı Görmeyen");
+    const [first, second] = await saveAcademicTerms(ownerId, academicYearId, { terms: [
+      { name: "1. dönem", startsOn: "2026-09-07", endsOn: "2027-01-22" }, { name: "2. dönem", startsOn: "2027-02-08", endsOn: "2027-06-25" },
+    ] });
+    const classA = await createClassroom(ownerId, { name: "10-A" });
+    const a = await student(ownerId, "501", "Ali", classA.id);
+    const b = await student(ownerId, "502", "Banu", classA.id);
+    const names = ["Matematik", "Fizik", "Kimya", "Biyoloji", "Tarih"];
+    for (const name of names) await createCourse(ownerId, { classroomId: classA.id, name, kind: "SCHOOL" });
+    await createCourse(ownerId, { classroomId: classA.id, name: "Etüt", kind: "STUDY" });
+    const sheet = await schoolGradeSheet(ownerId, classA.id, first.id);
+    expect(sheet.subjects.map((s) => s.name)).toEqual(["Biyoloji", "Fizik", "Kimya", "Matematik", "Tarih"]);
+    const math = sheet.subjects.find((s) => s.name === "Matematik")?.id ?? "";
+
+    await setSchoolGrade(ownerId, { termId: first.id, studentId: a.id, subjectId: math, field: "exam1", value: 40 });
+    await expect(setSchoolGrade(ownerId, { termId: first.id, studentId: a.id, subjectId: math, field: "exam1", value: 120 })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(setSchoolGrade(other.ownerId, { termId: first.id, studentId: a.id, subjectId: math, field: "exam1", value: 10 })).rejects.toMatchObject({ kind: "not_found" });
+    await setSchoolGrade(ownerId, { termId: first.id, studentId: b.id, subjectId: math, field: "perf1", value: 70 });
+    await setSchoolGrade(ownerId, { termId: first.id, studentId: b.id, subjectId: math, field: "perf1", value: null });
+    expect(await prisma.schoolGrade.count({ where: { studentId: b.id } })).toBe(0);
+
+    // Excel: Ali'nin Matematik 1. yazılısı boş (40 kalmalı), Banu dört derste zayıf; bilinmeyen ders ve numara atlanır
+    const header = ["Öğrenci No", "Ad Soyad", "Ders", "1. Yazılı", "2. Yazılı", "1. Performans", "2. Performans"];
+    const rows: (string | number)[][] = [header, ["501", "Ali", "Matematik", "", 60, 80, 80]];
+    for (const name of names.slice(0, 4)) rows.push(["0502", "Banu", name, 30, 40, 45, ""]);
+    rows.push(["502", "Banu", "Tarih", 90, 90, "", ""], ["502", "Banu", "Resim", 50, "", "", ""], ["599", "Yok", "Fizik", 50, "", "", ""]);
+    const buffer = await writeExcel(rows.map((r) => r.map((value) => ({ value }))), { sheet: "Okul Notları", buffer: true });
+    const upload = (options: Record<string, unknown>) => {
+      const form = new FormData();
+      form.set("file", new File([new Uint8Array(buffer)], "okul.xlsx"));
+      form.set("options", JSON.stringify({ kind: "grades", classroomId: classA.id, termId: first.id, ...options }));
+      return form;
+    };
+    const preview = await importSchoolRecords(ownerId, upload({}));
+    expect(preview).toMatchObject({ saved: false, counts: { add: 5, update: 1, same: 0 } });
+    expect(preview.issues).toHaveLength(2);
+    await expect(importSchoolRecords(ownerId, upload({ approval: "eski" }))).rejects.toMatchObject({ kind: "conflict" });
+    expect((await importSchoolRecords(ownerId, upload({ approval: preview.approval }))).saved).toBe(true);
+    const ali = (await schoolGradeSheet(ownerId, classA.id, first.id)).students.find((s) => s.id === a.id);
+    expect(ali?.grades[math]).toEqual({ exam1: 40, exam2: 60, perf1: 80, perf2: 80 });
+    expect((await importSchoolRecords(ownerId, upload({}))).counts).toEqual({ add: 0, update: 0, same: 6 });
+
+    // Devamsızlık: iki dönem toplanır; özürsüz 10'u geçen aşar
+    await setSchoolAbsence(ownerId, { termId: first.id, studentId: a.id, excused: 2, unexcused: 6 });
+    await setSchoolAbsence(ownerId, { termId: second.id, studentId: a.id, excused: 0, unexcused: 2.5 });
+    await expect(setSchoolAbsence(ownerId, { termId: first.id, studentId: b.id, excused: 1.3, unexcused: 0 })).rejects.toMatchObject({ kind: "invalid" });
+    const standings = await schoolStandings(ownerId, [a.id, b.id]);
+    expect(standings?.standings.get(a.id)).toMatchObject({ absence: { excused: 2, unexcused: 8.5, status: "near" }, risk: "none" });
+    expect(standings?.standings.get(b.id)).toMatchObject({ risk: "repeat", weak: ["Biyoloji", "Fizik", "Kimya", "Matematik"] });
+    await saveAbsenceLimits(ownerId, { unexcused: 8, total: 30, warnWithin: 2 });
+    const watch = await schoolWatchList(ownerId, { includeRisk: true });
+    expect(watch?.rows.map((r) => [r.name, r.absence.status, r.risk])).toEqual([["Ali Test", "over", "none"], ["Banu Test", "ok", "repeat"]]);
+    expect((await schoolWatchList(ownerId, { includeRisk: false }))?.rows.map((r) => r.name)).toEqual(["Ali Test"]);
+    await expect(saveAbsenceLimits(ownerId, { unexcused: 40, total: 30, warnWithin: 2 })).rejects.toMatchObject({ kind: "invalid" });
+    const [withRisk] = await parentReports(ownerId, { ids: [b.id] }, "2026-09-07", "2026-12-15", { schoolRisk: true });
+    expect(withRisk.school).toMatchObject({ terms: ["1. dönem", "2. dönem"], risk: "repeat", weak: ["Biyoloji", "Fizik", "Kimya", "Matematik"] });
+    expect(withRisk.school?.subjects.find((x) => x.name === "Tarih")).toEqual({ name: "Tarih", terms: [90, null], year: 90 });
+    const [noRisk] = await parentReports(ownerId, { ids: [a.id] }, "2026-09-07", "2026-12-15");
+    expect(noRisk.school).toMatchObject({ risk: "none", weak: [], absence: { unexcused: 8.5, status: "over" } });
   });
 
 });

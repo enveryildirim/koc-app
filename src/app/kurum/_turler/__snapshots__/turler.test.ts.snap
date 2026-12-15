@@ -18,6 +18,7 @@ exports[`birim türlerinin deneyimi > HIGH_SCHOOL 1`] = `
   "nav": [
     "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
     "Sınavlar: Denemeler (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Okul: Okul notları (/kurum/okul-notlari), Okul devamsızlığı (/kurum/okul-devamsizligi)",
     "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
     "Planlama: Ders ve etüt programı (/kurum/ders-programi), Takvim ve yıllık plan (/kurum/takvim)",
     "Yönetim: Öğrenciler (/kurum/ogrenciler), Sınıflar (/kurum/siniflar), Personel (/kurum/personel), Dersler (/kurum/dersler), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat)",
@@ -102,6 +103,7 @@ exports[`birim türlerinin deneyimi > MIDDLE_SCHOOL 1`] = `
   "nav": [
     "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
     "Sınavlar: Denemeler (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Okul: Okul notları (/kurum/okul-notlari), Okul devamsızlığı (/kurum/okul-devamsizligi)",
     "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
     "Planlama: Ders ve etüt programı (/kurum/ders-programi), Takvim ve yıllık plan (/kurum/takvim)",
     "Yönetim: Öğrenciler (/kurum/ogrenciler), Sınıflar (/kurum/siniflar), Personel (/kurum/personel), Dersler (/kurum/dersler), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat)",

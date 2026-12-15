@@ -32,6 +32,8 @@ export type Profile = {
   terms: string[];
   /** Sayfa yardımındaki türe özgü paragraflar (yeteneği kapalı olanlar çıkarılmış). */
   help: HelpNote[];
+  /** Okul kayıtlarında kalma ve sorumluluk riski gösterilir (okul kayıtları açıksa). */
+  schoolRisk: boolean;
 };
 
 /** Sayfa yardımına eklenen türe özgü paragraf: `path` yardım konusunun adres kalıbı. */
@@ -78,6 +80,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     labels: experience.labels,
     terms: experience.terms,
     help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
+    schoolRisk: !!experience.schoolRisk && !!capabilities.schoolRecords,
   };
 }
 

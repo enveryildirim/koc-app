@@ -1,6 +1,7 @@
 import { requireOwner } from "@/modules/identity/server";
 import { normalizePeriod, parentReports } from "@/modules/reporting/server";
 import ParentReport from "@/modules/reporting/ui/parent/ParentReport";
+import { experienceFor } from "../../_turler/sunucu";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 
@@ -14,7 +15,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const { from, to } = normalizePeriod(sp.from, sp.to);
   const filter = sp.student ? { ids: [sp.student] } : sp.class === "_external" ? { external: true } : { classroomId: sp.class ?? "" };
-  const reports = await parentReports(ownerId, filter, from, to);
+  const { schoolRisk } = await experienceFor(ownerId);
+  const reports = await parentReports(ownerId, filter, from, to, { schoolRisk });
   const back = sp.student ? `/kurum/ogrenciler/${sp.student}` : `/kurum/veli-karnesi?class=${sp.class ?? ""}&from=${from}&to=${to}`;
   return (
     <>

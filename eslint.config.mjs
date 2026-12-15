@@ -34,7 +34,7 @@ const MODULES = {
 const TABLES = {
   identity: ["user", "institutionGroup", "institution", "institutionMembership", "platformAdmin", "apiKey", "mcpOAuthClient", "mcpOAuthGrant", "invite", "accessLink"],
   catalog: ["subject", "level"],
-  enrollment: ["academicYear", "academicTerm", "academicYearExclusion", "classroom", "studentPlacement", "classMember", "student", "studentPeriodCourse", "officialExamResult", "levelDecision"],
+  enrollment: ["academicYear", "academicTerm", "academicYearExclusion", "classroom", "studentPlacement", "classMember", "student", "studentPeriodCourse", "officialExamResult", "levelDecision", "schoolGrade", "schoolAbsence"],
   exams: ["exam", "examResult", "examPersonalization", "examParticipant", "examQuestionImage"],
   schedule: ["teacher", "course", "scheduleSlot", "lessonSession", "attendance"],
   homework: ["homework", "homeworkStatus"],

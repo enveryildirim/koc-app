@@ -124,7 +124,7 @@ export async function catalogOverview(ownerId: string) {
   const [subjects, levels] = await Promise.all([
     prisma.subject.findMany({
       where: { ownerId },
-      select: { id: true, code: true, name: true, kind: true, _count: { select: { courses: true, questions: true, topics: true, homeworks: true, plans: true, periodCourses: true, officialResults: true } } },
+      select: { id: true, code: true, name: true, kind: true, _count: { select: { courses: true, questions: true, topics: true, homeworks: true, plans: true, periodCourses: true, officialResults: true, schoolGrades: true } } },
     }),
     prisma.level.findMany({
       where: { ownerId },
@@ -236,7 +236,7 @@ export async function updateSubject(ownerId: string, id: string, input: unknown,
 
 /** Kullanılmayan katalog dersini siler (sınıf dersi, soru, müfredat, ödev ya da plan bağlıysa silinmez). */
 export async function deleteSubject(ownerId: string, id: string) {
-  const s = await prisma.subject.findFirst({ where: { id, ownerId }, select: { id: true, _count: { select: { courses: true, questions: true, topics: true, homeworks: true, plans: true, periodCourses: true, officialResults: true } } } });
+  const s = await prisma.subject.findFirst({ where: { id, ownerId }, select: { id: true, _count: { select: { courses: true, questions: true, topics: true, homeworks: true, plans: true, periodCourses: true, officialResults: true, schoolGrades: true } } } });
   if (!s) throw notFound("Ders bulunamadı.");
   if (Object.values(s._count).some(Boolean)) throw conflict("Bu ders kullanılıyor; önce bağlı kayıtları başka derse taşıyın ya da silin.");
   await prisma.subject.delete({ where: { id: s.id } });

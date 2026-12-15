@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getUser } from "@/modules/identity/server";
 import { normalizePeriod, parentReportByToken } from "@/modules/reporting/server";
 import ParentReport from "@/modules/reporting/ui/parent/ParentReport";
+import { experienceFor } from "@/app/kurum/_turler/sunucu";
 import PrintButton from "@/shared/ui/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const { from, to } = normalizePeriod(sp.from ?? sp.bas, sp.to ?? sp.bit);
   const viewer = await getUser();
-  const report = await parentReportByToken(token, from, to, viewer?.id ?? null);
+  const report = await parentReportByToken(token, from, to, viewer?.id ?? null, async (ownerId) => ({ schoolRisk: (await experienceFor(ownerId)).schoolRisk }));
   if (!report) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">

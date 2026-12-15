@@ -2,12 +2,13 @@ import type { Experience } from "./ortak";
 
 /**
  * Ortaokul: ortaokula giden öğrencilerin etüdü, ödevi, okul notları ve devamı (kurum türleri planı, 3.2).
- * Okul notları, okul devamsızlığı ve performans görevi ekranları okul takibi paketiyle (Aşama 4) eklenir.
+ * Okul notları ve okul devamsızlığı Aşama 4c'de geldi; performans görevi ekranı aynı paketle eklenir.
  */
 export default {
   nav: [
     { title: "Bugün", items: ["ozet", "yoklama", "degerlendirme", "odevler"] },
     { title: "Sınavlar", items: ["denemeler", "soru-havuzu", "yapay-zeka"] },
+    { title: "Okul", items: ["okul-notlari", "okul-devamsizligi"] },
     { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
     { title: "Planlama", items: [["program", "Ders ve etüt programı"], "takvim"] },
     { title: "Yönetim", items: ["ogrenciler", "siniflar", "personel", "dersler", "egitim-yillari", "mufredat"] },
@@ -21,4 +22,7 @@ export default {
   ],
   labels: { classroom: "Sınıf", exam: "Deneme", term: "Dönem" },
   terms: ["1. dönem", "2. dönem"],
+  help: [
+    { path: "/kurum/veli-karnesi", text: "Ortaokulda karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması ve okul devamsızlığı.", needs: ["schoolRecords"] },
+  ],
 } satisfies Experience;

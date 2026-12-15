@@ -92,8 +92,44 @@ model AcademicTerm {
   startsOn       String
   endsOn         String
   reportNotes    TermReportNote[]
+  schoolGrades   SchoolGrade[]
+  schoolAbsences SchoolAbsence[]
 
   @@index([academicYearId, startsOn])
+}
+
+/// Okul not çizelgesi (enrollment): öğrencinin okulda aldığı dersin dönemdeki yazılı ve performans notları (0–100).
+/// Dönem puanı girilen notların ortalaması, yıl sonu ortalaması dönem puanlarının ortalamasıdır; saklanmaz, hesaplanır.
+model SchoolGrade {
+  id        String       @id @default(cuid())
+  termId    String
+  term      AcademicTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  exam1     Float?
+  exam2     Float?
+  perf1     Float?
+  perf2     Float?
+  updatedAt DateTime     @updatedAt
+
+  @@unique([termId, studentId, subjectId])
+  @@index([studentId])
+}
+
+/// Okul devamsızlığı (enrollment): öğrencinin okulda dönemdeki özürlü ve özürsüz gün sayısı (yarım gün olabilir).
+model SchoolAbsence {
+  id        String       @id @default(cuid())
+  termId    String
+  term      AcademicTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  excused   Float        @default(0)
+  unexcused Float        @default(0)
+  updatedAt DateTime     @updatedAt
+
+  @@unique([termId, studentId])
 }
 
 /// Devre karnesinin elle yazılan kısmı: öğrencinin dönemdeki adab notu ve hoca görüşü (reporting).
@@ -302,6 +338,7 @@ model Subject {
   plans     LessonPlan[]
   periodCourses StudentPeriodCourse[]
   officialResults OfficialExamResult[]
+  schoolGrades SchoolGrade[]
 
   @@unique([ownerId, code])
   @@unique([ownerId, key])
@@ -425,6 +462,8 @@ model Student {
   examParticipants ExamParticipant[]
   termNotes      TermReportNote[]
   levelDecisions LevelDecision[]
+  schoolGrades   SchoolGrade[]
+  schoolAbsences SchoolAbsence[]
 
   @@unique([ownerId, studentNo])
   @@index([classroomId])

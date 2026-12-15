@@ -24,6 +24,7 @@ const USE_LABELS: Record<keyof (SubjectUses & LevelUses), string> = {
   plans: "yıllık plan",
   periodCourses: "dönemlik ders kaydı",
   officialResults: "resmî sınav sonucu",
+  schoolGrades: "okul notu",
   curriculumPlans: "yıllık plan",
 };
 const useKeys = Object.keys(USE_LABELS) as (keyof typeof USE_LABELS)[];

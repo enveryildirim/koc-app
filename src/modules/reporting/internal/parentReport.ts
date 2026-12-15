@@ -15,6 +15,7 @@ import { classTopicsForPeriod, nextOfficialExam, upcomingForStudent } from "@/mo
 import { hasCapability } from "@/modules/identity/server";
 import { creditOverview } from "./credits";
 import { readinessOverview } from "./readiness";
+import { schoolStandings } from "./school-records";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
 
@@ -82,7 +83,10 @@ const groupBy = <T, K>(rows: T[], key: (r: T) => K) => {
 };
 
 /** Öğrencilerin dönem karneleri (verilen sırayla). Yaklaşanlar ve işlenen konular sınıf başına bir kez hesaplanır. */
-async function buildParentReports(ownerId: string, students: StudentWithClass[], from: string, to: string) {
+/** Karnenin türe bağlı seçenekleri (app/kurum/_turler deneyiminden gelir). `schoolRisk`: okul bölümünde kalma/sorumluluk riski. */
+export type ParentReportOptions = { schoolRisk?: boolean };
+
+async function buildParentReports(ownerId: string, students: StudentWithClass[], from: string, to: string, options: ParentReportOptions = {}) {
   if (!students.length) return [];
   const d: Loaded = await loadPeriod(ownerId, students, from, to);
   const resultsOf = groupBy(d.results, (r) => r.studentId);
@@ -113,7 +117,10 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
     return v;
   };
   const upcomingCache = new Map<string, ReturnType<typeof upcomingForStudent>>();
-  const preparation = await openHighSchoolData(ownerId, students.map((s) => s.id), today);
+  const [preparation, school] = await Promise.all([
+    openHighSchoolData(ownerId, students.map((s) => s.id), today),
+    schoolData(ownerId, students.map((s) => s.id), !!options.schoolRisk),
+  ]);
   const topicsCache = new Map<string, ReturnType<typeof classTopicsForPeriod>>();
 
   return Promise.all(
@@ -186,6 +193,8 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         },
         period: { from, to },
         exams,
+        /** Örgün lise ve ortaokul: okul notları (yıl sonu ortalaması), okul devamsızlığı ve risk (yetenek kapalıysa null). */
+        school: school ? school.of(student.id) : null,
         /** Açık lise: sınava hazırlık, resmî sınava kalan gün, resmî sonuçlar ve kredi (yetenek kapalıysa null). */
         preparation: preparation ? {
           exam: preparation.exam,
@@ -241,24 +250,53 @@ async function openHighSchoolData(ownerId: string, studentIds: string[], today: 
   };
 }
 
+/**
+ * Okul kayıtları eki (yetenek açıksa): aktif yılın dönem dönem okul notları, yıl sonu ortalaması, yıllık okul
+ * devamsızlığı ve sınıra göre durumu; `includeRisk` ise zayıf dersler ve kalma/sorumluluk riski. Karne hangi tarih
+ * aralığı için açılırsa açılsın yılın bugünkü durumunu gösterir.
+ */
+async function schoolData(ownerId: string, studentIds: string[], includeRisk: boolean) {
+  if (!await hasCapability(ownerId, "schoolRecords")) return null;
+  const data = await schoolStandings(ownerId, studentIds);
+  if (!data) return null;
+  return {
+    of: (studentId: string) => {
+      const s = data.standings.get(studentId);
+      if (!s) return null;
+      return {
+        terms: data.terms.map((t) => t.name),
+        limits: data.limits,
+        absence: s.absence,
+        subjects: s.subjects.map((x) => ({ name: x.name, terms: x.terms, year: x.year })),
+        weak: includeRisk ? s.weak : [],
+        risk: includeRisk ? s.risk : ("none" as const),
+      };
+    },
+  };
+}
+
 /** Kurumun filtreye uyan öğrencilerinin (numara sırasıyla) dönem karneleri. */
-export async function parentReports(ownerId: string, filter: StudentFilter, from: string, to: string): Promise<ParentReport[]> {
+export async function parentReports(ownerId: string, filter: StudentFilter, from: string, to: string, options: ParentReportOptions = {}): Promise<ParentReport[]> {
   const students = await listStudents(ownerId, filter, "number");
-  return buildParentReports(ownerId, students, from, to);
+  return buildParentReports(ownerId, students, from, to, options);
 }
 
 /**
- * Giriş gerektirmeyen karne: paylaşım anahtarıyla öğrencinin karnesi; anahtar geçersizse null.
+ * Giriş gerektirmeyen karne: paylaşım anahtarıyla öğrencinin karnesi; anahtar geçersizse null. `optionsFor`: birimin
+ * türe bağlı karne seçenekleri (birim anahtardan bulunduğu için sonradan sorulur).
  * Görüntüleyen kurum sahibi değilse "veli gördü" zamanı işlenir (kurumun kendi önizlemesi sayılmaz).
  */
-export async function parentReportByToken(token: string, from: string, to: string, viewerId: string | null) {
+export async function parentReportByToken(
+  token: string, from: string, to: string, viewerId: string | null,
+  optionsFor: (ownerId: string) => Promise<ParentReportOptions> = async () => ({}),
+) {
   if (token.length < 20) return null;
   const student = await prisma.student.findUnique({ where: { parentToken: token }, include: { classroom: true } });
   if (!student) return null;
   if (viewerId !== student.ownerId) {
     await prisma.student.update({ where: { id: student.id }, data: { parentViewedAt: new Date() } });
   }
-  const [report] = await buildParentReports(student.ownerId, [student], from, to);
+  const [report] = await buildParentReports(student.ownerId, [student], from, to, await optionsFor(student.ownerId));
   return report;
 }
 

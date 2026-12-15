@@ -649,4 +649,82 @@ export const TOPICS_TAKIP: HelpTopic[] = [
       { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
     ],
   },
+  {
+    paths: ["/kurum/okul-notlari", "/kurum/okul-notlari/aktar"],
+    title: "Okul notları",
+    purpose: "Öğrencinin okulda aldığı yazılı ve performans notlarını dönem dönem tutar; dönem puanını ve zayıf dersleri gösterir.",
+    tasks: [
+      {
+        title: "Notları elle girmek",
+        steps: [
+          "Üstten sınıfı, altından dönemi seçin.",
+          "Ders şeridinden bir ders seçin; Y1, Y2 yazılı, P1, P2 performans notudur.",
+          "Notu yazın; hücreden çıkınca kaydedilir. Hücreyi boşaltırsanız not silinir.",
+        ],
+      },
+      {
+        title: "Excel’den toplu aktarmak",
+        steps: [
+          "“Excel’den aktar” düğmesine basın, sınıfı ve dönemi seçin.",
+          "“Excel şablonunu indir” ile girilmiş notlarla dolu şablonu alın ve doldurun.",
+          "Dosyayı seçip “Önizle”ye basın; özet doğruysa “Aktarımı onayla”ya basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Hangi dersler listelenir?",
+        a: "Sınıfın türü “Okul” olan ve ders kataloğuna bağlı dersleri. Ders yoksa Dersler sayfasından ekleyin.",
+      },
+      {
+        q: "Dönem puanı nasıl hesaplanır?",
+        a: "Girilen yazılı ve performans notlarının ortalamasıdır. Yıl sonu ortalaması dönem puanlarının ortalamasıdır; 50’nin altı zayıf sayılır.",
+      },
+      {
+        q: "Excel’de boş bıraktığım hücre notu siler mi?",
+        a: "Hayır. Boş hücre var olan notu değiştirmez; notu silmek için çizelgede hücreyi boşaltın.",
+      },
+    ],
+    related: [
+      { href: "/kurum/okul-devamsizligi", label: "Okul devamsızlığı" },
+      { href: "/kurum/dersler", label: "Dersler" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
+  {
+    paths: ["/kurum/okul-devamsizligi"],
+    title: "Okul devamsızlığı",
+    purpose: "Öğrencinin okuldaki özürlü ve özürsüz devamsızlık gününü dönem dönem tutar; yıllık toplam sınıra yaklaşınca uyarır.",
+    tasks: [
+      {
+        title: "Devamsızlık girmek",
+        steps: [
+          "Üstten sınıfı, altından dönemi seçin.",
+          "Özürlü ve özürsüz gün sayısını yazın (yarım gün için 0,5); hücreden çıkınca kaydedilir.",
+          "Çok öğrenci için “Excel’den aktar” ile şablonu doldurup aktarın.",
+        ],
+      },
+      {
+        title: "Sınırı değiştirmek",
+        steps: [
+          "Sayfanın altındaki “Devamsızlık sınırı” bölümünde özürsüz ve toplam gün sınırını yazın.",
+          "Kaç gün kala uyarılacağını seçip “Kaydet”e basın. Bu ayarı yalnızca kurum yöneticisi değiştirir.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Yıllık toplam nasıl hesaplanır?",
+        a: "Eğitim yılının bütün dönemlerindeki gün sayıları toplanır. Sınıra eşit gün aşma sayılmaz; sınırı geçince “Sınırı aştı” görünür.",
+      },
+      {
+        q: "Varsayılan sınır neden özürsüz 10, toplam 30?",
+        a: "Ortaöğretim yönetmeliğindeki yaygın sınır budur. Okulunuzun uyguladığı sınır farklıysa ayardan güncelleyin.",
+      },
+    ],
+    related: [
+      { href: "/kurum/okul-notlari", label: "Okul notları" },
+      { href: "/kurum/yoklama", label: "Yoklama" },
+    ],
+  },
 ];
