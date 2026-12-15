@@ -1,4 +1,4 @@
-import { ymd } from "@/shared/date";
+import { addDays, ymd } from "@/shared/date";
 
 /** Eylül–Ağustos, kurumun eğitim yılı tanımlanana kadar kullanılan takvim. */
 export function defaultAcademicYear(date = ymd()) {
@@ -17,4 +17,14 @@ export function promotedClassName(name: string, grade: string) {
   if (grade && match[1] !== grade) return null;
   const level = Number(match[1]);
   return level === 12 ? null : `${level + 1}${name.slice(match[0].length)}`;
+}
+
+/** Önerilen dönem adlarıyla eğitim yılını eşit parçalara böler (tarihleri birim düzeltir). */
+export function suggestTerms(names: string[], startsOn: string, endsOn: string) {
+  const days = Math.round((Date.parse(endsOn) - Date.parse(startsOn)) / 86400000) + 1;
+  return names.map((name, i) => ({
+    name,
+    startsOn: addDays(startsOn, Math.floor((days * i) / names.length)),
+    endsOn: addDays(startsOn, Math.floor((days * (i + 1)) / names.length) - 1),
+  }));
 }

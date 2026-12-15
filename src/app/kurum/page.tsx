@@ -8,9 +8,9 @@ import { SCORE_RULES } from "@/modules/reporting";
 import { DAYS } from "@/modules/schedule";
 import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
-import { activeAcademicYear } from "@/modules/enrollment/server";
-import { ALL_KINDS, behindTone, daysLeftLabel, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
-import { calendarFeed, holidaysOn, nextOfficialExam, planOverview } from "@/modules/planning/server";
+import { academicTermOn, activeAcademicYear } from "@/modules/enrollment/server";
+import { ALL_KINDS, behindTone, daysLeftLabel, termWeek, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
+import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOverview } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import { experienceFor } from "./_turler/sunucu";
@@ -29,7 +29,10 @@ export default async function Page() {
   const ownerId = user.id;
   // Her şey birlikte yüklenir (önce özet, sonra geri kalanı diye bekleme yok); "bugün" özetle aynı hesaptır
   const today = ymd();
-  const [academicYear, experience] = await Promise.all([activeAcademicYear(ownerId), experienceFor(ownerId)]);
+  const [academicYear, experience, term] = await Promise.all([activeAcademicYear(ownerId), experienceFor(ownerId), academicTermOn(ownerId, today)]);
+  // Dönem (dahili derste devre) tanımlıysa başlıkta dönemin ders haftası; kurum geneli tatil haftaları sayılmaz
+  const termHolidays = term ? (await holidaysBetween(ownerId, term.startsOn, term.endsOn)).list.filter((h) => !h.classroomId) : [];
+  const termNow = term ? { name: term.name, ...termWeek(term, today, termHolidays) } : null;
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
@@ -78,6 +81,8 @@ export default async function Page() {
         sub={
           holidays.length
             ? `Bugün takvimde tatil: ${holidays.map((h) => h.title).join(", ")}.`
+            : termNow
+              ? `${schoolYearLabel(year)} · ${termNow.name} · ${termNow.week === null ? "izin haftası" : `${termNow.week}/${termNow.weeks}. hafta`}`
             : weekNo >= 1 && weekNo <= 52
               ? `${schoolYearLabel(year)} eğitim yılının ${weekNo}. haftası`
               : `${schoolYearLabel(year)} eğitim yılı`

@@ -546,6 +546,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         q: "Düğmeleri neden göremiyorum?",
         a: "Yıl açma, aktarım ve etkinleştirme yalnızca kurum hesabıyla yapılır.",
       },
+      {
+        q: "Dönemler ne işe yarar?",
+        a: "Yılın dönemlerini (dahili derste devreleri) ad ve tarihleriyle girin. Özet başlığı dönemin kaçıncı ders haftasında olunduğunu gösterir; kurum geneli tatil haftaları sayılmaz.",
+      },
     ],
     related: [
       { href: "/kurum/siniflar", label: "Sınıflar" },

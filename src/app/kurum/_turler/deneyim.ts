@@ -29,6 +29,7 @@ export type Profile = {
   newExam: { title: string; period: NewExamOption | null; common: NewExamOption[]; commonHeading?: string };
   setup: Experience["setup"];
   labels: Experience["labels"];
+  terms: string[];
   /** Sayfa yardımındaki türe özgü paragraflar (yeteneği kapalı olanlar çıkarılmış). */
   help: HelpNote[];
 };
@@ -75,6 +76,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     },
     setup: experience.setup,
     labels: experience.labels,
+    terms: experience.terms,
     help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
   };
 }

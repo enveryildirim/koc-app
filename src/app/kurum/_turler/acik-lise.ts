@@ -23,7 +23,8 @@ export default {
     { key: "katalog", hint: "AÖL ders kodlarıyla kataloğu kurun; dönemlik ders aktarımı kodlarla eşleşir." },
     "ogrenciler", "donem-dersleri", "soru-havuzu",
   ],
-  labels: { classroom: "Öğretim grubu", exam: "Deneme" },
+  labels: { classroom: "Öğretim grubu", exam: "Deneme", term: "Dönem" },
+  terms: ["1. dönem", "2. dönem", "3. dönem"],
   help: [
     { path: "/kurum", text: "Açık lisede Özet hazırlık durumunu ve dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
     {

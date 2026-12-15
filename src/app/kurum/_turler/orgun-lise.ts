@@ -20,5 +20,6 @@ export default {
     { key: "dersler", hint: "Okulda alınan dersleri \"başka kurumda\" olarak işaretleyin; etüt mesulü notlarını girer." },
     { key: "program", label: "Etüt programını girin" }, "takvim", "ogretmen-girisi",
   ],
-  labels: { classroom: "Sınıf", exam: "Deneme" },
+  labels: { classroom: "Sınıf", exam: "Deneme", term: "Dönem" },
+  terms: ["1. dönem", "2. dönem"],
 } satisfies Experience;

@@ -77,7 +77,9 @@ export type Experience = {
   newExam: { title: string; options: Item<NewExamKey>[]; commonHeading?: string };
   setup: SetupSpec[];
   /** Ekrandaki adlar (kurum türleri planı, 2.6). Kodda tek kavram kalır. */
-  labels: { classroom: string; exam: string };
+  labels: { classroom: string; exam: string; term: string };
+  /** Yeni eğitim yılında önerilen dönem adları (kurum türleri planı, 2.7); tarihleri birim düzeltir. */
+  terms: string[];
   /**
    * Sayfa yardımında ("?" paneli) türe özgü paragraf: `path` yardım konusunun adres kalıbıdır ("/kurum/siniflar").
    * Yalnızca ekranda olanı anlatır; `needs` verilirse yetenek kapalıyken gösterilmez.

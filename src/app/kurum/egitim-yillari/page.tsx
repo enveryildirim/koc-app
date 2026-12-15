@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { isAccountOwner, requireManager } from "@/modules/identity/server";
-import { academicYearDeletionBlocker, classroomsOf, listAcademicYears, previewAcademicYearTransfer } from "@/modules/enrollment/server";
+import { academicYearDeletionBlocker, classroomsOf, listAcademicTerms, listAcademicYears, previewAcademicYearTransfer } from "@/modules/enrollment/server";
+import AcademicTermsEditor from "@/modules/enrollment/ui/AcademicTermsEditor";
+import { experienceFor } from "../_turler/sunucu";
 import { academicYearLabel, defaultAcademicYear } from "@/modules/enrollment/academicYear";
 import { AcademicYearActions, AcademicYearCreate, AcademicYearTransferForm } from "@/modules/enrollment/ui/AcademicYearManager";
 import { fmtDay } from "@/shared/date";
@@ -15,11 +17,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
   const selected = years.find((y) => y.id === year) ?? active ?? years[0];
   const isNext = !!(selected && active && selected.startsOn > active.endsOn);
   const canPrepare = canManage && (!active || isNext);
-  const [classes, preview, sourceClasses, deletionBlocker] = await Promise.all([
+  const [classes, preview, sourceClasses, deletionBlocker, terms, experience] = await Promise.all([
     selected ? classroomsOf(ownerId, { academicYearId: selected.id }) : Promise.resolve([]),
     canManage && isNext && active && selected ? previewAcademicYearTransfer(ownerId, active.id, selected.id) : null,
     isNext && active ? classroomsOf(ownerId, { academicYearId: active.id }) : Promise.resolve([]),
     canPrepare && selected ? academicYearDeletionBlocker(ownerId, selected.id) : null,
+    selected ? listAcademicTerms(ownerId, selected.id) : Promise.resolve([]),
+    experienceFor(ownerId),
   ]);
   const initial = years.length ? years[0].year + 1 : defaultAcademicYear();
 
@@ -58,6 +62,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                   targetClasses={classes.map(({ id, name }) => ({ id, name }))} />
               )}
             </section>
+            <AcademicTermsEditor key={selected.id} yearId={selected.id} startsOn={selected.startsOn} endsOn={selected.endsOn}
+              initial={terms.map(({ id, name, startsOn, endsOn }) => ({ id, name, startsOn, endsOn }))}
+              suggested={experience.terms} label={experience.labels.term} editable={canManage} />
             {preview && active && (
               <AcademicYearTransferForm key={`${selected.id}/${preview.students.map((st) => st.id).join(",")}`} id={selected.id} sourceId={active.id} preview={preview} />
             )}

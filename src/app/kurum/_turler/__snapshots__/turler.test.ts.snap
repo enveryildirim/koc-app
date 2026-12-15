@@ -13,6 +13,7 @@ exports[`birim türlerinin deneyimi > HIGH_SCHOOL 1`] = `
   "labels": {
     "classroom": "Sınıf",
     "exam": "Deneme",
+    "term": "Dönem",
   },
   "nav": [
     "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
@@ -53,6 +54,7 @@ exports[`birim türlerinin deneyimi > INTERNAL_COURSES 1`] = `
   "labels": {
     "classroom": "Grup",
     "exam": "Tahriri imtihan",
+    "term": "Devre",
   },
   "nav": [
     "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Şifâhî ve tahriri (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
@@ -95,6 +97,7 @@ exports[`birim türlerinin deneyimi > MIDDLE_SCHOOL 1`] = `
   "labels": {
     "classroom": "Sınıf",
     "exam": "Deneme",
+    "term": "Dönem",
   },
   "nav": [
     "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
@@ -133,6 +136,7 @@ exports[`birim türlerinin deneyimi > OPEN_HIGH_SCHOOL 1`] = `
   "labels": {
     "classroom": "Öğretim grubu",
     "exam": "Deneme",
+    "term": "Dönem",
   },
   "nav": [
     "Bugün: Özet (/kurum), Hazırlık (/kurum/hazirlik)",

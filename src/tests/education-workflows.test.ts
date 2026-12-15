@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -546,4 +546,24 @@ describe("Eğitim akışları", () => {
     expect(youngerOverview.results).toHaveLength(0);
     expect((await studentOverview(ownerId, older.id)).results).toMatchObject([{ examId, totalNet: 0.67 }]);
   });
+
+  it("Dönemler (devreler): yıl içinde, çakışmadan; kimliğiyle güncellenir, listede olmayan silinir; başka birim yazamaz", async () => {
+    const { ownerId, academicYearId } = await institution("Dahili Devreler", "INTERNAL_COURSES");
+    const other = await institution("Devre Görmeyen Kurum");
+    await expect(saveAcademicTerms(ownerId, academicYearId, { terms: [{ name: "Dışarıda", startsOn: "2026-08-01", endsOn: "2026-10-01" }] })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(saveAcademicTerms(ownerId, academicYearId, { terms: [
+      { name: "1. devre", startsOn: "2026-09-07", endsOn: "2027-01-22" }, { name: "2. devre", startsOn: "2027-01-22", endsOn: "2027-06-25" },
+    ] })).rejects.toMatchObject({ kind: "invalid" });
+    const saved = await saveAcademicTerms(ownerId, academicYearId, { terms: [
+      { name: "2. devre", startsOn: "2027-02-08", endsOn: "2027-06-25" }, { name: "1. devre", startsOn: "2026-09-07", endsOn: "2027-01-22" },
+    ] });
+    expect(saved.map((t) => t.name)).toEqual(["1. devre", "2. devre"]);
+    expect(await academicTermOn(ownerId, "2027-03-01")).toMatchObject({ name: "2. devre" });
+    expect(await academicTermOn(ownerId, "2027-02-01")).toBeNull();
+    expect(await academicTermOn(other.ownerId, "2027-03-01")).toBeNull();
+    const updated = await saveAcademicTerms(ownerId, academicYearId, { terms: [{ id: saved[0].id, name: "Birinci devre", startsOn: "2026-09-07", endsOn: "2027-01-22" }] });
+    expect(updated).toMatchObject([{ id: saved[0].id, name: "Birinci devre" }]);
+    await expect(saveAcademicTerms(other.ownerId, academicYearId, { terms: [] })).rejects.toMatchObject({ kind: "not_found" });
+  });
+
 });

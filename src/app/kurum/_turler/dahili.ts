@@ -26,8 +26,13 @@ export default {
     { key: "takvim", label: "İzin haftalarını ve dini günleri ekleyin" },
     "puan-cetvelleri", "ogretmen-girisi",
   ],
-  labels: { classroom: "Grup", exam: "Tahriri imtihan" },
+  labels: { classroom: "Grup", exam: "Tahriri imtihan", term: "Devre" },
+  terms: ["1. devre", "2. devre", "Yaz devresi"],
   help: [
+    {
+      path: "/kurum/egitim-yillari",
+      text: "Dahili derste yılın dönemleri “Devreler” adıyla görünür. “Önerilenleri doldur” 1. devre, 2. devre ve yaz devresini yıla eşit böler; tarihleri devre takviminize göre düzeltin. Devre karnesi ve Özet’teki devre haftası buradan hesaplanır.",
+    },
     {
       path: "/kurum/siniflar",
       text: "Dahili derste sınıflar menüde “Gruplar” adıyla görünür (ör. seviye grupları). Öğrenci ana grubunda kalıp başka bir gruba ek üye olarak da katılabilir.",

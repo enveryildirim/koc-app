@@ -217,6 +217,7 @@ Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Biri
 | Veli linki (`Student.parentToken`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
 | Haftalık veli raporu (`ParentDispatch`) | Takibat → Haftalık veli raporu | `modules/reporting/` |
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
+| Dönem / devre (`AcademicTerm`: eğitim yılının içinde, ad + başlangıç + bitiş, çakışmaz) | Eğitim yılları → seçili yıl → Dönemler / Devreler (kurum hesabı; türün önerdiği adlarla "Önerilenleri doldur"). Özet başlığı dönemin ders haftasını gösterir | `modules/enrollment/` |
 | Hazırlık eşikleri (`Setting > readiness`) | Hazırlık → Eşikleri değiştir (kurum yöneticisi; varsayılan hazır 60, geçme 50) | `modules/reporting/` |
 | Resmî sınav sonucu (`OfficialExamResult`: dönem + öğrenci + ders, puan ya da girmedi) | Hazırlık → Resmî sonuçlar → Excel ile sonuç aktar, ya da öğrenci kartı → Dönemlik dersler → "Resmî sınav" kutusu (kurum yöneticisi). Geçme 50 sabittir. Dönem dersleri yeniden aktarılınca silinmez | `modules/enrollment/` |
 | Önceki kredi (`Student.priorCredit`) ve mezuniyet ayarları (`Setting > graduation`, varsayılan 170 kredi, dönemde 35) | Hazırlık → Kredi → Önceki kredileri aktar ya da öğrenci kartı → Kredi ve mezuniyet; ayarlar Kredi sekmesinde (kurum yöneticisi) | `modules/enrollment/`, `modules/reporting/` |

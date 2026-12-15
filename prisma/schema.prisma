@@ -75,8 +75,23 @@ model AcademicYear {
   transferExclusions AcademicYearExclusion[]
   periodCourses StudentPeriodCourse[]
   officialResults OfficialExamResult[]
+  terms      AcademicTerm[]
 
   @@unique([ownerId, year])
+}
+
+/// Eğitim yılının dönemi (ör. 1. dönem, 2. devre, yaz devresi): raporlarda "bu dönem" ve devre haftası (enrollment).
+/// Birim kendisi tanımlar; türün önerdiği adlar deneyim katmanından gelir. Dönemler çakışmaz.
+model AcademicTerm {
+  id             String       @id @default(cuid())
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  name           String
+  /// YYYY-MM-DD, iki uç dahil
+  startsOn       String
+  endsOn         String
+
+  @@index([academicYearId, startsOn])
 }
 
 /// Yönetici aktarım önizlemesinde öğrenciyi yeni yıla aktarmamayı seçti.

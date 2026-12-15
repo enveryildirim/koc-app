@@ -1,4 +1,5 @@
 /** Takvim türleri ve tarih yardımcıları (istemci + sunucu güvenli). */
+import { addDays, dayOfWeek } from "@/shared/date";
 
 /** Elle girilen etkinlik türleri. */
 /** parentDefault: yeni etkinlikte "velilere göster" seçeneğinin varsayılanı. */
@@ -81,3 +82,25 @@ export function nationalHolidays(year: number) {
 
 /** Bir kayıt verilen günü kapsıyor mu? */
 export const covers = (i: { start: string; end: string }, date: string) => i.start <= date && date <= i.end;
+
+/**
+ * Dönemin (devrenin) kaçıncı ders haftası: Pazartesi başlayan haftalar sayılır, hafta içi günlerinin hepsi kurum geneli
+ * tatil olan hafta izin haftasıdır ve sayılmaz. Gün izin haftasındaysa `week` null. `weeks`: dönemin ders haftası sayısı.
+ */
+export function termWeek(term: { startsOn: string; endsOn: string }, date: string, holidays: { startDate: string; endDate: string }[]) {
+  const monday = (d: string) => addDays(d, 1 - dayOfWeek(d));
+  const isHoliday = (d: string) => holidays.some((h) => h.startDate <= d && h.endDate >= d);
+  const lessonWeek = (start: string) => [0, 1, 2, 3, 4].some((i) => {
+    const d = addDays(start, i);
+    return d >= term.startsOn && d <= term.endsOn && !isHoliday(d);
+  });
+  const target = monday(date);
+  let weeks = 0;
+  let week: number | null = null;
+  for (let start = monday(term.startsOn); start <= term.endsOn; start = addDays(start, 7)) {
+    const counts = lessonWeek(start);
+    if (counts) weeks++;
+    if (start === target) week = counts ? weeks : null;
+  }
+  return { week, weeks };
+}
