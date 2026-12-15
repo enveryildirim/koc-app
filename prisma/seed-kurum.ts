@@ -30,27 +30,29 @@ const phone = () =>
   `05${30 + Math.floor(Math.random() * 30)} ${100 + Math.floor(Math.random() * 900)} ${10 + Math.floor(Math.random() * 90)} ${10 + Math.floor(Math.random() * 90)}`;
 
 export async function seedKurum(prisma: PrismaClient, ownerId: string) {
-  // Kurum tabloları kullanıcıya ilişkili olmadığından elle temizlenir
-  await prisma.setting.deleteMany();
-  await prisma.parentDispatch.deleteMany();
-  await prisma.curriculumTopic.deleteMany();
-  await prisma.lessonPlan.deleteMany();
-  await prisma.calendarEvent.deleteMany();
-  await prisma.attendance.deleteMany();
-  await prisma.lessonSession.deleteMany();
-  await prisma.scheduleSlot.deleteMany();
-  await prisma.course.deleteMany();
-  await prisma.classMember.deleteMany();
-  await prisma.accessLink.deleteMany();
-  await prisma.assessment.deleteMany();
-  await prisma.rubric.deleteMany();
-  await prisma.teacher.deleteMany();
-  await prisma.homeworkStatus.deleteMany();
-  await prisma.homework.deleteMany();
-  await prisma.examResult.deleteMany();
-  await prisma.exam.deleteMany();
-  await prisma.student.deleteMany();
-  await prisma.classroom.deleteMany();
+  // Yalnızca bu kurumun (demo) verisi temizlenir: aynı veritabanındaki diğer kurumlara dokunulmaz.
+  // Kendi ownerId alanı olmayan tablolar üst kayıt üzerinden süzülür. Sıra, yabancı anahtarlara göre korunur.
+  const own = { ownerId };
+  await prisma.setting.deleteMany({ where: own });
+  await prisma.parentDispatch.deleteMany({ where: own });
+  await prisma.curriculumTopic.deleteMany({ where: own });
+  await prisma.lessonPlan.deleteMany({ where: own });
+  await prisma.calendarEvent.deleteMany({ where: own });
+  await prisma.attendance.deleteMany({ where: { session: own } });
+  await prisma.lessonSession.deleteMany({ where: own });
+  await prisma.scheduleSlot.deleteMany({ where: own });
+  await prisma.course.deleteMany({ where: own });
+  await prisma.classMember.deleteMany({ where: own });
+  await prisma.accessLink.deleteMany({ where: own });
+  await prisma.assessment.deleteMany({ where: own });
+  await prisma.rubric.deleteMany({ where: own });
+  await prisma.teacher.deleteMany({ where: own });
+  await prisma.homeworkStatus.deleteMany({ where: { homework: own } });
+  await prisma.homework.deleteMany({ where: own });
+  await prisma.examResult.deleteMany({ where: { exam: own } });
+  await prisma.exam.deleteMany({ where: own });
+  await prisma.student.deleteMany({ where: own });
+  await prisma.classroom.deleteMany({ where: own });
 
   /* ----------------------------- Sınıflar & öğrenciler ----------------------------- */
   const classDefs = [
@@ -463,7 +465,7 @@ export async function seedKurum(prisma: PrismaClient, ownerId: string) {
   const lateEntry = new Set([staff["Selin Akar"], staff["Mahmut Kara"], mentor["Ercan Sevim"]]);
 
   /* ------------------------- Son 7 haftanın yoklamaları ------------------------- */
-  const allSlots = await prisma.scheduleSlot.findMany();
+  const allSlots = await prisma.scheduleSlot.findMany({ where: { ownerId } });
   const studentsByClass = new Map([...classes, ...extraClasses].map((c) => [c.id, c.students]));
   const absentProne = new Set(
     [...classes, ...extraClasses.slice(0, -1)]
