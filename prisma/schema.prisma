@@ -76,6 +76,7 @@ model AcademicYear {
   periodCourses StudentPeriodCourse[]
   officialResults OfficialExamResult[]
   terms      AcademicTerm[]
+  levelDecisions LevelDecision[]
 
   @@unique([ownerId, year])
 }
@@ -90,8 +91,47 @@ model AcademicTerm {
   /// YYYY-MM-DD, iki uç dahil
   startsOn       String
   endsOn         String
+  reportNotes    TermReportNote[]
 
   @@index([academicYearId, startsOn])
+}
+
+/// Devre karnesinin elle yazılan kısmı: öğrencinin dönemdeki adab notu ve hoca görüşü (reporting).
+/// Devam, şifâhî, tahriri ve ezber kayıtlardan hesaplanır; burada saklanmaz.
+model TermReportNote {
+  id        String       @id @default(cuid())
+  ownerId   String
+  termId    String
+  term      AcademicTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// "" | VERY_GOOD | GOOD | FAIR | POOR
+  conduct   String       @default("")
+  comment   String       @default("")
+  updatedAt DateTime     @updatedAt
+
+  @@unique([termId, studentId])
+  @@index([ownerId])
+}
+
+/// Seviye geçiş kararı (enrollment): etüt mesulünün yıl sonunda onayladığı geçer / kalır. Öneri raporlamada hesaplanır;
+/// yeni yıla aktarımda kalan öğrenci aynı adlı gruba, geçen bir üst seviyeye önerilir.
+model LevelDecision {
+  id             String       @id @default(cuid())
+  ownerId        String
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// PASS | REPEAT
+  decision       String
+  /// Karar verilirken sistemin önerisi (PASS | REPEAT | ""): öneriden ayrılan kararlar görünsün diye
+  suggested      String       @default("")
+  note           String       @default("")
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([academicYearId, studentId])
+  @@index([ownerId])
 }
 
 /// Yönetici aktarım önizlemesinde öğrenciyi yeni yıla aktarmamayı seçti.
@@ -383,6 +423,8 @@ model Student {
   periodCourses  StudentPeriodCourse[]
   officialResults OfficialExamResult[]
   examParticipants ExamParticipant[]
+  termNotes      TermReportNote[]
+  levelDecisions LevelDecision[]
 
   @@unique([ownerId, studentNo])
   @@index([classroomId])

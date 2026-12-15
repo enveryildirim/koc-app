@@ -575,4 +575,78 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     ],
     related: [{ href: "/kurum/denemeler", label: "Denemeler" }],
   },
+  {
+    paths: ["/kurum/devre-karnesi"],
+    title: "Devre karnesi",
+    purpose: "Grubun seçili devredeki devamını, şifâhî ve tahriri ortalamalarını, ezberini gösterir; adab notu ve hoca görüşü buradan yazılır.",
+    tasks: [
+      {
+        title: "Adab ve hoca görüşü yazmak",
+        steps: [
+          "Üstten grubu, altından devreyi seçin.",
+          "Her öğrenci için “Adab” notunu seçin; seçince kaydedilir.",
+          "“Hoca görüşü” alanına yazın; alandan çıkınca kaydedilir.",
+        ],
+      },
+      {
+        title: "Karneleri yazdırmak",
+        steps: [
+          "“Karneleri yazdır” düğmesine basın; her öğrencinin karnesi ayrı sayfada açılır.",
+          "“Yazdır” düğmesine basın. Tek öğrencinin karnesi için tablodaki adına tıklayın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Rakamlar nereden geliyor?",
+        a: "Devam yoklamalardan, şifâhî ve tahriri “Şifâhî ve tahriri” sayfasındaki değerlendirmelerden, ezber “Ezber çizelgesi”nden; hepsi devrenin tarihleri arasında sayılır.",
+      },
+      {
+        q: "Devreler nerede tanımlanır?",
+        a: "Eğitim yılları sayfasında, seçili yılın “Devreler” bölümünde.",
+      },
+    ],
+    related: [
+      { href: "/kurum/ezber", label: "Ezber çizelgesi" },
+      { href: "/kurum/seviye-gecisi", label: "Seviye geçişi" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
+  {
+    paths: ["/kurum/seviye-gecisi"],
+    title: "Seviye geçişi",
+    purpose: "Yıl boyunca devam, şifâhî ortalaması ve ezberden her öğrenci için geçer ya da kalır önerir; kararı etüt mesulü verir.",
+    tasks: [
+      {
+        title: "Karar vermek",
+        steps: [
+          "Üstten grubu seçin; öneri ve nedenleri tabloda görünür.",
+          "“Önerileri onayla” ile kararı olmayanlara öneriyi yazın ya da her öğrencinin “Karar”ını tek tek seçin.",
+          "Öneriden farklı karar sarı çerçeveyle görünür.",
+        ],
+      },
+      {
+        title: "Yeni yıla yerleştirmek",
+        steps: [
+          "Önce Eğitim yılları'nda yeni yılı ve gruplarını açın.",
+          "“Yeni yıla yerleştirme” bölümünde önerilen grupları kontrol edin; kalan aynı gruba, geçen bir üst seviyeye önerilir.",
+          "“Yeni yıla yerleştir” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Öneri eşikleri değiştirilebilir mi?",
+        a: "Evet. Kurum yöneticisi “Öneri eşiklerini değiştir” bölümünden devam, şifâhî ve ezber eşiklerini girer. Verisi olmayan ölçüt öneriye katılmaz.",
+      },
+      {
+        q: "Yerleştirme yeni yılı başlatır mı?",
+        a: "Hayır. Öğrenciler yeni yılın aktarım önizlemesine yazılır; yıl, Eğitim yılları'nda etkinleştirilince başlar.",
+      },
+    ],
+    related: [
+      { href: "/kurum/devre-karnesi", label: "Devre karnesi" },
+      { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+    ],
+  },
 ];

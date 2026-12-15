@@ -146,6 +146,34 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   },
 
   {
+    paths: ["/kurum/degerlendirme/yazili-aktarim"],
+    title: "Yazılı sonuç aktarımı",
+    purpose: "Dışarıda yapılan bir yazılının (ör. Türkiye geneli tahriri imtihan) puanlarını Excel'den aktarır; derste yeni bir yazılı değerlendirme açılır.",
+    tasks: [
+      {
+        title: "Sonuçları aktarmak",
+        steps: [
+          "“Ders” seçip “Seç” düğmesine basın, sonra “Excel şablonunu indir” ile grubun listesini alın.",
+          "Şablonda Puan sütununu doldurun; gelmeyen öğrenci için “G” yazın.",
+          "Başlık, imtihan tarihi ve en yüksek puanı girin, dosyayı seçip “Önizle”ye basın.",
+          "Özeti kontrol edip “Aktarımı onayla” düğmesine basın.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Aynı dosyayı iki kez aktarırsam?",
+        a: "Aynı ders, tarih ve başlıkla yazılı varsa aktarım yapılmaz. Yeniden aktarmak için önce var olan yazılıyı silin.",
+      },
+      {
+        q: "Puanlar yüzdeye nasıl çevrilir?",
+        a: "Puan, girdiğiniz en yüksek puana bölünür. Ör. 200 üzerinden 150, yüzde 75 sayılır.",
+      },
+    ],
+    related: [{ href: "/kurum/degerlendirme", label: "Sözlü ve yazılı" }],
+  },
+
+  {
     paths: ["/kurum/degerlendirme/[id]"],
     title: "Değerlendirme",
     purpose: "Bir değerlendirmenin öğrenci ve kriter bazında puan tablosunu gösterir; puanlar buradan girilir ya da düzeltilir.",

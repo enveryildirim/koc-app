@@ -28,3 +28,17 @@ export function suggestTerms(names: string[], startsOn: string, endsOn: string) 
     endsOn: addDays(startsOn, Math.floor((days * (i + 1)) / names.length) - 1),
   }));
 }
+
+/**
+ * Seviye grubunun bir üstü: addaki son sayı bir artar ("SEVİYE-1" → "SEVİYE-2", "Seviye 2 A" → "Seviye 3 A").
+ * Sayı yoksa null (öneri yapılmaz). Seviye geçiş listesi ve yeni yıla aktarım önerisi kullanır.
+ */
+export function nextLevelName(name: string) {
+  const match = /(\d+)(?!.*\d)/.exec(name);
+  if (!match || match.index === undefined) return null;
+  return `${name.slice(0, match.index)}${Number(match[1]) + 1}${name.slice(match.index + match[1].length)}`;
+}
+
+/** Seviye geçiş kararları. */
+export const LEVEL_DECISIONS = { PASS: "Geçer", REPEAT: "Kalır" } as const;
+export type LevelDecisionKind = keyof typeof LEVEL_DECISIONS;

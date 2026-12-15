@@ -112,7 +112,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   return (
     <>
-      <PageHeader title="Sözlü ve yazılı" actions={<>{rubricsLink}{newLink}</>} />
+      <PageHeader title="Sözlü ve yazılı" actions={<>{rubricsLink}<Link href={`${base}/yazili-aktarim`} className="btn-secondary max-[374px]:px-2">Excel’den yazılı aktar</Link>{newLink}</>} />
       <AssessmentList
         items={items}
         trim={uc}

@@ -3,7 +3,7 @@ import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { ymd } from "@/shared/date";
-import { promotedClassName } from "../academicYear";
+import { nextLevelName, promotedClassName } from "../academicYear";
 
 type YearDb = Pick<Prisma.TransactionClient, "academicYear">;
 
@@ -84,10 +84,21 @@ async function draftTarget(ownerId: string, sourceId: string, targetId: string, 
   return { source, target };
 }
 
+/**
+ * Yeni yıl için önerilen sınıf adı. Seviye geçiş kararı varsa (dahili ders) kalan öğrenci aynı adlı gruba, geçen bir üst
+ * seviyeye önerilir; karar yoksa sınıf adındaki düzey bir artar.
+ */
+function proposedClassName(name: string, level: string, decision: string | undefined) {
+  if (decision === "REPEAT") return name;
+  const promoted = promotedClassName(name, level);
+  if (decision === "PASS" && promoted === name) return nextLevelName(name) ?? name;
+  return promoted;
+}
+
 /** Aktif yılın güncel öğrenci ve grup listesi üzerinden yeni yıl için düzenlenebilir öneri. */
 export async function previewAcademicYearTransfer(ownerId: string, sourceId: string, targetId: string) {
   await draftTarget(ownerId, sourceId, targetId);
-  const [students, classrooms, placements, exclusions] = await Promise.all([
+  const [students, classrooms, placements, exclusions, decisions] = await Promise.all([
     prisma.student.findMany({
       where: { ownerId, OR: [
         { classroom: { academicYearId: sourceId } },
@@ -107,7 +118,9 @@ export async function previewAcademicYearTransfer(ownerId: string, sourceId: str
       select: { studentId: true, classroomId: true, kind: true },
     }),
     prisma.academicYearExclusion.findMany({ where: { academicYearId: targetId }, select: { studentId: true } }),
+    prisma.levelDecision.findMany({ where: { ownerId, academicYearId: sourceId }, select: { studentId: true, decision: true } }),
   ]);
+  const decided = new Map(decisions.map((d) => [d.studentId, d.decision]));
   const excluded = new Set(exclusions.map((r) => r.studentId));
   const byName = new Map(classrooms.map((c) => [c.name, c.id]));
   const saved = new Map<string, typeof placements>();
@@ -120,7 +133,7 @@ export async function previewAcademicYearTransfer(ownerId: string, sourceId: str
     classrooms,
     students: students.map((st) => {
       const existing = saved.get(st.id) ?? (excluded.has(st.id) ? [] : undefined);
-      const proposed = st.classroom ? promotedClassName(st.classroom.name, st.classroom.level) : null;
+      const proposed = st.classroom ? proposedClassName(st.classroom.name, st.classroom.level, decided.get(st.id)) : null;
       return {
         id: st.id, number: st.studentNo, name: `${st.firstName} ${st.lastName}`,
         current: st.classroom?.name ?? null,

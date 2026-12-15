@@ -11,4 +11,6 @@ export { periodCourseScopes, currentPeriodScope, studentPeriodCourses, periodCou
 export { importPeriodCourses } from "./internal/period-course-import";
 export { importOfficialResults, officialResultTemplate, officialResultsFor, setOfficialResult, studentOfficialResults } from "./internal/official-results";
 export { creditRecords, importPriorCredits, priorCreditTemplate, setPriorCredit, type CreditRecord } from "./internal/credits";
-export { academicTermOn, allAcademicTerms, listAcademicTerms, saveAcademicTerms } from "./internal/academic-terms";
+export { academicTermOn, allAcademicTerms, findAcademicTerm, listAcademicTerms, saveAcademicTerms } from "./internal/academic-terms";
+export { levelDecisions, placePromotedStudents, promotionPlacement, saveLevelDecisions } from "./internal/level-decisions";
+export { readWorkbookSheet } from "./internal/workbook";

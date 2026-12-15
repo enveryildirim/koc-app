@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import writeExcel from "write-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { assessmentSheet, createAssessment, createRubric, saveScore } from "@/modules/assessment/server";
+import { assessmentSheet, createAssessment, createRubric, importWrittenResults, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, saveLevelDecisions, promotionPlacement, placePromotedStudents, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses } from "@/modules/homework/server";
 import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, parentReports, readinessOverview, saveGraduationSettings, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, saveGraduationSettings, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -594,6 +594,84 @@ describe("Eğitim akışları", () => {
     expect(await memorizationDebts(ownerId, schoolDay)).toEqual([]);
     // Teslim günü geçince eksik parça da borç olur
     expect(await memorizationDebts(ownerId, "2026-12-19")).toMatchObject([{ id: ali.id, parts: [{ title: "Mülk 11–20", status: "PARTIAL" }] }]);
+  });
+
+  it("Devre karnesi ve seviye geçişi: devre kayıtları karneye girer, öneri karara, karar yeni yılın grubuna gider", async () => {
+    const { ownerId, academicYearId } = await institution("Dahili Karne", "INTERNAL_COURSES");
+    const other = await institution("Karne Görmeyen Kurum");
+    const [term] = await saveAcademicTerms(ownerId, academicYearId, { terms: [{ name: "1. devre", startsOn: "2026-09-07", endsOn: "2027-01-22" }] });
+    const group = await createClassroom(ownerId, { name: "SEVİYE-1" });
+    const good = await student(ownerId, "301", "Zeynep", group.id);
+    const weak = await student(ownerId, "302", "Kerem", group.id);
+    const teacher = await createTeacher(ownerId, { name: "Grup Hocası" });
+    const course = await createCourse(ownerId, { classroomId: group.id, name: "Kur’an-ı Kerîm", kind: "RELIGIOUS", teacherId: teacher.id });
+    // Öğrenciler bugün gruba girdi; iki ders saati bugün
+    for (const [startTime, endTime, weakStatus] of [["09:00", "09:45", "ABSENT"], ["10:00", "10:45", "PRESENT"]]) {
+      const [slotId] = await createSlots(ownerId, { classroomId: group.id, courseId: course.id, teacherId: teacher.id, dayOfWeek: 1, startTime, endTime });
+      await takeAttendance(ownerId, { date: schoolDay, slotId, statuses: { [good.id]: "PRESENT", [weak.id]: weakStatus } });
+    }
+    const rubric = await createRubric(ownerId, { name: "Okuma", criteria: [{ name: "Okuma", max: 100 }] });
+    const oral = await createAssessment(ownerId, { courseId: course.id, rubricId: rubric.id, date: "2026-12-01", type: "ORAL" });
+    await saveScore(ownerId, oral.id, { studentId: good.id, scores: [90] });
+    await saveScore(ownerId, oral.id, { studentId: weak.id, scores: [40] });
+    const part = await createHomework(ownerId, { kind: "MEMORIZATION", classroomId: group.id, subject: course.name, title: "Fatiha", dueDate: "2026-12-02" });
+    await setHomeworkStatuses(ownerId, part.id, { updates: [{ studentId: good.id, status: "DONE" }, { studentId: weak.id, status: "NOT_DONE" }] });
+
+    await saveTermReportNote(ownerId, { termId: term.id, studentId: good.id, conduct: "VERY_GOOD", comment: "Gayretli." });
+    await expect(saveTermReportNote(other.ownerId, { termId: term.id, studentId: good.id, conduct: "GOOD" })).rejects.toMatchObject({ kind: "not_found" });
+    const report = await termReport(ownerId, group.id, term.id, schoolDay);
+    const kerem = report.students.find((s) => s.id === weak.id);
+    expect(report.students.find((s) => s.id === good.id)).toMatchObject({
+      conduct: "VERY_GOOD", comment: "Gayretli.", attendance: { total: 2, rate: 100 }, oral: { average: 90 }, memorization: { done: 1, rate: 100 },
+    });
+    expect(kerem).toMatchObject({ attendance: { rate: 50 }, oral: { average: 40, courses: [{ name: course.name, count: 1 }] }, memorization: { debts: 1, rate: 0 } });
+
+    const list = await promotionList(ownerId, group.id, schoolDay);
+    expect(list?.students.map((s) => [s.name, s.suggestion])).toEqual([["Kerem Test", "REPEAT"], ["Zeynep Test", "PASS"]]);
+    expect(list?.students[0].reasons).toEqual(["Devam %50 (en az %80)", "Şifâhî 40 (en az 60)", "Ezber %0 (en az %70)"]);
+    await saveLevelDecisions(ownerId, academicYearId, { decisions: [{ studentId: good.id, decision: "PASS", suggested: "PASS" }, { studentId: weak.id, decision: "REPEAT" }] });
+    await expect(saveLevelDecisions(other.ownerId, academicYearId, { decisions: [{ studentId: good.id, decision: "PASS" }] })).rejects.toMatchObject({ kind: "not_found" });
+
+    expect(await promotionPlacement(ownerId, [good.id, weak.id])).toBeNull();
+    const next = await createAcademicYear(ownerId, { year: 2027, startsOn: "2027-09-06", endsOn: "2028-06-23" });
+    const same = await createClassroom(ownerId, { name: "SEVİYE-1", academicYearId: next.id });
+    const upper = await createClassroom(ownerId, { name: "SEVİYE-2", academicYearId: next.id });
+    const placement = await promotionPlacement(ownerId, [good.id, weak.id]);
+    expect(Object.fromEntries((placement?.students ?? []).map((s) => [s.id, s.classroomId]))).toEqual({ [good.id]: upper.id, [weak.id]: same.id });
+    const undecided = await student(ownerId, "303", "Ece", group.id);
+    await expect(placePromotedStudents(ownerId, { targetId: next.id, students: [{ id: undecided.id, classroomId: upper.id }] })).rejects.toMatchObject({ kind: "invalid" });
+    await placePromotedStudents(ownerId, { targetId: next.id, students: [{ id: good.id, classroomId: upper.id }, { id: weak.id, classroomId: same.id }] });
+    const placed = await prisma.studentPlacement.findMany({ where: { classroom: { academicYearId: next.id } }, select: { studentId: true, classroomId: true, kind: true } });
+    expect(placed).toEqual(expect.arrayContaining([
+      { studentId: good.id, classroomId: upper.id, kind: "MAIN" }, { studentId: weak.id, classroomId: same.id, kind: "MAIN" },
+    ]));
+  });
+
+  it("Yazılı sonuç aktarımı: önizleme onay ister, gruptaki öğrenciye puan ve gelmedi yazılır, aynı yazılı iki kez açılmaz", async () => {
+    const { ownerId } = await institution("Tahriri Aktarım", "INTERNAL_COURSES");
+    const group = await createClassroom(ownerId, { name: "Seviye 2" });
+    const a = await student(ownerId, "401", "Ali", group.id);
+    const b = await student(ownerId, "402", "Banu", group.id);
+    await student(ownerId, "499", "Başka");
+    const course = await createCourse(ownerId, { classroomId: group.id, name: "Akaid", kind: "RELIGIOUS" });
+    const sheet = [["Öğrenci No", "Ad Soyad", "Puan"], ["401", "Ali", 150], ["0402", "Banu", "G"], ["499", "Başka", 90], ["", "", ""]]
+      .map((row) => row.map((value) => ({ value })));
+    const buffer = await writeExcel(sheet, { sheet: "Yazılı Sonuçlar", buffer: true });
+    const upload = (options: Record<string, unknown>) => {
+      const form = new FormData();
+      form.set("file", new File([new Uint8Array(buffer)], "tahriri.xlsx"));
+      form.set("options", JSON.stringify({ courseId: course.id, date: "2026-12-12", title: "Türkiye geneli tahriri", maxScore: 200, ...options }));
+      return form;
+    };
+    const preview = await importWrittenResults(ownerId, upload({}));
+    expect(preview).toMatchObject({ saved: false, counts: { scored: 1, absent: 1 }, issues: [{ blocking: false, message: expect.stringMatching(/499/) }] });
+    const done = await importWrittenResults(ownerId, upload({ approval: preview.approval }));
+    expect(done.saved).toBe(true);
+    const scores = await prisma.assessmentScore.findMany({ where: { assessmentId: done.assessmentId ?? "" }, select: { studentId: true, percent: true, absent: true } });
+    expect(scores).toEqual(expect.arrayContaining([{ studentId: a.id, percent: 75, absent: false }, { studentId: b.id, percent: null, absent: true }]));
+    const again = await importWrittenResults(ownerId, upload({}));
+    expect(again.approval).toBeNull();
+    expect(again.issues.some((i) => i.blocking)).toBe(true);
   });
 
 });

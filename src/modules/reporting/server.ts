@@ -5,6 +5,7 @@ export * from "./internal/analysis";
 export * from "./internal/score";
 export * from "./internal/readiness";
 export * from "./internal/credits";
+export * from "./internal/term-report";
 export * from "./internal/weekly";
 export * from "./internal/parentReport";
 export * from "./internal/dashboard";

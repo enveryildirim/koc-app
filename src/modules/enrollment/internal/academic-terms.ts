@@ -59,3 +59,8 @@ export function allAcademicTerms(ownerId: string) {
     orderBy: { startsOn: "desc" },
   });
 }
+
+/** Kurumun dönemi (yılıyla); yoksa / başka kurumunsa null. */
+export function findAcademicTerm(ownerId: string, id: string) {
+  return prisma.academicTerm.findFirst({ where: { id, academicYear: { ownerId } }, include: { academicYear: { select: { id: true, year: true } } } });
+}

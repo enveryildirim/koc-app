@@ -2,13 +2,13 @@ import type { Experience } from "./ortak";
 
 /**
  * Dahili ders: seviye grupları, devreler, haftalık müfredat, ezber, şifâhî ve tahriri imtihan (kurum türleri planı,
- * 3.4). Ezber çizelgesi Aşama 4b'de eklendi; devre karnesi aynı paketin sonraki parçasıdır.
+ * 3.4). Ezber çizelgesi, devre karnesi, seviye geçişi ve tahriri sonuç aktarımı Aşama 4b'de eklendi.
  */
 export default {
   nav: [
     { title: "Bugün", items: ["ozet", "yoklama", ["degerlendirme", "Şifâhî ve tahriri"], "ezber", "odevler"] },
     { title: "Sınavlar", items: [["denemeler", "Tahriri imtihanlar"], "soru-havuzu", "yapay-zeka"] },
-    { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
+    { title: "Takip ve raporlar", items: ["takip", "raporlar", "devre-karnesi", "seviye-gecisi", "veli"] },
     { title: "Planlama", items: ["program", ["takvim", "Takvim ve haftalık plan"]] },
     { title: "Yönetim", items: ["ogrenciler", ["siniflar", "Gruplar"], "personel", "dersler", "egitim-yillari", "mufredat", "puan-cetvelleri"] },
   ],
@@ -31,7 +31,7 @@ export default {
   help: [
     {
       path: "/kurum/egitim-yillari",
-      text: "Dahili derste yılın dönemleri “Devreler” adıyla görünür. “Önerilenleri doldur” 1. devre, 2. devre ve yaz devresini yıla eşit böler; tarihleri devre takviminize göre düzeltin. Devre karnesi ve Özet’teki devre haftası buradan hesaplanır.",
+      text: "Dahili derste yılın dönemleri “Devreler” adıyla görünür. “Önerilenleri doldur” 1. devre, 2. devre ve yaz devresini yıla eşit böler; tarihleri devre takviminize göre düzeltin. Devre karnesi ve Özet’teki devre haftası buradan hesaplanır. Yeni yıla aktarımda “Seviye geçişi” kararları kullanılır: kalan aynı gruba, geçen bir üst seviyeye önerilir.",
     },
     {
       path: "/kurum/siniflar",
@@ -39,7 +39,7 @@ export default {
     },
     {
       path: "/kurum/degerlendirme",
-      text: "Dahili derste bu sayfa menüde “Şifâhî ve tahriri” adıyla görünür: sözlü (şifâhî) ve yazılı (tahriri) değerlendirmeler “Puan cetvelleri”ndeki ölçütlerle puanlanır.",
+      text: "Dahili derste bu sayfa menüde “Şifâhî ve tahriri” adıyla görünür: sözlü (şifâhî) ve yazılı (tahriri) değerlendirmeler “Puan cetvelleri”ndeki ölçütlerle puanlanır. Türkiye geneli tahriri imtihan sonuçları “Excel’den yazılı aktar” ile gelir.",
       needs: ["assessments"],
     },
     { path: "/kurum/denemeler", text: "Dahili derste denemeler menüde “Tahriri imtihanlar” adıyla görünür.", needs: ["commonExams"] },

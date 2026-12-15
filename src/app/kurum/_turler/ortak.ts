@@ -24,6 +24,8 @@ export const PAGES = {
   takip: { href: "/kurum/takip", label: "Haftalık takip", needs: ["attendance", "homework", "yearPlan"] },
   raporlar: { href: "/kurum/analiz", label: "Raporlar" },
   veli: { href: "/kurum/veli-karnesi", label: "Veli raporları", needs: ["parentReports"] },
+  "devre-karnesi": { href: "/kurum/devre-karnesi", label: "Devre karnesi", needs: ["levelPromotion"] },
+  "seviye-gecisi": { href: "/kurum/seviye-gecisi", label: "Seviye geçişi", needs: ["levelPromotion"] },
   program: { href: "/kurum/ders-programi", label: "Ders programı", needs: ["schedule"] },
   takvim: { href: "/kurum/takvim", label: "Takvim ve yıllık plan" },
   ogrenciler: { href: "/kurum/ogrenciler", label: "Öğrenciler" },

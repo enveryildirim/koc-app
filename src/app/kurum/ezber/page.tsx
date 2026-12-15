@@ -33,7 +33,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     classPlanItems(ownerId, classroom.id, today),
   ]);
   const subjects = [...new Set(courses.map((c) => c.name))];
-  const cells = sheet.students.flatMap((s) => s.cells.filter((_, i) => sheet.parts[i].due < today));
+  // Teslimi geçmiş ve dinlenmiş (işaretlenmiş) parçalar; "dinlenmedi" orana girmez
+  const cells = sheet.students.flatMap((s) => s.cells.filter((c, i) => sheet.parts[i].due < today && c !== "PENDING"));
   const rate = cells.length ? Math.round((cells.filter((c) => c === "DONE").length / cells.length) * 100) : null;
   const inDebt = sheet.students.filter((s) => s.debts > 0).length;
 
