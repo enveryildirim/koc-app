@@ -13,6 +13,8 @@ export const EVENT_KINDS: Record<string, { label: string; cls: string; dot: stri
   EXAM: { parentDefault: true, label: "Sınav / deneme planı", cls: "bg-indigo-50 text-indigo-700 ring-indigo-200", dot: "bg-indigo-400" },
   /** Kurum dışında yapılan resmî sınav (AÖL dönem sınavı, e-Sınav, LGS, YKS): Özet ve Hazırlık kalan günü gösterir. */
   OFFICIAL_EXAM: { parentDefault: true, label: "Resmî sınav", cls: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", dot: "bg-fuchsia-500" },
+  /** Okulda yapılan yazılı (sınıfa ya da kuruma): Özet'te "yazılıya X gün" (örgün lise ve ortaokul, kurum türleri planı 4c). */
+  SCHOOL_EXAM: { parentDefault: true, label: "Okul yazılısı", cls: "bg-rose-50 text-rose-800 ring-rose-200", dot: "bg-rose-500" },
   MEETING: { parentDefault: false, label: "Toplantı", cls: "bg-sky-50 text-sky-700 ring-sky-200", dot: "bg-sky-500" },
   EVENT: { parentDefault: true, label: "Etkinlik", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
   OTHER: { parentDefault: false, label: "Diğer", cls: "bg-mist text-graphite/90 ring-rule", dot: "bg-slate-400" },
@@ -23,6 +25,7 @@ export const FEED_KINDS: Record<string, { label: string; cls: string; dot: strin
   DENEME: { label: "Deneme", cls: "bg-violet-600 text-surface ring-violet-600", dot: "bg-violet-700" },
   ODEV: { label: "Ödev teslimi", cls: "bg-amber-50 text-amber-800 ring-amber-200", dot: "bg-amber-500" },
   EZBER: { label: "Ezber teslimi", cls: "bg-teal-50 text-teal-800 ring-teal-200", dot: "bg-teal-500" },
+  PERFORMANS: { label: "Performans görevi teslimi", cls: "bg-orange-50 text-orange-800 ring-orange-200", dot: "bg-orange-500" },
 };
 
 export const ALL_KINDS = { ...EVENT_KINDS, ...FEED_KINDS };

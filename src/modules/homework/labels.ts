@@ -31,9 +31,20 @@ export function doneRate(c: Pick<StatusCounts, "DONE" | "PARTIAL" | "NOT_DONE">)
   return evaluated ? Math.round((c.DONE / evaluated) * 100) : null;
 }
 
-/** Ödev türleri. Ezber parçasında hoca dinler; durumlar verdi / eksik / veremedi diye okunur (kurum türleri planı, 4b). */
-export const HOMEWORK_KINDS = ["HOMEWORK", "MEMORIZATION"] as const;
+/**
+ * Ödev türleri. Ezber parçasında hoca dinler; durumlar verdi / eksik / veremedi diye okunur (kurum türleri planı, 4b).
+ * Performans görevi okulun verdiği görev ya da projedir; durumlar teslim etti / eksik / teslim etmedi (4c).
+ */
+export const HOMEWORK_KINDS = ["HOMEWORK", "MEMORIZATION", "PERFORMANCE_TASK"] as const;
 export type HomeworkKind = (typeof HOMEWORK_KINDS)[number];
+export const HOMEWORK_KIND_LABELS: Record<HomeworkKind, string> = { HOMEWORK: "Ödev", MEMORIZATION: "Ezber", PERFORMANCE_TASK: "Performans görevi" };
+
+export const PERFORMANCE_STATUS: Record<string, { label: string; cls: string; on: string }> = {
+  DONE: { ...STATUS.DONE, label: "Teslim etti" },
+  PARTIAL: { ...STATUS.PARTIAL, label: "Eksik" },
+  NOT_DONE: { ...STATUS.NOT_DONE, label: "Teslim etmedi" },
+  PENDING: { ...STATUS.PENDING, label: "Bekliyor" },
+};
 
 export const MEMORIZATION_STATUS: Record<string, { label: string; cls: string; on: string }> = {
   DONE: { ...STATUS.DONE, label: "Verdi" },
@@ -42,8 +53,9 @@ export const MEMORIZATION_STATUS: Record<string, { label: string; cls: string; o
   PENDING: { ...STATUS.PENDING, label: "Dinlenmedi" },
 };
 
-/** Türün durum etiketleri (ödev ya da ezber). */
-export const statusesFor = (kind: string | null | undefined) => (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : STATUS);
+/** Türün durum etiketleri (ödev, ezber ya da performans görevi). */
+export const statusesFor = (kind: string | null | undefined) =>
+  (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : kind === "PERFORMANCE_TASK" ? PERFORMANCE_STATUS : STATUS);
 
 /**
  * Ezber borcu: teslim günü geçmiş ve verilmemiş (eksik ya da veremedi) parça. Geç verilen parça "verdi" olur ve borç

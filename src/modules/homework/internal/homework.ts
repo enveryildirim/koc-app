@@ -293,3 +293,26 @@ export async function memorizationDebts(ownerId: string, today: string, studentI
     .map((s) => ({ ...s, parts: s.parts.sort((a, b) => a.due.localeCompare(b.due)) }))
     .sort((a, b) => b.parts.length - a.parts.length || a.name.localeCompare(b.name, "tr"));
 }
+
+/**
+ * Teslimi yaklaşan performans görevleri (bugün dahil `days` gün içinde, teslim gününe göre): Özet için. `pending`:
+ * henüz teslim etti işaretlenmemiş öğrenci sayısı.
+ */
+export async function upcomingPerformanceTasks(ownerId: string, today: string, days = 14) {
+  const end = new Date(localMidnight(today).getTime());
+  end.setDate(end.getDate() + days + 1);
+  const rows = await prisma.homework.findMany({
+    where: { ownerId, kind: "PERFORMANCE_TASK", dueDate: { gte: localMidnight(today), lt: end } },
+    orderBy: [{ dueDate: "asc" }, { title: "asc" }],
+    select: { id: true, title: true, subject: true, dueDate: true, classroom: { select: { name: true } }, statuses: { select: { status: true } } },
+  });
+  return rows.map((h) => {
+    const due = dayOf(h.dueDate);
+    return {
+      id: h.id, title: h.title, subject: h.subject, classroom: h.classroom.name, due,
+      days: Math.round((Date.parse(due) - Date.parse(today)) / 86400000),
+      total: h.statuses.length,
+      pending: h.statuses.filter((s) => s.status !== "DONE").length,
+    };
+  });
+}

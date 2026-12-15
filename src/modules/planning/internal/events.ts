@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
+import { addDays } from "@/shared/date";
 import { getClassroom } from "@/modules/enrollment/server";
 import { EVENT_KINDS, nationalHolidays } from "../calendar";
 
@@ -35,6 +36,22 @@ export async function nextOfficialExam(ownerId: string, today: string) {
   if (!event) return null;
   const days = Math.max(0, Math.round((Date.parse(event.startDate) - Date.parse(today)) / 86400000));
   return { ...event, days };
+}
+
+/**
+ * Önümüzdeki `days` gün içinde başlayan (sürüyorsa bugünü kapsayan) okul yazılıları, kalan günle (bugün = 0): Özet'te
+ * "yazılıya X gün". Sınıfa bağlı olanlar sınıf adıyla gelir.
+ */
+export async function upcomingSchoolExams(ownerId: string, today: string, days = 21) {
+  const events = await prisma.calendarEvent.findMany({
+    where: { ownerId, kind: "SCHOOL_EXAM", endDate: { gte: today }, startDate: { lte: addDays(today, days) } },
+    orderBy: [{ startDate: "asc" }, { title: "asc" }],
+    select: { id: true, title: true, startDate: true, endDate: true, classroom: { select: { name: true } } },
+  });
+  return events.map((e) => ({
+    id: e.id, title: e.title, startDate: e.startDate, endDate: e.endDate, classroom: e.classroom?.name ?? null,
+    days: Math.max(0, Math.round((Date.parse(e.startDate) - Date.parse(today)) / 86400000)),
+  }));
 }
 
 /** Verilen günü kapsayan tatiller (kurum geneli ve sınıf bazlı). */

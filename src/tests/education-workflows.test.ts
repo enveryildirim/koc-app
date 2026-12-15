@@ -18,13 +18,14 @@ import {
 } from "@/modules/exams/server";
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
-import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses } from "@/modules/homework/server";
-import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
+import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks } from "@/modules/homework/server";
+import { calendarFeed, createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, saveAbsenceLimits, saveGraduationSettings, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
+import { addDays } from "@/shared/date";
 import { encodeFormCode } from "@/shared/omr/form-code";
 
 const database = vi.hoisted(() => ({ directory: "", url: "" }));
@@ -735,6 +736,25 @@ describe("Eğitim akışları", () => {
     expect(withRisk.school?.subjects.find((x) => x.name === "Tarih")).toEqual({ name: "Tarih", terms: [90, null], year: 90 });
     const [noRisk] = await parentReports(ownerId, { ids: [a.id] }, "2026-09-07", "2026-12-15");
     expect(noRisk.school).toMatchObject({ risk: "none", weak: [], absence: { unexcused: 8.5, status: "over" } });
+  });
+
+  it("Performans görevi ve okul yazılısı: görev Özet'te teslime kalan günle, yazılı kalan günle görünür; takvime türüyle düşer", async () => {
+    const { ownerId } = await institution("Okul Takvimi");
+    const classA = await createClassroom(ownerId, { name: "11-A" });
+    const a = await student(ownerId, "601", "Ali", classA.id);
+    await student(ownerId, "602", "Banu", classA.id);
+    await createCourse(ownerId, { classroomId: classA.id, name: "Tarih", kind: "SCHOOL" });
+    const today = schoolDay;
+    const task = await createHomework(ownerId, { classroomId: classA.id, subject: "Tarih", title: "Proje ödevi", dueDate: addDays(today, 5), kind: "PERFORMANCE_TASK" });
+    await createHomework(ownerId, { classroomId: classA.id, subject: "Tarih", title: "Okuma", dueDate: addDays(today, 3) });
+    await createHomework(ownerId, { classroomId: classA.id, subject: "Tarih", title: "Uzak görev", dueDate: addDays(today, 40), kind: "PERFORMANCE_TASK" });
+    await setHomeworkStatuses(ownerId, task.id, { updates: [{ studentId: a.id, status: "DONE" }] });
+    expect(await upcomingPerformanceTasks(ownerId, today)).toEqual([expect.objectContaining({ title: "Proje ödevi", days: 5, total: 2, pending: 1 })]);
+    await createEvent(ownerId, { kind: "SCHOOL_EXAM", title: "Tarih 1. yazılı", startDate: addDays(today, 4), classroomId: classA.id });
+    await createEvent(ownerId, { kind: "SCHOOL_EXAM", title: "Geçmiş yazılı", startDate: addDays(today, -2) });
+    expect(await upcomingSchoolExams(ownerId, today)).toEqual([expect.objectContaining({ title: "Tarih 1. yazılı", days: 4, classroom: "11-A" })]);
+    const feed = await calendarFeed(ownerId, { from: today, to: addDays(today, 7) });
+    expect(feed.map((i) => i.kind)).toEqual(expect.arrayContaining(["PERFORMANS", "ODEV", "SCHOOL_EXAM"]));
   });
 
 });

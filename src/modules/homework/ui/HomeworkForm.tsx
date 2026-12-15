@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addDays, ymd } from "@/shared/date";
 import { send } from "@/shared/ui/request";
+import { HOMEWORK_KIND_LABELS, type HomeworkKind } from "../labels";
 
-type Values = { classroomId: string; subject: string; title: string; description: string; dueDate: string };
+type Values = { classroomId: string; subject: string; title: string; description: string; dueDate: string; kind: HomeworkKind };
 
 /** Yeni ödev oluşturma veya mevcut ödevi düzenleme formu. */
 export default function HomeworkForm({
@@ -15,6 +16,7 @@ export default function HomeworkForm({
   initial,
   homeworkId,
   onDone,
+  kinds,
 }: {
   classrooms: { id: string; name: string }[];
   /** Ders seçenekleri; `subjectsByClass` verilmişse kullanılmaz */
@@ -24,6 +26,8 @@ export default function HomeworkForm({
   initial?: Partial<Values>;
   homeworkId?: string;
   onDone?: () => void;
+  /** Yeni kayıtta seçilebilen türler (ör. ödev ve performans görevi); tek tür ya da düzenlemede seçim gösterilmez. */
+  kinds?: HomeworkKind[];
 }) {
   const router = useRouter();
   /** Sınıfın dersleri; düzenlenen eski ödevin dersi listede yoksa o da seçenek olur. */
@@ -38,6 +42,7 @@ export default function HomeworkForm({
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     dueDate: initial?.dueDate ?? addDays(ymd(), 7),
+    kind: initial?.kind ?? "HOMEWORK",
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,7 +56,7 @@ export default function HomeworkForm({
     const r = await send<{ students?: number }>(
       homeworkId ? `/api/org/homework/${homeworkId}` : "/api/org/homework",
       homeworkId ? "PUT" : "POST",
-      v,
+      homeworkId ? { classroomId: v.classroomId, subject: v.subject, title: v.title, description: v.description, dueDate: v.dueDate } : v,
     );
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
@@ -60,7 +65,7 @@ export default function HomeworkForm({
       router.refresh();
       onDone?.();
     } else {
-      setMsg({ ok: true, text: `Ödev oluşturuldu ve ${r.data.students} öğrenciye atandı.` });
+      setMsg({ ok: true, text: `${HOMEWORK_KIND_LABELS[v.kind]} oluşturuldu ve ${r.data.students} öğrenciye atandı.` });
       setV({ ...v, title: "", description: "" });
       router.refresh();
     }
@@ -68,6 +73,19 @@ export default function HomeworkForm({
 
   return (
     <form onSubmit={submit} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {!homeworkId && kinds && kinds.length > 1 && (
+        <fieldset className="md:col-span-2">
+          <legend className="label">Tür</legend>
+          <div className="mt-1 flex flex-wrap gap-4 text-sm">
+            {kinds.map((k) => (
+              <label key={k} className="flex items-center gap-1.5">
+                <input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} />
+                {HOMEWORK_KIND_LABELS[k]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {!homeworkId && (
         <div>
           <label className="label">Sınıf</label>
@@ -115,7 +133,7 @@ export default function HomeworkForm({
       </div>
       <div className="flex items-end gap-3">
         <button className="btn-primary" disabled={busy || (!homeworkId && !classrooms.length) || !v.subject}>
-          {busy ? "Kaydediliyor…" : homeworkId ? "Değişiklikleri kaydet" : "Ödevi ver"}
+          {busy ? "Kaydediliyor…" : homeworkId ? "Değişiklikleri kaydet" : v.kind === "PERFORMANCE_TASK" ? "Görevi kaydet" : "Ödevi ver"}
         </button>
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
       </div>

@@ -10,10 +10,10 @@ import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
 import { academicTermOn, activeAcademicYear } from "@/modules/enrollment/server";
 import { ALL_KINDS, behindTone, daysLeftLabel, termWeek, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
-import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOverview } from "@/modules/planning/server";
+import { calendarFeed, holidaysBetween, holidaysOn, nextOfficialExam, planOverview, upcomingSchoolExams } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
-import { memorizationDebts } from "@/modules/homework/server";
+import { memorizationDebts, upcomingPerformanceTasks } from "@/modules/homework/server";
 import { ABSENCE_STATUS, SCHOOL_RISK } from "@/modules/enrollment";
 import { experienceFor } from "./_turler/sunucu";
 
@@ -38,7 +38,7 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts, schoolWatch] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts, schoolWatch, schoolExams, tasks] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
@@ -49,6 +49,8 @@ export default async function Page() {
     nextOfficialExam(ownerId, today),
     can.memorization ? memorizationDebts(ownerId, today) : null,
     can.schoolRecords ? schoolWatchList(ownerId, { includeRisk: experience.schoolRisk }) : null,
+    can.schoolRecords ? upcomingSchoolExams(ownerId, today) : null,
+    can.performanceTasks ? upcomingPerformanceTasks(ownerId, today) : null,
   ]);
   // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
   const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
@@ -257,7 +259,7 @@ export default async function Page() {
             )}
           </section>
 
-          {(can.successScore || can.yearPlan || can.attendance || can.homework || can.memorization || can.schoolRecords) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
+          {(can.successScore || can.yearPlan || can.attendance || can.homework || can.memorization || can.schoolRecords || can.performanceTasks) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
             <h2 id="dikkat" className="mb-3 text-xl font-semibold">Dikkat isteyenler</h2>
             <div className="space-y-6">
               {can.successScore && <div>
@@ -283,6 +285,41 @@ export default async function Page() {
                             </span>
                           </span>
                           {r.reasons[0] && <span className="block text-[13px] text-lead">{r.reasons[0]}</span>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>}
+              {(schoolExams || tasks) && <div>
+                <div className="mb-1.5 flex items-baseline justify-between">
+                  <h3 className="card-title">Yaklaşan okul yazılıları ve görevler</h3>
+                  <Link href="/kurum/takvim" className="text-sm text-lead hover:text-graphite">Takvim</Link>
+                </div>
+                {!schoolExams?.length && !tasks?.length ? (
+                  <p className="text-sm text-lead">
+                    Önümüzdeki günlerde okul yazılısı ya da performans görevi teslimi yok. Okul yazılılarını takvime “Okul yazılısı” türüyle girin.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
+                    {(schoolExams ?? []).slice(0, 5).map((e) => (
+                      <li key={e.id} className="flex justify-between gap-3 py-2">
+                        <span>
+                          <span className="badge mr-1.5 bg-rose-50 text-rose-800">Yazılı</span>
+                          {e.title} <span className="text-lead">{e.classroom ?? "Tüm kurum"}</span>
+                        </span>
+                        <span className={`num whitespace-nowrap ${e.days <= 3 ? "font-semibold text-rose-700" : "text-lead"}`}>{e.days === 0 ? "bugün" : `yazılıya ${e.days} gün`}</span>
+                      </li>
+                    ))}
+                    {(tasks ?? []).slice(0, 5).map((t) => (
+                      <li key={t.id}>
+                        <Link href={`/kurum/odevler/${t.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
+                          <span>
+                            <span className="badge mr-1.5 bg-orange-50 text-orange-800">Görev</span>
+                            {t.subject}: {t.title} <span className="text-lead">{t.classroom}</span>
+                            {t.pending > 0 && <span className="block text-[13px] text-lead">{t.pending}/{t.total} öğrenci henüz teslim etmedi</span>}
+                          </span>
+                          <span className={`num whitespace-nowrap ${t.days <= 2 ? "font-semibold text-orange-700" : "text-lead"}`}>{t.days === 0 ? "bugün" : `teslime ${t.days} gün`}</span>
                         </Link>
                       </li>
                     ))}

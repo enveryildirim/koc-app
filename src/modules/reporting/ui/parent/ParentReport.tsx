@@ -254,7 +254,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                 <li key={h.id} className="flex items-start justify-between gap-2 py-1.5">
                   <span>
                     <b className="font-medium">{h.title}</b>
-                    <span className="block text-lead">{h.kind === "MEMORIZATION" && "Ezber · "}{h.subject} · teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
+                    <span className="block text-lead">{h.kind === "MEMORIZATION" && "Ezber · "}{h.kind === "PERFORMANCE_TASK" && "Performans görevi · "}{h.subject} · teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
                   </span>
                   <span className={`badge shrink-0 ${statusesFor(h.kind)[h.status]?.cls}`}>{statusesFor(h.kind)[h.status]?.label}</span>
                 </li>
@@ -299,6 +299,8 @@ const UPCOMING: Record<string, { label: string; cls: string }> = {
   EVENT: { label: "Etkinlik", cls: "bg-emerald-50 text-emerald-700" },
   ODEV: { label: "Ödev teslimi", cls: "bg-amber-50 text-amber-800" },
   EZBER: { label: "Ezber teslimi", cls: "bg-teal-50 text-teal-800" },
+  PERFORMANS: { label: "Performans görevi", cls: "bg-orange-50 text-orange-800" },
+  SCHOOL_EXAM: { label: "Okul yazılısı", cls: "bg-rose-50 text-rose-800" },
   OTHER: { label: "Duyuru", cls: "bg-mist text-graphite/90" },
 };
 

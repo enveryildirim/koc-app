@@ -5,6 +5,7 @@ describe("ezber etiketleri", () => {
   it("ezberde durumlar verdi / eksik / veremedi diye okunur, ödevde değişmez", () => {
     expect(statusesFor("MEMORIZATION").DONE.label).toBe("Verdi");
     expect(statusesFor("MEMORIZATION").NOT_DONE.label).toBe("Veremedi");
+    expect([statusesFor("PERFORMANCE_TASK").DONE.label, statusesFor("PERFORMANCE_TASK").NOT_DONE.label]).toEqual(["Teslim etti", "Teslim etmedi"]);
     expect(statusesFor("HOMEWORK").DONE.label).toBe("Yaptı");
     expect(statusesFor(undefined).PENDING.label).toBe("Bekliyor");
   });

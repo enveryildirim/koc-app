@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { requireStaff } from "@/modules/identity/server";
+import { hasCapability, requireStaff } from "@/modules/identity/server";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
 import HomeworkForm from "@/modules/homework/ui/HomeworkForm";
@@ -17,6 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   if (!cls) notFound();
   if (me.role === "TEACHER" && !(await teachesSubject(me.ownerId, me.teacherId, cls.id, subject))) notFound();
   const backHref = back?.startsWith("/ogretmen") ? back : "/ogretmen";
+  const tasksOn = await hasCapability(me.ownerId, "performanceTasks");
   return (
     <div className="space-y-3">
       <div>
@@ -24,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <h1 className="font-display text-xl font-bold leading-tight">Ödev ver · {subject} · {cls.name}</h1>
       </div>
       <div className="card p-3.5">
-        <HomeworkForm classrooms={[{ id: cls.id, name: cls.name }]} subjects={[subject]} initial={{ classroomId: cls.id, subject }} />
+        <HomeworkForm classrooms={[{ id: cls.id, name: cls.name }]} subjects={[subject]} initial={{ classroomId: cls.id, subject }} kinds={tasksOn ? ["HOMEWORK", "PERFORMANCE_TASK"] : undefined} />
       </div>
     </div>
   );

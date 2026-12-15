@@ -45,7 +45,7 @@ export async function calendarFeed(ownerId: string, range: DateRange, classroomI
     })),
     ...homework.map((h) => ({
       key: `h:${h.id}`,
-      kind: h.kind === "MEMORIZATION" ? "EZBER" : "ODEV",
+      kind: h.kind === "MEMORIZATION" ? "EZBER" : h.kind === "PERFORMANCE_TASK" ? "PERFORMANS" : "ODEV",
       title: `${h.subject}: ${h.title}`,
       start: ymd(h.dueDate),
       end: ymd(h.dueDate),

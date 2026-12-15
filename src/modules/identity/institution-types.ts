@@ -65,7 +65,7 @@ export const CAPABILITY_LABELS: Record<Capability, { name: string; description: 
  */
 export const ACTIVE_CAPABILITIES: readonly Capability[] = [
   "commonExams", "periodCourses", "schedule", "attendance", "homework", "assessments", "yearPlan", "successScore", "parentReports",
-  "readiness", "memorization", "levelPromotion", "schoolRecords",
+  "readiness", "memorization", "levelPromotion", "schoolRecords", "performanceTasks",
 ];
 
 /** on: açık · off: kapalı, platform yöneticisi açabilir · none: bu türde sunulmaz (açılamaz). */

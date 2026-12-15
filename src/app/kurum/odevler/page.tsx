@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
-import { requireOwner } from "@/modules/identity/server";
-import { countStatuses, doneRate } from "@/modules/homework";
+import { hasCapability, requireOwner } from "@/modules/identity/server";
+import { countStatuses, doneRate, HOMEWORK_KIND_LABELS, type HomeworkKind } from "@/modules/homework";
 import { listHomework } from "@/modules/homework/server";
 import { listCourses } from "@/modules/schedule/server";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
@@ -18,7 +18,7 @@ const fmt = (d: Date) => d.toLocaleDateString("tr-TR", { day: "2-digit", month: 
 export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string; subject?: string; new?: string }> }) {
   const ownerId = await requireOwner();
   const { class: classId, subject, new: adding } = await searchParams;
-  const [classrooms, courses] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId)]);
+  const [classrooms, courses, tasksOn] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), hasCapability(ownerId, "performanceTasks")]);
 
   const all = await listHomework(ownerId);
   const subjects = [...new Set(all.map((h) => h.subject))].sort((a, b) => a.localeCompare(b, "tr"));
@@ -65,6 +65,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         key={adding ?? ""}
         classrooms={classrooms.map((c) => ({ id: c.id, name: c.name }))}
         defaultOpen={adding === "1"}
+        kinds={tasksOn ? ["HOMEWORK", "PERFORMANCE_TASK"] : undefined}
         subjects={subjects}
         subjectsByClass={courses.reduce<Record<string, string[]>>((m, c) => ({ ...m, [c.classroomId]: [...(m[c.classroomId] ?? []), c.name] }), {})}
       />}
@@ -93,7 +94,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               <li key={h.id}>
                 <Link href={`/kurum/odevler/${h.id}`} className="block px-3.5 py-3 active:bg-paper">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium">{h.title}</span>
+                    <span className="font-medium">{h.title}{h.kind !== "HOMEWORK" && <span className="ml-1.5 text-[13px] font-normal text-lead">{HOMEWORK_KIND_LABELS[h.kind as HomeworkKind]}</span>}</span>
                     <span className={`badge shrink-0 bg-mist ${overdue ? "text-lead" : "text-graphite"}`}>{overdue ? "Süresi doldu" : "Aktif"}</span>
                   </div>
                   <div className="mt-0.5 text-[13px] text-lead">
@@ -130,6 +131,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                     <td className={td}>{h.subject}</td>
                     <td className={td}>
                       <Link href={`/kurum/odevler/${h.id}`} className="font-medium hover:text-brand-600">{h.title}</Link>
+                      {h.kind !== "HOMEWORK" && <span className="badge ml-1.5 bg-mist text-graphite">{HOMEWORK_KIND_LABELS[h.kind as HomeworkKind]}</span>}
                     </td>
                     <td className={`${td} whitespace-nowrap text-lead`}>{fmt(h.assignedAt)}</td>
                     <td className={`${td} whitespace-nowrap`}>
