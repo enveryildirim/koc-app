@@ -20,7 +20,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         "“Aktarımı onayla” düğmesine basın.",
       ],
     }],
-    related: [{ href: "/kurum/denemeler/kisisel", label: "Kişisel kitapçık hazırla" }],
+    related: [{ href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden deneme hazırla" }],
   },
 
   // ——— Planlama ———

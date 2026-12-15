@@ -16,6 +16,7 @@ import { selectBankSections } from "./from-bank";
 import { marksToAnswers } from "./results";
 import { ScanBatch } from "./scan-results";
 import { DraftReference } from "./period-exam-drafts";
+import { bankUsage } from "./for-bank";
 
 const id = z.string().min(1).max(64);
 const limit = 2000;
@@ -28,7 +29,10 @@ const ExamInput = ScopeInput.extend({
   sets: z.array(z.object({ subjectId: id, items: z.array(id).max(120) })).min(1, "En az bir ders seçin.").max(250),
 });
 const CreateInput = ExamInput.extend({ approval: z.string().length(64), requestId: z.uuid(), draft: DraftReference.optional() });
-const CandidateInput = z.object({ subject: id, outcome: id.optional(), page: field.int(1, 10000, "Geçersiz sayfa.") });
+const CandidateInput = z.object({
+  subject: id, outcome: id.optional(), page: field.int(1, 10000, "Geçersiz sayfa."),
+  q: z.string().trim().max(120).optional(), usage: z.enum(["used", "unused"]).optional(),
+});
 const AnswerInput = z.object({ answers: z.string().max(MAX_QUESTIONS), version: z.string().nullable() });
 const KeyInput = z.object({ subjectId: id, key: z.string().min(1).max(120), version: z.string() });
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -44,11 +48,34 @@ export function periodExamRoster(ownerId: string, input: unknown) {
   return periodCourseRoster(ownerId, academicYearId, term);
 }
 
+/** Seçicideki kartın kullanım satırı: kaç sınav veya çalışma kâğıdında kullanıldığı ve son kullanım. */
+function usageLine(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], id: string) {
+  const row = usage[id];
+  const last = row?.uses.reduce<(typeof row.uses)[number] | null>((latest, use) => !latest || use.date > latest.date ? use : latest, null);
+  return { uses: row ? row.exams + row.worksheets : 0, lastUse: last ? { name: last.name, date: last.date } : null };
+}
+
+/**
+ * Dönem denemesi soru seçicisinin adayları: dersin onaylı soruları; kazanım, arama (metin ya da soru kimliği) ve
+ * kullanım süzgeci sayfalamadan önce uygulanır. Her soruda kullanım sayısı ve son kullanım.
+ */
 export async function periodExamCandidates(ownerId: string, input: unknown) {
-  const { subject, outcome, page } = parse(CandidateInput, input);
+  const { subject, outcome, page, q, usage: used } = parse(CandidateInput, input);
   const size = 30;
-  const rows = await bankPickerItems(ownerId, size + 1, [], { subjectIds: [subject], outcomeId: outcome, skip: (page - 1) * size });
-  return { items: rows.slice(0, size), more: rows.length > size };
+  const { usage } = await bankUsage(ownerId);
+  const usedIds = Object.keys(usage);
+  const rows = await bankPickerItems(ownerId, size + 1, [], {
+    subjectIds: [subject], outcomeId: outcome, skip: (page - 1) * size, search: q,
+    ...(used === "used" ? { only: usedIds } : used === "unused" ? { except: usedIds } : {}),
+  });
+  return { items: rows.slice(0, size).map((row) => ({ ...row, ...usageLine(usage, row.id) })), more: rows.length > size };
+}
+
+/** Taslağa kaydedilmiş soruların kartları (süzgeçten bağımsız; uygun olup olmadıkları önizlemede doğrulanır). */
+export async function periodExamQuestions(ownerId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const [rows, { usage }] = await Promise.all([bankPickerItems(ownerId, 0, [...new Set(ids)]), bankUsage(ownerId)]);
+  return rows.map((row) => ({ ...row, ...usageLine(usage, row.id) }));
 }
 
 async function prepare(ownerId: string, input: ExamInput, db: Prisma.TransactionClient) {

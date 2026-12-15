@@ -129,7 +129,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                       <span className="num shrink-0 font-semibold">{e.avgNet === null ? "—" : fmtNet(e.avgNet)}<span className="ml-1 text-xs font-normal text-lead">net</span></span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-lead">
-                      <span className="badge badge-plain bg-mist text-graphite">{e.personalization ? "Kişisel kitapçık" : e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
+                      <span className="badge badge-plain bg-mist text-graphite">{e.personalization ? "Dönem denemesi" : e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
                       <span>{fmtDate(e.date)}</span>
                       <span>{e.personalization ? `${e.personalization.results}/${e.personalization.booklets} sonuç` : `${e.resultCount} katılım`}</span>
                       {e.personalization?.archived && <span className="badge badge-plain bg-mist text-lead">Arşivde</span>}
@@ -167,7 +167,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
                         {e.purpose === "WORKSHEET" ? (
                           <span className="badge badge-plain bg-sky-50 text-sky-800">Çalışma kağıdı</span>
                         ) : (
-                          <span className="badge badge-plain bg-mist text-graphite">{e.personalization ? "Kişisel kitapçık" : e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
+                          <span className="badge badge-plain bg-mist text-graphite">{e.personalization ? "Dönem denemesi" : e.targetStudentId ? "Özel deneme" : EXAM_TYPES[e.type]?.label ?? e.type}</span>
                         )}
                         {!e.personalization && <span className="ml-1 text-xs text-lead">{total} soru</span>}
                       </td>

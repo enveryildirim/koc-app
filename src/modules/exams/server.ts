@@ -12,7 +12,7 @@ export * from "./internal/solutions";
 export * from "./internal/answer-similarity";
 export { findPeriodExamDraft, listPeriodExamDrafts, savePeriodExamDraft, deletePeriodExamDraft, copyPeriodExamToDraft, updatePeriodExamDetails, type PeriodDraftData } from "./internal/period-exam-drafts";
 export {
-  periodExamRoster, periodExamCandidates, previewPeriodExam, createPeriodExam,
+  periodExamRoster, periodExamCandidates, periodExamQuestions, previewPeriodExam, createPeriodExam,
   findPeriodExam, listPeriodExamReports, periodExamPrint, periodExamImage, savePeriodExamAnswers, savePeriodExamScans, correctPeriodExamKey, studentPeriodExamHistory,
   type PeriodExam,
 } from "./internal/period-exams";

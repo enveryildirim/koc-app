@@ -9,10 +9,20 @@ import { PageHeader } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-/** Soru yazma: `?mode=paste` yapıştır-böl kipinde açılır; `?id=` yazılan bir soruyu düzenler. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string; mode?: string }> }) {
+/** Yalnızca hazırlık ekranlarına dönülür (dış adrese ya da başka sayfaya yönlendirme yapılmaz). */
+const RETURN_PATHS = ["/kurum/denemeler/kisisel"];
+const safeReturn = (value?: string) =>
+  typeof value === "string" && RETURN_PATHS.some((path) => value === path || value.startsWith(`${path}?`)) ? value : undefined;
+
+/**
+ * Soru yazma: `?mode=paste` yapıştır-böl kipinde açılır; `?id=` yazılan bir soruyu düzenler.
+ * `?subject=` dersi önceden seçer; `?return=` (deneme hazırlığı) "Kaydet ve dön" ile oraya döner.
+ */
+export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string; mode?: string; subject?: string; return?: string }> }) {
   const ownerId = await requireOwner();
   const sp = await searchParams;
+  const returnTo = sp.id ? undefined : safeReturn(sp.return);
+  const initialSubject = typeof sp.subject === "string" ? sp.subject.slice(0, 120) : undefined;
   const [summary, curTopics, cur, catalog, edit] = await Promise.all([
     bankSummary(ownerId),
     curriculumTopicNames(ownerId),
@@ -30,9 +40,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
       <PageHeader
         title={edit ? "Soruyu düzenle" : "Soru yaz"}
         sub={edit ? undefined : "Tek tek yazın ya da Word'deki soruları yapıştırıp bölün. PDF ya da fotoğraftan kesmek için Soru havuzu → Kaynaktan soru kes."}
-        back={{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }}
+        back={returnTo ? { href: returnTo, label: "Deneme hazırlığı" } : { href: "/kurum/soru-havuzu", label: "Soru havuzu" }}
       />
-      <QuestionWriter subjects={subjects} topics={mergeTopicSuggestions(curTopics, summary.topics)} grades={grades} outcomes={cur} edit={edit} initialMode={sp.mode === "paste" ? "paste" : "single"} />
+      <QuestionWriter subjects={subjects} topics={mergeTopicSuggestions(curTopics, summary.topics)} grades={grades} outcomes={cur} edit={edit}
+        initialMode={sp.mode === "paste" ? "paste" : "single"} initialSubject={initialSubject} returnTo={returnTo} />
     </div>
   );
 }

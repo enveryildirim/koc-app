@@ -14,7 +14,7 @@ import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
   copyPeriodExamToDraft, correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, deleteExam, deletePeriodExamDraft, examAbsentees, examReport,
   findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, previewPeriodExam,
-  savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
+  periodExamCandidates, periodExamQuestions, savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
 import { periodExamPreparationEnabled, requirePeriodExamPreparation } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
@@ -390,6 +390,16 @@ describe("Eğitim akışları", () => {
     const { id } = await createPeriodExam(ownerId, { ...stale, draft: { id: created.id, revision: 2 } });
     expect(await listPeriodExamDrafts(ownerId)).toEqual([]);
     expect((await listExams(ownerId))[0]).toMatchObject({ id, resultCount: 0, personalization: { booklets: 1, results: 0, archived: false } });
+
+    const { ids: [fresh] } = await createWrittenItems(ownerId, [question(math.name, "Beş artı beş kaçtır?", "C")], [null]);
+    const candidates = (input: Record<string, string>) => periodExamCandidates(ownerId, { subject: math.id, page: "1", ...input })
+      .then(({ items }) => items.map((item) => item.id).sort());
+    expect(await candidates({ usage: "used" })).toEqual([mathItem, secondMath].sort());
+    expect(await candidates({ usage: "unused" })).toEqual([fresh]);
+    expect(await candidates({ q: "iki KERE" })).toEqual([mathItem]);
+    expect(await candidates({ q: fresh })).toEqual([fresh]);
+    expect(await periodExamQuestions(ownerId, [secondMath])).toMatchObject([{ id: secondMath, uses: 1, lastUse: { name: "Ara deneme" } }]);
+    expect(await periodExamQuestions(other.ownerId, [secondMath])).toEqual([]);
 
     await expect(deleteExam(ownerId, id)).rejects.toMatchObject({ kind: "conflict" });
     await expect(deleteExam(other.ownerId, id)).rejects.toMatchObject({ kind: "not_found" });

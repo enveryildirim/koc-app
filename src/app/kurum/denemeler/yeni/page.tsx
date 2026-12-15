@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { periodExamPreparationEnabled, requireOwner } from "@/modules/identity/server";
-import { listExams } from "@/modules/exams/server";
+import { listExams, listPeriodExamDrafts } from "@/modules/exams/server";
 import NewExam from "@/modules/exams/ui/NewExam";
 import { listCourses } from "@/modules/schedule/server";
 import { PageHeader } from "@/shared/ui/kurum";
@@ -30,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
   ];
   const periodPreparation = await periodExamPreparationEnabled(ownerId);
+  const drafts = periodPreparation ? await listPeriodExamDrafts(ownerId) : [];
 
   return (
     <>
@@ -39,6 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
           <span className="font-semibold">Dönem derslerinden deneme hazırla</span>
           <p className="mt-1 text-sm text-lead">Ders setlerini seçin. Her öğrenciye kendi dönem derslerinden kitapçık hazırlayın.</p>
         </Link>
+        {drafts.length > 0 && <p className="text-sm"><Link href="/kurum/denemeler?status=draft&year=all" className="text-brand-700 underline underline-offset-2">Kayıtlı {drafts.length} taslağa devam et</Link></p>}
         <h2 className="font-semibold">Ortak deneme</h2>
       </div>}
       <ul className="grid max-w-3xl gap-3 sm:grid-cols-2">

@@ -376,6 +376,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Eski bir denemeyi bulmak",
         steps: [
           "Üstteki eğitim yılı düğmelerinden yılı ya da “Tüm yıllar” seçin.",
+          "Adını aramaya yazın ya da “Sonuç bekleniyor”, “Puanlandı”, “Arşiv” süzgecini seçin.",
           "Denemenin adına tıklayarak sonuçlarını ve analizini açın.",
         ],
       },
@@ -427,16 +428,26 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
 
   {
     paths: ["/kurum/denemeler/kisisel"],
-    title: "Dönem derslerinden kişisel kitapçık",
-    purpose: "Tek denemede her öğrencinin dönem derslerine göre kitapçık oluşturur.",
+    title: "Dönem derslerinden deneme hazırla",
+    purpose: "Tek denemede her öğrenciye kendi dönem derslerinden kitapçık hazırlar. Hazırlık taslak olarak kaydedilir.",
     tasks: [{
       title: "Kitapçıkları oluşturmak",
       steps: [
-        "Kayıt dönemini ve katılımcıları seçin.",
-        "Kapsanan dersleri işaretleyin ve her ders için soru seti hazırlayın.",
-        "“Kitapçıkları önizle” ile eksik setleri ve öğrenci başına soru sayısını kontrol edin.",
-        "Denemeyi kaydedin. Toplu baskıyı deneme ayrıntısından açın.",
+        "Kayıt dönemini, deneme adını ve katılımcıları seçin. Tek öğrenciyle başlamak için öğrenci profilindeki kısayolu kullanın.",
+        "Soldan dersleri kapsama alın. Ortadaki havuzda arayın, konuya ve kullanıma göre süzün, “Seç” ile ekleyin.",
+        "Sağdaki basım sırasında soruları ↑ ↓ ile sıralayın. Ara vermek için “Taslağı kaydet”e basın, taslağa Denemeler listesinden dönün.",
+        "“Kitapçıkları önizle” ile oluşacak kitapçık, eksik set ve kapsam dışı öğrenci sayılarını kontrol edin. Ardından denemeyi oluşturun.",
       ],
+    }, {
+      title: "Havuzda olmayan soruyu eklemek",
+      steps: [
+        "“Havuza soru ekle” düğmesine basın. Taslak kaydedilir ve açık ders seçili gelir.",
+        "Soruyu yazıp “Kaydet ve denemeye dön” düğmesine basın. Seçimleriniz ve süzgeçleriniz yerinde olur.",
+      ],
+    }],
+    faq: [{
+      q: "Oluşturduğum denemenin sorularını değiştirebilir miyim?",
+      a: "Kitapçıklar oluştuktan sonra sorular ve sıra sabittir. Deneme ayrıntısındaki ⋯ menüsünden adı ve tarihi düzeltebilir, “Yeni deneme olarak kopyala” ile değişikliği yeni taslakta yapabilir ya da denemeyi arşivleyebilirsiniz.",
     }],
     related: [{ href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" }],
   },

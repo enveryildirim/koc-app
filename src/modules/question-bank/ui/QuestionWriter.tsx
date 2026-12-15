@@ -16,16 +16,20 @@ type Props = {
   outcomes?: OutcomeRow[];
   edit?: EditItem | null;
   initialMode?: "single" | "paste";
+  /** Yeni soruda önceden seçili ders (ör. deneme hazırlığında açık ders) */
+  initialSubject?: string;
+  /** "Kaydet ve dön" hedefi (iş akışından açıldıysa) */
+  returnTo?: string;
 };
 
 /** Soru yazma: tek tek (önizlemeli) ya da metni yapıştırıp sorulara bölerek. Ortak etiketler (ders, düzey, konu…) hatırlanır. */
-export default function QuestionWriter({ subjects, topics, grades, outcomes = [], edit, initialMode = "single" }: Props) {
+export default function QuestionWriter({ subjects, topics, grades, outcomes = [], edit, initialMode = "single", initialSubject, returnTo }: Props) {
   const [common, setCommonState] = useState<Common>(() =>
     edit ? { ...DEFAULT_COMMON, subject: edit.subject, topic: edit.topic, grade: edit.grade, difficulty: edit.difficulty, level: edit.level, sourceNote: edit.sourceNote } : DEFAULT_COMMON,
   );
   useEffect(() => {
-    if (!edit) setCommonState(loadCommon());
-  }, [edit]);
+    if (!edit) setCommonState({ ...loadCommon(), ...(initialSubject ? { subject: initialSubject } : {}) });
+  }, [edit, initialSubject]);
   const setCommon = (p: Partial<Common>) =>
     setCommonState((c) => {
       const n = { ...c, ...p };
@@ -48,7 +52,7 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
         </div>
       )}
 
-      {mode === "single" ? <SingleWriter common={common} setCommon={setCommon} edit={edit} /> : <PasteSplitter common={common} />}
+      {mode === "single" ? <SingleWriter common={common} setCommon={setCommon} edit={edit} returnTo={returnTo} /> : <PasteSplitter common={common} />}
     </div>
   );
 }

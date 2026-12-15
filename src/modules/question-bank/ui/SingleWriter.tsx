@@ -13,7 +13,8 @@ import { API_ITEM, API_NEW, blocking, fitImage, tagsOf, trimOptions, type Common
 type Draft = { type: QuestionType; stem: string; options: string[]; answer: string; fill: string[]; explanation: string };
 const emptyDraft = (type: QuestionType, n: number): Draft => ({ type, stem: "", options: Array(n).fill(""), answer: "", fill: [], explanation: "" });
 
-export default function SingleWriter({ common, setCommon, edit }: { common: Common; setCommon: (p: Partial<Common>) => void; edit?: EditItem | null }) {
+/** `returnTo`: soru bir iş akışından (ör. dönem denemesi hazırlığı) yazılıyorsa "Kaydet ve dön" oraya götürür. */
+export default function SingleWriter({ common, setCommon, edit, returnTo }: { common: Common; setCommon: (p: Partial<Common>) => void; edit?: EditItem | null; returnTo?: string }) {
   const router = useRouter();
   const [d, setD] = useState<Draft>(() =>
     edit
@@ -152,7 +153,7 @@ export default function SingleWriter({ common, setCommon, edit }: { common: Comm
     }
     if (d.type === "MC") setCommon({ optionCount: Math.max(2, trimOptions(d.options).length) });
     if (next === "back") {
-      router.push("/kurum/soru-havuzu");
+      router.push(returnTo ?? "/kurum/soru-havuzu");
       return;
     }
     setSaved((l) => [{ type: d.type, text: stripEmphasis(d.stem.trim().split("\n")[0]).slice(0, 90) || "(görselli soru)" }, ...l]);
@@ -302,7 +303,7 @@ export default function SingleWriter({ common, setCommon, edit }: { common: Comm
           ) : (
             <>
               <button className="btn-primary" disabled={busy} onClick={() => save("new")} title="Ctrl+Enter">{busy ? "Kaydediliyor…" : "Kaydet ve yenisini yaz"}</button>
-              <button className="btn-secondary" disabled={busy} onClick={() => save("back")}>Kaydet ve havuza dön</button>
+              <button className="btn-secondary" disabled={busy} onClick={() => save("back")}>{returnTo ? "Kaydet ve denemeye dön" : "Kaydet ve havuza dön"}</button>
               <span className="text-xs text-lead">Ctrl+Enter ile de kaydedilir.</span>
             </>
           )}
