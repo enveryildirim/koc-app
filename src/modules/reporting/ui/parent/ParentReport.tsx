@@ -3,7 +3,9 @@ import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { ATTENDANCE } from "@/modules/schedule";
 import { HOMEWORK } from "@/modules/homework";
 import { ASSESSMENT_TYPES, fmtPercent, percentTone } from "@/modules/assessment";
+import { formatOfficialScore, officialOutcome, OFFICIAL_OUTCOME_LABELS } from "@/modules/enrollment";
 import type { ParentReport } from "../../internal/parentReport";
+import { READINESS_LABELS } from "../../readiness";
 
 /** Veliye gösterilen dönem karnesi (deneme + sözlü/yazılı + ödev + devam). Hem herkese açık sayfada hem kurum önizlemesinde kullanılır. */
 export default function ParentReport({ r }: { r: ParentReport }) {
@@ -66,6 +68,8 @@ export default function ParentReport({ r }: { r: ParentReport }) {
           <p className="mt-1 whitespace-pre-line text-graphite">{r.student.note}</p>
         </section>
       )}
+
+      {r.preparation && r.preparation.courses.length > 0 && <Preparation p={r.preparation} />}
 
       {r.upcoming.length > 0 && (
         <Section title="Yaklaşanlar (30 gün)">
@@ -286,12 +290,84 @@ export default function ParentReport({ r }: { r: ParentReport }) {
 const UPCOMING: Record<string, { label: string; cls: string }> = {
   HOLIDAY: { label: "Tatil", cls: "bg-red-50 text-red-700" },
   EXAM: { label: "Sınav", cls: "bg-indigo-50 text-indigo-700" },
+  OFFICIAL_EXAM: { label: "Resmî sınav", cls: "bg-fuchsia-50 text-fuchsia-800" },
   DENEME: { label: "Deneme", cls: "bg-violet-50 text-violet-700" },
   MEETING: { label: "Toplantı", cls: "bg-sky-50 text-sky-700" },
   EVENT: { label: "Etkinlik", cls: "bg-emerald-50 text-emerald-700" },
   ODEV: { label: "Ödev teslimi", cls: "bg-amber-50 text-amber-800" },
   OTHER: { label: "Duyuru", cls: "bg-mist text-graphite/90" },
 };
+
+const STATUS_CLS = {
+  notReady: "bg-red-50 text-red-800 ring-red-200",
+  borderline: "bg-amber-50 text-amber-900 ring-amber-200",
+  ready: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  untested: "bg-mist text-graphite ring-rule",
+} as const;
+
+/** Açık lise: bu dönemki derslerde sınava hazırlık, resmî sınava kalan gün, resmî sonuçlar ve kredi özeti. */
+function Preparation({ p }: { p: NonNullable<ParentReport["preparation"]> }) {
+  const weak = p.courses.filter((c) => c.status === "notReady" || c.status === "borderline");
+  const ready = p.courses.filter((c) => c.status === "ready").length;
+  const tested = p.courses.some((c) => c.status !== "untested");
+  const results = p.courses.filter((c) => c.official !== undefined);
+  return (
+    <Section title="Sınava hazırlık">
+      <div className="space-y-3 rounded-lg p-3 ring-1 ring-rule">
+        {p.exam && (
+          <p className="text-xs">
+            <b>{p.exam.title}</b>: {fmtDay(p.exam.startDate, { day: "numeric", month: "long", weekday: "long" })}
+            {" · "}<b>{p.exam.days === 0 ? "bugün" : p.exam.days === 1 ? "yarın" : `${p.exam.days} gün kaldı`}</b>
+          </p>
+        )}
+        {tested ? (
+          <p className="text-xs text-lead">
+            Bu dönemki {p.courses.length} dersten <b className="text-emerald-700">{ready}</b> derste son dönem denemesine göre sınava hazır.
+          </p>
+        ) : <p className="text-xs text-lead">Bu dönemki {p.courses.length} dersin hiçbirinden henüz dönem denemesine girmedi.</p>}
+        {!tested ? null : weak.length > 0 ? (
+          <div>
+            <h3 className="mb-1 text-xs font-semibold">Hazır olmadığı dersler</h3>
+            <ul className="flex flex-wrap gap-1">
+              {weak.map((c) => (
+                <li key={c.code + c.name} className={`rounded px-1.5 py-0.5 text-[11px] ring-1 ${STATUS_CLS[c.status]}`}>
+                  {c.name} · {c.score === null ? "—" : fmtNet(c.score)} <span className="opacity-75">({READINESS_LABELS[c.status]})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : <p className="text-xs text-emerald-700">Denemeye girdiği bütün derslerde hazır görünüyor.</p>}
+        {results.length > 0 && (
+          <div>
+            <h3 className="mb-1 text-xs font-semibold">Resmî sınav sonuçları</h3>
+            <ul className="grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
+              {results.map((c) => {
+                const outcome = officialOutcome(c.official);
+                return (
+                  <li key={c.code + c.name} className="flex justify-between gap-2">
+                    <span>{c.name}</span>
+                    <span className={outcome === "passed" ? "font-semibold text-emerald-700" : outcome === "failed" ? "font-semibold text-red-700" : "text-lead"}>
+                      {formatOfficialScore(c.official)}{typeof c.official === "number" && ` · ${OFFICIAL_OUTCOME_LABELS[outcome]}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {p.credit && p.credit.prior !== null && (
+          <p className="text-xs">
+            Kredi: <b>{p.credit.total}</b> / {p.credit.required} · mezuniyete <b>{p.credit.remaining}</b> kredi kaldı
+            {p.credit.inProgressCredit > 0 && <span className="text-lead"> (bu dönem {p.credit.inProgressCredit} kredilik ders alıyor)</span>}.
+            {p.credit.suggested.length > 0 && (
+              <span className="block text-lead">Sonraki dönem tekrar alınması önerilen dersler: {p.credit.suggested.map((c) => c.name).join(", ")}.</span>
+            )}
+          </p>
+        )}
+      </div>
+    </Section>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

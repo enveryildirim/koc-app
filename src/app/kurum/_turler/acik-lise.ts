@@ -37,6 +37,7 @@ export default {
       needs: ["periodCourses"],
     },
     { path: "/kurum/takvim", text: "AÖL dönem sınavı ve e-Sınav tarihlerini “Tür” alanında “Resmî sınav” seçerek, “Kimin için” alanını “Tüm kurum” bırakarak girin. Sınava kalan gün Özet’te ve Hazırlık sayfasında görünür." },
+    { path: "/kurum/veli-karnesi", text: "Açık lisede karnede “Sınava hazırlık” bölümü de çıkar: hazır olmadığı dersler, resmî sınava kalan gün, girilmişse resmî sonuçlar ve önceki kredi girilmişse mezuniyete kalan kredi." },
     { path: "/kurum/siniflar", text: "Açık lisede sınıflar menüde “Öğretim grupları” adıyla görünür." },
     { path: "/kurum/analiz", text: "Açık lisede Raporlar “Dönem denemeleri” sekmesiyle açılır. “Ders dağılımı” bu dönem hangi dersi kaç öğrencinin aldığını gösterir.", needs: ["periodCourses"] },
   ],

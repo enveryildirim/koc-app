@@ -11,7 +11,10 @@ import { field, parse, z } from "@/shared/validation";
 import { parseSections, round2 } from "@/modules/exams";
 import { periodExamResultsForStudents } from "@/modules/exams/server";
 import { listStudents, mainClassroomsByDate, type StudentFilter } from "@/modules/enrollment/server";
-import { classTopicsForPeriod, upcomingForStudent } from "@/modules/planning/server";
+import { classTopicsForPeriod, nextOfficialExam, upcomingForStudent } from "@/modules/planning/server";
+import { hasCapability } from "@/modules/identity/server";
+import { creditOverview } from "./credits";
+import { readinessOverview } from "./readiness";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
 
@@ -110,6 +113,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
     return v;
   };
   const upcomingCache = new Map<string, ReturnType<typeof upcomingForStudent>>();
+  const preparation = await openHighSchoolData(ownerId, students.map((s) => s.id), today);
   const topicsCache = new Map<string, ReturnType<typeof classTopicsForPeriod>>();
 
   return Promise.all(
@@ -182,6 +186,12 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
         },
         period: { from, to },
         exams,
+        /** Açık lise: sınava hazırlık, resmî sınava kalan gün, resmî sonuçlar ve kredi (yetenek kapalıysa null). */
+        preparation: preparation ? {
+          exam: preparation.exam,
+          courses: preparation.courses.get(student.id) ?? [],
+          credit: preparation.credits.get(student.id) ?? null,
+        } : null,
         /** Dönem (AÖL) denemeleri: ders puanları ayrı tutulur, sınıf karşılaştırması yapılmaz. */
         periodExams: d.periodExams.get(student.id) ?? [],
         assessments: assessScores.map((s) => ({
@@ -209,6 +219,27 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
 }
 
 export type ParentReport = Awaited<ReturnType<typeof buildParentReports>>[number];
+
+/**
+ * Açık lise veli karnesi eki (hazırlık yeteneği açıksa): şu anki dönemin dersleri (son deneme durumu ve resmî sonuç),
+ * en yakın resmî sınav ve kredi özeti. Karne hangi tarih aralığı için açılırsa açılsın bugünkü durumu gösterir.
+ */
+async function openHighSchoolData(ownerId: string, studentIds: string[], today: string) {
+  if (!await hasCapability(ownerId, "readiness")) return null;
+  const [readiness, credit, exam] = await Promise.all([readinessOverview(ownerId), creditOverview(ownerId, studentIds), nextOfficialExam(ownerId, today)]);
+  const wanted = new Set(studentIds);
+  return {
+    exam,
+    courses: new Map(readiness.students.filter((s) => wanted.has(s.id)).map((s) => [s.id, s.courses.map((c) => ({
+      code: c.code, name: c.name, status: c.status, score: c.score, official: c.official,
+    }))])),
+    credits: new Map(credit.students.map((s) => [s.id, {
+      total: s.summary.total, required: s.summary.required, remaining: s.summary.remaining, prior: s.summary.prior,
+      inProgressCredit: s.summary.inProgressCredit,
+      suggested: s.summary.suggested.map((c) => ({ code: c.code, name: c.name, credit: c.credit })),
+    }])),
+  };
+}
 
 /** Kurumun filtreye uyan öğrencilerinin (numara sırasıyla) dönem karneleri. */
 export async function parentReports(ownerId: string, filter: StudentFilter, from: string, to: string): Promise<ParentReport[]> {

@@ -414,6 +414,12 @@ describe("Eğitim akışları", () => {
     ]);
     expect(credit.students[1].summary).toMatchObject({ earnedHere: 5, passedCount: 1, remaining: 5 });
 
+    // Veli karnesi: açık lisede hazırlık eki (dersler, resmî sonuç, kredi); başka türde yok
+    const [firstReport, secondReport] = await parentReports(ownerId, {}, "2026-12-01", "2026-12-31");
+    expect(firstReport.preparation).toMatchObject({ courses: [{ code: "998", status: "untested", official: 30 }], credit: { total: 120, required: 160, remaining: 40, suggested: [{ code: "998" }] } });
+    expect(secondReport.preparation).toMatchObject({ courses: [{ status: "ready", official: 72 }], credit: { total: 155, remaining: 5, suggested: [] } });
+    expect((await parentReports(other.ownerId, {}, "2026-12-01", "2026-12-31")).every((report) => report.preparation === null)).toBe(true);
+
     // Resmî sınav: en yakın kurum geneli sınav ve kalan gün; geçmiş, sınıfa bağlı ve başka birimin sınavı sayılmaz
     const group = await createClassroom(ownerId, { name: "Grup A" });
     await createEvent(ownerId, { title: "Geçen dönem sınavı", kind: "OFFICIAL_EXAM", startDate: "2026-06-01", endDate: "2026-06-02" });
