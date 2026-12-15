@@ -31,14 +31,19 @@ export type Profile = {
   newExam: { title: string; period: NewExamOption | null; common: NewExamOption[]; commonHeading?: string };
   setup: Experience["setup"];
   labels: Experience["labels"];
+  /** Sayfa yardımındaki türe özgü paragraflar (yeteneği kapalı olanlar çıkarılmış). */
+  help: HelpNote[];
 };
+
+/** Sayfa yardımına eklenen türe özgü paragraf: `path` yardım konusunun adres kalıbı. */
+export type HelpNote = { path: string; text: string };
 
 const split = <K extends string>(item: Item<K>): [K, string | undefined] => (typeof item === "string" ? [item, undefined] : item);
 const allowed = (needs: readonly string[] | undefined, capabilities: CapabilitySet) =>
   !needs?.length || needs.some((c) => capabilities[c as keyof CapabilitySet]);
 
 export function profileFor(type: InstitutionType | null, capabilities: CapabilitySet): Profile {
-  const experience = type ? EXPERIENCES[type] : atanmamis;
+  const experience: Experience = type ? EXPERIENCES[type] : atanmamis;
   const nav = experience.nav
     .map(({ title, items }) => ({
       title,
@@ -73,6 +78,7 @@ export function profileFor(type: InstitutionType | null, capabilities: Capabilit
     },
     setup: experience.setup,
     labels: experience.labels,
+    help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
   };
 }
 

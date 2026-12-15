@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { INSTITUTION_TYPES, parseFeatures, resolveCapabilities, type InstitutionType } from "@/modules/identity";
+import { HELP_TOPICS } from "@/shared/help";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { analysisTabsFor, profileFor } from "./deneyim";
 
@@ -57,6 +58,18 @@ describe("birim türlerinin deneyimi", () => {
     expect(closed.analysisTabs).toEqual(["period"]);
     expect(opened.analysisTabs).toEqual(["period", "progress", "combined", "attendance"]);
     expect(opened.newExam.common).toEqual(["Hazır deneme kaydet", "Soru havuzundan oluştur"]);
+  });
+
+  it("türe özgü yardım paragrafı bir yardım konusuna bağlı; yeteneği kapalıysa gösterilmez", () => {
+    const topicPaths = new Set(HELP_TOPICS.flatMap((t) => t.paths));
+    for (const type of INSTITUTION_TYPES) {
+      for (const note of profileFor(type, resolveCapabilities(type, {})).help) expect(topicPaths, `${type} ${note.path}`).toContain(note.path);
+    }
+    expect(profileFor(null, resolveCapabilities(null, {})).help).toEqual([]);
+    const paths = (features: object) => profileFor("OPEN_HIGH_SCHOOL", resolveCapabilities("OPEN_HIGH_SCHOOL", features)).help.map((n) => n.path);
+    expect(paths({})).toContain("/kurum/denemeler");
+    expect(paths({ periodCourses: false })).not.toContain("/kurum/denemeler");
+    expect(paths({ periodCourses: false })).toContain("/kurum/siniflar");
   });
 
   it("türün listesinde olmayan sekme kendi adresinden açılır; dönem denemeleri için rapor gerekir", () => {

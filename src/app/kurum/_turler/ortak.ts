@@ -76,4 +76,9 @@ export type Experience = {
   setup: SetupSpec[];
   /** Ekrandaki adlar (kurum türleri planı, 2.6). Kodda tek kavram kalır. */
   labels: { classroom: string; exam: string };
+  /**
+   * Sayfa yardımında ("?" paneli) türe özgü paragraf: `path` yardım konusunun adres kalıbıdır ("/kurum/siniflar").
+   * Yalnızca ekranda olanı anlatır; `needs` verilirse yetenek kapalıyken gösterilmez.
+   */
+  help?: { path: string; text: string; needs?: Capability[] }[];
 };

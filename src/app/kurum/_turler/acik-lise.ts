@@ -24,4 +24,19 @@ export default {
     "ogrenciler", "donem-dersleri", "soru-havuzu",
   ],
   labels: { classroom: "Öğretim grubu", exam: "Deneme" },
+  help: [
+    { path: "/kurum", text: "Açık lisede Özet dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    {
+      path: "/kurum/denemeler",
+      text: "Açık lisede bu sayfa menüde “Dönem denemeleri” adıyla görünür. Her öğrenciye bu dönem aldığı derslerden kişisel kitapçık hazırlanır; öğrencilerin dersleri “Dönem dersleri” sayfasından gelir.",
+      needs: ["periodCourses"],
+    },
+    {
+      path: "/kurum/ogrenciler/donem-dersleri",
+      text: "Açık lisede dönem denemesi kitapçıkları bu listeye göre hazırlanır. Dersler “Ders kataloğu”ndaki kodlarla eşleşir.",
+      needs: ["periodCourses"],
+    },
+    { path: "/kurum/siniflar", text: "Açık lisede sınıflar menüde “Öğretim grupları” adıyla görünür." },
+    { path: "/kurum/analiz", text: "Açık lisede Raporlar “Dönem denemeleri” sekmesiyle açılır.", needs: ["periodCourses"] },
+  ],
 } satisfies Experience;

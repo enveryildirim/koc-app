@@ -19,8 +19,8 @@ export default async function OrgLayout({ children }: { children: React.ReactNod
   const shellUser = { name: panelTitle(user.name, experience.type, experience.group), email: user.email, staff: user.staff ? { name: user.staff.name } : null, manager: user.manager, account: !!session?.account };
     const nav = experience.nav;
   return (
-    <OrgShell user={shellUser} nav={nav} version={packageInfo.version} add={<SidebarTools nav={nav} manager={user.manager} />}
-      addCompact={<BarTools nav={nav} manager={user.manager} />} switcher={switcher} support={support}>
+    <OrgShell user={shellUser} nav={nav} version={packageInfo.version} add={<SidebarTools nav={nav} manager={user.manager} help={experience.help} />}
+      addCompact={<BarTools nav={nav} manager={user.manager} help={experience.help} />} switcher={switcher} support={support}>
       {children}
     </OrgShell>
   );

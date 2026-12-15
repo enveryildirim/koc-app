@@ -252,7 +252,7 @@ Yönetim
   Puan cetvelleri         /kurum/puan-cetvelleri
 ```
 
-Yukarıdaki liste türü seçilmemiş birimin menüsüdür. Türü seçilmiş birimde menü, Raporlar sekmeleri, yeni deneme seçenekleri, kurulum rehberi adımları ve Özet bölümleri türün dosyasından ve açık yeteneklerinden gelir (`app/kurum/_turler/`); ör. Açık lisede Sınavlar → "Dönem denemeleri", Yönetim → "Dönem dersleri", "Öğretim grupları", "Ders kataloğu"; Dahili derste "Şifâhî ve tahriri", "Tahriri imtihanlar", "Gruplar", "Puan cetvelleri". Kuruma bağlı birimde panel başlığı "Kurum · Tür" olur. Menüde olmayan sayfa adresinden açılmaya devam eder.
+Yukarıdaki liste türü seçilmemiş birimin menüsüdür. Türü seçilmiş birimde menü, Raporlar sekmeleri, yeni deneme seçenekleri, kurulum rehberi adımları ve Özet bölümleri türün dosyasından ve açık yeteneklerinden gelir (`app/kurum/_turler/`); ör. Açık lisede Sınavlar → "Dönem denemeleri", Yönetim → "Dönem dersleri", "Öğretim grupları", "Ders kataloğu"; Dahili derste "Şifâhî ve tahriri", "Tahriri imtihanlar", "Gruplar", "Puan cetvelleri". Kuruma bağlı birimde panel başlığı "Kurum · Tür" olur. Sayfa yardımında ("?") türün adlandırmasını açıklayan kısa bir paragraf çıkar (ör. Dahili derste Sınıflar → "Gruplar"). Menüde olmayan sayfa adresinden açılmaya devam eder.
 
 Arama: her sayfada ⌘K / Ctrl+K (öğrenci, sınıf, ders, öğretmen, sayfa).
 

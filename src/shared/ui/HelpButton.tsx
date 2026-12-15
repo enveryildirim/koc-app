@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { helpFor, type HelpTopic } from "@/shared/help";
+import { helpFor, matchScore, type HelpTopic } from "@/shared/help";
 import Drawer from "./Drawer";
 import HelpVideo from "./HelpVideo";
 
@@ -13,10 +13,17 @@ import HelpVideo from "./HelpVideo";
  * variant: "sidebar" kurum kenar çubuğu (daralınca yalnız simge), "icon" telefon üst çubuğu ve öğretmen başlığı.
  * shortcut: "?" tuşu paneli açar. Aynı sayfada birden çok düğme varsa yalnızca biri dinlemeli (masaüstündeki).
  * searchHint: panelin altında "Ara…" ipucu (arama kutusu olmayan öğretmen ekranında kapalı).
+ * notes: birimin türüne özgü paragraflar (kurum paneli, `app/kurum/_turler`); adresi konuya uyan, amacın altında gösterilir.
  */
-export default function HelpButton({ variant, shortcut = false, searchHint = true }: { variant: "sidebar" | "icon"; shortcut?: boolean; searchHint?: boolean }) {
+export default function HelpButton({ variant, shortcut = false, searchHint = true, notes = [] }: {
+  variant: "sidebar" | "icon";
+  shortcut?: boolean;
+  searchHint?: boolean;
+  notes?: { path: string; text: string }[];
+}) {
   const path = usePathname();
   const topic = helpFor(path);
+  const note = topic ? notes.find((n) => topic.paths.includes(n.path) && matchScore(n.path, path) >= 0)?.text : undefined;
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [path]);
@@ -63,7 +70,7 @@ export default function HelpButton({ variant, shortcut = false, searchHint = tru
       {open &&
         createPortal(
           <Drawer open title={topic.title} onClose={() => setOpen(false)} initialFocus="close" placement="sheet">
-            <HelpContent topic={topic} searchHint={searchHint} onNavigate={() => setOpen(false)} />
+            <HelpContent topic={topic} note={note} searchHint={searchHint} onNavigate={() => setOpen(false)} />
           </Drawer>,
           document.body,
         )}
@@ -81,11 +88,12 @@ function HelpIcon() {
   );
 }
 
-/** Panelin içi: amaç, varsa video, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
-export function HelpContent({ topic, searchHint = true, onNavigate }: { topic: HelpTopic; searchHint?: boolean; onNavigate?: () => void }) {
+/** Panelin içi: amaç, varsa türe özgü not, video, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
+export function HelpContent({ topic, note, searchHint = true, onNavigate }: { topic: HelpTopic; note?: string; searchHint?: boolean; onNavigate?: () => void }) {
   return (
     <div className="space-y-5 text-[14.5px] leading-relaxed">
       <p className="text-graphite">{topic.purpose}</p>
+      {note && <p className="rounded-md border-l-2 border-graphite/40 bg-paper px-3 py-2 text-graphite">{note}</p>}
 
       {topic.video && <HelpVideo video={topic.video} />}
 

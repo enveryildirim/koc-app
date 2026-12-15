@@ -27,4 +27,21 @@ export default {
     "puan-cetvelleri", "ogretmen-girisi",
   ],
   labels: { classroom: "Grup", exam: "Tahriri imtihan" },
+  help: [
+    {
+      path: "/kurum/siniflar",
+      text: "Dahili derste sınıflar menüde “Gruplar” adıyla görünür (ör. seviye grupları). Öğrenci ana grubunda kalıp başka bir gruba ek üye olarak da katılabilir.",
+    },
+    {
+      path: "/kurum/degerlendirme",
+      text: "Dahili derste bu sayfa menüde “Şifâhî ve tahriri” adıyla görünür: sözlü (şifâhî) ve yazılı (tahriri) değerlendirmeler “Puan cetvelleri”ndeki ölçütlerle puanlanır.",
+      needs: ["assessments"],
+    },
+    { path: "/kurum/denemeler", text: "Dahili derste denemeler menüde “Tahriri imtihanlar” adıyla görünür.", needs: ["commonExams"] },
+    {
+      path: "/kurum/takvim/plan",
+      text: "Dahili derste haftalık plan işlenen konuyu ve geride kalan dersi izlemek için kullanılır; izin haftaları takvimden okunur.",
+      needs: ["yearPlan"],
+    },
+  ],
 } satisfies Experience;
