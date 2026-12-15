@@ -41,7 +41,7 @@ RUN PRISMA_VERSION=$(node -p "require('./app-package.json').dependencies.prisma.
 
 # ---------- Çalışma ----------
 FROM ${NODE_IMAGE} AS runner
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

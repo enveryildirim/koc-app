@@ -255,27 +255,6 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 
 Kurumun 2026–2027 eğitim yılı mevcut olmalı. İki sınav, 1. kayıt dönemine 27 Kasım ve 12 Aralık 2026 tarihleriyle kaydedilir. Komut kurum kimliğini ve adını doğrular.
 
-#### Test ortamı açılırken tek seferlik aktarım
-
-1. Hazırlanmış `yeb-aol-startup.tar.gz` dosyasını özel depoya yükleyin ve süreli, doğrudan HTTPS indirme bağlantısını alın.
-2. Dokploy test uygulamasının **Environment** bölümüne `YEB_AOL_STARTUP_URL` adıyla bu bağlantıyı ekleyin.
-3. Sürümü dağıtın ve açılış günlüğünde **YEB AOL aktarımı tamamlandı.** satırını kontrol edin.
-4. Başarıyı doğruladıktan sonra `YEB_AOL_STARTUP_URL` ayarını kaldırın ve özel depodaki indirme bağlantısını kapatın.
-
-Açılış betiği Prisma migration’ları tamamlandıktan sonra tek bir YEB AOL kurumu bulursa aktarımı yapar. Başarı raporunu `/app/data/yeb-aol-import-reports` dizinine yazar ve geçici dosyaları siler. Sonraki açılışlarda rapor varsa aktarımı atlar. Paket zaten test volume’unda `/app/data/yeb-aol-startup.tar.gz` adıyla hazırsa doğrudan o dosya kullanılır. Başarılı aktarımda bu dosya da silinir. Aktarım hatasında uygulama açılışta durur ve volume’daki dosya yeniden deneme için kalır.
-
-Paketi yerel hazırlama çıktısından oluşturmak için kaynak dizinin içeriğini arşivleyin.
-
-```sh
-tar -czf yeb-aol-startup.tar.gz -C PAKET_DIZINI ilk.json ikinci.json ilk.csv ikinci.csv ders_dagilimi.xlsx questions
-```
-
-Herkese açık GitHub Release üzerinden indirme için paketi şifreleyin. Release'e yalnızca `.enc` dosyasını ekleyin. Dokploy'da `YEB_AOL_STARTUP_URL` için Release indirme bağlantısını, `YEB_AOL_STARTUP_KEY` için yerelde üretilen anahtarı kullanın. Açılışta paketin bütünlüğü doğrulanır ve çözülen geçici kopya aktarım sonunda temizlenir. Aktarım doğrulanınca Release dosyasını ve bu iki ortam değişkenini kaldırın.
-
-```sh
-node scripts/yeb-aol-package.mjs encrypt yeb-aol-startup.tar.gz yeb-aol-startup.tar.gz.enc aktarim.key
-```
-
 #### Terminalden aktarım
 
 Hazırlanmış özel veri klasörünü test konteynerinde `/app/data/yeb-aol-aktarim` dizinine kopyalayın. Klasör soru görsellerini, ders dağılımını ve iki sınavın doğrulanmış ham cevaplarını içerir.

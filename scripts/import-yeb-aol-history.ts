@@ -198,10 +198,10 @@ async function loadExam(ownerId: string, directory: string, academicYearId: stri
 async function main() {
   const { values } = parseArgs({ options: { owner: { type: "string" }, input: { type: "string" }, apply: { type: "boolean" } } });
   const { owner, input, apply } = values;
-  if (!input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
-    throw new Error("--input, DATABASE_URL ve STORAGE_DIR gerekli.");
+  if (!owner || !input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
+    throw new Error("--owner, --input, DATABASE_URL ve STORAGE_DIR gerekli.");
   }
-  const institutions = await prisma.institution.findMany({ where: owner ? { id: owner } : {}, select: { id: true, name: true } });
+  const institutions = await prisma.institution.findMany({ where: { id: owner }, select: { id: true, name: true } });
   const matching = institutions.filter((institution) => foldName(institution.name) === "yeb aol");
   if (matching.length !== 1) throw new Error("Hedef olarak tek bir YEB AOL kurumu bulunmalı.");
   const { id: ownerId, name: institution } = matching[0];
