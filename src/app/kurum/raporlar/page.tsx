@@ -10,7 +10,8 @@ import PrintButton from "@/shared/ui/PrintButton";
 import FilterPanel from "@/shared/ui/FilterPanel";
 import ExportButton from "@/shared/ui/ExportButton";
 import Link from "next/link";
-import { analysisTabs } from "../analiz/tabs";
+import { analysisTabsFor } from "../_turler/deneyim";
+import { experienceFor } from "../_turler/sunucu";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +33,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const from = sp.from && DATE.test(sp.from) ? sp.from : addDays(ymd(), -30);
   const to = sp.to && DATE.test(sp.to) ? sp.to : ymd();
   const studentId = report === "absentees" && typeof sp.student === "string" ? sp.student : undefined;
-  const [classrooms, student, periodExams] = await Promise.all([
+  const [classrooms, student, periodExams, experience] = await Promise.all([
     classroomsOf(ownerId),
     studentId ? findStudent(ownerId, studentId) : null,
     listPeriodExamReports(ownerId),
+    experienceFor(ownerId),
   ]);
   const classId = classrooms.find((c) => c.id === sp.class)?.id ?? "";
 
@@ -47,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   return (
     <div>
       <PageHeader title="Raporlar" sub={`${REPORTS[report]} · ${rangeLabel}`} actions={<PrintButton />} />
-      <Tabs tabs={analysisTabs(periodExams.length > 0, year)} active="attendance" />
+      <Tabs tabs={analysisTabsFor(experience, { hasPeriodReports: periodExams.length > 0, yearId: year, active: "attendance" })} active="attendance" />
       {/* Telefonda dört rapor adı tek satıra sığmaz: seçili rapor açılır bir listede durur. */}
       <details className="no-print group relative mb-3 sm:hidden">
         <summary className="btn-secondary flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm">

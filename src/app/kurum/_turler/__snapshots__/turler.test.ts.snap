@@ -1,0 +1,156 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`birim türlerinin deneyimi > HIGH_SCHOOL 1`] = `
+{
+  "analysisTabs": [
+    "attendance",
+    "score",
+    "progress",
+    "combined",
+    "teachers",
+    "plan",
+  ],
+  "labels": {
+    "classroom": "Sınıf",
+    "exam": "Deneme",
+  },
+  "nav": [
+    "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
+    "Sınavlar: Denemeler (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
+    "Planlama: Ders ve etüt programı (/kurum/ders-programi), Takvim ve yıllık plan (/kurum/takvim)",
+    "Yönetim: Öğrenciler (/kurum/ogrenciler), Sınıflar (/kurum/siniflar), Personel (/kurum/personel), Dersler (/kurum/dersler), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat)",
+  ],
+  "newExam": {
+    "common": [
+      "Hazır deneme kaydet",
+      "Soru havuzundan oluştur",
+    ],
+    "period": null,
+    "title": "Yeni deneme",
+  },
+  "setup": [
+    "egitim-yili",
+    "siniflar",
+    "personel: Öğretmenleri ve etüt mesullerini ekleyin",
+    "ogrenciler",
+    "dersler",
+    "program: Etüt programını girin",
+    "takvim",
+    "ogretmen-girisi",
+  ],
+}
+`;
+
+exports[`birim türlerinin deneyimi > INTERNAL_COURSES 1`] = `
+{
+  "analysisTabs": [
+    "score",
+    "teachers",
+    "plan",
+    "attendance",
+  ],
+  "labels": {
+    "classroom": "Grup",
+    "exam": "Tahriri imtihan",
+  },
+  "nav": [
+    "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Şifâhî ve tahriri (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
+    "Sınavlar: Tahriri imtihanlar (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
+    "Planlama: Ders programı (/kurum/ders-programi), Takvim ve haftalık plan (/kurum/takvim)",
+    "Yönetim: Öğrenciler (/kurum/ogrenciler), Gruplar (/kurum/siniflar), Personel (/kurum/personel), Dersler (/kurum/dersler), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat), Puan cetvelleri (/kurum/puan-cetvelleri)",
+  ],
+  "newExam": {
+    "common": [
+      "Hazır imtihan kaydet",
+      "Soru havuzundan imtihan oluştur",
+    ],
+    "period": null,
+    "title": "Yeni tahriri imtihan",
+  },
+  "setup": [
+    "egitim-yili: Eğitim yılını ve devreleri açın",
+    "siniflar: Seviye gruplarını ekleyin",
+    "personel: Hocaları ve etüt mesullerini ekleyin",
+    "ogrenciler",
+    "plan: Haftalık planı içe aktarın",
+    "takvim: İzin haftalarını ve dini günleri ekleyin",
+    "puan-cetvelleri",
+    "ogretmen-girisi",
+  ],
+}
+`;
+
+exports[`birim türlerinin deneyimi > MIDDLE_SCHOOL 1`] = `
+{
+  "analysisTabs": [
+    "attendance",
+    "score",
+    "progress",
+    "combined",
+    "teachers",
+    "plan",
+  ],
+  "labels": {
+    "classroom": "Sınıf",
+    "exam": "Deneme",
+  },
+  "nav": [
+    "Bugün: Özet (/kurum), Yoklama (/kurum/yoklama), Sözlü ve yazılı (/kurum/degerlendirme), Ödevler (/kurum/odevler)",
+    "Sınavlar: Denemeler (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Takip ve raporlar: Haftalık takip (/kurum/takip), Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
+    "Planlama: Ders ve etüt programı (/kurum/ders-programi), Takvim ve yıllık plan (/kurum/takvim)",
+    "Yönetim: Öğrenciler (/kurum/ogrenciler), Sınıflar (/kurum/siniflar), Personel (/kurum/personel), Dersler (/kurum/dersler), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat)",
+  ],
+  "newExam": {
+    "common": [
+      "Hazır deneme kaydet",
+      "Soru havuzundan oluştur",
+    ],
+    "period": null,
+    "title": "Yeni deneme",
+  },
+  "setup": [
+    "egitim-yili",
+    "siniflar",
+    "personel: Öğretmenleri ve etüt mesullerini ekleyin",
+    "ogrenciler",
+    "dersler",
+    "program: Etüt programını girin",
+    "takvim",
+    "ogretmen-girisi",
+  ],
+}
+`;
+
+exports[`birim türlerinin deneyimi > OPEN_HIGH_SCHOOL 1`] = `
+{
+  "analysisTabs": [
+    "period",
+  ],
+  "labels": {
+    "classroom": "Öğretim grubu",
+    "exam": "Deneme",
+  },
+  "nav": [
+    "Bugün: Özet (/kurum)",
+    "Sınavlar: Dönem denemeleri (/kurum/denemeler), Soru havuzu (/kurum/soru-havuzu), Yapay zekâ bağlantısı (/kurum/yapay-zeka)",
+    "Takip ve raporlar: Raporlar (/kurum/analiz), Veli raporları (/kurum/veli-karnesi)",
+    "Planlama: Takvim (/kurum/takvim)",
+    "Yönetim: Öğrenciler (/kurum/ogrenciler), Dönem dersleri (/kurum/ogrenciler/donem-dersleri), Öğretim grupları (/kurum/siniflar), Personel (/kurum/personel), Ders kataloğu (/kurum/dersler?view=catalog), Eğitim yılları (/kurum/egitim-yillari), Müfredat (/kurum/mufredat)",
+  ],
+  "newExam": {
+    "common": [],
+    "period": "Dönem derslerinden deneme hazırla",
+    "title": "Yeni deneme",
+  },
+  "setup": [
+    "egitim-yili: Eğitim yılını ve AÖL dönemini açın",
+    "katalog",
+    "ogrenciler",
+    "donem-dersleri",
+    "soru-havuzu",
+  ],
+}
+`;

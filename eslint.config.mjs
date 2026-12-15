@@ -75,6 +75,15 @@ const boundaryRules = {
                   context.report({ node: source, message: `${from} modülünün ${target} modülüne bağımlılığı tanımlı değil.` });
                 }
               }
+              // Birim türlerinin deneyim dosyaları (kurum türleri planı, 2.5): modüller ve shared kullanamaz; bir türün
+              // dosyası başka bir türün dosyasını import edemez (ortak taban ortak.ts ve deneyim.ts'tedir)
+              if (/^(modules|shared|mcp)\//.test(file) && path.startsWith("app/kurum/_turler")) {
+                context.report({ node: source, message: "Birim türlerinin dosyalarını yalnızca sayfa katmanı kullanır; modüle değer parametre olarak geçer." });
+              }
+              const typeFile = /^app\/kurum\/_turler\/(ortaokul|orgun-lise|acik-lise|dahili|atanmamis)(\.ts)?$/;
+              if (typeFile.test(file) && typeFile.test(path)) {
+                context.report({ node: source, message: "Bir türün dosyası başka bir türün dosyasını import etmez; ortak taban ortak.ts'te açıkça yazılır." });
+              }
               if (/^(app|mcp|shared)\//.test(file) && /^shared\/db(?:\.ts)?$/.test(path)) {
                 context.report({ node: source, message: "Veritabanına yalnızca modüller erişir. İlgili modülün server.ts fonksiyonunu kullanın." });
               }

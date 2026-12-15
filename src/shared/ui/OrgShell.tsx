@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LifeBuoy } from "lucide-react";
-import OrgNav, { OrgMobileBar } from "./OrgNav";
+import OrgNav, { OrgMobileBar, type NavGroup } from "./OrgNav";
 import Logo from "./Logo";
 import AccountMenu from "./AccountMenu";
 
@@ -19,8 +19,9 @@ const SIDEBAR_KEY = "kurum-sidebar-collapsed";
 /**
  * `add` / `addCompact`: kenar çubuğu ve telefon üst çubuğundaki araçlar (arama); düzen verir.
  * `support`: menünün altındaki destek bağlantısı (hesapla girenlere; düzen verir).
+ * `nav`: menü grupları (birimin türüne göre düzen verir). `user.name`: başlıkta görünen ad ("YEB · Açık lise").
  */
-export default function OrgShell({ user, version, children, add, addCompact, switcher, support }: { user: ShellUser; version: string; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
+export default function OrgShell({ user, nav, version, children, add, addCompact, switcher, support }: { user: ShellUser; nav: NavGroup[]; version: string; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     try {
@@ -40,7 +41,7 @@ export default function OrgShell({ user, version, children, add, addCompact, swi
   const toggleLabel = collapsed ? "Sol menüyü aç" : "Sol menüyü kapat";
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[auto_minmax(0,1fr)] print:block">
-      <OrgMobileBar org={user.name} email={who} version={version} add={addCompact} switcher={switcher} support={support} account={user.account} manager={user.manager} />
+      <OrgMobileBar nav={nav} org={user.name} email={who} version={version} add={addCompact} switcher={switcher} support={support} account={user.account} manager={user.manager} />
       <aside
         data-collapsed={collapsed}
         className={`group/sidebar no-print hidden border-r border-rule bg-sidebar py-3 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-3 ${collapsed ? "w-16 px-2" : "w-60 px-3"}`}
@@ -74,7 +75,7 @@ export default function OrgShell({ user, version, children, add, addCompact, swi
         {add && <div className={collapsed ? "flex justify-center" : ""}>{add}</div>}
         <div id="kurum-sol-menu" className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-px">
-            <OrgNav collapsed={collapsed} manager={user.manager} />
+            <OrgNav nav={nav} collapsed={collapsed} manager={user.manager} />
           </div>
           {!collapsed && (
             <div className="flex flex-col gap-1 border-t border-rule pt-2 text-[13px]">

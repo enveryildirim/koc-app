@@ -3,7 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GROUPS, MANAGER_ONLY } from "@/shared/ui/OrgNav";
+import { MANAGER_ONLY, type NavGroup } from "@/shared/ui/OrgNav";
 import { startNavProgress } from "@/shared/ui/NavProgress";
 import { send } from "@/shared/ui/request";
 
@@ -23,14 +23,19 @@ const FOLD: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "
 /** Türkçe küçük harf + harf eşleme: "ŞİMŞEK" ve "simsek" aynı. */
 export const fold = (s: string) => s.toLocaleLowerCase("tr-TR").replace(/[çğıöşüâîû]/g, (c) => FOLD[c]);
 
-const PAGES: Hit[] = GROUPS.flatMap((g) => g.links.map(([href, label]) => ({ key: `p${href}`, label, sub: g.title === "Bugün" ? "Sayfa" : `Sayfa · ${g.title}`, href, group: "Sayfalar" })));
-for (const [href, label, section] of [
-  ["/kurum/denemeler/yeni", "Yeni deneme", "Sınavlar"],
-  ["/kurum/puan-cetvelleri", "Puan cetvelleri", "Sözlü ve yazılı"],
-  ["/kurum/raporlar", "Devamsızlık raporları", "Raporlar"],
-  ["/kurum/veli-bulteni", "Haftalık veli raporu", "Veli raporları"],
-]) {
-  PAGES.push({ key: `p${href}`, label, sub: `Sayfa · ${section}`, href, group: "Sayfalar" });
+/** Menüdeki sayfalar ve menüde ayrı maddesi olmayan alt sayfalar (üst maddesi menüdeyse). Menü birimin türüne göre gelir. */
+const SUBPAGES: [href: string, label: string, section: string, parent: string][] = [
+  ["/kurum/denemeler/yeni", "Yeni deneme", "Sınavlar", "/kurum/denemeler"],
+  ["/kurum/puan-cetvelleri", "Puan cetvelleri", "Sözlü ve yazılı", "/kurum/degerlendirme"],
+  ["/kurum/raporlar", "Devamsızlık raporları", "Raporlar", "/kurum/analiz"],
+  ["/kurum/veli-bulteni", "Haftalık veli raporu", "Veli raporları", "/kurum/veli-karnesi"],
+];
+function pagesOf(nav: NavGroup[]): Hit[] {
+  const pages: Hit[] = nav.flatMap((g, i) => g.links.map(([href, label]) => ({ key: `p${href}`, label, sub: i === 0 ? "Sayfa" : `Sayfa · ${g.title}`, href, group: "Sayfalar" })));
+  for (const [href, label, section, parent] of SUBPAGES) {
+    if (pages.some((p) => p.href === parent) && !pages.some((p) => p.href === href)) pages.push({ key: `p${href}`, label, sub: `Sayfa · ${section}`, href, group: "Sayfalar" });
+  }
+  return pages;
 }
 
 const PAGE_KEYWORDS: Record<string, string> = {
@@ -43,7 +48,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   "/kurum/veli-karnesi": "veli karnesi",
 };
 
-function search(index: Index | null, q: string, manager: boolean): Hit[] {
+function search(pages: Hit[], index: Index | null, q: string, manager: boolean): Hit[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const match = (text: string) => {
@@ -71,11 +76,11 @@ function search(index: Index | null, q: string, manager: boolean): Hit[] {
         .map((t) => ({ key: `t${t.id}`, label: t.name, sub: t.branch, href: `/kurum/ders-programi/ogretmen/${t.id}`, group: "Personel" })),
     );
   }
-  out.push(...PAGES.filter((p) => (manager || !MANAGER_ONLY.has(p.href)) && match(`${p.label} ${PAGE_KEYWORDS[p.href] ?? ""}`)).slice(0, 4));
+  out.push(...pages.filter((p) => (manager || !MANAGER_ONLY.has(p.href)) && match(`${p.label} ${PAGE_KEYWORDS[p.href] ?? ""}`)).slice(0, 4));
   return out;
 }
 
-export default function Search({ compact = false, manager = true }: { compact?: boolean; manager?: boolean }) {
+export default function Search({ nav, compact = false, manager = true }: { nav: NavGroup[]; compact?: boolean; manager?: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -107,7 +112,8 @@ export default function Search({ compact = false, manager = true }: { compact?: 
       void send<Index>("/api/org/search", "GET").then((r) => (r.ok ? setIndex(r.data) : setError("Arama dizini yüklenemedi.")));
   }, [open, index]);
 
-  const hits = useMemo(() => search(index, q, manager), [index, q, manager]);
+  const pages = useMemo(() => pagesOf(nav), [nav]);
+  const hits = useMemo(() => search(pages, index, q, manager), [pages, index, q, manager]);
   useEffect(() => setSel(0), [q]);
 
   function go(h: Hit | undefined) {

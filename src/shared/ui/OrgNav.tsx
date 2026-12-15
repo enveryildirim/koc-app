@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BookOpen, BookOpenCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, DoorOpen, FileCheck2, GraduationCap,
-  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, type LucideIcon,
+  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, ClipboardList, Ruler, Circle,
+  type LucideIcon,
 } from "lucide-react";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { AnswerRow } from "./Logo";
@@ -12,33 +13,20 @@ import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
 import { LinkPending } from "./LinkPending";
 
-/**
- * Günlük işler üstte, sınavlar ve raporlar kendi gruplarında, kurum tanımları en altta.
- * Her maddenin ikonu var; etkin maddenin ikonu marka renginde.
- */
-export const GROUPS: { title: string; links: [string, string][] }[] = [
-  { title: "Bugün", links: [["/kurum", "Özet"], ["/kurum/yoklama", "Yoklama"], ["/kurum/degerlendirme", "Sözlü ve yazılı"], ["/kurum/odevler", "Ödevler"]] },
-  { title: "Sınavlar", links: [["/kurum/denemeler", "Denemeler"], ["/kurum/soru-havuzu", "Soru havuzu"], [MCP_SETTINGS_PATH, "Yapay zekâ bağlantısı"]] },
-  { title: "Takip ve raporlar", links: [["/kurum/takip", "Haftalık takip"], ["/kurum/analiz", "Raporlar"], ["/kurum/veli-karnesi", "Veli raporları"]] },
-  { title: "Planlama", links: [["/kurum/ders-programi", "Ders programı"], ["/kurum/takvim", "Takvim ve yıllık plan"]] },
-  {
-    title: "Kurum yönetimi",
-    links: [
-      ["/kurum/ogrenciler", "Öğrenciler"], ["/kurum/siniflar", "Sınıflar"], ["/kurum/personel", "Personel"],
-      ["/kurum/dersler", "Dersler"], ["/kurum/egitim-yillari", "Eğitim yılları"], ["/kurum/mufredat", "Müfredat"],
-    ],
-  },
-];
+/** Menü grubu: [adres, ad] çiftleri. Liste birimin türüne göre sunucuda hesaplanır (app/kurum/_turler) ve parametre olarak gelir. */
+export type NavGroup = { title: string; links: [string, string][] };
 
 /** Yalnız kurum yöneticisinin gördüğü sayfalar (etüt mesulü menüde ve aramada görmez; sayfalar da yönlendirir). */
-export const MANAGER_ONLY = new Set(["/kurum/personel", "/kurum/egitim-yillari", "/kurum/mufredat"]);
+export const MANAGER_ONLY = new Set(["/kurum/personel", "/kurum/egitim-yillari", "/kurum/mufredat", "/kurum/ogrenciler/donem-dersleri"]);
 
 /** Kullanıcının göreceği menü grupları. */
-export function navGroups(manager: boolean) {
-  return manager ? GROUPS : GROUPS.map((g) => ({ ...g, links: g.links.filter(([href]) => !MANAGER_ONLY.has(href)) }));
+export function navGroups(groups: NavGroup[], manager: boolean) {
+  return manager ? groups : groups
+    .map((g) => ({ ...g, links: g.links.filter(([href]) => !MANAGER_ONLY.has(href)) }))
+    .filter((g) => g.links.length > 0);
 }
 
-/** Menü maddelerinin ikonları (GROUPS'taki adrese göre; arama da GROUPS'u kullandığı için ayrı tutulur). */
+/** Menü maddelerinin ikonları (adrese göre). Listede olmayan adres genel ikonu alır. */
 const ICONS: Record<string, LucideIcon> = {
   "/kurum": LayoutDashboard,
   "/kurum/yoklama": UserCheck,
@@ -58,10 +46,13 @@ const ICONS: Record<string, LucideIcon> = {
   "/kurum/dersler": BookOpen,
   "/kurum/egitim-yillari": CalendarRange,
   "/kurum/mufredat": ListTree,
+  "/kurum/ogrenciler/donem-dersleri": ClipboardList,
+  "/kurum/dersler?view=catalog": BookOpen,
+  "/kurum/puan-cetvelleri": Ruler,
 };
 
 function NavIcon({ href, active }: { href: string; active: boolean }) {
-  const Icon = ICONS[href];
+  const Icon = ICONS[href] ?? Circle;
   return <Icon aria-hidden="true" size={17} strokeWidth={1.75} className={`nav-icon shrink-0 ${active || href === MCP_SETTINGS_PATH ? "text-brand-600" : "text-lead group-hover:text-graphite"}`} />;
 }
 
@@ -73,20 +64,31 @@ const ALIASES: Record<string, string[]> = {
   "/kurum/personel": ["/kurum/ders-programi/ogretmen/", "/kurum/ogretmenler"], // öğretmen ayrıntısı, eski adres
 };
 
-function useIsActive() {
+/**
+ * Etkin madde. Adresin sorgu kısmı karşılaştırmaya girmez ("/kurum/dersler?view=catalog" Dersler sayfasıdır). Bir adres
+ * birden çok maddeye uyuyorsa en uzun olan seçilir ("/kurum/ogrenciler/donem-dersleri" Öğrenciler değil, Dönem dersleri).
+ */
+function useIsActive(groups: NavGroup[]) {
   const path = usePathname();
+  const matches = (href: string) => {
+    const base = href.split("?")[0];
+    if (base === "/kurum") return path === base;
+    if (base === "/kurum/ders-programi" && path.startsWith("/kurum/ders-programi/ogretmen/")) return false;
+    return path.startsWith(base) || (ALIASES[base] ?? []).some((p) => path.startsWith(p));
+  };
+  const hrefs = groups.flatMap((g) => g.links.map(([href]) => href));
   const isActive = (href: string) => {
-    if (href === "/kurum") return path === href;
-    if (href === "/kurum/ders-programi" && path.startsWith("/kurum/ders-programi/ogretmen/")) return false;
-    return path.startsWith(href) || (ALIASES[href] ?? []).some((p) => path.startsWith(p));
+    if (!matches(href)) return false;
+    const length = href.split("?")[0].length;
+    return !hrefs.some((other) => other !== href && other.split("?")[0].length > length && matches(other));
   };
   return { path, isActive };
 }
 
 /** Kenar çubuğu menüsü. `collapsed`: dar şerit, yalnız ikonlar (ad ipucu ve ekran okuyucu için kalır). */
-export default function OrgNav({ collapsed = false, manager = true }: { collapsed?: boolean; manager?: boolean }) {
-  const { isActive } = useIsActive();
-  const groups = navGroups(manager);
+export default function OrgNav({ nav, collapsed = false, manager = true }: { nav: NavGroup[]; collapsed?: boolean; manager?: boolean }) {
+  const groups = navGroups(nav, manager);
+  const { isActive } = useIsActive(groups);
   return (
     <nav aria-label="Kurum menüsü" className={`no-print flex flex-col ${collapsed ? "items-center gap-1.5" : "gap-2.5"}`}>
       {groups.map((g, i) => (
@@ -121,9 +123,9 @@ export default function OrgNav({ collapsed = false, manager = true }: { collapse
  * Dar ekranlarda kurum adı, bulunulan sayfa ve gruplu listeyi açan menü düğmesi.
  * Sayfa değişince menü kendiliğinden kapanır.
  */
-export function OrgMobileBar({ org, email, version, add, switcher, support, account = false, manager = true }: { org: string; email: string; version: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean; manager?: boolean }) {
-  const { path, isActive } = useIsActive();
-  const groups = navGroups(manager);
+export function OrgMobileBar({ nav, org, email, version, add, switcher, support, account = false, manager = true }: { nav: NavGroup[]; org: string; email: string; version: string; add?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode; account?: boolean; manager?: boolean }) {
+  const groups = navGroups(nav, manager);
+  const { path, isActive } = useIsActive(groups);
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {

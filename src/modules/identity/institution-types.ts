@@ -53,10 +53,13 @@ export const CAPABILITY_LABELS: Record<Capability, { name: string; description: 
 };
 
 /**
- * Şu an ekranları açıp kapatan yetenekler. Diğerleri türe özel ekranlar geldikçe (kurum türleri planı, Aşama 2–4)
- * bu listeye eklenir; o zamana kadar ayarları saklanır ama hiçbir ekranı değiştirmez.
+ * Şu an ekranları açıp kapatan yetenekler: menü, Raporlar sekmeleri, Özet bölümleri ve yeni deneme seçenekleri
+ * (app/kurum/_turler). Dönem dersleri ayrıca sunucuda yeni kaydı da engeller. Diğerleri türe özel ekranlar geldikçe
+ * (kurum türleri planı, Aşama 3–4) bu listeye eklenir; o zamana kadar ayarları saklanır ama hiçbir ekranı değiştirmez.
  */
-export const ACTIVE_CAPABILITIES: readonly Capability[] = ["periodCourses"];
+export const ACTIVE_CAPABILITIES: readonly Capability[] = [
+  "commonExams", "periodCourses", "schedule", "attendance", "homework", "assessments", "yearPlan", "successScore", "parentReports",
+];
 
 /** on: açık · off: kapalı, platform yöneticisi açabilir · none: bu türde sunulmaz (açılamaz). */
 export type CapabilityDefault = "on" | "off" | "none";

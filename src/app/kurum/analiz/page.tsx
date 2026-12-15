@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { listAcademicYears } from "@/modules/enrollment/server";
 import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { listPeriodExamReports } from "@/modules/exams/server";
@@ -6,7 +7,8 @@ import { examTypesOf } from "@/modules/reporting/server";
 import { PageHeader, Tabs } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
 import { outliersOn } from "@/shared/stats";
-import { analysisTabs } from "./tabs";
+import { analysisTabsFor } from "../_turler/deneyim";
+import { experienceFor } from "../_turler/sunucu";
 import Combined from "./Combined";
 import Progress from "./_tabs/Progress";
 import Score from "./_tabs/Score";
@@ -22,15 +24,19 @@ type SP = Promise<{ tab?: string; type?: string; section?: string; class?: strin
 export default async function Page({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
   const ownerId = user.id;
-  const [sp, years, periodExams] = await Promise.all([searchParams, listAcademicYears(ownerId), listPeriodExamReports(ownerId)]);
+  const [sp, years, periodExams, experience] = await Promise.all([searchParams, listAcademicYears(ownerId), listPeriodExamReports(ownerId), experienceFor(ownerId)]);
   const year = sp.year === "all" ? null : years.find((y) => y.id === sp.year) ?? years.find((y) => y.active);
   const yearId = year?.id ?? "all";
-  const tabs = analysisTabs(periodExams.length > 0, yearId);
   const asked = sp.tab === "risk" ? "score" : sp.tab === "birlesik" ? "combined" : sp.tab;
+  const tabs = analysisTabsFor(experience, { hasPeriodReports: periodExams.length > 0, yearId, active: asked });
   const explicit = tabs.find((item) => item.key === asked && item.key !== "attendance");
   const hasPeriodResults = periodExams.some((exam) => (!year || exam.academicYear === year.year) && exam.results > 0);
-  const examTypes = !explicit && hasPeriodResults ? await examTypesOf(ownerId, year) : undefined;
-  const tab = explicit?.key ?? (examTypes?.length === 0 ? "period" : "progress");
+  // Türü seçilmemiş birimde bugünkü gibi: Sınıf gelişimi, yalnızca dönem denemesi sonucu varsa Dönem denemeleri.
+  // Türü seçilmiş birimde türün ilk sekmesi.
+  const examTypes = !explicit && !experience.type && hasPeriodResults ? await examTypesOf(ownerId, year) : undefined;
+  const first = tabs.find((item) => item.key !== "attendance")?.key;
+  const tab = explicit?.key ?? (experience.type ? first ?? "attendance" : examTypes?.length === 0 ? "period" : "progress");
+  if (tab === "attendance") redirect(tabs.find((item) => item.key === "attendance")?.href ?? "/kurum/raporlar");
   const periodHref = tabs.find((item) => item.key === "period")?.href;
   const yearHref = (id: string) => {
     const params = new URLSearchParams({ tab, year: id });

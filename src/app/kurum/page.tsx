@@ -11,26 +11,33 @@ import { ALL_KINDS, behindTone, defaultPlanStart, schoolYearLabel, schoolYearOf 
 import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
+import { experienceFor } from "./_turler/sunucu";
 
 export const dynamic = "force-dynamic";
 
 const dayMonth = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) =>
   fmtDay(typeof d === "string" ? d : ymd(d), o);
 
-/** Bugünün kokpiti: günün dersleri ve yoklaması, önümüzdeki hafta, dikkat isteyenler. */
+/**
+ * Bugünün kokpiti: günün dersleri ve yoklaması, önümüzdeki hafta, dikkat isteyenler. Bölümler birimin açık
+ * yeteneklerine göre gösterilir; kurulum rehberinin adımları birimin türünden gelir (app/kurum/_turler).
+ */
 export default async function Page() {
   const user = await requireUser();
   const ownerId = user.id;
   // Her şey birlikte yüklenir (önce özet, sonra geri kalanı diye bekleme yok); "bugün" özetle aynı hesaptır
   const today = ymd();
-  const year = (await activeAcademicYear(ownerId))?.year ?? schoolYearOf(today);
+  const [academicYear, experience] = await Promise.all([activeAcademicYear(ownerId), experienceFor(ownerId)]);
+  const year = academicYear?.year ?? schoolYearOf(today);
+  const can = experience.capabilities;
+  const exams_ = can.commonExams || can.periodCourses;
   const [d, week, holidays, plans, scores, setup] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
     planOverview(ownerId, year, today),
     successScores(ownerId),
-    user.manager ? setupSteps(ownerId) : null,
+    user.manager ? setupSteps(ownerId, experience.setup) : null,
   ]);
   const { dow, exams, attendance, homework } = d;
   const lastExam = exams[0];
@@ -73,18 +80,19 @@ export default async function Page() {
 
       <div className="mb-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Kpi label="Öğrenci" value={d.studentCount} hint={`${d.classCount} sınıfta`} />
-        <Kpi label="Derse devam" value={attendance.rate === null ? "—" : `%${attendance.rate}`} hint={`Son 30 günde ${attendance.absent} kez gelinmedi`} />
-        <Kpi label="Ödev yapma" value={homework.rate === null ? "—" : `%${homework.rate}`} hint={`Son 30 günde ${homework.notDone} ödev yapılmadı`} />
-        <Kpi
+        {can.attendance && <Kpi label="Derse devam" value={attendance.rate === null ? "—" : `%${attendance.rate}`} hint={`Son 30 günde ${attendance.absent} kez gelinmedi`} />}
+        {can.homework && <Kpi label="Ödev yapma" value={homework.rate === null ? "—" : `%${homework.rate}`} hint={`Son 30 günde ${homework.notDone} ödev yapılmadı`} />}
+        {can.commonExams && <Kpi
           label="Son deneme ortalaması"
           value={lastExam && lastExam.avgNet !== null ? fmtNet(lastExam.avgNet) : "—"}
           hint={lastExam ? `${lastExam.name}, ${lastExam.participants} öğrenci` : "Henüz deneme yok"}
-        />
+        />}
       </div>
 
       {/* Masaüstünde iki sütun (solda dersler ve denemeler, sağda hafta ve dikkat); telefonda "Dikkat isteyenler" en üstte */}
       <div className="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
-        <section aria-labelledby="bugun" className="xl:row-span-2">
+        <section aria-labelledby={can.schedule ? "bugun" : "denemeler-baslik"} className="xl:row-span-2">
+          {can.schedule && <>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="bugun" className="text-xl font-semibold">Bugünün dersleri</h2>
             {d.todaySlots.length > 0 && (
@@ -113,8 +121,10 @@ export default async function Page() {
               <LessonDay lessons={d.todaySlots.map(lesson)} />
             </>
           )}
+          </>}
 
-          <h2 className="mt-10 mb-3 text-xl font-semibold">Son denemeler</h2>
+          {exams_ && <>
+          <h2 id="denemeler-baslik" className={`${can.schedule ? "mt-10 " : ""}mb-3 text-xl font-semibold`}>Son denemeler</h2>
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -147,6 +157,7 @@ export default async function Page() {
               </tbody>
             </table>
           </div>
+          </>}
         </section>
 
           <section aria-labelledby="hafta" className="xl:col-start-2">
@@ -188,10 +199,10 @@ export default async function Page() {
             )}
           </section>
 
-          <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
+          {(can.successScore || can.yearPlan || can.attendance || can.homework) && <section aria-labelledby="dikkat" className="max-xl:order-first xl:col-start-2">
             <h2 id="dikkat" className="mb-3 text-xl font-semibold">Dikkat isteyenler</h2>
             <div className="space-y-6">
-              <div>
+              {can.successScore && <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
                   <h3 className="card-title">Risk durumuna düşenler, son {SCORE_RULES.trendDays} gün</h3>
                   <Link href="/kurum/analiz?tab=score&level=RISK" className="text-sm text-lead hover:text-graphite">
@@ -219,8 +230,8 @@ export default async function Page() {
                     ))}
                   </ul>
                 )}
-              </div>
-              <div>
+              </div>}
+              {can.yearPlan && <div>
                 <h3 className="mb-1.5 card-title">Yıllık plana göre geride</h3>
                 {behind.length === 0 ? (
                   <p className="text-sm text-lead">Planı olan bütün dersler takvimde.</p>
@@ -236,8 +247,8 @@ export default async function Page() {
                     ))}
                   </ul>
                 )}
-              </div>
-              <div>
+              </div>}
+              {can.attendance && <div>
                 <div className="mb-1.5 flex items-baseline justify-between">
                   <h3 className="card-title">En çok devamsızlık, son 30 gün</h3>
                   <Link href="/kurum/raporlar" className="text-sm text-lead hover:text-graphite">Devam raporu</Link>
@@ -258,8 +269,8 @@ export default async function Page() {
                     ))}
                   </ul>
                 )}
-              </div>
-              {d.upcomingHomework.length > 0 && (
+              </div>}
+              {can.homework && d.upcomingHomework.length > 0 && (
                 <div>
                   <h3 className="mb-1.5 card-title">Teslimi yaklaşan ödevler</h3>
                   <ul className="divide-y divide-rule/70 border-y border-rule/70 text-sm">
@@ -277,7 +288,7 @@ export default async function Page() {
                 </div>
               )}
             </div>
-          </section>
+          </section>}
       </div>
     </div>
   );

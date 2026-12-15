@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { hasCapability, requireOwner } from "@/modules/identity/server";
+import { requireOwner } from "@/modules/identity/server";
 import { listExams, listPeriodExamDrafts } from "@/modules/exams/server";
 import NewExam from "@/modules/exams/ui/NewExam";
 import { listCourses } from "@/modules/schedule/server";
 import { PageHeader } from "@/shared/ui/kurum";
+import { experienceFor } from "../../_turler/sunucu";
 
 export const dynamic = "force-dynamic";
 
@@ -25,23 +26,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ y
     );
   }
 
-  const options = [
-    { href: "/kurum/denemeler/yeni?yontem=hazir", label: "Hazır deneme kaydet", description: "Elinizdeki denemeyi kaydedin ve cevap anahtarını girin." },
-    { href: "/kurum/denemeler/havuzdan", label: "Soru havuzundan oluştur", description: "Soruları seçin. Kitapçık ve cevap anahtarı otomatik hazırlansın." },
-  ];
-  const periodPreparation = await hasCapability(ownerId, "periodCourses");
-  const drafts = periodPreparation ? await listPeriodExamDrafts(ownerId) : [];
+  // Seçenekler birimin türünden ve açık yeteneklerinden gelir (app/kurum/_turler)
+  const { newExam } = await experienceFor(ownerId);
+  const { period, common: options } = newExam;
+  const drafts = period ? await listPeriodExamDrafts(ownerId) : [];
 
   return (
     <>
-      <PageHeader title="Yeni deneme" back={{ href: "/kurum/denemeler", label: "Denemeler" }} />
-      {periodPreparation && <div className="mb-4 max-w-3xl space-y-4">
-        <Link href="/kurum/denemeler/kisisel" className="card block p-4 hover:bg-paper">
-          <span className="font-semibold">Dönem derslerinden deneme hazırla</span>
-          <p className="mt-1 text-sm text-lead">Ders setlerini seçin. Her öğrenciye kendi dönem derslerinden kitapçık hazırlayın.</p>
+      <PageHeader title={newExam.title} back={{ href: "/kurum/denemeler", label: "Denemeler" }} />
+      {period && <div className="mb-4 max-w-3xl space-y-4">
+        <Link href={period.href} className="card block p-4 hover:bg-paper">
+          <span className="font-semibold">{period.label}</span>
+          <p className="mt-1 text-sm text-lead">{period.description}</p>
         </Link>
         {drafts.length > 0 && <p className="text-sm"><Link href="/kurum/denemeler?status=draft&year=all" className="text-brand-700 underline underline-offset-2">Kayıtlı {drafts.length} taslağa devam et</Link></p>}
-        <h2 className="font-semibold">Ortak deneme</h2>
+        {options.length > 0 && newExam.commonHeading && <h2 className="font-semibold">{newExam.commonHeading}</h2>}
       </div>}
       <ul className="grid max-w-3xl gap-3 sm:grid-cols-2">
         {options.map(({ href, label, description }) => (
