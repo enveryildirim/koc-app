@@ -234,7 +234,7 @@ Giriş
   Denemeler ve optik      /kurum/denemeler       Yeni deneme, havuzdan, optik, TXT, raporlar
 Takibat
   Takip                   /kurum/takip           Dikkat isteyenler; Sınıflar / Dersler / Öğretmenler sekmeleri
-  Hazırlık                /kurum/hazirlik        Açık lise: öğrenci × ders son dönem denemesi puanı, eşiğe göre renk; Öğrenciler / Dersler; eşikler
+  Hazırlık                /kurum/hazirlik        Açık lise: öğrenci × ders son dönem denemesi puanı, eşiğe göre renk; Öğrenciler / Dersler; eşikler; en yakın resmî sınava kalan gün (Özet’te de)
   Analiz                  /kurum/analiz          Başarı Skoru, sınıf gelişimi, devam raporları, açık lisede Dönem denemeleri ve Ders dağılımı …
   Veli karnesi            /kurum/veli-karnesi    Veli linki üret
   Haftalık veli raporu    /kurum/veli-bulteni    Mesaj önizleme, öğretmen notu, gönderildi olarak işaretleme
@@ -248,7 +248,7 @@ Yönetim
     └ Sınıf sayfası       /kurum/siniflar/[id]   Etüt mesulü, Dersler (salt okunur → Dersler), Öğrenciler
   Dersler                 /kurum/dersler         Bütün dersler tek tablo, sınıf süzgeci; + Ders ekle / düzenle → yan panel
   Ders programı           /kurum/ders-programi   Çakışma listesi; sınıfa / öğretmene göre hafta; + Saat ekle (ders listeden)
-  Takvim ve planlar       /kurum/takvim          Takvim, yıllık ders planı, haftalık plan içe aktarma
+  Takvim ve planlar       /kurum/takvim          Takvim (türler: tatil, sınav planı, resmî sınav, toplantı, etkinlik), yıllık ders planı, haftalık plan içe aktarma
   Müfredat                /kurum/mufredat        Ders × düzey konu listeleri, kullanan sınıflar, takip; + Müfredat ekle
   Puan cetvelleri         /kurum/puan-cetvelleri
 ```

@@ -136,6 +136,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         q: "Tatil girmek neden önemli?",
         a: "Tatil günlerinde yoklama ekranı ilgili sınıfların derslerini “tatil” olarak gösterir. Yıllık planlar da konuları tatil haftalarını atlayarak dağıtır.",
       },
+      {
+        q: "Resmî sınav türü ne işe yarar?",
+        a: "LGS, YKS ya da AÖL dönem sınavı gibi kurum dışı sınavları “Tür” alanında “Resmî sınav” seçip “Kimin için” alanını “Tüm kurum” bırakarak girin. En yakın resmî sınava kalan gün Özet’te görünür.",
+      },
     ],
     related: [
       { href: "/kurum/takvim/plan", label: "Yıllık ders planı" },

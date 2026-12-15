@@ -653,7 +653,7 @@ model CalendarEvent {
   id            String     @id @default(cuid())
   ownerId       String
   title         String
-  /// HOLIDAY | EXAM | MEETING | EVENT | OTHER
+  /// HOLIDAY | EXAM | OFFICIAL_EXAM | MEETING | EVENT | OTHER
   kind          String     @default("EVENT")
   /// YYYY-MM-DD, iki uç dahil
   startDate     String

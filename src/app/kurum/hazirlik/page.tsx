@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { hasCapability, requireUser } from "@/modules/identity/server";
-import { schoolYearLabel } from "@/modules/planning";
+import { daysLeftLabel, schoolYearLabel } from "@/modules/planning";
+import { nextOfficialExam } from "@/modules/planning/server";
+import { fmtDay, ymd } from "@/shared/date";
 import { filterReadinessStudents, isReadinessStatus, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
 import { readinessOverview } from "@/modules/reporting/server";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
@@ -23,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return <Empty>Hazırlık matrisi bu birimde kapalı. <Link href="/kurum" className="underline">Özete dön</Link></Empty>;
   }
   const sp = await searchParams;
-  const data = await readinessOverview(ownerId, sp.donem);
+  const [data, officialExam] = await Promise.all([readinessOverview(ownerId, sp.donem), nextOfficialExam(ownerId, ymd())]);
   const header = <PageHeader title="Hazırlık" sub="Öğrencilerin bu dönemki derslerinde son dönem denemesi puanı" />;
   if (!data.scope) {
     return (
@@ -61,6 +63,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         title="Hazırlık"
         sub={`${schoolYearLabel(scope.year)} · ${scope.term}. dönem · ${data.students.length} öğrenci, ${data.subjects.length} ders`}
       />
+
+      {officialExam && (
+        <p className="mb-4 text-sm text-lead">
+          <b className="text-graphite">{officialExam.title}</b>: {fmtDay(officialExam.startDate, { day: "numeric", month: "long", weekday: "long" })}
+          {" · "}<b className="text-graphite">{officialExam.days > 1 ? `${daysLeftLabel(officialExam.days)} kaldı` : daysLeftLabel(officialExam.days)}</b>
+        </p>
+      )}
 
       {data.scopes.length > 1 && (
         <form action="/kurum/hazirlik" className="mb-4 flex flex-wrap items-end gap-2">

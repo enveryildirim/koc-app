@@ -36,6 +36,7 @@ export default {
       text: "Açık lisede dönem denemesi kitapçıkları bu listeye göre hazırlanır. Dersler “Ders kataloğu”ndaki kodlarla eşleşir.",
       needs: ["periodCourses"],
     },
+    { path: "/kurum/takvim", text: "AÖL dönem sınavı ve e-Sınav tarihlerini “Tür” alanında “Resmî sınav” seçerek, “Kimin için” alanını “Tüm kurum” bırakarak girin. Sınava kalan gün Özet’te ve Hazırlık sayfasında görünür." },
     { path: "/kurum/siniflar", text: "Açık lisede sınıflar menüde “Öğretim grupları” adıyla görünür." },
     { path: "/kurum/analiz", text: "Açık lisede Raporlar “Dönem denemeleri” sekmesiyle açılır. “Ders dağılımı” bu dönem hangi dersi kaç öğrencinin aldığını gösterir.", needs: ["periodCourses"] },
   ],

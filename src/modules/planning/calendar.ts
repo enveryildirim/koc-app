@@ -2,9 +2,16 @@
 
 /** Elle girilen etkinlik türleri. */
 /** parentDefault: yeni etkinlikte "velilere göster" seçeneğinin varsayılanı. */
+/** Resmî sınava kalan gün metni: 0 → "Bugün", 1 → "Yarın", sonra "12 gün". */
+export function daysLeftLabel(days: number) {
+  return days <= 0 ? "Bugün" : days === 1 ? "Yarın" : `${days} gün`;
+}
+
 export const EVENT_KINDS: Record<string, { label: string; cls: string; dot: string; parentDefault: boolean }> = {
   HOLIDAY: { parentDefault: true, label: "Tatil", cls: "bg-red-50 text-red-700 ring-red-200", dot: "bg-red-500" },
   EXAM: { parentDefault: true, label: "Sınav / deneme planı", cls: "bg-indigo-50 text-indigo-700 ring-indigo-200", dot: "bg-indigo-400" },
+  /** Kurum dışında yapılan resmî sınav (AÖL dönem sınavı, e-Sınav, LGS, YKS): Özet ve Hazırlık kalan günü gösterir. */
+  OFFICIAL_EXAM: { parentDefault: true, label: "Resmî sınav", cls: "bg-fuchsia-50 text-fuchsia-800 ring-fuchsia-200", dot: "bg-fuchsia-500" },
   MEETING: { parentDefault: false, label: "Toplantı", cls: "bg-sky-50 text-sky-700 ring-sky-200", dot: "bg-sky-500" },
   EVENT: { parentDefault: true, label: "Etkinlik", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200", dot: "bg-emerald-500" },
   OTHER: { parentDefault: false, label: "Diğer", cls: "bg-mist text-graphite/90 ring-rule", dot: "bg-slate-400" },

@@ -22,6 +22,21 @@ export async function listEvents(ownerId: string, range: DateRange, classroomId?
   });
 }
 
+/**
+ * Bugün ya da sonra başlayan (sürüyorsa bugünü kapsayan) en yakın kurum geneli resmî sınav ve kalan gün (bugün = 0).
+ * Sınıfa bağlı resmî sınav sayılmaz: kalan gün bütün birim için gösterilir.
+ */
+export async function nextOfficialExam(ownerId: string, today: string) {
+  const event = await prisma.calendarEvent.findFirst({
+    where: { ownerId, kind: "OFFICIAL_EXAM", classroomId: null, endDate: { gte: today } },
+    orderBy: [{ startDate: "asc" }, { title: "asc" }],
+    select: { id: true, title: true, startDate: true, endDate: true },
+  });
+  if (!event) return null;
+  const days = Math.max(0, Math.round((Date.parse(event.startDate) - Date.parse(today)) / 86400000));
+  return { ...event, days };
+}
+
 /** Verilen günü kapsayan tatiller (kurum geneli ve sınıf bazlı). */
 export async function holidaysOn(ownerId: string, date: string) {
   return prisma.calendarEvent.findMany({

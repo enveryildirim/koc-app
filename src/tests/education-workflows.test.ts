@@ -19,7 +19,7 @@ import {
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, setHomeworkStatuses } from "@/modules/homework/server";
-import { createPlan, findPlan, setTopicDone } from "@/modules/planning/server";
+import { createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { curriculumTracking, parentReports, readinessOverview, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
@@ -366,6 +366,17 @@ describe("Eğitim akışları", () => {
     await saveReadinessSettings(ownerId, { ready: 100, pass: 99 });
     expect((await readinessOverview(ownerId)).thresholds).toEqual({ ready: 100, pass: 99 });
     expect((await readinessOverview(other.ownerId)).scope).toBeNull();
+
+    // Resmî sınav: en yakın kurum geneli sınav ve kalan gün; geçmiş, sınıfa bağlı ve başka birimin sınavı sayılmaz
+    const group = await createClassroom(ownerId, { name: "Grup A" });
+    await createEvent(ownerId, { title: "Geçen dönem sınavı", kind: "OFFICIAL_EXAM", startDate: "2026-06-01", endDate: "2026-06-02" });
+    await createEvent(ownerId, { title: "Grup sınavı", kind: "OFFICIAL_EXAM", startDate: "2026-12-20", classroomId: group.id });
+    await createEvent(ownerId, { title: "Toplantı", kind: "MEETING", startDate: "2026-12-18" });
+    await createEvent(ownerId, { title: "1. dönem sınavı", kind: "OFFICIAL_EXAM", startDate: "2026-12-26", endDate: "2026-12-27" });
+    await createEvent(other.ownerId, { title: "Başka sınav", kind: "OFFICIAL_EXAM", startDate: "2026-12-16" });
+    expect(await nextOfficialExam(ownerId, "2026-12-15")).toMatchObject({ title: "1. dönem sınavı", days: 11 });
+    expect(await nextOfficialExam(ownerId, "2026-12-27")).toMatchObject({ title: "1. dönem sınavı", days: 0 });
+    expect(await nextOfficialExam(ownerId, "2026-12-28")).toBeNull();
   });
 
   it("Açık lise: taslak sürümü korunur, deneme oluşunca taslak kapanır, kişisel deneme silinmez ama arşivlenip kopyalanır", async () => {

@@ -9,8 +9,8 @@ import { DAYS } from "@/modules/schedule";
 import LessonDay from "@/modules/schedule/ui/LessonDay";
 import { EXAM_TYPES, fmtNet } from "@/modules/exams";
 import { activeAcademicYear } from "@/modules/enrollment/server";
-import { ALL_KINDS, behindTone, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
-import { calendarFeed, holidaysOn, planOverview } from "@/modules/planning/server";
+import { ALL_KINDS, behindTone, daysLeftLabel, defaultPlanStart, schoolYearLabel, schoolYearOf } from "@/modules/planning";
+import { calendarFeed, holidaysOn, nextOfficialExam, planOverview } from "@/modules/planning/server";
 import { addDays, fmtDay, ymd } from "@/shared/date";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import { experienceFor } from "./_turler/sunucu";
@@ -33,7 +33,7 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup, readiness] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness, officialExam] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
@@ -41,6 +41,7 @@ export default async function Page() {
     successScores(ownerId),
     user.manager ? setupSteps(ownerId, experience.setup) : null,
     can.readiness ? readinessOverview(ownerId) : null,
+    nextOfficialExam(ownerId, today),
   ]);
   // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
   const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
@@ -93,6 +94,11 @@ export default async function Page() {
           label="Sınava hazır ders"
           value={readinessPairs ? `%${Math.round((readiness.totals.ready * 100) / readinessPairs)}` : "—"}
           hint={`${readiness.totals.notReady} hazır değil, ${readiness.totals.borderline} sınırda`}
+        />}
+        {officialExam && <Kpi
+          label={officialExam.days > 1 ? "Sınava kalan" : "Sınav"}
+          value={daysLeftLabel(officialExam.days)}
+          hint={`${officialExam.title}, ${fmtDay(officialExam.startDate, { day: "numeric", month: "long" })}`}
         />}
         {can.commonExams && <Kpi
           label="Son deneme ortalaması"
