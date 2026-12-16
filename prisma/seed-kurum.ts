@@ -20,8 +20,8 @@ const linkToken = () => { const t = issueSecretToken(); return { tokenHash: t.ha
 const parentToken = () => { const t = issueSecretToken(); return { parentTokenHash: t.hash, parentTokenSealed: t.sealed }; };
 
 export const FIRST = [
-  "Ahmet", "Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Emre", "Esra", "Burak", "Merve", "Can", "Selin", "Kerem", "Nil",
-  "Arda", "Defne", "Mert", "İrem", "Ozan", "Sude", "Yusuf", "Ecrin", "Ömer", "Azra", "Efe", "Duru", "Kaan", "Ela", "Alp", "Ceren",
+  "Ahmet", "Ali", "Mehmet", "Yusuf", "Mustafa", "Ömer", "Emre", "Hasan", "Burak", "Hüseyin", "Can", "İbrahim", "Kerem", "Bilal",
+  "Arda", "Hamza", "Mert", "Furkan", "Ozan", "Enes", "Yasin", "Berat", "Talha", "Eren", "Efe", "Abdullah", "Kaan", "Selim", "Alp", "Murat",
 ];
 export const LAST = [
   "Yılmaz", "Kaya", "Demir", "Çelik", "Şahin", "Yıldız", "Yıldırım", "Öztürk", "Aydın", "Özdemir", "Arslan", "Doğan", "Kılıç",
@@ -439,13 +439,13 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
 
   /* ---------------------------- Öğretmenler & program ---------------------------- */
   const teacherDefs = [
-    ["Hülya Aksoy", "Türkçe"],
+    ["Hüseyin Aksoy", "Türkçe"],
     ["Serkan Yalçın", "Matematik"],
-    ["Derya Kurt", "Fen Bilimleri"],
+    ["Doğan Kurt", "Fen Bilimleri"],
     ["Okan Er", "Sosyal Bilgiler"],
-    ["Jale Tunç", "İngilizce"],
+    ["Cengiz Tunç", "İngilizce"],
     ["Murat Sezer", "Fizik"],
-    ["Pınar Ateş", "Kimya"],
+    ["Volkan Ateş", "Kimya"],
     ["Levent Çınar", "Biyoloji"],
   ];
   const teachers: Record<string, string> = {};
@@ -502,9 +502,9 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
   const staff: Record<string, string> = {};
   for (const [name, branch] of [
     ["Gökhan Ural", "Fizik"],
-    ["Sevda Gül", "Coğrafya"],
-    ["Aylin Tekin", "Biyoloji"],
-    ["Selin Akar", "Bilişim"],
+    ["Sedat Gül", "Coğrafya"],
+    ["Ayhan Tekin", "Biyoloji"],
+    ["Selim Akar", "Bilişim"],
     ["Cem Oral", "Bilişim"],
   ]) {
     const t = await prisma.teacher.create({ data: { ownerId, name, branch } });
@@ -526,33 +526,33 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
   ];
   newClassDefs[0].courses = [
     { name: "Fizik", kind: "SCHOOL", teacher: "Gökhan Ural", weekly: 2 },
-    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sevda Gül", weekly: 2 },
-    { name: "Biyoloji", kind: "SCHOOL", teacher: "Aylin Tekin", weekly: 2 },
-    { name: "Bilişim Teknolojileri", kind: "VOCATIONAL", teacher: "Selin Akar", weekly: 4 },
+    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sedat Gül", weekly: 2 },
+    { name: "Biyoloji", kind: "SCHOOL", teacher: "Ayhan Tekin", weekly: 2 },
+    { name: "Bilişim Teknolojileri", kind: "VOCATIONAL", teacher: "Selim Akar", weekly: 4 },
     ...common("Ercan Sevim"),
     { name: "Türkçe", kind: "SCHOOL", teacher: "Ercan Sevim", weekly: 0, external: true },
   ];
   newClassDefs[1].courses = [
     { name: "Fizik", kind: "SCHOOL", teacher: "Gökhan Ural", weekly: 2 },
-    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sevda Gül", weekly: 2 },
-    { name: "Biyoloji", kind: "SCHOOL", teacher: "Aylin Tekin", weekly: 2 },
-    { name: "Bilişim Teknolojileri", kind: "VOCATIONAL", teacher: "Selin Akar", weekly: 4 },
+    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sedat Gül", weekly: 2 },
+    { name: "Biyoloji", kind: "SCHOOL", teacher: "Ayhan Tekin", weekly: 2 },
+    { name: "Bilişim Teknolojileri", kind: "VOCATIONAL", teacher: "Selim Akar", weekly: 4 },
     ...common("Nihat Duru"),
     { name: "Türkçe", kind: "SCHOOL", teacher: "Nihat Duru", weekly: 0, external: true },
   ];
   newClassDefs[2].courses = [
     { name: "Fizik", kind: "SCHOOL", teacher: "Gökhan Ural", weekly: 2 },
-    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sevda Gül", weekly: 2 },
-    { name: "Biyoloji", kind: "SCHOOL", teacher: "Aylin Tekin", weekly: 2 },
-    { name: "Programlama", kind: "VOCATIONAL", teacher: "Selin Akar", weekly: 4 },
+    { name: "Coğrafya", kind: "SCHOOL", teacher: "Sedat Gül", weekly: 2 },
+    { name: "Biyoloji", kind: "SCHOOL", teacher: "Ayhan Tekin", weekly: 2 },
+    { name: "Programlama", kind: "VOCATIONAL", teacher: "Selim Akar", weekly: 4 },
     ...common("Hakan Toprak"),
     { name: "Türkçe", kind: "SCHOOL", teacher: "Hakan Toprak", weekly: 0, external: true },
   ];
   newClassDefs[3].courses = [
     { name: "Web Tasarım", kind: "VOCATIONAL", teacher: "Cem Oral", weekly: 3 },
     { name: "Grafik", kind: "VOCATIONAL", teacher: "Cem Oral", weekly: 3 },
-    { name: "Programlama", kind: "VOCATIONAL", teacher: "Selin Akar", weekly: 2 },
-    { name: "Biyoloji", kind: "SCHOOL", teacher: "Aylin Tekin", weekly: 2 },
+    { name: "Programlama", kind: "VOCATIONAL", teacher: "Selim Akar", weekly: 2 },
+    { name: "Biyoloji", kind: "SCHOOL", teacher: "Ayhan Tekin", weekly: 2 },
     ...common("Orhan Bilge"),
     { name: "Türk Dili ve Edebiyatı", kind: "SCHOOL", teacher: "Orhan Bilge", weekly: 0, external: true },
   ];
@@ -619,7 +619,7 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
     });
   }
   // Eksik giriş örneği: bu öğretmenlerin son günlerdeki bazı derslerinin yoklaması alınmamış olsun
-  const lateEntry = new Set([staff["Selin Akar"], staff["Gökhan Ural"], mentor["Ercan Sevim"]]);
+  const lateEntry = new Set([staff["Selim Akar"], staff["Gökhan Ural"], mentor["Ercan Sevim"]]);
 
   /* ------------------------- Son 7 haftanın yoklamaları ------------------------- */
   const studentsByClass = new Map([...classes, ...extraClasses].map((c) => [c.id, c.students]));

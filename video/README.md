@@ -9,47 +9,41 @@ Ana uygulamadan ayrı bir projedir: kendi `package.json` dosyası vardır. Kök 
 
 ## Akış
 
-1. **Açılış**: logo ve tek cümle.
-2. **Öğretmen (telefon)**: kişisel bağlantıyla giriş, bugünün dersleri, gelmeyene dokunma, kaydetme.
-3. **Özet**: göstergeler, "yoklama alındı" sayısı, dikkat isteyenler.
-4. **Ödevler**: "Tümünü yaptı" işaretleme, yapmayan ve eksik olanlar.
-5. **Denemeler**: katılım, ortalama net, sıralı sonuç listesi.
-6. **Haftalık takip**: dikkat isteyen öğrenci, plana göre geride kalan ders.
-7. **Öğrenci kartı**: başarı skoru ve gerekçesi.
+Açılış sayfasının hikâyesini izler (yaklaşık 78 sn):
+
+1. **Açılış**: logo, "Kurumunuzun takibi tek ekranda".
+2. **Özet**: göstergeler, dikkat isteyenler, önümüzdeki 7 gün.
+3. **Soru hazırlama**: soru havuzu (kazanım), havuzdan hazırlanmış sınavın kitapçığı.
+4. **Denemeler**: katılım, ortalama net, sıralı sonuç listesi.
+5. **Takibat**: haftalık takipte dikkat isteyen öğrenci ve girişi eksik dersler.
+6. **Öğrenci kartı**: başarı skoru ve gerekçesi, veli karnesini WhatsApp ile gönderme.
+7. **Birim türleri**: Ortaokul (gelmeyenin velisine bildirim), Örgün lise (okul devamsızlığı sınırı), Açık lise (hazırlık), Dahili ders (ezber çizelgesi).
 8. **Veli (telefon)**: veli karnesi.
-9. **Kapanış**: kurulum rehberi ve "adlar örnek veridir" notu.
+9. **Kapanış**: üç "gerekmez" ve "adlar örnek veridir" notu.
 
 Senaryo `src/scenes.ts` dosyasındadır. Her sahnenin başlığı, açıklaması, süresi ve adımları buradadır.
 Adımlar şunları belirler: hangi görüntü, kamera nereye yakınlaşır, imleç nereye tıklar, ne vurgulanır.
 
 ## Görüntüleri almak
 
-`capture/capture.mjs` çalışan bir DersTakip sunucusunda şunları yapar:
-
-1. Platform yöneticisi olarak bir örnek kurum ("Örnek Anadolu Lisesi") ve bir kurum yöneticisi hesabı açar.
-2. Öğretmen telefonunda yoklama alır.
-3. Ödev işaretler.
-4. Ekranların görüntülerini `public/shots/` klasörüne yazar.
-5. Videoda hedef alınacak öğelerin kutularını `public/shots/shots.json` dosyasına yazar.
-
-> **Yalnızca test veritabanıyla çalıştırın.** Betik veriyi değiştirir. Her çalıştırmada yeni bir örnek kurum açılır.
-> Kurum yöneticisi birden çok kuruma üye olursa menüde kurum seçici görünür. Temiz görüntü için her seferinde taze bir test veritabanı kullanın.
+`capture/capture.mjs` demo seed'inin kurduğu **Örnek Kurum**un dört biriminde demo hesabıyla gezer ve ekranların
+görüntülerini `public/shots/`, hedef kutularını `public/shots/shots.json` dosyasına yazar. Veli bağlantısı oluşturduğu
+için **yalnızca test veritabanı kopyasıyla** çalıştırın.
 
 ```console
-# Ana uygulama klasöründe, ayrı bir test veritabanıyla ve ayrı derleme klasörüyle:
-DATABASE_URL=file:/tmp/video.db npx prisma migrate deploy
-DATABASE_URL=file:/tmp/video.db NEXT_DIST_DIR=.next-test npx next dev -p 3120
+# Ana uygulama klasöründe: demo seed'i çalıştırılmış veritabanının kopyası ve ayrı derleme klasörü
+sqlite3 prisma/dev.db ".backup /tmp/video.db"        # ya da taze bir veritabanında: DATABASE_URL=file:/tmp/video.db npx prisma migrate deploy && npx prisma db seed
+DATABASE_URL=file:/tmp/video.db NEXT_DIST_DIR=.next-video npx next dev -p 3121
 
 # video/ klasöründe:
 npm i
 npx playwright-core install chromium   # ya da CHROME=<chromium yolu>
-BASE_URL=http://localhost:3120 VIDEO_DATABASE_URL=file:/tmp/video.db ADMIN_EMAIL=<platform yöneticisi> ADMIN_PASSWORD=<şifre> npm run capture
+BASE_URL=http://localhost:3121 VIDEO_DATABASE_URL=file:/tmp/video.db npm run capture
 ```
 
-Görüntüler depoya eklenmez (`.gitignore`). Video her zaman güncel ekranlardan üretilir.
-
-Örnek kurum verisi bugünün tarihine göre üretilir: bugünün ilk iki ders saatinin yoklaması alınmış, son ikisi bekler.
-Bu yüzden çekimi tatil olmayan bir hafta içi günde yapın; hafta sonu öğretmen ekranında ders olmaz ve betik durur.
+Demo hesabı varsayılan olarak seed'deki `demo@derstakip.com` hesabıdır (`DEMO_EMAIL`, `DEMO_PASSWORD` ile değiştirilebilir).
+Görüntüler depoya eklenmez (`.gitignore`). Örnek veri seed'in çalıştığı güne göre kurulur; çekimi hafta içi bir günde yapın
+(hafta sonu bugünün dersleri ve gelmeyenler boş görünür). Örnek verilerde kız ismi kullanılmaz.
 
 ## Önizleme ve video
 

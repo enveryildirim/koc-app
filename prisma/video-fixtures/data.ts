@@ -9,9 +9,9 @@ export const STUDENTS_PER_CLASS = 16;
 /** Dersler ve öğretmenleri. Ders programı bu sırayla döner; her ders tek öğretmenle bütün sınıflara girer. */
 export const SUBJECTS: { name: string; kind: string; teacher: string; branch: string }[] = [
   { name: "Matematik", kind: "SCHOOL", teacher: "Selim Aksoy", branch: "Matematik" },
-  { name: "Türk Dili ve Edebiyatı", kind: "SCHOOL", teacher: "Gül Ertem", branch: "Edebiyat" },
+  { name: "Türk Dili ve Edebiyatı", kind: "SCHOOL", teacher: "Gürkan Ertem", branch: "Edebiyat" },
   { name: "Fizik", kind: "SCHOOL", teacher: "Orhan Tekin", branch: "Fizik" },
-  { name: "İngilizce", kind: "SCHOOL", teacher: "Derya Uslu", branch: "İngilizce" },
+  { name: "İngilizce", kind: "SCHOOL", teacher: "Doğukan Uslu", branch: "İngilizce" },
   { name: "Bilişim Teknolojileri", kind: "VOCATIONAL", teacher: "Kaan Erol", branch: "Bilişim" },
   { name: "Kur'an-ı Kerim", kind: "RELIGIOUS", teacher: "Yakup Sezer", branch: "Kur'an-ı Kerim" },
   { name: "Siyer", kind: "RELIGIOUS", teacher: "Bekir Toprak", branch: "Siyer" },
@@ -32,15 +32,15 @@ export const PERIODS: [start: string, end: string][] = [
 ];
 
 export const FIRST_NAMES = [
-  "Ahmet", "Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Emre", "Esra", "Burak", "Merve", "Can", "Selin", "Kerem", "Nil", "Arda",
-  "Defne", "Mert", "İrem", "Ozan", "Sude", "Yusuf", "Ecrin", "Ömer", "Azra", "Efe", "Duru", "Kaan", "Ela", "Alp", "Ceren", "Furkan",
-  "Hira", "Taha", "Betül", "Enes", "Rabia", "Hamza", "Nisa", "Bilal", "Sena",
+  "Ahmet", "Ali", "Mehmet", "Yusuf", "Mustafa", "Ömer", "Emre", "Hasan", "Burak", "Hüseyin", "Can", "İbrahim", "Kerem", "Bilal", "Arda",
+  "Hamza", "Mert", "Furkan", "Ozan", "Enes", "Yasin", "Berat", "Talha", "Eren", "Efe", "Abdullah", "Kaan", "Selim", "Alp", "Murat", "Taha",
+  "Halil", "Salih", "Yiğit", "Zeki", "Musa", "Harun", "Bekir", "Cemil", "Davut",
 ];
 export const LAST_NAMES = [
   "Yılmaz", "Kaya", "Demir", "Çelik", "Şahin", "Yıldız", "Öztürk", "Aydın", "Özdemir", "Arslan", "Doğan", "Kılıç", "Aslan", "Çetin",
   "Kara", "Koç", "Kurt", "Özkan", "Şimşek", "Polat", "Güneş", "Çakır", "Acar", "Bulut", "Keskin", "Ünal", "Tunç", "Güler",
 ];
-export const PARENT_FIRST_NAMES = ["Ali", "Hüseyin", "İbrahim", "Fatma", "Hatice", "Emine", "Osman", "Ramazan", "Hakan", "Sevgi", "Yasemin", "Recep"];
+export const PARENT_FIRST_NAMES = ["Ali", "Hüseyin", "İbrahim", "Fikret", "Haydar", "Erdal", "Osman", "Ramazan", "Hakan", "Sezgin", "Yavuz", "Recep"];
 
 /** Yıllık plan metinleri (plan.ts > parsePlan biçimi: "# Ünite", "Konu | hafta"). Temsilîdir. */
 export const PLAN_SOURCES: Record<string, string> = {

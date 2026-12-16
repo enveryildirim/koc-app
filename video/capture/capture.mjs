@@ -1,143 +1,151 @@
 /**
  * Tanıtım videosu için ekran görüntüleri.
  *
- * Çalışan bir DersTakip sunucusunda örnek kurum kurar, kurum yöneticisi, öğretmen (telefon) ve veli (telefon)
- * ekranlarını gezer; her ekranın görüntüsünü ve videoda imlecin gideceği / yakınlaşılacak öğelerin kutularını kaydeder.
+ * Demo seed'inin (npx prisma db seed) kurduğu "Örnek Kurum"un dört biriminde gezer: Örnek Lise'de Özet, soru havuzu,
+ * havuzdan hazırlanmış sınavın kitapçığı ve sonuçları, haftalık takip, öğrenci kartı; ardından her birim türünün kendi
+ * ekranı (Ortaokul yoklama, Lise okul devamsızlığı, Açık lise hazırlık, Dahili ezber çizelgesi) ve veli karnesi (telefon).
+ * Her ekranın görüntüsünü ve videoda imlecin gideceği / yakınlaşılacak öğelerin kutularını kaydeder.
  *
- * DİKKAT: Sunucudaki veriyi değiştirir (örnek kurum, hesap, yoklama). Yalnızca test veritabanıyla çalıştırın.
- * Her çalıştırma yeni bir örnek kurum açar; yönetici birden çok kuruma üye olursa menüde kurum seçici görünür.
- * Temiz görüntü için her seferinde taze bir test veritabanı kullanın.
+ * DİKKAT: Veli bağlantısı oluşturur (veriyi değiştirir). Yalnızca demo seed'i çalıştırılmış bir test veritabanı kopyasıyla
+ * çalıştırın; sizin veritabanınızla değil.
  *
  * Kullanım (video/ klasöründen):
- *   BASE_URL=http://localhost:3120 VIDEO_DATABASE_URL=file:/tmp/video.db ADMIN_EMAIL=… ADMIN_PASSWORD=… node capture/capture.mjs
- *   Tarayıcı: CHROME=<chromium yolu> verilmezse playwright-core'un indirdiği Chromium kullanılır
- *   (npx playwright-core install chromium).
+ *   BASE_URL=http://localhost:3121 VIDEO_DATABASE_URL=file:/tmp/video.db npm run capture
+ *   DEMO_EMAIL / DEMO_PASSWORD verilmezse seed'in demo hesabı kullanılır.
+ *   Tarayıcı: CHROME=<chromium yolu> verilmezse playwright-core'un indirdiği Chromium kullanılır.
  *
  * Çıktı: public/shots/<ad>.png ve public/shots/shots.json
  *   shots.json: { [ad]: { file, width, height, targets: { [anahtar]: { x, y, w, h } } } }
- *   width / height ve kutular CSS pikseli; görüntü deviceScaleFactor kadar büyüktür.
  */
+import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { chromium } from "playwright-core";
-import { BASE, card, collector, ok, ownerPage, PHONE, setupSampleInstitution } from "./lib.mjs";
+import { BASE, card, collector, DESKTOP, ok, PHONE } from "./lib.mjs";
 
-/** Yoklamayı telefondan alan öğretmen (örnek kurum verisindeki adlardan). */
-const TEACHER = "Selim Aksoy";
+const DEMO = { email: process.env.DEMO_EMAIL ?? "demo@derstakip.com", password: process.env.DEMO_PASSWORD ?? "demo1234" };
+const GROUP = "Örnek Kurum";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "shots");
 const { shot, finish } = await collector(OUT, "shots.json");
 
+/** Çekim yalnızca yerel sunucuda ve ayrı test veritabanıyla; birim kimlikleri veritabanından okunur. */
+async function demoUnits() {
+  const url = process.env.VIDEO_DATABASE_URL;
+  if (!url?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
+    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
+  }
+  const sql = `select i.type, i.id from Institution i join InstitutionGroup g on g.id = i.groupId where g.name = '${GROUP}';`;
+  const { stdout } = await promisify(execFile)("sqlite3", [url.slice("file:".length), sql]);
+  const units = Object.fromEntries(stdout.trim().split("\n").map((l) => l.split("|")));
+  for (const t of ["HIGH_SCHOOL", "MIDDLE_SCHOOL", "OPEN_HIGH_SCHOOL", "INTERNAL_COURSES"]) {
+    if (!units[t]) throw new Error(`${GROUP} içinde ${t} birimi yok. Önce test veritabanında npx prisma db seed.`);
+  }
+  return units;
+}
+
 async function main() {
-
-  // 1) Platform yöneticisi: hesap, örnek kurum, üyelik
-  const sample = await setupSampleInstitution();
-
+  const units = await demoUnits();
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   try {
-    // 2) Kurum yöneticisi
-    const page = await ownerPage(browser, sample.id);
+    const ctx = await browser.newContext(DESKTOP);
+    const page = await ctx.newPage();
+    await ok(await page.request.post(`${BASE}/api/auth/login`, { data: DEMO }), "Demo girişi");
+    const unit = async (type) => ok(await page.request.post(`${BASE}/api/auth/institution`, { data: { institutionId: units[type] } }), `Birim: ${type}`);
     const go = (path) => page.goto(BASE + path);
-    /** Sayfadaki n. görünür bağlantıya gider (tıklamak yerine: kopyası gizli listeler var). */
-    const follow = async (prefix, n = 0) => go(await page.locator(`main a[href^='${prefix}']:visible`).nth(n).getAttribute("href"));
+    const main = page.locator("main");
 
-    // 3) Öğretmen (telefon): kişisel link → bugünün dersleri → yoklama → kaydet
-    await go("/kurum/personel");
-    const teacherHref = await page.locator("main a[href^='/kurum/ders-programi/ogretmen/']:visible", { hasText: TEACHER }).first().getAttribute("href");
-    const { token } = await ok(await page.request.post(`${BASE}/api/org/teachers/${teacherHref.split("/").pop()}/link`), "Öğretmen linki");
-    const phone = await browser.newContext(PHONE);
-    const tp = await phone.newPage();
-    await tp.goto(`${BASE}/o/${token}`);
-    // Örnek kurumda bugünün ilk iki dersinin yoklaması alınmıştır; üçüncüsü bekler.
-    const pending = tp.locator("main a", { hasText: "Yoklama bekliyor" }).first();
-    await shot(tp, "ogretmen-bugun", { lesson: pending });
-    const time = (await pending.textContent()).match(/\d\d:\d\d/)[0];
-    await pending.click();
-    await tp.waitForURL(/\/ogretmen\/ders/);
-    const rows = tp.locator("main ul button.flex-1");
-    const save = tp.getByRole("button", { name: "Kaydet", exact: true });
-    // Yoklama listesi ekranın üstüne gelsin (üstte işlenecek konular var)
-    await tp.getByText("Gelmeyene dokunun").evaluate((e) => { e.closest("section").scrollIntoView({ block: "start" }); window.scrollBy(0, -(document.querySelector("header")?.offsetHeight ?? 0) - 12); });
-    await shot(tp, "ogretmen-ders", { student: rows.nth(2), save });
-    await rows.nth(2).click();
-    await shot(tp, "ogretmen-ders-isaretli", { student: rows.nth(2), save });
-    await save.click();
-    await tp.waitForURL(/\/ogretmen(\?|$)/, { waitUntil: "commit" });
-    const saved = tp.locator("main a", { hasText: time }).filter({ hasText: "gelmedi" });
-    await saved.waitFor();
-    await shot(tp, "ogretmen-kaydedildi", { lesson: saved });
-
-    // 4) Kurum yöneticisi ekranları
+    // 1) Örnek Lise: Özet
+    await unit("HIGH_SCHOOL");
     await go("/kurum");
     await shot(page, "ozet", {
-      kpiFirst: card(page.locator("main").getByText("Öğrenci", { exact: true })),
-      kpiLast: card(page.getByText("Son deneme ortalaması", { exact: true })),
-      taken: page.getByText("yoklama alındı"),
-      attention: page.getByRole("heading", { name: "Dikkat isteyenler" }),
-      behind: page.getByText("Yıllık plana göre geride"),
-      absent: page.getByText("En çok devamsızlık", { exact: false }),
+      kpiFirst: card(main.getByText("Öğrenci", { exact: true })),
+      kpiLast: card(main.getByText("Son deneme ortalaması", { exact: true })),
+      lessons: main.getByRole("heading", { name: "Bugünün dersleri" }),
+      attention: main.getByRole("heading", { name: "Dikkat isteyenler" }),
+      attentionList: main.getByText("Risk durumuna düşenler", { exact: false }),
+      upcoming: main.getByRole("heading", { name: "Önümüzdeki 7 gün" }),
     });
 
-    // Ödev: henüz işaretlenmemiş bir ödev → hepsi yaptı, ikisi yapmadı, biri eksik
-    await go("/kurum/odevler");
-    await follow("/kurum/odevler/c", 3);
-    const all = page.getByRole("button", { name: /Tümünü/ });
-    const row = (i) => page.locator("main tbody tr").nth(i);
-    await shot(page, "odev", { all, summary: page.getByText("Bekliyor:", { exact: false }) });
-    await all.click();
-    await page.waitForLoadState("networkidle");
-    for (const [i, label] of [[1, "Yapmadı"], [4, "Eksik"], [9, "Yapmadı"]]) {
-      await row(i).getByRole("button", { name: label, exact: true }).click();
-      await page.waitForLoadState("networkidle");
-    }
-    const cell = (i, col) => row(i).locator("td").nth(col);
-    await shot(page, "odev-isaretli", {
-      summary: page.getByText("Yaptı:", { exact: false }),
-      summaryEnd: page.getByText("Bekliyor:", { exact: false }),
-      n1: cell(1, 1),
-      d1: row(1).getByRole("button", { name: "Yapmadı", exact: true }),
-      d4: row(4).getByRole("button", { name: "Eksik", exact: true }),
-      d9: row(9).getByRole("button", { name: "Yapmadı", exact: true }),
+    // 2) Soru havuzu
+    await go("/kurum/soru-havuzu");
+    const firstCard = card(main.getByText("Kazanım:", { exact: false }).first());
+    await shot(page, "havuz", {
+      tabs: main.getByText("Onay bekleyen", { exact: false }).first(),
+      first: firstCard,
+      outcome: main.getByText("Kazanım:", { exact: false }).first(),
+      fromBank: main.getByRole("link", { name: "Havuzdan sınav" }).or(main.getByRole("button", { name: "Havuzdan sınav" })).first(),
     });
 
+    // 3) Havuzdan hazırlanmış sınav: kitapçık ve sonuçlar
     await go("/kurum/denemeler");
-    await follow("/kurum/denemeler/c");
-    await shot(page, "deneme", {
-      count: card(page.getByText("Katılım", { exact: true })),
-      range: card(page.getByText("Net aralığı", { exact: true })),
-      top: page.locator("main tbody tr").first(),
-      third: page.locator("main tbody tr").nth(2),
+    const examHref = await main.locator("a[href^='/kurum/denemeler/c']:visible", { hasText: "ortak tarama" }).first().getAttribute("href");
+    await go(`${examHref}/kitapcik`);
+    await shot(page, "kitapcik", {
+      sheet: main.getByText("Adı Soyadı", { exact: false }).first(),
+      section: main.getByText("Matematik (5 soru)", { exact: false }),
+      print: main.getByRole("button", { name: "Toplu yazdır" }).or(main.getByRole("link", { name: "Toplu yazdır" })).first(),
+    });
+    await go(examHref);
+    await shot(page, "sonuc", {
+      kpiFirst: card(main.getByText("Katılım", { exact: true })),
+      kpiLast: card(main.getByText("Net aralığı", { exact: true })),
+      top: main.locator("tbody tr").first(),
+      third: main.locator("tbody tr").nth(2),
     });
 
+    // 4) Haftalık takip ve öğrenci kartı (takip listesindeki ilk öğrenci)
     await go("/kurum/takip");
-    const candidates = await page.locator("main a[href^='/kurum/ogrenciler/']:visible", { hasText: /1[12]-A/ }).evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-    await shot(page, "takip", { first: page.locator("main a[href^='/kurum/ogrenciler/']:visible").first(), behind: card(page.getByText("Plana göre geride", { exact: true })) });
+    const firstStudent = main.locator("a[href^='/kurum/ogrenciler/']:visible").first();
+    const studentHref = await firstStudent.getAttribute("href");
+    await shot(page, "takip", {
+      first: firstStudent.locator("xpath=ancestor::li[1]"),
+      missing: main.getByText("Girişi eksik", { exact: false }).first(),
+      behind: main.getByText("Plana göre geride", { exact: false }).first(),
+    });
+    await go(studentHref);
+    await shot(page, "ogrenci", {
+      score: card(main.getByText("Başarı skoru", { exact: true })),
+      parent: main.getByText("WhatsApp ile gönder", { exact: false }).first(),
+    });
+    const studentId = studentHref.split("/").pop();
 
-    // Öğrenci kartı: "Risk altında" olan bir 11–12. sınıf öğrencisi. Veli karnesinde deneme neti görünsün diye
-    // en az iki denemeye girmiş olan tercih edilir (denemeler 38, 24 ve 10 gün önce; karne son 30 günü gösterir).
-    let studentId = null;
-    let fallback = null;
-    for (const href of candidates) {
-      await go(href);
-      if (!(await page.getByText("Risk altında", { exact: true }).first().isVisible())) continue;
-      fallback ??= href;
-      const exams = Number((await card(page.locator("main").getByText("Girdiği deneme", { exact: true })).first().textContent()).match(/\d+/)?.[0] ?? 0);
-      if (exams >= 2) {
-        console.log(`Öğrenci kartı: ${exams} denemeye girmiş, risk altında`);
-        studentId = href.split("/").pop();
-        break;
-      }
-    }
-    if (!studentId && fallback) {
-      console.log("Uyarı: iki denemeye girmiş risk altında öğrenci yok; veli karnesinde deneme neti boş görünebilir.");
-      await go(fallback);
-      studentId = fallback.split("/").pop();
-    }
-    if (!studentId) throw new Error("Risk altında öğrenci bulunamadı (takip listesi, 11–12. sınıflar).");
-    await shot(page, "ogrenci", { score: card(page.getByText("Başarı skoru", { exact: true })) });
+    // 5) Birim türleri
+    await unit("MIDDLE_SCHOOL");
+    await go("/kurum/yoklama");
+    await shot(page, "ortaokul", {
+      notify: main.getByText("Gelmeyenler: veliye bildir", { exact: false }),
+      send: main.getByText(/WhatsApp.tan gönder/).first(),
+    });
 
-    // 5) Veli (telefon)
+    await unit("HIGH_SCHOOL");
+    await go("/kurum/okul-devamsizligi");
+    await shot(page, "lise", {
+      near: main.locator("tr", { hasText: "Sınıra yaklaşıyor" }).first(),
+      over: main.locator("tr", { hasText: "Sınırı aştı" }).first(),
+    });
+
+    await unit("OPEN_HIGH_SCHOOL");
+    await go("/kurum/hazirlik");
+    await shot(page, "acik", {
+      countdown: main.getByText("gün kaldı", { exact: false }).first(),
+      kpis: main.getByText("Hazır değil", { exact: false }).first(),
+      first: main.locator("tbody tr").first(),
+    });
+
+    await unit("INTERNAL_COURSES");
+    await go("/kurum/ezber");
+    await shot(page, "dahili", {
+      kpis: card(main.getByText("Ezberi geciken öğrenci", { exact: false })),
+      first: main.locator("tbody tr").first(),
+      table: main.locator("table").first(),
+    });
+
+    // 6) Veli (telefon): takipteki öğrencinin veli karnesi
+    await unit("HIGH_SCHOOL");
     const links = await ok(await page.request.post(`${BASE}/api/org/parent-links`, { data: { action: "share", studentIds: [studentId] } }), "Veli linki");
+    const phone = await browser.newContext(PHONE);
     const vp = await phone.newPage();
     await vp.goto(`${BASE}/veli/${links.students[studentId].token}`);
     await shot(vp, "veli", {
@@ -148,7 +156,6 @@ async function main() {
   } finally {
     await browser.close();
   }
-
   await finish();
 }
 

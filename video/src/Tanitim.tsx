@@ -18,14 +18,14 @@ export function tanitimDuration() {
   return Math.round(seconds * FPS) - (SCREEN_SCENES.length + 1) * FADE;
 }
 
-/** Genel tanıtım videosu (~75 sn): açılış, yedi ekran sahnesi, kapanış. Ses yok; anlatım ekran yazısıyla. */
+/** Genel tanıtım videosu (~80 sn): açılış, on ekran sahnesi, kapanış. Ses yok; anlatım ekran yazısıyla. */
 export const Tanitim: React.FC<TanitimProps> = ({ shots }) => {
   if (!shots) throw new Error("Ekran görüntüleri yüklenmedi (public/shots/shots.json). Önce npm run capture.");
   const transition = <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: FADE })} />;
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence name="Açılış" durationInFrames={Math.round(INTRO * FPS)}>
-        <TitleCard title="DersTakip" lines={["Okulun günlük takibi tek yerde", "Yoklama · Ödev · Deneme · Haftalık takip · Veli karnesi"]} />
+        <TitleCard title="DersTakip" lines={["Kurumunuzun takibi tek ekranda", "Özet, soru hazırlama, takibat ve veliye rapor"]} />
       </TransitionSeries.Sequence>
       {SCREEN_SCENES.map((spec) => (
         <Fragment key={spec.id}>
@@ -39,8 +39,8 @@ export const Tanitim: React.FC<TanitimProps> = ({ shots }) => {
       <TransitionSeries.Sequence name="Kapanış" durationInFrames={Math.round(OUTRO * FPS)}>
         <TitleCard
           title="DersTakip"
-          lines={["Kurulum rehberi ilk günden yol gösterir", "Sınıfları, dersleri ve öğretmenleri ekleyin; gerisini ekranlar söyler."]}
-          note="Videodaki okul, öğretmen ve öğrenci adları örnek veridir."
+          lines={["Veli uygulama indirmez, öğretmen şifre ezberlemez.", "Ayrı optik programı gerekmez."]}
+          note="Videodaki kurum, öğretmen ve öğrenci adları örnek veridir."
         />
       </TransitionSeries.Sequence>
     </TransitionSeries>

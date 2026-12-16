@@ -299,8 +299,8 @@ async function seedLgsExams(prisma: PrismaClient, ownerId: string, takers: { id:
 export async function seedOrtaokul(prisma: PrismaClient, ownerId: string): Promise<SeedClass[]> {
   await clearUnit(prisma, ownerId);
   const teacherDefs: [string, string, string?][] = [
-    ["Sibel Arı", "Türkçe"], ["Kadir Ekin", "Matematik"], ["Nur Çağlar", "Fen Bilimleri"], ["Ufuk Tan", "Sosyal Bilgiler"],
-    ["Melis Ova", "İngilizce"], ["Barış Uzun", "Etüt", "MENTOR"],
+    ["Sinan Arı", "Türkçe"], ["Kadir Ekin", "Matematik"], ["Nuri Çağlar", "Fen Bilimleri"], ["Ufuk Tan", "Sosyal Bilgiler"],
+    ["Metin Ova", "İngilizce"], ["Barış Uzun", "Etüt", "MENTOR"],
   ];
   const teachers: Record<string, string> = {};
   for (const [name, branch, role] of teacherDefs) {
@@ -559,7 +559,7 @@ const AOL_PAST: { code: string; name: string; credit: number }[] = [
 export async function seedAcikLise(prisma: PrismaClient, ownerId: string) {
   await clearUnit(prisma, ownerId, { questions: true });
   const teachers: Record<string, string> = {};
-  for (const [name, branch] of [["Tülay Gürsoy", "Matematik"], ["Ahmet Karaca", "Türkçe"], ["Esin Ulu", "Fen"], ["Mert Aydemir", "Sosyal"]]) {
+  for (const [name, branch] of [["Tuncay Gürsoy", "Matematik"], ["Ahmet Karaca", "Türkçe"], ["Engin Ulu", "Fen"], ["Mert Aydemir", "Sosyal"]]) {
     teachers[branch] = (await prisma.teacher.create({ data: { ownerId, name, branch } })).id;
   }
   const used = new Set<string>();

@@ -220,14 +220,14 @@ const FLOWS = {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
     await page.goto(`${BASE}/kurum/personel?new=1`);
     const drawer = page.getByRole("dialog", { name: "Öğretmen ekle" });
-    await drawer.locator("#p-name").fill("Nur Aydın");
+    await drawer.locator("#p-name").fill("Nuri Aydın");
     await drawer.locator("#p-branch").fill("Kimya");
     await drawer.locator("#p-name").blur();
     const save = drawer.getByRole("button", { name: "Kaydet", exact: true });
     await shot(page, "ogretmen-form", { name: drawer.locator("#p-name"), branch: drawer.locator("#p-branch"), save });
     await save.click();
     await drawer.waitFor({ state: "detached" });
-    const row = page.locator("main tr", { hasText: "Nur Aydın" }).first();
+    const row = page.locator("main tr", { hasText: "Nuri Aydın" }).first();
     const create = row.getByRole("button", { name: "Link oluştur" });
     await create.waitFor();
     await shot(page, "ogretmen-eklendi", { row, create });
@@ -942,14 +942,14 @@ function seeded(seed) {
 
 /** Yeni sınıfa yüklenen öğrenciler (uydurma adlar). Numara boş: sıradaki numaralar verilir. */
 const NEW_STUDENTS = [
-  ["Aras", "Demirci", "Selma Demirci"],
-  ["Beren", "Kılıç", "Hakan Kılıç"],
-  ["Cem", "Yalçın", "Nurten Yalçın"],
-  ["Defne", "Aksu", "Oğuz Aksu"],
-  ["Emir", "Tunç", "Sevgi Tunç"],
-  ["Ela", "Karaca", "Murat Karaca"],
-  ["Kerem", "Öztürk", "Aylin Öztürk"],
-  ["Zeynep", "Bulut", "Tarık Bulut"],
+  ["Aras", "Demirci", "Selami Demirci"],
+  ["Berk", "Kılıç", "Hakan Kılıç"],
+  ["Cem", "Yalçın", "Nurettin Yalçın"],
+  ["Doruk", "Aksu", "Oğuz Aksu"],
+  ["Emir", "Tunç", "Sezgin Tunç"],
+  ["Eren", "Karaca", "Murat Karaca"],
+  ["Kerem", "Öztürk", "Aydın Öztürk"],
+  ["Yiğit", "Bulut", "Tarık Bulut"],
 ];
 
 /** Excel dosyasının nasıl görüneceğini gösteren tablo (videoda dosyanın içeriği olarak). */

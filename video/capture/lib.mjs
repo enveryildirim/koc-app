@@ -22,7 +22,7 @@ export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor:
 
 /** Videoda görünen uydurma kurum ve yönetici. */
 export const INSTITUTION = "Örnek Anadolu Lisesi";
-export const OWNER = { name: "Zehra Okur", email: "mudur@ornek-kurum.local", password: "Tanitim-2026!" };
+export const OWNER = { name: "Zeki Okur", email: "mudur@ornek-kurum.local", password: "Tanitim-2026!" };
 
 export async function ok(res, what) {
   if (!res.ok()) throw new Error(`${what}: ${res.status()} ${await res.text()}`);
@@ -116,11 +116,11 @@ export async function setupSampleInstitution() {
  * seçici görünmez. Veri prisma/seed-video-tur.ts ile yazılır. Dönen: { id, name, owner }.
  */
 export const TYPED_UNITS = {
-  INTERNAL_COURSES: { name: "Örnek Dahili Kurs", owner: { name: "Zehra Okur", email: "dahili@ornek-kurum.local", password: OWNER.password } },
-  OPEN_HIGH_SCHOOL: { name: "Örnek Açık Lise", owner: { name: "Zehra Okur", email: "acik-lise@ornek-kurum.local", password: OWNER.password } },
-  MIDDLE_SCHOOL: { name: "Örnek Ortaokul", owner: { name: "Zehra Okur", email: "ortaokul@ornek-kurum.local", password: OWNER.password } },
+  INTERNAL_COURSES: { name: "Örnek Dahili Kurs", owner: { name: "Zeki Okur", email: "dahili@ornek-kurum.local", password: OWNER.password } },
+  OPEN_HIGH_SCHOOL: { name: "Örnek Açık Lise", owner: { name: "Zeki Okur", email: "acik-lise@ornek-kurum.local", password: OWNER.password } },
+  MIDDLE_SCHOOL: { name: "Örnek Ortaokul", owner: { name: "Zeki Okur", email: "ortaokul@ornek-kurum.local", password: OWNER.password } },
   // Örgün lise okul paketi (okul notları, devamsızlık); genel videolardaki örnek kurumdan ayrı, demo seed verisiyle
-  HIGH_SCHOOL: { name: "Örnek Lise", owner: { name: "Zehra Okur", email: "lise@ornek-kurum.local", password: OWNER.password } },
+  HIGH_SCHOOL: { name: "Örnek Lise", owner: { name: "Zeki Okur", email: "lise@ornek-kurum.local", password: OWNER.password } },
 };
 
 export async function setupTypedUnit(type) {
