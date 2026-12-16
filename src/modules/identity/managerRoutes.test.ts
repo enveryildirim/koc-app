@@ -17,7 +17,7 @@ function routes(dir: string): string[] {
   });
 }
 
-const MANAGER_APIS = ["teachers", "curriculum", "catalog", "settings", "academic-years", "api-keys"].flatMap((d) => routes(`src/app/api/org/${d}`));
+const MANAGER_APIS = ["teachers", "curriculum", "catalog", "settings", "academic-years"].flatMap((d) => routes(`src/app/api/org/${d}`));
 const MANAGER_PAGES = ["personel", "egitim-yillari", "mufredat"].map((d) => `src/app/kurum/${d}/page.tsx`);
 
 describe("yönetim yalnız kurum yöneticisine açık", () => {

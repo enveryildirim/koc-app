@@ -1,10 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { ArrowUpRight, ChevronDown, PlugZap } from "lucide-react";
 import { mcpAddress } from "@/mcp/endpoint";
-import { accountOwnerOrThrow, isAccountOwner, listApiKeys, listMcpGrants, requireOwner, revokeMcpGrant } from "@/modules/identity/server";
-import ApiKeys from "@/modules/identity/ui/ApiKeys";
+import { accountOwnerOrThrow, institutionName, institutionProfile, isAccountOwner, listMcpGrants, requireOwner, revokeMcpGrant } from "@/modules/identity/server";
+import { INSTITUTION_TYPE_LABELS } from "@/modules/identity";
 import { fmtDateTime } from "@/shared/date";
-import { MCP_NAME, MCP_SETTINGS_PATH } from "@/shared/mcp";
+import { mcpConnection, MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { PageHeader } from "@/shared/ui/kurum";
 import CopyButton from "@/shared/ui/CopyButton";
 import { clientGuides, setupPrompt } from "./setup";
@@ -20,14 +20,18 @@ async function disconnect(form: FormData) {
 
 export default async function Page() {
   const ownerId = await requireOwner();
-  const [endpoint, canManage] = await Promise.all([mcpAddress(), isAccountOwner()]);
-  const [keys, grants] = canManage ? await Promise.all([listApiKeys(ownerId), listMcpGrants(ownerId)]) : [[], []];
+  const [endpoint, canManage, profile, name] = await Promise.all([mcpAddress(), isAccountOwner(), institutionProfile(ownerId), institutionName(ownerId)]);
+  const grants = canManage ? await listMcpGrants(ownerId) : [];
+  const unit = { name, group: profile.group.name, type: INSTITUTION_TYPE_LABELS[profile.type] };
   const resource = endpoint?.resource;
-  const prompt = resource && setupPrompt(resource);
+  const prompt = resource && setupPrompt(resource, unit);
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Yapay zekâ bağlantısı" />
+      <PageHeader title="Yapay zekâ bağlantısı" sub={`${unit.group} › ${unit.name} · ${unit.type}`} />
+      <p className="mb-5 max-w-2xl text-sm leading-relaxed text-lead">
+        Buradan kurulan bağlantı yalnızca <strong className="font-semibold text-graphite">{unit.name}</strong> biriminin soru havuzuna erişir. Başka bir birim için o birime geçip ayrı bağlantı kurun.
+      </p>
       <div className="space-y-7">
         {prompt && resource ? (
           <>
@@ -63,7 +67,7 @@ export default async function Page() {
               </div>
               {resource.startsWith("http://") && <p className="mb-3 text-sm text-lead">Claude, ChatGPT ve Gemini web için dışarıdan erişilebilen bir HTTPS adresi gerekir.</p>}
               <div className="divide-y divide-rule rounded-lg border border-rule bg-surface">
-                {clientGuides(resource).map((guide) => (
+                {clientGuides(resource, unit).map((guide) => (
                   <details key={guide.name} className="group px-3 sm:px-4">
                     <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0 py-2 text-sm [&::-webkit-details-marker]:hidden">
                       <span className="font-semibold">{guide.name}</span>
@@ -109,32 +113,16 @@ export default async function Page() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="mb-3 text-sm text-lead">Henüz OAuth ile bağlanan bir araç yok.</p>}
-
-            <details className="group rounded-lg border border-rule bg-surface px-3 sm:px-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                API anahtarları
-                <ChevronDown className="size-4 text-lead group-open:rotate-180" aria-hidden="true" />
-              </summary>
-              <div className="pb-4">
-                <p className="mb-3 text-sm text-lead">Anahtarla bağlanan istemcilerde <code className="font-mono text-xs">Authorization: Bearer &lt;ANAHTAR&gt;</code> başlığını kullanın. Anahtar kurumun soru havuzuna erişim verir.</p>
-                <ApiKeys keys={keys.map((k) => ({
-                  ...k,
-                  createdAt: k.createdAt.toISOString(),
-                  lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
-                  revokedAt: k.revokedAt?.toISOString() ?? null,
-                }))} />
-              </div>
-            </details>
+            ) : <p className="mb-3 text-sm text-lead">Bu birime henüz bağlanan bir araç yok.</p>}
           </section>
         )}
 
         <details className="border-t border-rule pb-2">
           <summary className="cursor-pointer py-2 text-sm font-semibold">Teknik bilgiler</summary>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 pb-2 text-sm">
-            <dt className="text-lead">Sunucu adı</dt><dd>{MCP_NAME}</dd>
+            <dt className="text-lead">Bağlantı adı</dt><dd>{mcpConnection(unit.name).name}</dd>
             <dt className="text-lead">Taşıma</dt><dd>Streamable HTTP</dd>
-            <dt className="text-lead">Kimlik doğrulama</dt><dd>OAuth 2.1 (DCR ve PKCE S256) veya Bearer API anahtarı</dd>
+            <dt className="text-lead">Kimlik doğrulama</dt><dd>OAuth 2.1 (DCR ve PKCE S256)</dd>
             <dt className="text-lead">Görseller</dt><dd>Base64</dd>
           </dl>
         </details>

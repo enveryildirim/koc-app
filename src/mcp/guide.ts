@@ -17,6 +17,7 @@ const NEEDED = `What you need from the user
 - To write new questions you also need the topic (or the user's go-ahead to pick one), how many, and the question type. If the user didn't say, ask; you may propose defaults (e.g. 5 multiple-choice questions) and wait for a yes.
 - Ask for everything missing in one short message, offering real choices: get_bank_context without arguments lists subjects and grades; with subject and grade it lists topics.
 - Don't ask for what you can already tell.
+- This connection works in one unit of an institution (get_bank_context returns it as unit). Everything you save goes to that unit. If the user means another unit (e.g. they name one), tell them this connection can't reach it: they connect that unit separately.
 - Subject and grade must be ones the bank knows (the server rejects others). If the user wants a new one, confirm with them and set confirmedNew: true.`;
 
 const BEFORE = `Before saving

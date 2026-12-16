@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readRequestBody } from "@modelcontextprotocol/sdk/server/requestBody.js";
-import { MCP_SCOPE, ownerFromApiKey, ownerFromMcpToken } from "@/modules/identity/server";
+import { MCP_SCOPE, ownerFromMcpToken } from "@/modules/identity/server";
 import { createBankServer } from "@/mcp/bank-server";
 import { acceptsMcpOrigin, mcpAddress, MCP_RESOURCE_METADATA, mcpUnavailable } from "@/mcp/endpoint";
 import { clientIp, hit } from "@/shared/rateLimit";
@@ -8,7 +8,7 @@ import { MCP_ID } from "@/shared/mcp";
 
 /**
  * Uzaktan MCP (Streamable HTTP, durumsuz): soru havuzu araçları (src/mcp/bank-server.ts).
- * Kimlik: OAuth erişim belirteci veya Yapay zekâ bağlantısı sayfasında oluşturulan kurum anahtarı.
+ * Kimlik: OAuth erişim belirteci; belirtecin izni tek birime bağlıdır (izin ekranında seçilir).
  * Her istek için yeni sunucu + transport (oturum tutulmaz). Görsel yalnızca base64 kabul edilir.
  */
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ function requestError(status: number, code: number, message: string) {
 
 const unauthorized = (issuer: string, invalid: boolean) =>
   Response.json(
-    { jsonrpc: "2.0", error: { code: -32001, message: "Geçerli bağlantı izni veya API anahtarı gerekli." }, id: null },
+    { jsonrpc: "2.0", error: { code: -32001, message: "Geçerli bağlantı izni gerekli." }, id: null },
     { status: 401, headers: { ...NO_STORE, "WWW-Authenticate": `Bearer realm="${MCP_ID}", resource_metadata="${issuer}${MCP_RESOURCE_METADATA}", scope="${MCP_SCOPE}"${invalid ? ', error="invalid_token"' : ""}` } },
   );
 
@@ -34,7 +34,7 @@ const tooMany = (retryAfter: number) =>
     { status: 429, headers: { ...NO_STORE, "Retry-After": String(retryAfter) } },
   );
 
-/** İstek sınırı: adres başına dakikada 300 istek; geçersiz anahtarla 10 dakikada 20 deneme (anahtar tahminine karşı). */
+/** İstek sınırı: adres başına dakikada 300 istek; geçersiz belirteçle 10 dakikada 20 deneme (tahmine karşı). */
 async function handle(req: Request) {
   const ip = clientIp(req);
   const rate = hit(`mcp:${ip}`, 300, 60_000);
@@ -45,7 +45,7 @@ async function handle(req: Request) {
   if (!acceptsMcpOrigin(req, issuer)) return requestError(403, -32000, "İstek kaynağına izin verilmiyor.");
   const auth = req.headers.get("authorization") ?? "";
   const token = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim() ?? "";
-  const owner = token.startsWith("dt_access_") ? await ownerFromMcpToken(token, resource) : await ownerFromApiKey(token);
+  const owner = await ownerFromMcpToken(token, resource);
   if (!owner) {
     if (!auth) return unauthorized(issuer, false); // OAuth keşfi için ilk istek kimlik bilgisi içermez.
     const bad = hit(`mcp:bad:${ip}`, 20, 10 * 60_000);

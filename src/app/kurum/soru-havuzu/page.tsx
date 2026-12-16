@@ -7,6 +7,7 @@ import { mergeGrades, mergeSubjectNames, mergeTopicSuggestions } from "@/modules
 import { catalogNames } from "@/modules/catalog/server";
 import { curriculumTopicNames } from "@/modules/curriculum/server";
 import { bankUsage } from "@/modules/exams/server";
+import { UnitMismatch } from "@/modules/identity/ui/InstitutionSwitcher";
 import QuestionGrid from "@/modules/question-bank/ui/QuestionGrid";
 import QuestionBankTabs, { bankHref, MANAGED_BANK, type BankSearch } from "@/modules/question-bank/ui/QuestionBankTabs";
 import BankActions from "@/modules/question-bank/ui/BankActions";
@@ -17,7 +18,7 @@ import FirstUse from "@/shared/ui/FirstUse";
 
 export const dynamic = "force-dynamic";
 
-type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; similar?: string; q?: string };
+type Search = BankSearch & { topic?: string; difficulty?: string; type?: string; source?: string; missing?: string; usage?: string; unseen?: string; status?: string; review?: string; similar?: string; q?: string; unit?: string };
 
 /** Kullanım süzgeçleri: kullanım kayıtta değil, denemelerden hesaplanır (exams > bankUsage). */
 function usageFilter(usage: Awaited<ReturnType<typeof bankUsage>>["usage"], sp: Search) {
@@ -42,6 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     return <SharedQuestionViews session={session} search={sp} view={sp.view} managed />;
   }
   const page = Math.max(1, Number(sp.page) || 1);
+  // Yapay zekânın inceleme bağlantısı birimi taşır (?unit=): tarayıcıda başka birim açıksa geçiş önerilir
+  const otherUnit = sp.unit && sp.unit !== ownerId ? session?.institutions.find((u) => u.id === sp.unit) : undefined;
   // Sayfa okur, yazmaz: havuzun toparlanması (tidyBank) müfredat / katalog değişince, görsel parmak izi sunucu açılışında yapılır
   const usage = await bankUsage(ownerId);
   const archive = sp.status === "archived";
@@ -139,6 +142,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   return (
     <div>
       <PageHeader title="Soru havuzu" actions={<BankActions />} />
+      {otherUnit && <UnitMismatch unit={otherUnit} activeName={session?.active?.name ?? ""} />}
       <QuestionBankTabs active="org" managed personal={!!session?.account} pending={shareRequests} />
 
       {(!status && summary.total === 0 && !summary.archived && !summary.pending) ? (

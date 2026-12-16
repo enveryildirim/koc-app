@@ -23,7 +23,7 @@ export async function ownerOrThrow() {
 
 /**
  * Yalnızca kurum yöneticisi (OWNER); etüt mesulü 403 alır. Yönetim işleri içindir: personel, eğitim yılları, müfredat,
- * kurum ayarları; giriş bağlantıları, API anahtarları ve hesap açma gibi kalıcı erişim veren işlemler.
+ * kurum ayarları; giriş bağlantıları, yapay zekâ bağlantıları ve hesap açma gibi kalıcı erişim veren işlemler.
  */
 export async function accountOwnerOrThrow() {
   const s = await getSession();

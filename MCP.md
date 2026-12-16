@@ -10,18 +10,20 @@ Soruyu agent'ın kendi modeli üretir; uygulamada model çağrısı ya da API ü
 
 Bu belge iki okuyucu için: bağlantıyı kuran öğretmen / yönetici (1–5) ve geliştirici (6).
 
+**Bir bağlantı tek birime bağlıdır.** Kurum (ör. YEB) birden fazla birimden oluşabilir: YEB Lise, YEB AÖL, YEB Dahili. Agent'ın eklediği sorular yalnızca bağlantının birimine gider; başka birimin havuzunu göremez. Birden fazla birimle çalışacaksanız her birim için ayrı bağlantı kurun.
+
 ## 1. Bağlanma
 
 ### Uzaktan (önerilen)
 
-1. Kurum panelinin sol menüsünden **Yapay zekâ bağlantısı** sayfasını açın (`/kurum/yapay-zeka`).
+1. Kurum panelinde bağlanacak birime geçin, sol menüden **Yapay zekâ bağlantısı** sayfasını açın (`/kurum/yapay-zeka`). Sayfa başlığında birim yazar.
 2. **Promptu kopyala** ile kurulum metnini yapay zekâ aracınıza gönderin. Elle kurmak için aynı sayfada Claude, Claude Code, Codex, ChatGPT, Google Antigravity ve Gemini adımlarını açın.
-3. Ders Takip izin ekranı açıldığında kurum yöneticisi hesabınızla giriş yapıp bağlantıyı onaylayın.
-4. Bağlantıyı kapatmak için sayfanın **Bağlantıları yönet** bölümünü kullanın.
+3. Ders Takip izin ekranı açıldığında kurum yöneticisi hesabınızla giriş yapın, **birimi seçin** ve bağlantıyı onaylayın. Ekranda yöneticisi olduğunuz birimler kurumlarına göre listelenir; açık olan birim seçili gelir.
+4. Bağlantıyı kapatmak için o birimin sayfasındaki **Bağlantıları yönet** bölümünü kullanın.
 
-Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP, istemcideki adı **Ders Takip**, yapılandırma kimliği `ders-takip`. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde MCP, `MCP_APP_URL` veya `APP_URL` ile geçerli bir dış HTTPS adresi tanımlandığında çalışır.
+Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP. İstemcideki ad ve kimlik birim adını taşır: **Ders Takip · YEB Dahili**, `ders-takip-yeb-dahili`. Böylece iki birimin bağlantısı istemcide yan yana durur, biri ötekinin üzerine yazılmaz. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde MCP, `MCP_APP_URL` veya `APP_URL` ile geçerli bir dış HTTPS adresi tanımlandığında çalışır.
 
-API anahtarıyla bağlanan araçlar için **Bağlantıları yönet → API anahtarları** bölümünde bir anahtar oluşturup hemen kopyalayın. İstemcinin HTTP ayarında `Authorization: Bearer <ANAHTAR>` başlığını kullanın. Daha önce oluşturulan anahtarlar aynı uç noktada çalışır.
+API anahtarıyla bağlantı 2026-12-16'da kaldırıldı; uzaktan bağlantı yalnızca OAuth ile kurulur. Eski anahtarlar artık çalışmaz.
 
 Uzaktan bağlantıda agent görselleri base64 olarak gönderir. HTTP isteği en fazla 8 MiB olabilir. Birden fazla büyük görseli ayrı çağrılara bölün.
 
@@ -37,7 +39,7 @@ Anahtar gerekmez. Proje klasöründeki `.mcp.json` Claude Code'a sunucuyu tanıt
 }
 ```
 
-Veritabanında birden fazla kurum hesabı varsa `MCP_OWNER_EMAIL=<hesap e-postası>` ortam değişkenini verin. İnceleme bağlantıları varsayılan olarak `http://localhost:3000`'e gider; değiştirmek için `MCP_APP_URL`.
+Veritabanında birden fazla birim varsa `MCP_OWNER_INSTITUTION_ID=<birim kimliği>` (ve gerekirse `MCP_OWNER_EMAIL=<yönetici e-postası>`) ortam değişkenini verin. İnceleme bağlantıları varsayılan olarak `http://localhost:3000`'e gider; değiştirmek için `MCP_APP_URL`.
 
 Yerelde görsel, dosya yolu (`image.path`) ya da base64 olarak gönderilebilir.
 
@@ -64,7 +66,7 @@ Agent eksik bilgiyi tek mesajda sorar: ders, sınıf düzeyi; yeni yazmada konu,
 
 ## 3. Onay
 
-Agent'ın eklediği sorular **Soru havuzu → Durum: Onay bekleyen** listesine düşer (`/kurum/soru-havuzu?durum=onay`). Liste gruplara ayrılmıştır:
+Agent'ın eklediği sorular **Soru havuzu → Durum: Onay bekleyen** listesine düşer (`/kurum/soru-havuzu?status=review`). Agent'ın verdiği inceleme bağlantısı birimi de taşır (`&unit=…`); tarayıcıda başka birim açıksa sayfa "… birimine geç" uyarısı gösterir. Liste gruplara ayrılmıştır:
 
 | Grup | Anlamı | Ne yapılır |
 |---|---|---|
@@ -105,9 +107,9 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 
 ## 5. Güvenlik
 
-- **Anahtar:** Anahtar kurumun bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma). **Önemli eksik:** anahtarın yetkisi daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3). Kişiye özel anahtar oluşturun; kullanılmayanı **İptal et** ile kapatın. İptal edilen anahtarla bağlanılamaz. Listede son kullanım zamanı görünür.
-- **OAuth:** Kurum yöneticisi bağlantıya izin verir veya panelden kaldırır. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
-- **Saklama:** Uygulama anahtarın kendisini saklamaz, yalnızca özetini tutar.
+- **Kapsam:** Bağlantı seçilen birimin bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma); başka birime erişemez. **Önemli eksik:** yetki daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3).
+- **OAuth:** Birimin yöneticisi bağlantıya izin verir veya panelden kaldırır. İzin verilirken seçilen birimin yöneticisi olunduğu sunucuda yeniden denetlenir. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
+- **Saklama:** Uygulama belirteçlerin kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
 - **Sizin sorumluluğunuzda olanlar:**
   - Uzaktan bağlantı yalnızca HTTPS ile yayına alınmalı.
@@ -118,18 +120,19 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 | Dosya | İçerik |
 |---|---|
 | `src/mcp/bank-server.ts` | Araçlar ve tarifler (`createBankServer`); iki giriş noktası da bunu kullanır |
-| `src/mcp/server.ts` | Yerel giriş (stdio, `npm run mcp`); kurum `MCP_OWNER_EMAIL` ya da tek hesap |
-| `src/app/api/mcp/route.ts` | Uzak giriş (Streamable HTTP, durumsuz, JSON yanıt); kurum OAuth izninden veya API anahtarından |
+| `src/mcp/server.ts` | Yerel giriş (stdio, `npm run mcp`); birim `MCP_OWNER_INSTITUTION_ID` / `MCP_OWNER_EMAIL` ya da tek birim |
+| `src/app/api/mcp/route.ts` | Uzak giriş (Streamable HTTP, durumsuz, JSON yanıt); birim OAuth izninden |
+| `src/app/mcp/yetki/page.tsx` | İzin ekranı: birim seçimi (yöneticisi olunan birimler), onay |
 | `src/modules/identity/internal/mcp-oauth.ts` | İstemci kaydı, OAuth izinleri ve belirteçlerin doğrulanması |
+| `src/shared/mcp.ts` | Ad sabitleri; `mcpConnection`: birime özel istemci adı ve kimliği |
 | `src/mcp/guide.ts` | Agent talimatları (İngilizce): sunucu talimatı ve tarif metinleri |
 | `src/mcp/rules/institution.md` | Kuruma özel kurallar; her çağrıda okunur, sunucu yeniden başlatılmadan değişir |
-| `src/modules/identity/internal/api-keys.ts` | Anahtar oluşturma / doğrulama / iptal (`ApiKey` tablosu, SHA-256 özeti) |
 
 **Araçlar**
 
 | Araç | İş |
 |---|---|
-| `get_bank_context` | Dersler, düzeyler, soru türü kuralları, müfredat konu / kazanımları, kurum kuralları |
+| `get_bank_context` | Bağlantının birimi (`unit`: ad, kurum, tür), dersler, düzeyler, soru türü kuralları, müfredat konu / kazanımları, kurum kuralları |
 | `search_questions` | Kelime araması ya da `similarTo` ile taslağın havuzdaki aynı / benzer soruları |
 | `add_questions` | Soruları kaydeder: hepsi ya da hiçbiri. Onay bekler. Yanıtta `similar` (tekrar adayları) |
 | `list_questions` | Bakım listesi: eksiğe göre (`no_answer`, `no_explanation`, `no_topic`, `no_outcome`, `no_level`, `untranscribed`, `agent_note`) ders / düzey / konu süzgeçli, en fazla 20; kesilmiş sorular görselleriyle. Bakım notu olanlar atlanır (`includeNoted`) |

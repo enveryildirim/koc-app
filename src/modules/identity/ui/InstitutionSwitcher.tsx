@@ -175,3 +175,34 @@ export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
     </div>
   );
 }
+
+/**
+ * Bağlantı başka bir birimi gösteriyorsa (ör. yapay zekânın verdiği inceleme bağlantısı `?unit=`): uyarı ve "birime geç".
+ * Geçiş POST ile yapılır; sayfa aynı adreste, `unit` olmadan yeniden açılır.
+ */
+export function UnitMismatch({ unit, activeName }: { unit: { id: string; name: string; group: { name: string } }; activeName: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function go() {
+    setBusy(true);
+    setError("");
+    const r = await send("/api/auth/institution", "POST", { institutionId: unit.id });
+    if (!r.ok) {
+      setError(r.error);
+      setBusy(false);
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("unit");
+    window.location.assign(url.toString());
+  }
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <p className="min-w-0 flex-1 basis-64">
+        Bu bağlantı <strong className="font-semibold">{unit.group.name} › {unit.name}</strong> birimine ait. Şu an <strong className="font-semibold">{activeName}</strong> açık.
+      </p>
+      <button type="button" className="btn-secondary" onClick={go} disabled={busy}>{busy ? "Geçiliyor…" : `${unit.name} birimine geç`}</button>
+      {error && <p role="alert" className="basis-full text-red-700">{error}</p>}
+    </div>
+  );
+}

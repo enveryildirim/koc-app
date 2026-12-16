@@ -1,7 +1,7 @@
 /**
  * Question bank MCP server (tools and prompts), shared by the two entry points:
  * - local stdio: src/mcp/server.ts (`npm run mcp`), owner from MCP_OWNER_EMAIL or the only account, images by local path or base64;
- * - remote HTTP: src/app/api/mcp/route.ts, owner from the API key (Authorization: Bearer rqb_…), images as base64 only.
+ * - remote HTTP: src/app/api/mcp/route.ts, unit from the OAuth grant (chosen on the consent screen), images as base64 only.
  *
  * Lets whichever agent the user is working in (Claude Code, Claude Desktop, Cursor…) put questions into the bank, however
  * the user wants them made (transcribed from their material, adapted, or newly written): the agent does the work;
@@ -18,6 +18,7 @@ import { open } from "fs/promises";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { MCP_ID, MCP_NAME } from "@/shared/mcp";
+import packageInfo from "../../package.json";
 import { AppError, invalid } from "@/shared/errors";
 import { importQuestionsPrompt, INSTRUCTIONS, maintainQuestionsPrompt, transcribeQuestionsPrompt, writeQuestionsPrompt } from "./guide";
 
@@ -96,7 +97,8 @@ export type BankServerOptions = {
 };
 
 export async function createBankServer(opts: BankServerOptions) {
-  const { institutionName } = await import("@/modules/identity/server");
+  const { institutionName, institutionProfile } = await import("@/modules/identity/server");
+  const { INSTITUTION_TYPE_LABELS } = await import("@/modules/identity");
   const qb = await import("@/modules/question-bank");
   const { agentUpdate, bankSummary, createWrittenItems, listItems, similarForDrafts, WORK_STATUSES, workQueue } = await import("@/modules/question-bank/server");
   const { curriculumOutcomes } = await import("@/modules/curriculum/server");
@@ -106,7 +108,14 @@ export async function createBankServer(opts: BankServerOptions) {
   const { COGNITIVE_LEVELS, COGNITIVE_HINTS } = await import("@/shared/cognitive");
 
   const ownerId = opts.ownerId;
-  const reviewUrl = `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?status=review`;
+  /** Review link for the connection's unit: the bank page offers to switch when the browser has another unit open. */
+  const reviewUrl = (id: string) => `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?status=review&unit=${encodeURIComponent(id)}`;
+
+  /** The unit this connection writes to, and the institution it belongs to; the agent tells the user which one it works in. */
+  async function unitOf(id: string) {
+    const [name, profile] = await Promise.all([institutionName(id), institutionProfile(id)]);
+    return { name, institution: profile.group.name, type: INSTITUTION_TYPE_LABELS[profile.type] };
+  }
 
   /** Subjects and grades from the institution's catalog (plus any the bank uses; no built-in defaults): what agents may save under. */
   async function known(id: string) {
@@ -119,7 +128,7 @@ export async function createBankServer(opts: BankServerOptions) {
   const server = new McpServer({
     name: MCP_ID,
     title: MCP_NAME,
-    version: "0.7.0",
+    version: packageInfo.version,
     icons: [{ src: new URL("/ders-takip-mcp.svg", opts.appUrl).href, mimeType: "image/svg+xml", sizes: ["any"] }],
   }, { instructions: INSTRUCTIONS, maxToolInputElements: 4_096 });
 
@@ -129,7 +138,7 @@ export async function createBankServer(opts: BankServerOptions) {
       title: "Question bank context",
       annotations: { readOnlyHint: true, openWorldHint: false },
       description:
-        "Call this first; without arguments it lists subjects and grades to offer the user. Returns the institution's subjects, grades, question types with exact answer formats, difficulty and cognitive levels, " +
+        "Call this first; without arguments it lists subjects and grades to offer the user. Returns the unit this connection works in (one unit of an institution; questions are saved there), its subjects, grades, question types with exact answer formats, difficulty and cognitive levels, " +
         "and curriculum topics / learning outcomes. Pass subject (and grade) to get that curriculum's units, topics and outcomes. " +
         "Use subject and topic names exactly as returned so questions link to the curriculum. Follow institutionRules in the result. " +
         "Curriculum and bank content are in the institution's language; write questions in the language the user asks for.",
@@ -141,7 +150,7 @@ export async function createBankServer(opts: BankServerOptions) {
     ({ subject, grade }) =>
       run(async () => {
         const id = await ownerId();
-        const [{ summary, outcomes, subjects, grades }, name] = await Promise.all([known(id), institutionName(id)]);
+        const [{ summary, outcomes, subjects, grades }, unit] = await Promise.all([known(id), unitOf(id)]);
         const sets = new Map<string, { subject: string; grade: string; topics: number }>();
         // Only sets add_questions accepts (subject and grade known to the institution)
         const subjectKeys = new Set(subjects.map(subjectKey));
@@ -160,7 +169,7 @@ export async function createBankServer(opts: BankServerOptions) {
               .map(({ grade, unit, topic, code, outcome }) => ({ grade, unit, topic, code, outcome }))
           : undefined;
         return {
-          institution: name,
+          unit,
           institutionRules: institutionRules(),
           subjects,
           grades,
@@ -337,9 +346,10 @@ export async function createBankServer(opts: BankServerOptions) {
           ...r,
           byBasis,
           withImage: images.filter(Boolean).length,
-          reviewUrl,
+          unit: (await unitOf(id)).name,
+          reviewUrl: reviewUrl(id),
           next:
-            "Report to the user: how many were saved (by basis), every doubt you put in agentNote, and reviewUrl. The questions are not approved yet. " +
+            "Report to the user: how many were saved (by basis) and in which unit, every doubt you put in agentNote, and reviewUrl. The questions are not approved yet. " +
             (r.similar.length
               ? "'similar' lists saved questions that match a bank question or another question in this batch: tell the user about each 'same' (likely duplicate; the teacher sees it flagged while reviewing) and mention 'sibling' ones."
               : "No duplicates were found."),
@@ -455,10 +465,11 @@ export async function createBankServer(opts: BankServerOptions) {
     },
     ({ questions }) =>
       run(async () => {
-        const r = await agentUpdate(await ownerId(), questions);
+        const id = await ownerId();
+        const r = await agentUpdate(id, questions);
         return {
           ...r,
-          reviewUrl,
+          reviewUrl: reviewUrl(id),
           next:
             (r.sentToReview ? `${r.sentToReview} question(s) now wait for a teacher's review. ` : "") +
             (r.results.some((x) => x.kept) ? "Fields in kept already had a value and were not changed. " : "") +
