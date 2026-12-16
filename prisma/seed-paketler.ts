@@ -595,8 +595,16 @@ export async function seedAcikLise(prisma: PrismaClient, ownerId: string) {
 export async function seedAcikLisePaket(prisma: PrismaClient, ownerId: string, year: YearContext) {
   const students = await prisma.student.findMany({ where: { ownerId }, orderBy: { studentNo: "asc" } });
   // Ders kataloğu (resmî ders kodlarıyla)
-  const existing = new Map((await listSubjects(ownerId)).map((s) => [s.code, s]));
-  const subject = async (code: string, name: string) => existing.get(code) ?? (await createSubject(ownerId, { code, name }));
+  const listed = await listSubjects(ownerId);
+  const existing = new Map(listed.map((s) => [s.code, s]));
+  const byName = new Map(listed.map((s) => [s.name, s]));
+  // Müfredattan önce açılmış ders (backfill önerilen kodla açar) resmî koduna çekilir
+  const subject = async (code: string, name: string) => {
+    const found = existing.get(code) ?? byName.get(name);
+    if (!found) return createSubject(ownerId, { code, name });
+    if (found.code !== code) await prisma.subject.update({ where: { id: found.id }, data: { code } });
+    return found;
+  };
   const current: ((typeof AOL_SUBJECTS)[number] & { id: string })[] = [];
   for (const s of AOL_SUBJECTS) current.push({ ...s, id: (await subject(s.code, s.name)).id });
   const past: ((typeof AOL_PAST)[number] & { id: string })[] = [];
