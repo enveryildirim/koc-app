@@ -23,7 +23,7 @@ model User {
   invites         Invite[]
 }
 
-/// Ekranda "kurum": birimlerin çatısı (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Birimlerin verisini okumaz.
+/// Ekranda "kurum": birimlerin çatısı (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Kurum AÖL, Örnek Kurum Dahili). Birimlerin verisini okumaz.
 model InstitutionGroup {
   id           String        @id @default(cuid())
   name         String

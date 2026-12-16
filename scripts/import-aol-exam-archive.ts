@@ -125,8 +125,8 @@ async function loadCourses(ownerId: string, academicYearId: string, workbook: Ui
   return preview.counts;
 }
 
-async function addQuestions(ownerId: string, directory: string, archive: Archive) {
-  const prefix = `YEB AOL 2026-2027 · ${archive.name} · `;
+async function addQuestions(ownerId: string, institution: string, directory: string, archive: Archive) {
+  const prefix = `${institution} 2026-2027 · ${archive.name} · `;
   const match = (sourceNote: string) => prisma.questionItem.findMany({
     where: { ownerId, sourceNote: { startsWith: sourceNote } },
     select: { id: true, subjectId: true, sourceNote: true, answer: true, imageKey: true, needsReview: true, archivedAt: true },
@@ -159,9 +159,9 @@ async function addQuestions(ownerId: string, directory: string, archive: Archive
   return all;
 }
 
-async function loadExam(ownerId: string, directory: string, academicYearId: string, archive: Archive, resolve: (r: Archive["participants"][number]) => Student) {
+async function loadExam(ownerId: string, institution: string, directory: string, academicYearId: string, archive: Archive, resolve: (r: Archive["participants"][number]) => Student) {
   const people = archive.participants.map((p) => ({ ...p, student: resolve(p) }));
-  const sets = await addQuestions(ownerId, directory, archive);
+  const sets = await addQuestions(ownerId, institution, directory, archive);
   const input = { name: archive.name, date: archive.date, academicYearId, term, choices: 4, studentIds: people.map((p) => p.student.id), sets };
   const matching = await prisma.exam.findMany({ where: { ownerId, name: archive.name, date: new Date(archive.date) }, select: { id: true } });
   if (matching.length > 1) throw new Error(`${archive.name} birden fazla sınava karşılık geliyor.`);
@@ -196,17 +196,17 @@ async function loadExam(ownerId: string, directory: string, academicYearId: stri
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { owner: { type: "string" }, input: { type: "string" }, apply: { type: "boolean" } } });
-  const { owner, input, apply } = values;
-  if (!owner || !input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
-    throw new Error("--owner, --input, DATABASE_URL ve STORAGE_DIR gerekli.");
+  const { values } = parseArgs({ options: { owner: { type: "string" }, name: { type: "string" }, input: { type: "string" }, apply: { type: "boolean" } } });
+  const { owner, name, input, apply } = values;
+  if (!owner || !name?.trim() || !input || !process.env.DATABASE_URL || !process.env.STORAGE_DIR) {
+    throw new Error("--owner, --name, --input, DATABASE_URL ve STORAGE_DIR gerekli.");
   }
   const institutions = await prisma.institution.findMany({ where: { id: owner }, select: { id: true, name: true } });
-  const matching = institutions.filter((institution) => foldName(institution.name) === "yeb aol");
-  if (matching.length !== 1) throw new Error("Hedef olarak tek bir YEB AOL kurumu bulunmalı.");
+  const matching = institutions.filter((institution) => foldName(institution.name) === foldName(name));
+  if (matching.length !== 1) throw new Error(`Kimliği ve adı eşleşen tek bir kurum bulunmalı: ${name}.`);
   const { id: ownerId, name: institution } = matching[0];
   const academicYear = await prisma.academicYear.findUnique({ where: { ownerId_year: { ownerId, year } } });
-  if (!academicYear) throw new Error("YEB AOL için 2026–2027 eğitim yılı bulunamadı.");
+  if (!academicYear) throw new Error(`${institution} için 2026–2027 eğitim yılı bulunamadı.`);
   const bundles = await Promise.all(exams.map((exam) => readExam(input, exam)));
   const workbook = new Uint8Array(await readFile(join(input, "ders_dagilimi.xlsx")));
   const students = await loadStudents(ownerId, bundles[0], !!apply);
@@ -218,7 +218,7 @@ async function main() {
 
   const courses = await loadCourses(ownerId, academicYear.id, workbook);
   const saved: Awaited<ReturnType<typeof loadExam>>[] = [];
-  for (const bundle of bundles) saved.push(await loadExam(ownerId, input, academicYear.id, bundle, students.resolve));
+  for (const bundle of bundles) saved.push(await loadExam(ownerId, institution, input, academicYear.id, bundle, students.resolve));
   const usage = await bankUsage(ownerId);
   const used = Object.values(usage.usage).filter((q) => q.uses.some(({ examId }) => saved.some(({ id }) => id === examId))).length;
   const secondExam = await findPeriodExam(ownerId, saved[1].id);

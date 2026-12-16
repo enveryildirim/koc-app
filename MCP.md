@@ -10,7 +10,7 @@ Soruyu agent'ın kendi modeli üretir; uygulamada model çağrısı ya da API ü
 
 Bu belge iki okuyucu için: bağlantıyı kuran öğretmen / yönetici (1–5) ve geliştirici (6).
 
-**Bir bağlantı tek birime bağlıdır.** Kurum (ör. YEB) birden fazla birimden oluşabilir: YEB Lise, YEB AÖL, YEB Dahili. Agent'ın eklediği sorular yalnızca bağlantının birimine gider; başka birimin havuzunu göremez. Birden fazla birimle çalışacaksanız her birim için ayrı bağlantı kurun.
+**Bir bağlantı tek birime bağlıdır.** Kurum (ör. Örnek Kurum) birden fazla birimden oluşabilir: Örnek Kurum Lise, Örnek Kurum AÖL, Örnek Kurum Dahili. Agent'ın eklediği sorular yalnızca bağlantının birimine gider; başka birimin havuzunu göremez. Birden fazla birimle çalışacaksanız her birim için ayrı bağlantı kurun.
 
 ## 1. Bağlanma
 
@@ -21,7 +21,7 @@ Bu belge iki okuyucu için: bağlantıyı kuran öğretmen / yönetici (1–5) v
 3. Ders Takip izin ekranı açıldığında kurum yöneticisi hesabınızla giriş yapın, **birimi seçin** ve bağlantıyı onaylayın. Ekranda yöneticisi olduğunuz birimler kurumlarına göre listelenir; açık olan birim seçili gelir.
 4. Bağlantıyı kapatmak için o birimin sayfasındaki **Bağlantıları yönet** bölümünü kullanın.
 
-Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP. İstemcideki ad ve kimlik birim adını taşır: **Ders Takip · YEB Dahili**, `ders-takip-yeb-dahili`. Böylece iki birimin bağlantısı istemcide yan yana durur, biri ötekinin üzerine yazılmaz. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde MCP, `MCP_APP_URL` veya `APP_URL` ile geçerli bir dış HTTPS adresi tanımlandığında çalışır.
+Sunucu adresi `https://<uygulama adresi>/api/mcp`, taşıma yöntemi Streamable HTTP. İstemcideki ad ve kimlik birim adını taşır: **Ders Takip · Örnek Kurum Dahili**, `ders-takip-ornek-kurum-dahili`. Böylece iki birimin bağlantısı istemcide yan yana durur, biri ötekinin üzerine yazılmaz. OAuth 2.1 akışı otomatik istemci kaydı (DCR) ve PKCE S256 kullanır. Buluttan bağlanan araçlar için herkese açık HTTPS adresi gerekir. Üretimde MCP, `MCP_APP_URL` veya `APP_URL` ile geçerli bir dış HTTPS adresi tanımlandığında çalışır.
 
 API anahtarıyla bağlantı 2026-12-16'da kaldırıldı; uzaktan bağlantı yalnızca OAuth ile kurulur. Eski anahtarlar artık çalışmaz.
 

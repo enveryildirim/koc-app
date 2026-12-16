@@ -8,7 +8,7 @@ const TR: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s"
 /**
  * İstemcideki bağlantının adı ve kimliği. Bir bağlantı tek birime bağlıdır; aynı kişi birden fazla birimi bağlarsa
  * istemcide ayrı görünsün ve biri ötekinin üzerine yazılmasın diye ikisi de birim adını taşır:
- * "YEB Dahili" → { id: "ders-takip-yeb-dahili", name: "Ders Takip · YEB Dahili" }.
+ * "Örnek Kurum Dahili" → { id: "ders-takip-ornek-kurum-dahili", name: "Ders Takip · Örnek Kurum Dahili" }.
  */
 export function mcpConnection(unitName: string) {
   const slug = unitName

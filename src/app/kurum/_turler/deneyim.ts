@@ -110,7 +110,7 @@ export function analysisTabsFor(profile: Profile, { hasPeriodReports, yearId, ac
   }));
 }
 
-/** Panel başlığı: "Kurum · Tür" (ör. "YEB · Açık lise"). */
+/** Panel başlığı: "Kurum · Tür" (ör. "Örnek Kurum · Açık lise"). */
 export function panelTitle(type: InstitutionType, group: { name: string }) {
   return `${group.name} · ${INSTITUTION_TYPE_LABELS[type]}`;
 }

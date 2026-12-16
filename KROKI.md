@@ -199,7 +199,7 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 | Kod | `modules/exams/` |
 
 ### Kurum ve birim (`InstitutionGroup`, `Institution`)
-Kurum birimlerin çatısıdır (ör. YEB > YEB Lise, YEB AÖL, YEB Dahili). Birim, kurum panelinde bugün "kurum" diye görünen kayıttır: öğrenciler, öğretmenler, raporlar birim içindedir ve birimler birbirinin verisini görmez. Her birimin bir türü vardır: Ortaokul, Örgün lise, Açık lise, Dahili ders. Tür, birimin hangi özellikleri (yetenek) kullandığını belirler. Plan: `notes/kurum-turleri-plani.md`.
+Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Kurum AÖL, Örnek Kurum Dahili). Birim, kurum panelinde bugün "kurum" diye görünen kayıttır: öğrenciler, öğretmenler, raporlar birim içindedir ve birimler birbirinin verisini görmez. Her birimin bir türü vardır: Ortaokul, Örgün lise, Açık lise, Dahili ders. Tür, birimin hangi özellikleri (yetenek) kullandığını belirler. Plan: `notes/kurum-turleri-plani.md`.
 
 | | |
 |---|---|

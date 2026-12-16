@@ -19,7 +19,7 @@ const SIDEBAR_KEY = "kurum-sidebar-collapsed";
 /**
  * `add` / `addCompact`: kenar çubuğu ve telefon üst çubuğundaki araçlar (arama); düzen verir.
  * `support`: menünün altındaki destek bağlantısı (hesapla girenlere; düzen verir).
- * `nav`: menü grupları (birimin türüne göre düzen verir). `user.name`: başlıkta görünen ad ("YEB · Açık lise").
+ * `nav`: menü grupları (birimin türüne göre düzen verir). `user.name`: başlıkta görünen ad ("Örnek Kurum · Açık lise").
  */
 export default function OrgShell({ user, nav, version, children, add, addCompact, switcher, support }: { user: ShellUser; nav: NavGroup[]; version: string; children: React.ReactNode; add?: React.ReactNode; addCompact?: React.ReactNode; switcher?: React.ReactNode; support?: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);

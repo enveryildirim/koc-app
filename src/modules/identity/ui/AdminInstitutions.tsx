@@ -93,7 +93,7 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
           }
         }}>
           <label className="label" htmlFor="group-name">Yeni kurum</label>
-          <input className="input w-full" id="group-name" name="name" maxLength={120} placeholder="Kurum adı (ör. YEB)" required />
+          <input className="input w-full" id="group-name" name="name" maxLength={120} placeholder="Kurum adı (ör. Örnek Kurum)" required />
           <button className="btn-primary w-full" disabled={busy}>Kurum aç</button>
         </form>
         <nav aria-label="Kurumlar ve birimler" className="space-y-1">

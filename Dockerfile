@@ -24,11 +24,11 @@ RUN npx prisma generate && npm run build
 # Standalone'daki next paketinde next/headers ve next/navigation giriş dosyaları yoktur; yerlerine scripts/next-cli-stub.ts geçer.
 RUN ./node_modules/.bin/esbuild scripts/import-aol-history.ts --bundle --platform=node \
     --external:@prisma/client --outfile=scripts/import-aol-history.cjs
-RUN ./node_modules/.bin/esbuild scripts/import-yeb-aol-history.ts --bundle --platform=node \
+RUN ./node_modules/.bin/esbuild scripts/import-aol-exam-archive.ts --bundle --platform=node \
     --external:@prisma/client --external:sharp --external:read-excel-file --external:react \
     --alias:server-only=./src/mcp/server-only-stub.ts \
     --alias:next/headers=./scripts/next-cli-stub.ts --alias:next/navigation=./scripts/next-cli-stub.ts \
-    --outfile=scripts/import-yeb-aol-history.cjs
+    --outfile=scripts/import-aol-exam-archive.cjs
 
 # ---------- Prisma CLI (açılışta migrate deploy için) ----------
 # Standalone çıktısı CLI'ı içermez; yalnızca CLI ve motorları ayrı bir klasöre kurulur.

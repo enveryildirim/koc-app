@@ -66,7 +66,7 @@ export default function InstitutionSwitcher({ institutions, activeId, fromPanel 
 /**
  * Kenar çubuğundaki kurum menüsü: logonun altında kurum adı satırı; tıklayınca kurum listesi açılır,
  * bir kuruma tıklamak doğrudan oraya geçer. Ok tuşları listede gezinir, Esc kapatır. Bir kurumun birimleri
- * kurum adı altında, türleriyle gruplanır ("YEB › Açık lise").
+ * kurum adı altında, türleriyle gruplanır ("Örnek Kurum › Açık lise").
  */
 export function InstitutionMenu({ institutions, activeId, fromPanel = false }: {
   institutions: Choice[]; activeId: string | null; fromPanel?: boolean;

@@ -1,4 +1,4 @@
-"""Prepare the two YEB AOL archive exams from the original aol-transfer project."""
+"""Prepare the two AOL archive exams from the original aol-transfer project."""
 import argparse
 import csv
 import importlib.util

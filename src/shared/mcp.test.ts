@@ -3,7 +3,7 @@ import { mcpConnection } from "./mcp";
 
 describe("mcpConnection", () => {
   it("birim adından istemci kimliği ve görünen ad üretir", () => {
-    expect(mcpConnection("YEB Dahili")).toEqual({ id: "ders-takip-yeb-dahili", name: "Ders Takip · YEB Dahili" });
+    expect(mcpConnection("Örnek Kurum Dahili")).toEqual({ id: "ders-takip-ornek-kurum-dahili", name: "Ders Takip · Örnek Kurum Dahili" });
     expect(mcpConnection("Örnek Açık Lise / Şube-2")).toEqual({ id: "ders-takip-ornek-acik-lise-sube-2", name: "Ders Takip · Örnek Açık Lise / Şube-2" });
   });
 
