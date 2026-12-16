@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, hit } from "./rateLimit";
+import { MAX_BUCKETS, clientIp, hit } from "./rateLimit";
 
 const req = (headers: Record<string, string>) => new Request("http://x", { headers });
 
@@ -21,5 +21,15 @@ describe("hit", () => {
     expect(hit(k, 2, 1000, 1).ok).toBe(true);
     expect(hit(k, 2, 1000, 2)).toEqual({ ok: false, retryAfter: 1 });
     expect(hit(k, 2, 1000, 1001).ok).toBe(true);
+  });
+
+  it("sayaç sayısı sınırlı: dolunca en eski açılan sayaç silinir", () => {
+    const first = "cap:first:" + Math.random();
+    const now = 5_000_000;
+    expect(hit(first, 1, 60_000, now).ok).toBe(true);
+    expect(hit(first, 1, 60_000, now).ok).toBe(false);
+    for (let i = 0; i < MAX_BUCKETS; i++) hit(`cap:${i}`, 1, 60_000, now);
+    // Silinen sayaç sıfırdan başlar (bellek sınırsız büyümez)
+    expect(hit(first, 1, 60_000, now).ok).toBe(true);
   });
 });

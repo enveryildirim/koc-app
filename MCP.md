@@ -108,7 +108,7 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 ## 5. Güvenlik
 
 - **Kapsam:** Bağlantı seçilen birimin bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma); başka birime erişemez. **Önemli eksik:** yetki daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3).
-- **OAuth:** Birimin yöneticisi bağlantıya izin verir veya panelden kaldırır. İzin verilirken seçilen birimin yöneticisi olunduğu sunucuda yeniden denetlenir. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
+- **OAuth:** Birimin yöneticisi bağlantıya izin verir veya panelden kaldırır. İzni veren hesap "Tüm cihazlardan çık" dediğinde ya da şifresi davet bağlantısıyla yeniden belirlendiğinde o hesabın onayladığı bütün bağlantılar da kapanır (çalınan bir oturumla verilmiş izin kalmasın); agent'ın yeniden bağlanması gerekir. İzin verilirken seçilen birimin yöneticisi olunduğu sunucuda yeniden denetlenir. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
 - **Saklama:** Uygulama belirteçlerin kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
 - **Sizin sorumluluğunuzda olanlar:**

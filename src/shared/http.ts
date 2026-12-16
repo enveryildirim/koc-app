@@ -69,3 +69,28 @@ export async function readForm(req: Request, maxMB: number): Promise<FormData> {
     throw invalid("Geçersiz istek.");
   });
 }
+
+/**
+ * Küçük JSON gövdesini (giriş, davet gibi) en çok `maxBytes` okuyarak ayrıştırır. Gövde akış hâlinde okunur ve sınır
+ * aşılınca okuma kesilir: kimliği doğrulanmamış bir istek büyük gövdeyi belleğe aldıramasın. Bozuk JSON SyntaxError
+ * fırlatır (`api` 400 döner).
+ */
+export async function readJson(req: Request, maxBytes = 16 * 1024): Promise<unknown> {
+  const length = Number(req.headers.get("content-length") ?? NaN);
+  if (Number.isFinite(length) && length > maxBytes) throw tooLarge("İstek gövdesi çok büyük.");
+  const reader = req.body?.getReader();
+  if (!reader) return JSON.parse("");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw tooLarge("İstek gövdesi çok büyük.");
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}

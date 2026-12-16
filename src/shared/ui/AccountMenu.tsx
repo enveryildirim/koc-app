@@ -70,7 +70,7 @@ export default function AccountMenu({ who, logoutAll }: { who: string; logoutAll
               action="/api/auth/logout-all"
               method="post"
               onSubmit={(e) => {
-                if (!confirm("Bu cihaz dahil bütün cihazlardaki oturumlar kapanacak. Devam edilsin mi?")) e.preventDefault();
+                if (!confirm("Bu cihaz dahil bütün cihazlardaki oturumlar ve yapay zekâ bağlantıları kapanacak. Devam edilsin mi?")) e.preventDefault();
               }}
             >
               <button role="menuitem" className={row}>

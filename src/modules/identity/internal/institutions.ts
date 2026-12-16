@@ -160,10 +160,10 @@ export async function changeMembership(institutionId: string, input: unknown) {
   if (!user.passwordHash) throw conflict("Bu hesap henüz şifresini belirlemedi. Kişi önce davetini kabul etsin, sonra kuruma bağlayın.");
   const membership = { userId: user.id, institutionId };
   // Etüt mesulü üyeliği personel kaydına bağlıdır ve kurum yöneticisinin Personel ekranından açılır; burada
-  // OWNER / MEMBER verilince mesul bağı kalkar
+  // OWNER / MEMBER verilince mesul bağı ve birimin şifre yönetimi (mentors.ts > managesPassword) kalkar
   await prisma.institutionMembership.upsert({
     where: { userId_institutionId: membership },
     create: { ...membership, role },
-    update: { role, teacherId: null },
+    update: { role, teacherId: null, managesPassword: false },
   });
 }

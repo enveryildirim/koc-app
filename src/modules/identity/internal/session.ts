@@ -50,12 +50,24 @@ export async function destroySession() {
 }
 
 /**
- * Kullanıcının bütün cihazlardaki hesap oturumlarını kapatır (bu cihaz dahil): oturum sürümü artar, eski
- * token'lar bir sonraki istekte reddedilir. Öğretmen link oturumları linkin iptaliyle kapanır, buradan etkilenmez.
+ * Hesabın daha önce verdiği bütün erişimleri kapatır: oturum sürümü artar (eski oturum token'ları bir sonraki
+ * istekte reddedilir) ve hesabın onayladığı yapay zekâ (MCP) bağlantıları silinir. `passwordHash` verilirse şifre de
+ * aynı işlemde değişir. Çalınan bir oturumla onaylanmış bağlantı, oturum kapatılınca ya da şifre sıfırlanınca kalmasın.
+ */
+export async function endAccountAccess(userId: string, passwordHash?: string) {
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 }, ...(passwordHash ? { passwordHash } : {}) } }),
+    prisma.mcpOAuthGrant.deleteMany({ where: { userId } }),
+  ]);
+}
+
+/**
+ * Kullanıcının bütün cihazlardaki hesap oturumlarını ve yapay zekâ bağlantılarını kapatır (bu cihaz dahil).
+ * Öğretmen link oturumları linkin iptaliyle kapanır, buradan etkilenmez.
  */
 export async function revokeAllSessions() {
   const s = await getSession();
-  if (s?.account) await prisma.user.update({ where: { id: s.account.id }, data: { sessionVersion: { increment: 1 } } });
+  if (s?.account) await endAccountAccess(s.account.id);
   await destroySession();
 }
 

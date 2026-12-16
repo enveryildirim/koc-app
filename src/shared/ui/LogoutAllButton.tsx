@@ -7,7 +7,7 @@ export function LogoutAllButton({ className = "" }: { className?: string }) {
       action="/api/auth/logout-all"
       method="post"
       onSubmit={(e) => {
-        if (!confirm("Bu cihaz dahil bütün cihazlardaki oturumlar kapanacak. Devam edilsin mi?")) e.preventDefault();
+        if (!confirm("Bu cihaz dahil bütün cihazlardaki oturumlar ve yapay zekâ bağlantıları kapanacak. Devam edilsin mi?")) e.preventDefault();
       }}
     >
       <button className={`text-xs text-lead hover:text-graphite ${className}`}>Tüm cihazlardan çık</button>

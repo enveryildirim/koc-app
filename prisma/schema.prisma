@@ -187,6 +187,9 @@ model InstitutionMembership {
   role          String      @default("MEMBER")
   /// MENTOR üyeliğinde etüt mesulünün personel kaydı (Teacher.id, schedule). Kurum içinde tekil; diğer rollerde boş
   teacherId     String?
+  /// Hesabın şifresi bu birimin davetiyle açıldı: birim şifre bağlantısını yenileyebilir (sıfırlama). Var olan,
+  /// şifresi başka yerde belirlenmiş hesap mesul olarak bağlanınca false kalır (bkz. identity/internal/mentors.ts).
+  managesPassword Boolean     @default(false)
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   createdAt     DateTime    @default(now())
