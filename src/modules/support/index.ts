@@ -5,6 +5,7 @@
 
 export const TICKET_CATEGORIES = { BUG: "Hata", QUESTION: "Soru", REQUEST: "İstek" } as const;
 export type TicketCategory = keyof typeof TICKET_CATEGORIES;
+export const isTicketCategory = (v: unknown): v is TicketCategory => typeof v === "string" && v in TICKET_CATEGORIES;
 
 /**
  * OPEN: platform yöneticisinin yanıtı bekleniyor; ANSWERED: kurumun yanıtı bekleniyor; CLOSED: kapandı.

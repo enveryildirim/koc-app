@@ -71,6 +71,18 @@ export async function revokeAllSessions() {
   await destroySession();
 }
 
+const SEEN_MS = 60 * 60_000;
+
+/**
+ * Üyeliğin son görülme anı (yönetim > Kullanım: birimde kimin ne zaman girdiği). Saatte bir yazılır; her istekte
+ * yazılmaz. Yazılamazsa oturum etkilenmez.
+ */
+async function markSeen(userId: string, institutionId: string, lastSeenAt: Date | null) {
+  const now = Date.now();
+  if (lastSeenAt && now - lastSeenAt.getTime() < SEEN_MS) return;
+  await prisma.institutionMembership.updateMany({ where: { userId, institutionId }, data: { lastSeenAt: new Date(now) } }).catch(() => {});
+}
+
 /** Seçilen kurum bir oturum tercihi. Erişim her istekte güncel üyelikten doğrulanır. */
 async function accountSession(userId: string, requested: unknown, version: unknown): Promise<AccountSession | null> {
   const user = await prisma.user.findUnique({
@@ -80,7 +92,7 @@ async function accountSession(userId: string, requested: unknown, version: unkno
       platformAdmin: { select: { id: true } },
       memberships: {
         orderBy: [{ createdAt: "asc" }, { institutionId: "asc" }],
-        select: { role: true, teacherId: true, institution: { select: { id: true, name: true, type: true, group: { select: { id: true, name: true } } } } },
+        select: { role: true, teacherId: true, lastSeenAt: true, institution: { select: { id: true, name: true, type: true, group: { select: { id: true, name: true } } } } },
       },
     },
   });
@@ -95,6 +107,7 @@ async function accountSession(userId: string, requested: unknown, version: unkno
       : [];
   });
   const active = typeof requested === "string" ? institutions.find((institution) => institution.id === requested) ?? null : institutions[0] ?? null;
+  if (active) await markSeen(user.id, active.id, memberships.find((m) => m.institution.id === active.id)?.lastSeenAt ?? null);
   return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1 };
 }
 

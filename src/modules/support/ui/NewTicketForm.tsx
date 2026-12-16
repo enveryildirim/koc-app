@@ -12,10 +12,13 @@ const HINTS: Record<TicketCategory, string> = {
   REQUEST: "Hangi işi kolaylaştırmak istiyorsunuz? Bugün nasıl yapıyorsunuz?",
 };
 
-/** Yeni destek talebi. page: talebin açıldığı sayfa (destek bağlantısı ekler). Kaydedince talebin yazışmasına gider. */
-export default function NewTicketForm({ page }: { page: string }) {
+/**
+ * Yeni destek talebi. page: talebin açıldığı sayfa (destek bağlantısı ekler); initial: önceden seçili tür (ör. kurum
+ * özetindeki "İstek yazın" bağlantısı). Kaydedince talebin yazışmasına gider.
+ */
+export default function NewTicketForm({ page, initial = "QUESTION" }: { page: string; initial?: TicketCategory }) {
   const router = useRouter();
-  const [category, setCategory] = useState<TicketCategory>("QUESTION");
+  const [category, setCategory] = useState<TicketCategory>(initial);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

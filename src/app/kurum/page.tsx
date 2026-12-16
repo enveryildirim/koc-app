@@ -97,6 +97,15 @@ export default async function Page() {
 
       {setup && <SetupGuide steps={setup} />}
 
+      {/* Geri bildirim: destek talebi hesapla açılır; kişisel linkle giren personel görmez */}
+      {user.email && (
+        <p className="mb-4 text-[13px] text-lead">
+          Eksik, zor ya da yanlış gelen bir şey mi var?{" "}
+          <Link href="/destek/yeni?category=REQUEST&from=%2Fkurum" className="text-brand-600 hover:underline">İstek olarak yazın</Link>
+          ; her istek okunur ve yanıtlanır.
+        </p>
+      )}
+
       <div className="mb-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Kpi label="Öğrenci" value={d.studentCount} hint={`${d.classCount} sınıfta`} />
         {can.attendance && <Kpi label="Derse devam" value={attendance.rate === null ? "—" : `%${attendance.rate}`} hint={`Son 30 günde ${attendance.absent} kez gelinmedi`} />}

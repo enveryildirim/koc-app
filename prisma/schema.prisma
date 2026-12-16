@@ -190,6 +190,8 @@ model InstitutionMembership {
   /// Hesabın şifresi bu birimin davetiyle açıldı: birim şifre bağlantısını yenileyebilir (sıfırlama). Var olan,
   /// şifresi başka yerde belirlenmiş hesap mesul olarak bağlanınca false kalır (bkz. identity/internal/mentors.ts).
   managesPassword Boolean     @default(false)
+  /// Hesabın bu birimde en son görüldüğü an (saatte bir güncellenir; yönetim > Kullanım)
+  lastSeenAt    DateTime?
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   createdAt     DateTime    @default(now())
