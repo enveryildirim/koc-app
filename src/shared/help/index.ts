@@ -1,9 +1,13 @@
 import { TOPICS_GUNLUK } from "./topics-gunluk";
 import { TOPICS_TAKIP } from "./topics-takip";
 import { TOPICS_YONETIM } from "./topics-yonetim";
-import type { HelpTopic } from "./types";
+import type { HelpTopic, HelpVideo } from "./types";
 
 export type { HelpTask, HelpTopic, HelpVideo } from "./types";
+export { HELP_VIDEOS, TYPE_HELP_VIDEOS } from "./videos";
+
+/** Konunun videoları (tek ya da birkaç). */
+export const videosOf = (topic: HelpTopic): HelpVideo[] => (topic.video ? [topic.video].flat() : []);
 
 /** Bütün sayfa yardımları: kurum paneli ve öğretmen ekranları. */
 export const HELP_TOPICS: HelpTopic[] = [...TOPICS_GUNLUK, ...TOPICS_TAKIP, ...TOPICS_YONETIM];

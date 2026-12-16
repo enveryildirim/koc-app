@@ -4,6 +4,7 @@
  */
 import { EXAM_TYPES } from "@/modules/exams";
 import type { ReportPeriod } from "@/modules/reporting";
+import type { HelpVideo } from "@/shared/help";
 import { INSTITUTION_TYPE_LABELS, type CapabilitySet, type InstitutionType } from "@/modules/identity";
 import { ANALYSIS_TABS, NEW_EXAM_OPTIONS, PAGES, type AnalysisTabKey, type Experience, type Item, type NewExamKey, type PageKey } from "./ortak";
 import ortaokul from "./ortaokul";
@@ -43,7 +44,7 @@ export type Profile = {
 };
 
 /** Sayfa yardımına eklenen türe özgü paragraf: `path` yardım konusunun adres kalıbı. */
-export type HelpNote = { path: string; text: string };
+export type HelpNote = { path: string; text: string; video?: HelpVideo };
 
 const split = <K extends string>(item: Item<K>): [K, string | undefined] => (typeof item === "string" ? [item, undefined] : item);
 const allowed = (needs: readonly string[] | undefined, capabilities: CapabilitySet) =>
@@ -86,7 +87,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     setup: experience.setup,
     labels: experience.labels,
     terms: experience.terms,
-    help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text }) => ({ path, text })),
+    help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text, video }) => (video ? { path, text, video } : { path, text })),
     schoolRisk: !!experience.schoolRisk && !!capabilities.schoolRecords,
     absenceNotice: !!experience.absenceNotice && !!capabilities.attendance && !!capabilities.parentReports,
     reportPeriod: experience.reportPeriod ?? "WEEKLY",

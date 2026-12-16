@@ -455,4 +455,154 @@ export const HOWTOS: HowToSpec[] = [
       },
     ],
   },
+
+  /* ---------------- Ortaokul ---------------- */
+  {
+    id: "gelmeyenleri-bildirmek",
+    title: "Gelmeyenleri veliye bildirmek",
+    who: "Yönetici · Yoklama",
+    steps: [
+      "Yoklama sayfasının üstünde bugün gelmeyenler toplanır.",
+      "“WhatsApp’tan gönder”: veliye gelinmeyen dersleri yazan tek mesaj gider.",
+      "Telefonla haber verdiyseniz “Bildirildi”ye basın.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 14,
+        beats: [
+          { at: 0, shot: "bildir-liste", step: 1, focus: ["bildir-liste.panel"], zoom: 1.3, highlight: ["bildir-liste.panel"] },
+          { at: 2.6, highlight: ["bildir-liste.count", "bildir-liste.done"] },
+          { at: 5.0, step: 2, highlight: ["bildir-liste.row"] },
+          { at: 6.4, cursor: "bildir-liste.whatsapp", click: true, highlight: [] },
+          { at: 6.7, shot: "bildir-gonderildi", focus: ["bildir-gonderildi.panel"], zoom: 1.3, highlight: ["bildir-gonderildi.status"] },
+        ],
+      },
+      {
+        device: "phone",
+        seconds: 5,
+        beats: [{ at: 0, shot: "bildir-telefon", highlight: ["bildir-telefon.bubble"] }],
+      },
+      {
+        device: "desktop",
+        seconds: 9,
+        beats: [
+          { at: 0, shot: "bildir-elle", step: 3, focus: ["bildir-elle.row"], zoom: 1.4, highlight: ["bildir-elle.row"] },
+          { at: 2.4, cursor: "bildir-elle.manual", click: true, highlight: [] },
+          { at: 2.7, shot: "bildir-tamam", focus: ["bildir-tamam.panel"], zoom: 1.3, highlight: ["bildir-tamam.count"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "performans-gorevi",
+    title: "Performans görevini izlemek",
+    who: "Yönetici · Ödevler",
+    steps: [
+      "“+ Ödev ver”de türü “Performans görevi” seçin.",
+      "Sınıfı, dersi, başlığı ve teslim tarihini girip “Görevi kaydet”e basın.",
+      "Görevi açın; teslim edenleri “Teslim etti” diye işaretleyin.",
+      "Özet’te teslime kalan gün ve teslim etmeyen sayısı görünür.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 24,
+        beats: [
+          { at: 0, shot: "gorev-form", step: 1, focus: ["gorev-form.card"], highlight: ["gorev-form.kind"] },
+          { at: 3.0, step: 2, highlight: ["gorev-form.title"] },
+          { at: 5.6, cursor: "gorev-form.submit", click: true, highlight: [] },
+          { at: 5.9, shot: "gorev-verildi", focus: ["gorev-verildi.done", "gorev-verildi.row"], zoom: 1.3, highlight: ["gorev-verildi.row"] },
+          { at: 8.6, shot: "gorev-detay", step: 3, focus: "all" },
+          { at: 9.6, cursor: "gorev-detay.a", click: true },
+          { at: 9.9, shot: "gorev-isaretli", highlight: ["gorev-isaretli.a", "gorev-isaretli.b"] },
+          { at: 12.6, focus: ["gorev-isaretli.summary"], zoom: 1.8, highlight: ["gorev-isaretli.summary"] },
+          { at: 15.4, shot: "gorev-ozet", step: 4, focus: ["gorev-ozet.section"], zoom: 1.3, highlight: ["gorev-ozet.item"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "okul-notlari-aktarmak",
+    title: "Okul notlarını Excel'den aktarmak",
+    who: "Yönetici · Okul notları",
+    steps: [
+      "Okul notlarında sınıfı seçip “Excel’den aktar”a basın.",
+      "“Excel şablonunu indir”: girilmiş notlarla her ders bir satır gelir.",
+      "Eksik notları doldurun, dosyayı seçip “Önizle”ye basın.",
+      "“Aktarımı onayla”: dönem puanları hesaplanır.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 26,
+        beats: [
+          { at: 0, shot: "okulnot-liste", step: 1, focus: "all", highlight: ["okulnot-liste.table"] },
+          { at: 2.6, cursor: "okulnot-liste.open", click: true, highlight: [] },
+          { at: 2.9, shot: "okulnot-aktar", step: 2, focus: "all", highlight: ["okulnot-aktar.filters"] },
+          { at: 4.6, cursor: "okulnot-aktar.template", click: true, highlight: [] },
+          { at: 5.0, shot: "okulnot-excel", step: 3, focus: ["okulnot-excel.col"], zoom: 1.4, highlight: ["okulnot-excel.col"] },
+          { at: 9.4, shot: "okulnot-onizleme", focus: ["okulnot-onizleme.summary"], zoom: 1.4, highlight: ["okulnot-onizleme.counts"] },
+          { at: 12.4, step: 4, cursor: "okulnot-onizleme.approve", click: true, highlight: [] },
+          { at: 12.7, shot: "okulnot-aktarildi", focus: ["okulnot-aktarildi.section"], zoom: 1.4, highlight: ["okulnot-aktarildi.done"] },
+          { at: 15.4, shot: "okulnot-ders", focus: "all", highlight: ["okulnot-ders.p2", "okulnot-ders.score"] },
+          { at: 18.4, focus: ["okulnot-ders.table"], zoom: 1.2, highlight: [] },
+        ],
+      },
+    ],
+  },
+
+  /* ---------------- Örgün lise ---------------- */
+  {
+    id: "okul-notu-girmek",
+    title: "Okul notunu girmek",
+    who: "Etüt mesulü · Okul notları",
+    steps: [
+      "Sınıfı seçin; Özet’te dönem puanı 50’nin altındaki dersler kırmızıdır.",
+      "Dersi seçin; notu kutuya yazıp Enter’a basın, kendiliğinden kaydedilir.",
+      "Dönem puanı girilen notların ortalamasıdır.",
+      "Önceki nottan 15 puan düşen öğrenci Özet’te “Notu düşen”de görünür.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 22,
+        beats: [
+          { at: 0, shot: "lnot-ozet", step: 1, focus: "all", highlight: ["lnot-ozet.weak"] },
+          { at: 3.0, cursor: "lnot-ozet.pill", click: true, highlight: [] },
+          { at: 3.3, shot: "lnot-ders", step: 2, focus: "all", highlight: ["lnot-ders.col"] },
+          { at: 5.0, cursor: "lnot-ders.first", click: true },
+          { at: 5.3, shot: "lnot-girildi", focus: ["lnot-girildi.first", "lnot-girildi.last"], zoom: 1.3, highlight: ["lnot-girildi.first", "lnot-girildi.last"] },
+          { at: 8.4, step: 3, highlight: ["lnot-girildi.score", "lnot-girildi.saved"] },
+          { at: 12.0, shot: "lnot-dusen", step: 4, focus: ["lnot-dusen.drops"], zoom: 1.3, highlight: ["lnot-dusen.row"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "okul-devamsizligi",
+    title: "Okul devamsızlığını girmek",
+    who: "Etüt mesulü · Okul devamsızlığı",
+    steps: [
+      "Sınıfı ve dönemi seçin; okulun bildirdiği gün sayılarını girin.",
+      "Özürlü ve özürsüz günü yazıp Enter’a basın; yıllık toplam hesaplanır.",
+      "Sınıra yaklaşan ve aşan öğrenci uyarılır; Özet’te de görünür.",
+      "Sınır yönetmeliğe göre sayfanın altından değiştirilebilir.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 20,
+        beats: [
+          { at: 0, shot: "devam-liste", step: 1, focus: "all", highlight: ["devam-liste.table"] },
+          { at: 2.6, shot: "devam-satir", step: 2, focus: ["devam-satir.row"], zoom: 1.4, highlight: ["devam-satir.input"] },
+          { at: 4.6, cursor: "devam-satir.input", click: true, highlight: [] },
+          { at: 4.9, shot: "devam-girildi", focus: ["devam-girildi.row"], zoom: 1.4, highlight: ["devam-girildi.input"] },
+          { at: 7.4, step: 3, highlight: ["devam-girildi.status"] },
+          { at: 10.0, shot: "devam-liste", focus: "all", highlight: ["devam-liste.near"] },
+          { at: 13.0, shot: "devam-sinir", step: 4, focus: ["devam-sinir.limits"], zoom: 1.3, highlight: ["devam-sinir.limits"] },
+        ],
+      },
+    ],
+  },
 ];

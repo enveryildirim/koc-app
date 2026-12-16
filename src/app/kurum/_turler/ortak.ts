@@ -6,6 +6,7 @@
 import type { ReportPeriod } from "@/modules/reporting";
 import type { TransferTemplateKey } from "@/modules/transfer";
 import type { Capability } from "@/modules/identity";
+import type { HelpVideo } from "@/shared/help";
 import type { SetupSpec } from "@/modules/reporting/server";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 
@@ -93,9 +94,9 @@ export type Experience = {
   terms: string[];
   /**
    * Sayfa yardımında ("?" paneli) türe özgü paragraf: `path` yardım konusunun adres kalıbıdır ("/kurum/siniflar").
-   * Yalnızca ekranda olanı anlatır; `needs` verilirse yetenek kapalıyken gösterilmez.
+   * Yalnızca ekranda olanı anlatır; `needs` verilirse yetenek kapalıyken gösterilmez. `video`: bu türdeki işin videosu (TYPE_HELP_VIDEOS).
    */
-  help?: { path: string; text: string; needs?: Capability[] }[];
+  help?: { path: string; text: string; needs?: Capability[]; video?: HelpVideo }[];
   /**
    * Okul kayıtlarında kalma ve sorumluluk riski (yıl sonu ortalaması 50'nin altındaki dersler) gösterilir mi. Örgün
    * lisede evet; ortaokulda geçme kuralı farklı olduğundan yalnızca devamsızlık uyarısı gösterilir.

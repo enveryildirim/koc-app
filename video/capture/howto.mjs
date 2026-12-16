@@ -672,17 +672,213 @@ const FLOWS = {
     await shot(page, "donem-aktarildi", { done, section: page.locator("main section", { has: done }), next: page.getByRole("link", { name: "Deneme hazırla" }) });
   },
 
+
+  /* ---------------- Ortaokul birimi (UNITS: MIDDLE_SCHOOL) ---------------- */
+
+  /** Yönetici bugün gelmeyenlerin velilerine bildirir: WhatsApp ile ya da telefonla bildirildi diye işaretler. */
+  "gelmeyenleri-bildirmek": async ({ page, browser }) => {
+    await page.goto(`${BASE}/kurum/yoklama`);
+    const panel = page.locator("section[aria-labelledby=veliye-bildir]");
+    await panel.waitFor();
+    const pendingRows = panel.locator("li").filter({ has: page.getByRole("button", { name: "Kopyala" }) });
+    if ((await pendingRows.count()) < 2) throw new Error("Bildirilmemiş en az iki öğrenci bekleniyordu (hafta içi çekin).");
+    const first = pendingRows.first();
+    const name = (await first.locator("span.font-semibold").textContent()).trim();
+    const row = panel.locator("li", { hasText: name });
+    await panel.scrollIntoViewIfNeeded();
+    await shot(page, "bildir-liste", { panel, row, whatsapp: first.getByRole("button", { name: /WhatsApp/ }), done: panel.locator("li", { hasText: "Bildirildi" }).first(), count: panel.getByText("veliye bildirilmedi", { exact: false }) });
+    await page.evaluate(() => { window.open = (url) => { window.__wa = String(url); return null; }; });
+    await first.getByRole("button", { name: /WhatsApp/ }).click();
+    await row.getByText("Bildirildi", { exact: false }).waitFor();
+    await shot(page, "bildir-gonderildi", { row, status: row.getByText("Bildirildi", { exact: false }), panel });
+
+    // Velinin telefonundaki mesaj
+    const wa = await page.evaluate(() => window.__wa);
+    const text = new URL(wa).searchParams.get("text") ?? "";
+    const phone = await browser.newContext(PHONE);
+    const vp = await phone.newPage();
+    await vp.setContent(messageHtml(text));
+    await shot(vp, "bildir-telefon", { bubble: vp.locator(".bubble") }, { settle: 200 });
+    await phone.close();
+
+    // İkinci veli telefonla arandı: "Bildirildi"
+    const second = pendingRows.first();
+    const name2 = (await second.locator("span.font-semibold").textContent()).trim();
+    const row2 = panel.locator("li", { hasText: name2 });
+    await shot(page, "bildir-elle", { row: row2, manual: second.getByRole("button", { name: "Bildirildi", exact: true }) });
+    await second.getByRole("button", { name: "Bildirildi", exact: true }).click();
+    await row2.getByText("Bildirildi", { exact: false }).first().waitFor();
+    await page.waitForLoadState("networkidle");
+    await shot(page, "bildir-tamam", { panel, row: row2, count: panel.locator("h2 + span") });
+  },
+
+  /** Yönetici okulun verdiği performans görevini kaydeder, teslim edenleri işaretler; Özet'te kalan gün görünür. */
+  "performans-gorevi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/odevler?new=1`);
+    const form = page.locator("main form").filter({ has: page.locator("input[name=kind]") });
+    await form.locator("label", { hasText: "Performans görevi" }).click();
+    const box = card(form);
+    await form.locator("select").nth(0).selectOption({ label: "8-A" });
+    await selectByText(form.locator("select").nth(1), "Fen");
+    await form.locator("input[type=text], input:not([type])").first().fill(TASK);
+    await form.locator("textarea").fill("Okulun verdiği görev: deney düzeneği, gözlem tablosu ve sonuç yorumu.");
+    await form.locator("input[type=date]").fill(new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10));
+    await form.locator("textarea").blur();
+    const submit = form.getByRole("button", { name: "Görevi kaydet" });
+    await shot(page, "gorev-form", { card: box, kind: form.locator("fieldset").first(), title: form.locator("input[type=text], input:not([type])").first(), submit });
+    await submit.click();
+    const done = page.getByText("Performans görevi oluşturuldu", { exact: false });
+    await done.waitFor();
+    const row = page.locator("main tr", { hasText: TASK }).first();
+    await shot(page, "gorev-verildi", { done, row });
+
+    await page.goto(BASE + (await row.locator("a").first().getAttribute("href")));
+    const r = (i) => page.locator("main tbody tr").nth(i).getByRole("button", { name: "Teslim etti", exact: true });
+    await r(0).waitFor();
+    await shot(page, "gorev-detay", { a: r(0) });
+    for (const i of [0, 2, 3, 6]) {
+      await r(i).click();
+      await page.waitForLoadState("networkidle");
+    }
+    await shot(page, "gorev-isaretli", { a: r(0), b: r(3), summary: page.getByText("Teslim etti:", { exact: false }).first() });
+
+    await page.goto(`${BASE}/kurum`);
+    const item = page.locator("main li", { hasText: TASK }).first();
+    await item.waitFor();
+    await item.scrollIntoViewIfNeeded();
+    await shot(page, "gorev-ozet", { item, section: item.locator("xpath=ancestor::ul[1]") });
+  },
+
+  /** Yönetici okul notlarını Excel şablonuyla toplu aktarır. */
+  "okul-notlari-aktarmak": async ({ page, browser }) => {
+    await page.goto(`${BASE}/kurum/okul-notlari`);
+    await page.getByRole("link", { name: "8-A", exact: true }).click();
+    await page.waitForURL(/class=/);
+    const listUrl = page.url();
+    const open = page.getByRole("link", { name: "Excel’den aktar" });
+    await shot(page, "okulnot-liste", { open, table: page.locator("main table") });
+    await open.click();
+    await page.waitForURL(/okul-notlari\/aktar/);
+    const template = page.getByRole("button", { name: "Excel şablonunu indir" });
+    await shot(page, "okulnot-aktar", { template, filters: page.locator("main form").first() });
+    const [download] = await Promise.all([page.waitForEvent("download"), template.click()]);
+    const { default: readXlsx } = await import(new URL("../../node_modules/read-excel-file/node/index.js", import.meta.url).href);
+    const [headers, ...rows] = await readXlsx(await download.path());
+    const p1 = headers.indexOf("1. Performans"), p2 = headers.indexOf("2. Performans");
+    if (p1 < 0 || p2 < 0) throw new Error(`Şablon başlıkları beklenmedik: ${headers.join(", ")}`);
+    const rand = seeded(5);
+    const filled = rows.map((r) => r.map((v, i) => (i === p2 ? Math.round(Math.min(100, Math.max(30, Number(r[p1] ?? 70) + (rand() - 0.4) * 16))) : v)));
+    const sheet = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await sheet.setContent(sheetHtml(download.suggestedFilename(), headers, filled.slice(0, 14)));
+    await shot(sheet, "okulnot-excel", { col: sheet.locator(`tr:nth-child(2) td:nth-child(${p2 + 2})`) }, { settle: 200 });
+    await sheet.close();
+
+    await page.locator("main input[type=file]").setInputFiles({ name: download.suggestedFilename(), mimeType: XLSX, buffer: await xlsx(headers, filled, "Okul Notları") });
+    await page.getByRole("button", { name: "Önizle" }).click();
+    const summary = page.locator("main section", { hasText: "Aktarım özeti" });
+    await summary.waitFor();
+    const approve = page.getByRole("button", { name: "Aktarımı onayla" });
+    await shot(page, "okulnot-onizleme", { summary, counts: summary.locator("ul").first(), approve });
+    await approve.click();
+    const done = page.getByRole("heading", { name: "Aktarım tamamlandı" });
+    await done.waitFor();
+    await shot(page, "okulnot-aktarildi", { done, section: page.locator("main section", { has: done }) });
+    await page.goto(listUrl);
+    // Dersin çizelgesi: 2. performans dolu, dönem puanı güncel
+    const subject = page.getByRole("navigation", { name: "Dersler" }).getByRole("link").nth(1);
+    await subject.click();
+    await page.waitForURL(/subject=/);
+    await page.locator("main table").waitFor();
+    await shot(page, "okulnot-ders", { table: page.locator("main table"), p2: page.locator("main thead th").nth(4), score: page.locator("main thead th").nth(5) });
+  },
+
+  /* ---------------- Örgün lise okul paketi (UNITS: HIGH_SCHOOL) ---------------- */
+
+  /** Etüt mesulü okul yazılısı notunu çizelgeye girer; düşen not Özet'te görünür. */
+  "okul-notu-girmek": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/okul-notlari`);
+    await page.getByRole("link", { name: "9-A", exact: true }).click();
+    await page.waitForURL(/class=/);
+    // 2. yazılısı girilmemiş ders (örnek veride ilk iki dersin 2. yazılısı var)
+    const pill = page.getByRole("navigation", { name: "Dersler" }).getByRole("link").nth(3);
+    const subjectName = (await pill.textContent()).trim();
+    await shot(page, "lnot-ozet", { table: page.locator("main table"), pill, weak: page.locator("main tbody td.text-red-700").first() });
+    await pill.click();
+    await page.waitForURL(/subject=/);
+    const rows = page.locator("main tbody tr");
+    await rows.first().waitFor();
+    const input = (i) => rows.nth(i).getByRole("textbox", { name: /2\. yazılı$/ });
+    await shot(page, "lnot-ders", { table: page.locator("main table"), first: input(0), col: page.locator("main thead th").nth(2) });
+    // İlk öğrencinin 2. yazılısı 1. yazılısından çok düşük (Özet'te "notu düşen")
+    const exam1 = Number((await rows.nth(0).getByRole("textbox", { name: /1\. yazılı$/ }).inputValue()).replace(",", "."));
+    const values = [Math.max(5, Math.round(exam1 - 40)), 78, 64, 85, 71];
+    const dropped = (await rows.nth(0).locator("td").first().evaluate((td) => td.firstChild.textContent)).trim();
+    for (const [i, v] of values.entries()) {
+      await input(i).fill(String(v));
+      await input(i).press("Enter");
+      await page.waitForLoadState("networkidle");
+    }
+    await rows.nth(values.length - 1).getByText("kaydedildi ✓", { exact: false }).waitFor();
+    await shot(page, "lnot-girildi", { first: input(0), last: input(values.length - 1), score: rows.nth(0).locator("td").last(), saved: rows.nth(values.length - 1).getByText("kaydedildi ✓", { exact: false }) });
+
+    await page.goto(`${BASE}/kurum`);
+    // Düşüşler büyükten küçüğe sıralanır; 40 puanlık düşüş listenin başına gelir
+    const drops = page.getByRole("heading", { name: "Notu düşen öğrenciler" }).locator("xpath=../..");
+    const dropRow = drops.locator("li", { hasText: dropped }).filter({ hasText: subjectName }).first();
+    await dropRow.waitFor();
+    await dropRow.scrollIntoViewIfNeeded();
+    await shot(page, "lnot-dusen", { drops, row: dropRow });
+  },
+
+  /** Okul devamsızlığı gün sayısını girmek; sınıra yaklaşan uyarılır. */
+  "okul-devamsizligi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/okul-devamsizligi`);
+    await page.getByRole("link", { name: "9-B", exact: true }).click();
+    await page.waitForURL(/class=/);
+    const rows = page.locator("main tbody tr");
+    await rows.first().waitFor();
+    const near = rows.filter({ hasText: /Sınıra yaklaşıyor|Sınırı aştı/ }).first();
+    await shot(page, "devam-liste", { table: page.locator("main table"), near, status: near.locator("td").last() });
+    // Uyarısı olmayan ilk öğrenciye bu dönem 8 gün özürsüz
+    const idx = await rows.evaluateAll((trs) => trs.findIndex((tr) => !tr.cells[tr.cells.length - 1].innerText.includes("Sınır")));
+    const row = rows.nth(idx);
+    const unexcused = row.getByRole("textbox", { name: /özürsüz gün$/ });
+    await shot(page, "devam-satir", { row, input: unexcused });
+    await unexcused.fill("8");
+    await unexcused.press("Enter");
+    await row.getByText("kaydedildi ✓", { exact: false }).waitFor();
+    await shot(page, "devam-girildi", { row, input: unexcused, status: row.locator("td").last() });
+    const limits = page.locator("main section", { hasText: "Devamsızlık sınırı" });
+    await limits.scrollIntoViewIfNeeded();
+    await shot(page, "devam-sinir", { limits });
+  },
 };
 
-/** Tür birimlerinde çekilen videolar: id → birim türü (lib.mjs TYPED_UNITS). Diğerleri örgün lise örnek kurumunda çekilir. */
+/** Tür birimlerinde çekilen videolar: id → birim türü (lib.mjs TYPED_UNITS). Diğerleri genel örnek kurumda (SAMPLE) çekilir. */
 const UNITS = {
   "ezber-takibi": "INTERNAL_COURSES",
   "devre-karnesi": "INTERNAL_COURSES",
   "seviye-gecisi": "INTERNAL_COURSES",
   "donem-denemesi": "OPEN_HIGH_SCHOOL",
   "donem-dersleri": "OPEN_HIGH_SCHOOL",
-  "resmi-sonuclar": "OPEN_HIGH_SCHOOL",
+  "resmi-sonuclar": "OPEN_HIGH_SCHOOL",  "gelmeyenleri-bildirmek": "MIDDLE_SCHOOL",
+  "performans-gorevi": "MIDDLE_SCHOOL",
+  "okul-notlari-aktarmak": "MIDDLE_SCHOOL",
+  "okul-notu-girmek": "HIGH_SCHOOL",
+  "okul-devamsizligi": "HIGH_SCHOOL",
 };
+
+/** Ortaokul videosunda kaydedilen performans görevi. */
+const TASK = "Basınç deney raporu";
+
+/** Velinin telefonunda mesaj (videoda bildirimin nasıl göründüğü; sade bir mesaj balonu). */
+function messageHtml(text) {
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;font:17px -apple-system,Helvetica,Arial,sans-serif;background:#efeae2;min-height:100vh">
+<div style="background:#fff;padding:18px 16px;border-bottom:1px solid #ddd;font-weight:600">Örnek Ortaokul</div>
+<div style="padding:20px 12px"><div class="bubble" style="background:#fff;border-radius:12px;padding:12px 14px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.12);max-width:88%">${esc(text)}</div></div>
+</body></html>`;
+}
 
 /** Ezber videosunda eklenen parça. */
 const PART = "Rahmân 26–50";
@@ -785,7 +981,7 @@ async function main() {
     const contexts = {};
     const contextFor = async (type) => {
       if (contexts[type]) return contexts[type];
-      if (type === "HIGH_SCHOOL") {
+      if (type === "SAMPLE") {
         const sample = process.env.SAMPLE_ID ? { id: process.env.SAMPLE_ID } : await setupSampleInstitution();
         contexts[type] = { browser, page: await ownerPage(browser, sample.id), sample };
       } else {
@@ -796,7 +992,7 @@ async function main() {
     };
     for (const id of chosen) {
       console.log(`— ${id}`);
-      await FLOWS[id](await contextFor(UNITS[id] ?? "HIGH_SCHOOL"));
+      await FLOWS[id](await contextFor(UNITS[id] ?? "SAMPLE"));
     }
   } finally {
     await browser.close();

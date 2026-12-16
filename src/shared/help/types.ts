@@ -31,8 +31,8 @@ export type HelpTopic = {
   tasks?: HelpTask[];
   /** Sık sorulanlar: en çok 3. */
   faq?: { q: string; a: string }[];
-  /** Bu sayfadaki işi adım adım gösteren video. */
-  video?: HelpVideo;
+  /** Bu sayfadaki işi adım adım gösteren video (birden çok iş varsa sırayla birkaç video). */
+  video?: HelpVideo | HelpVideo[];
   /** İlgili sayfalar: en çok 4. */
   related?: { href: string; label: string }[];
 };

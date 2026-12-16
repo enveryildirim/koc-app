@@ -26,4 +26,17 @@ export const HELP_VIDEOS = {
   periodExam: video("donem-denemesi", "Dönem derslerinden deneme hazırlamak", 35),
   officialResults: video("resmi-sonuclar", "Resmî sınav sonuçlarını aktarmak", 31),
   periodCourses: video("donem-dersleri", "Dönem derslerini Excel'den aktarmak", 29),
+  // Okul kayıtları (Ortaokul ve Örgün lise)
+  schoolGrades: video("okul-notu-girmek", "Okul notunu girmek", 27),
+  schoolGradeImport: video("okul-notlari-aktarmak", "Okul notlarını Excel'den aktarmak", 31),
+  schoolAbsence: video("okul-devamsizligi", "Okul devamsızlığını girmek", 25),
+} satisfies Record<string, HelpVideo>;
+
+/**
+ * Yalnızca bazı birim türlerinde geçerli işlerin videoları: yardım konusuna değil, türün yardım paragrafına bağlıdır
+ * (app/kurum/_turler, `help[].video`). Ör. ortaokulda gelmeyenleri veliye bildirmek.
+ */
+export const TYPE_HELP_VIDEOS = {
+  absenceNotice: video("gelmeyenleri-bildirmek", "Gelmeyenleri veliye bildirmek", 32),
+  performanceTask: video("performans-gorevi", "Performans görevini izlemek", 29),
 } satisfies Record<string, HelpVideo>;

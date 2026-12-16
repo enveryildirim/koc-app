@@ -1,3 +1,4 @@
+import { TYPE_HELP_VIDEOS } from "@/shared/help/videos";
 import type { Experience } from "./ortak";
 
 /**
@@ -25,7 +26,7 @@ export default {
   terms: ["1. dönem", "2. dönem"],
   schoolRisk: true,
   help: [
-    { path: "/kurum/odevler", text: "Örgün lisede yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"] },
+    { path: "/kurum/odevler", text: "Örgün lisede yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"], video: TYPE_HELP_VIDEOS.performanceTask },
     { path: "/kurum/takvim", text: "Okul yazılılarını “Tür” alanında “Okul yazılısı” seçerek girin; sınıfa bağlayabilirsiniz. Özet’te “yazılıya X gün” görünür.", needs: ["schoolRecords"] },
     { path: "/kurum/veli-karnesi", text: "Örgün lisede karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması, okul devamsızlığı ve zayıf ders varsa sorumluluk ya da sınıf tekrarı riski.", needs: ["schoolRecords"] },
     { path: "/kurum", text: "Örgün lisede “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşan ve yıl sonu ortalaması 50’nin altında dersi olan öğrenciler listelenir. “Notu düşen öğrenciler”de son notu öncekinden 15 puan ya da daha fazla düşenler görünür.", needs: ["schoolRecords"] },

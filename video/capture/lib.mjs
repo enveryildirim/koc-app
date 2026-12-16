@@ -112,12 +112,15 @@ export async function setupSampleInstitution() {
 }
 
 /**
- * Tür videoları için ayrı kurum ve birim (Dahili ders, Açık lise): her birimin kendi yöneticisi olur, böylece menüde birim
+ * Tür videoları için ayrı kurum ve birim (Dahili ders, Açık lise, Ortaokul, Örgün lise okul paketi): her birimin kendi yöneticisi olur, böylece menüde birim
  * seçici görünmez. Veri prisma/seed-video-tur.ts ile yazılır. Dönen: { id, name, owner }.
  */
 export const TYPED_UNITS = {
   INTERNAL_COURSES: { name: "Örnek Dahili Kurs", owner: { name: "Zehra Okur", email: "dahili@ornek-kurum.local", password: OWNER.password } },
   OPEN_HIGH_SCHOOL: { name: "Örnek Açık Lise", owner: { name: "Zehra Okur", email: "acik-lise@ornek-kurum.local", password: OWNER.password } },
+  MIDDLE_SCHOOL: { name: "Örnek Ortaokul", owner: { name: "Zehra Okur", email: "ortaokul@ornek-kurum.local", password: OWNER.password } },
+  // Örgün lise okul paketi (okul notları, devamsızlık); genel videolardaki örnek kurumdan ayrı, demo seed verisiyle
+  HIGH_SCHOOL: { name: "Örnek Lise", owner: { name: "Zehra Okur", email: "lise@ornek-kurum.local", password: OWNER.password } },
 };
 
 export async function setupTypedUnit(type) {

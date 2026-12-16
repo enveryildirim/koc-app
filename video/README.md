@@ -83,9 +83,11 @@ Tek bir videoyu yeniden çekmek için kimliklerini verin: `npm run capture:howto
 yalnızca o videonunkiler değişir. Süre değişirse `src/shared/help/videos.ts` içindeki saniyeyi de güncelleyin (test uyarır).
 
 Tür birimlerine özgü videolar (Dahili ders: ezber, devre karnesi, seviye geçişi; Açık lise: dönem denemesi, resmî sonuçlar,
-dönem dersleri) ayrı bir kurumda çekilir: betik her tür için yeni bir birim ve o birimin kendi yöneticisini açar
+dönem dersleri; Ortaokul: gelmeyenleri bildirmek, performans görevi, okul notu aktarımı; Örgün lise: okul notu, okul
+devamsızlığı) ayrı bir kurumda çekilir: betik her tür için yeni bir birim ve o birimin kendi yöneticisini açar
 (menüde birim seçici görünmesin), veriyi `prisma/seed-video-tur.ts` yazar. Hangi videonun hangi birimde çekildiği
-`capture/howto.mjs` içindeki `UNITS` listesindedir; yalnızca bu videolar istenirse örgün lise örnek kurumu kurulmaz.
+`capture/howto.mjs` içindeki `UNITS` listesindedir; yalnızca bu videolar istenirse genel örnek kurum kurulmaz.
+Yalnızca bir türde geçerli işin videosu yardım konusuna değil, o türün yardım paragrafına bağlanır (`TYPE_HELP_VIDEOS`).
 
 Çekim de hafta içi bir günde yapılmalı. PDF'den soru videosu, uygulamanın soruları kendiliğinden bulmasına dayanır:
 6 soru bulunamazsa betik durur.

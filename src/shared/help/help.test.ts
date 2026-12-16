@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HELP_TOPICS, helpFor, matchScore } from "./index";
+import { HELP_TOPICS, helpFor, matchScore, videosOf } from "./index";
 import type { HelpTopic } from "./types";
-import { HELP_VIDEOS } from "./videos";
+import { HELP_VIDEOS, TYPE_HELP_VIDEOS } from "./videos";
 
 const APP = join(process.cwd(), "src", "app");
 const pageExists = (route: string) => existsSync(join(APP, ...route.split("/").filter(Boolean), "page.tsx"));
@@ -107,14 +107,14 @@ describe("yardım içeriği", () => {
   });
 
   it("videoların dosyası ve kapağı var, süresi doğru yazılmış", () => {
-    for (const v of Object.values(HELP_VIDEOS)) {
+    for (const v of [...Object.values(HELP_VIDEOS), ...Object.values(TYPE_HELP_VIDEOS)]) {
       expect(existsSync(join(VIDEOS, `${v.id}.jpg`)), `${v.id}.jpg`).toBe(true);
       const mp4 = join(VIDEOS, `${v.id}.mp4`);
       expect(existsSync(mp4), `${v.id}.mp4`).toBe(true);
       expect(Math.abs(mp4Seconds(mp4) - v.seconds), `${v.id}: süre`).toBeLessThanOrEqual(1);
     }
     // Her video en az bir sayfanın yardımında
-    const used = new Set(HELP_TOPICS.flatMap((t) => (t.video ? [t.video.id] : [])));
+    const used = new Set(HELP_TOPICS.flatMap((t) => videosOf(t).map((v) => v.id)));
     expect(Object.values(HELP_VIDEOS).filter((v) => !used.has(v.id))).toEqual([]);
   });
 });

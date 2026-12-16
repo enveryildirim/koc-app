@@ -1,3 +1,4 @@
+import { TYPE_HELP_VIDEOS } from "@/shared/help/videos";
 import type { Experience } from "./ortak";
 
 /**
@@ -26,9 +27,9 @@ export default {
   reportPeriod: "HALF_WEEK",
   help: [
     { path: "/kurum/veli-bulteni", text: "Ortaokulda veli raporu varsayılan olarak haftada iki kez hazırlanır: Pazartesi–Çarşamba ve Perşembe–Pazar. Kurum yöneticisi sayfanın üstündeki “Rapor sıklığı”ndan haftalık ya da iki haftalık yapabilir.", needs: ["parentReports"] },
-    { path: "/kurum/yoklama", text: "Ortaokulda yoklamada “gelmedi” işaretlenen öğrenciler sayfanın üstünde “Gelmeyenler: veliye bildir” listesinde toplanır. Her veliye o gün gelinmeyen dersleri yazan tek mesaj gider; WhatsApp ya da kopyala ile gönderilir, bildirildi kaydı tutulur.", needs: ["attendance"] },
+    { path: "/kurum/yoklama", text: "Ortaokulda yoklamada “gelmedi” işaretlenen öğrenciler sayfanın üstünde “Gelmeyenler: veliye bildir” listesinde toplanır. Her veliye o gün gelinmeyen dersleri yazan tek mesaj gider; WhatsApp ya da kopyala ile gönderilir, bildirildi kaydı tutulur.", needs: ["attendance"], video: TYPE_HELP_VIDEOS.absenceNotice },
     { path: "/kurum", text: "Ortaokulda “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşanlar ve notu düşen öğrenciler görünür: aynı derste son not (2. yazılı, 2. performans ya da dönem puanı) öncekinden 15 puan ya da daha fazla düşükse.", needs: ["schoolRecords"] },
-    { path: "/kurum/odevler", text: "Ortaokulda yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"] },
+    { path: "/kurum/odevler", text: "Ortaokulda yeni kayıtta “Tür”den “Performans görevi” seçilebilir: okulun verdiği görev ya da projenin teslimi öğrenci öğrenci izlenir, Özet’te teslimine kalan gün görünür.", needs: ["performanceTasks"], video: TYPE_HELP_VIDEOS.performanceTask },
     { path: "/kurum/takvim", text: "Okul yazılılarını “Tür” alanında “Okul yazılısı” seçerek girin; sınıfa bağlayabilirsiniz. Özet’te “yazılıya X gün” görünür.", needs: ["schoolRecords"] },
     { path: "/kurum/veli-karnesi", text: "Ortaokulda karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması ve okul devamsızlığı.", needs: ["schoolRecords"] },
   ],

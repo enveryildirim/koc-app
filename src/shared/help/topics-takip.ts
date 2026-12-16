@@ -137,7 +137,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         steps: [
           "Sol menüden “Yapay zekâ bağlantısı” sayfasını açın.",
           "“Promptu kopyala” düğmesine basıp metni yapay zekâ aracınıza yapıştırın.",
-          "Ders Takip izin ekranı açıldığında kurum yöneticisi hesabıyla bağlantıyı onaylayın.",
+          "Ders Takip izin ekranı açıldığında kurum yöneticisi hesabıyla birimi seçip bağlantıyı onaylayın.",
         ],
       },
       {
@@ -154,8 +154,8 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         a: "Sorular “Onay bekleyen” bölümüne gelir. Onayladığınız sorular sınava eklenebilir.",
       },
       {
-        q: "API anahtarı nereden alınır?",
-        a: "Kurum yöneticileri “Bağlantıları yönet” altındaki “API anahtarları” bölümünden anahtar oluşturabilir ve iptal edebilir.",
+        q: "Birden fazla birimim var. Yapay zekâ hangisine soru ekler?",
+        a: "Her bağlantı tek birime bağlıdır; birimi izin ekranında siz seçersiniz. Başka bir birim için o birime geçip bu sayfadan ayrı bir bağlantı kurun.",
       },
     ],
     related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
@@ -661,6 +661,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/okul-notlari", "/kurum/okul-notlari/aktar"],
     title: "Okul notları",
     purpose: "Öğrencinin okulda aldığı yazılı ve performans notlarını dönem dönem tutar; dönem puanını ve zayıf dersleri gösterir.",
+    video: [HELP_VIDEOS.schoolGrades, HELP_VIDEOS.schoolGradeImport],
     tasks: [
       {
         title: "Notları elle girmek",
@@ -703,6 +704,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/okul-devamsizligi"],
     title: "Okul devamsızlığı",
     purpose: "Öğrencinin okuldaki özürlü ve özürsüz devamsızlık gününü dönem dönem tutar; yıllık toplam sınıra yaklaşınca uyarır.",
+    video: HELP_VIDEOS.schoolAbsence,
     tasks: [
       {
         title: "Devamsızlık girmek",

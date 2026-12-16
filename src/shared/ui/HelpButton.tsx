@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { helpFor, matchScore, type HelpTopic } from "@/shared/help";
+import { helpFor, matchScore, videosOf, type HelpTopic, type HelpVideo as Video } from "@/shared/help";
 import Drawer from "./Drawer";
 import HelpVideo from "./HelpVideo";
 
@@ -19,11 +19,11 @@ export default function HelpButton({ variant, shortcut = false, searchHint = tru
   variant: "sidebar" | "icon";
   shortcut?: boolean;
   searchHint?: boolean;
-  notes?: { path: string; text: string }[];
+  notes?: HelpNote[];
 }) {
   const path = usePathname();
   const topic = helpFor(path);
-  const note = topic ? notes.find((n) => topic.paths.includes(n.path) && matchScore(n.path, path) >= 0)?.text : undefined;
+  const note = topic ? notes.find((n) => topic.paths.includes(n.path) && matchScore(n.path, path) >= 0) : undefined;
   const [open, setOpen] = useState(false);
 
   useEffect(() => setOpen(false), [path]);
@@ -88,14 +88,18 @@ function HelpIcon() {
   );
 }
 
-/** Panelin içi: amaç, varsa türe özgü not, video, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
-export function HelpContent({ topic, note, searchHint = true, onNavigate }: { topic: HelpTopic; note?: string; searchHint?: boolean; onNavigate?: () => void }) {
+/** Türe özgü yardım paragrafı; varsa o türdeki işin videosu da gösterilir. */
+export type HelpNote = { path: string; text: string; video?: Video };
+
+/** Panelin içi: amaç, varsa türe özgü not, videolar, "Nasıl yapılır" adımları, sık sorulanlar, ilgili sayfalar. */
+export function HelpContent({ topic, note, searchHint = true, onNavigate }: { topic: HelpTopic; note?: HelpNote; searchHint?: boolean; onNavigate?: () => void }) {
+  const videos = [...videosOf(topic), ...(note?.video ? [note.video] : [])];
   return (
     <div className="space-y-5 text-[14.5px] leading-relaxed">
       <p className="text-graphite">{topic.purpose}</p>
-      {note && <p className="rounded-md border-l-2 border-graphite/40 bg-paper px-3 py-2 text-graphite">{note}</p>}
+      {note && <p className="rounded-md border-l-2 border-graphite/40 bg-paper px-3 py-2 text-graphite">{note.text}</p>}
 
-      {topic.video && <HelpVideo video={topic.video} />}
+      {videos.map((v) => <HelpVideo key={v.id} video={v} />)}
 
       {topic.tasks && topic.tasks.length > 0 && (
         <section className="space-y-3">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { INSTITUTION_TYPES, resolveCapabilities, type InstitutionType } from "@/modules/identity";
-import { HELP_TOPICS } from "@/shared/help";
+import { HELP_TOPICS, TYPE_HELP_VIDEOS } from "@/shared/help";
 import { analysisTabsFor, profileFor } from "./deneyim";
 
 /** Türün varsayılan yetenekleriyle çözülmüş profil; anlık görüntüde okunur biçimde. */
@@ -50,6 +50,11 @@ describe("birim türlerinin deneyimi", () => {
     expect(paths({})).toContain("/kurum/denemeler");
     expect(paths({ periodCourses: false })).not.toContain("/kurum/denemeler");
     expect(paths({ periodCourses: false })).toContain("/kurum/siniflar");
+  });
+
+  it("türe özgü videoların her biri bir türün yardım paragrafında", () => {
+    const used = new Set(INSTITUTION_TYPES.flatMap((type) => profileFor(type, resolveCapabilities(type, {})).help.flatMap((n) => (n.video ? [n.video.id] : []))));
+    expect(Object.values(TYPE_HELP_VIDEOS).filter((v) => !used.has(v.id))).toEqual([]);
   });
 
   it("türün listesinde olmayan sekme kendi adresinden açılır; dönem denemeleri için rapor gerekir", () => {

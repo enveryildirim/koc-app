@@ -1,12 +1,12 @@
 /**
  * "Nasıl yapılır" videoları için tür birimi verisi: video/capture/howto.mjs yeni açtığı boş birime çağırır.
- * Kullanım: DATABASE_URL=file:/… node --import tsx prisma/seed-video-tur.ts <INTERNAL_COURSES|OPEN_HIGH_SCHOOL> <birim id>
- * Demo seed'in (prisma/seed.ts) Dahili ve Açık lise verisini kullanır; bütün adlar kurgusaldır.
+ * Kullanım: DATABASE_URL=file:/… node --import tsx prisma/seed-video-tur.ts <INTERNAL_COURSES|OPEN_HIGH_SCHOOL|MIDDLE_SCHOOL|HIGH_SCHOOL> <birim id>
+ * Demo seed'in (prisma/seed.ts) birim verisini kullanır; bütün adlar kurgusaldır.
  */
 import { PrismaClient } from "@prisma/client";
 import { backfillCatalog } from "./catalog-backfill";
-import { FIRST, LAST, phone, seedDahili, type SeedClass } from "./seed-kurum";
-import { prepareYear, seedAcikLise, seedAcikLisePaket, seedDahiliPaket } from "./seed-paketler";
+import { FIRST, LAST, phone, seedDahili, seedLise, type SeedClass } from "./seed-kurum";
+import { prepareYear, seedAcikLise, seedAcikLisePaket, seedDahiliPaket, seedLisePaket, seedOrtaokul, seedOrtaokulPaket } from "./seed-paketler";
 
 const prisma = new PrismaClient();
 
@@ -48,6 +48,16 @@ async function main() {
     const year = await prepareYear(prisma, id, ["1. dönem", "2. dönem"]);
     await backfillCatalog(prisma, id, { apply: true });
     await seedAcikLisePaket(prisma, id, year);
+  } else if (type === "MIDDLE_SCHOOL") {
+    await seedOrtaokul(prisma, id);
+    const year = await prepareYear(prisma, id, ["1. dönem", "2. dönem"]);
+    await backfillCatalog(prisma, id, { apply: true });
+    await seedOrtaokulPaket(prisma, id, year);
+  } else if (type === "HIGH_SCHOOL") {
+    await seedLise(prisma, id);
+    const year = await prepareYear(prisma, id, ["1. dönem", "2. dönem"]);
+    await backfillCatalog(prisma, id, { apply: true });
+    await seedLisePaket(prisma, id, year);
   } else {
     throw new Error(`Bu tür için video verisi yok: ${type}`);
   }
