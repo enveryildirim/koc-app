@@ -1,4 +1,5 @@
 import { activeAcademicYear } from "@/modules/enrollment/server";
+import { REPORTED_EXAM } from "@/modules/exams/server";
 import { prisma } from "@/shared/db";
 import { addDays, fmtDay, startOfDay } from "@/shared/date";
 import { lessonsBetween } from "@/modules/schedule/server";
@@ -191,7 +192,7 @@ export async function attention(ownerId: string, today: string, classIds: string
     });
   }
   const examRows = await prisma.examResult.findMany({
-    where: { studentId: { in: ids }, exam: { ownerId, targetStudentId: null, date: { gte: startOfDay(quietFrom) } } },
+    where: { studentId: { in: ids }, exam: { ownerId, ...REPORTED_EXAM, date: { gte: startOfDay(quietFrom) } } },
     select: { id: true, studentId: true, totalNet: true, examId: true, exam: { select: { name: true } }, student: { select: { classroomId: true } } },
   });
   // Deneme: sınıf içinde (sınıfın kapsam dışı öğrencileri de karşılaştırmaya girer)

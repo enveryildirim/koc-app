@@ -175,6 +175,26 @@ describe("Eğitim akışları", () => {
     expect(roll.missing.map(({ id }) => id)).toEqual([absent.id]);
   });
 
+  it("Öğrenci sayfası: aynı türde bölümleri farklı denemelerde netler sıraya göre değil derse göre birleşir", async () => {
+    const { ownerId } = await institution("Serbest Deneme");
+    const classroom = await createClassroom(ownerId, { name: "10-A", level: "10" });
+    const { id: studentId } = await student(ownerId, "201", "Kerem", classroom.id);
+    const serbest = async (name: string, date: string, sections: { name: string; key: string }[], answers: string) => {
+      const { id } = await createExam(ownerId, { name, type: "SERBEST", date, booklets: 1 });
+      await updateExam(ownerId, id, { sections: sections.map((s) => ({ name: s.name, count: s.key.length, keyA: s.key })) });
+      await importResults(ownerId, id, { rows: [{ studentNo: "201", booklet: "A", answers }], source: "TXT" });
+    };
+    // 1. deneme: Türkçe 4, Matematik 2 net. 2. deneme: Matematik 4, Fizik 1 net.
+    await serbest("Serbest 1", "2026-12-07", [{ name: "Türkçe", key: "AAAA" }, { name: "Matematik", key: "BBBB" }], "AAAABB  ");
+    await serbest("Serbest 2", "2026-12-14", [{ name: "Matematik", key: "CCCC" }, { name: "Fizik", key: "DDDD" }], "CCCCD   ");
+
+    const [group] = (await studentOverview(ownerId, studentId)).examsByType;
+    expect(group).toMatchObject({ type: "SERBEST", sections: ["Türkçe", "Matematik", "Fizik"], maxNet: 8 });
+    expect(group.rows.map((r) => r.nets)).toEqual([[4, 2, null], [null, 4, 1]]);
+    // Matematik ortalaması iki denemenin Matematik netidir (2 ve 4); Türkçe neti Matematik'e karışmaz.
+    expect(group.avgNets).toEqual([4, 3, 1]);
+  });
+
   it("Açık lise: Excel önizlemesi onay bekler, aynı dosya kayıt çoğaltmaz ve kurumlar birbirinin dönemine erişemez", async () => {
     const { ownerId, academicYearId } = await institution("Açık Lise Aktarım", "OPEN_HIGH_SCHOOL");
     const other = await institution("Başka Açık Lise", "OPEN_HIGH_SCHOOL");

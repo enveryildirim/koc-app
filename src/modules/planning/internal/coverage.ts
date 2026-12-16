@@ -1,9 +1,8 @@
 import { academicYearForDate, activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
-import { sameSubject } from "@/modules/catalog";
 import { topicKey } from "@/modules/curriculum";
-import { topicStats } from "@/modules/exams";
+import { sectionIsSubject, topicStats } from "@/modules/exams";
 import { examReport, examsBetween } from "@/modules/exams/server";
 import { schoolYearOf } from "../calendar";
 import { mondayOf } from "../plan";
@@ -54,7 +53,7 @@ export async function examPlanCoverage(ownerId: string, examId: string) {
     .map(([classroomId, c]) => {
     const stats = topicStats(report.secs, c.rows, { byOutcome: true });
       const sections: SectionCoverage[] = secs.map((s) => {
-        const plan = plans.find((p) => p.classroomId === classroomId && sameSubject(s.name, p.subject)) ?? null;
+        const plan = plans.find((p) => p.classroomId === classroomId && sectionIsSubject(s, { id: p.subjectId, name: p.subject })) ?? null;
         const topics = stats.filter((st) => st.section === s.name).map((st): TopicCoverage => {
           const items = plan?.items ?? [];
           const matches = st.outcomeId

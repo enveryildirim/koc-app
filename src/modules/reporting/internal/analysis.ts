@@ -3,11 +3,10 @@ import { prisma } from "@/shared/db";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { activeAcademicYear, mainClassroomsByDate } from "@/modules/enrollment/server";
 import { splitOutliers } from "@/shared/stats";
-import { sameSubject } from "@/modules/catalog";
-import { ExamSection, parseSections, round2 } from "@/modules/exams";
+import { ExamSection, columnIndex, totalQuestions, parseSections, readStats, round2, sectionColumns, sectionIsSubject } from "@/modules/exams";
+import { REPORTED_EXAM } from "@/modules/exams/server";
 import { teacherSub } from "@/modules/schedule";
 
-type Stat = { d: number; y: number; b: number; net: number };
 
 type YearDates = { startsOn: string; endsOn: string };
 const examDates = (year?: YearDates | null) => year ? { gte: startOfDay(year.startsOn), lte: endOfDay(year.endsOn) } : undefined;
@@ -17,7 +16,7 @@ const mean = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / 
 
 /** Kurumda sonucu olan sınav türleri (sabit sırada). */
 export async function examTypesOf(ownerId: string, year?: YearDates | null) {
-  const rows = await prisma.exam.findMany({ where: { ownerId, targetStudentId: null, date: examDates(year), results: { some: {} } }, select: { type: true }, distinct: ["type"] });
+  const rows = await prisma.exam.findMany({ where: { ownerId, ...REPORTED_EXAM, date: examDates(year), results: { some: {} } }, select: { type: true }, distinct: ["type"] });
   const set = new Set(rows.map((r) => r.type));
   return TYPE_ORDER.filter((t) => set.has(t)).concat([...set].filter((t) => !TYPE_ORDER.includes(t)));
 }
@@ -28,25 +27,28 @@ export async function examTypesOf(ownerId: string, year?: YearDates | null) {
 export async function classProgress(ownerId: string, type: string, section: string, trim = false, year?: YearDates | null) {
   const exams = (
     await prisma.exam.findMany({
-      where: { ownerId, type, targetStudentId: null, date: examDates(year), results: { some: {} } },
+      where: { ownerId, type, ...REPORTED_EXAM, date: examDates(year), results: { some: {} } },
       orderBy: { date: "asc" },
       include: { results: { select: { totalNet: true, score: true, stats: true, studentId: true } } },
     })
   ).map((e) => ({ ...e, secs: parseSections(e.sections) }));
-  // Bölüm adları: tüm denemelerde geçen adlar (ilk görüldüğü sırayla)
-  const sectionNames: string[] = [];
-  for (const e of exams) for (const s of e.secs) if (!sectionNames.includes(s.name)) sectionNames.push(s.name);
-  const sel = sectionNames.includes(section) ? section : "";
+  // Bölüm sütunları: tüm denemelerde geçen dersler (ilk görüldüğü sırayla; eşleme bölüm anahtarıyla, GLOSSARY.md)
+  const columns = sectionColumns(exams.map((e) => e.secs));
+  const sectionNames = columns.map((c) => c.name);
+  const col = sectionNames.indexOf(section);
+  const sel = col >= 0 ? section : "";
+  const idxOf = new Map(exams.map((e) => [e.id, col >= 0 ? columnIndex(columns, e.secs, col) : -1]));
 
   const valueOf = (e: (typeof exams)[number], r: (typeof exams)[number]["results"][number]) => {
     if (!sel) return r.totalNet;
-    const idx = e.secs.findIndex((s) => s.name === sel);
+    const idx = idxOf.get(e.id) ?? -1;
     if (idx < 0) return null;
-    return (JSON.parse(r.stats) as Stat[])[idx]?.net ?? null;
+    return readStats(r.stats)[idx]?.net ?? null;
   };
   const maxOf = (e: (typeof exams)[number]) => {
-    const secs = e.secs;
-    return sel ? (secs.find((s) => s.name === sel)?.count ?? 0) : secs.reduce((a, s) => a + s.count, 0);
+    if (!sel) return totalQuestions(e.secs);
+    const idx = idxOf.get(e.id) ?? -1;
+    return idx >= 0 ? e.secs[idx].count : 0;
   };
 
   const classOn = await mainClassroomsByDate(ownerId, exams.flatMap((e) => e.results.map((r) => r.studentId)), exams.map((e) => ymd(e.date)));
@@ -104,7 +106,7 @@ export async function teacherPerformance(ownerId: string) {
   const [slots, exams] = await Promise.all([
     prisma.scheduleSlot.findMany({ where: { ownerId, classroom: { academicYearId: year?.id ?? null, archivedAt: null } }, include: { teacher: true, classroom: true } }),
     prisma.exam.findMany({
-      where: { ownerId, targetStudentId: null, date: examDates(year), results: { some: {} } },
+      where: { ownerId, ...REPORTED_EXAM, date: examDates(year), results: { some: {} } },
       orderBy: { date: "asc" },
       include: { results: { select: { stats: true, studentId: true } } },
     }),
@@ -123,7 +125,7 @@ export async function teacherPerformance(ownerId: string) {
     mean(
       e.results
         .filter((r) => !classroomId || r.classroomId === classroomId)
-        .map((r) => (JSON.parse(r.stats) as Stat[])[idx]?.net)
+        .map((r) => readStats(r.stats)[idx]?.net)
         .filter((v): v is number => typeof v === "number"),
     );
 
@@ -154,7 +156,7 @@ export async function teacherPerformance(ownerId: string) {
     const byType = new Map<string, { exam: (typeof parsed)[number]; idx: number }[]>();
     for (const e of parsed) {
       if (!e.results.some((r) => r.classroomId === slot.classroomId)) continue;
-      const idx = e.secs.findIndex((s) => sameSubject(s.name, slot.subject));
+      const idx = e.secs.findIndex((s) => sectionIsSubject(s, { name: slot.subject }));
       if (idx < 0) continue;
       byType.set(e.type, [...(byType.get(e.type) ?? []), { exam: e, idx }]);
     }

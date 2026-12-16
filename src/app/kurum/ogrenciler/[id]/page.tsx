@@ -4,7 +4,7 @@ import { ATTENDANCE } from "@/modules/schedule";
 import { classroomsOf, findStudent, studentOfficialResults, studentPeriodCourses } from "@/modules/enrollment/server";
 import { statusesFor } from "@/modules/homework";
 import { institutionName, hasCapability, isAccountOwner, requireOwner } from "@/modules/identity/server";
-import { EXAM_TYPES, fmtDate, fmtNet, parseSections } from "@/modules/exams";
+import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import StudentPeriodCourses from "@/modules/enrollment/ui/StudentPeriodCourses";
@@ -26,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, { period: coursePeriod, subject: focusSubject, exam: focusExam }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager, credits] = await Promise.all([
+  const [{ results, examsByType, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager, credits] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
@@ -42,12 +42,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   ]);
   const credit = periodPreparation ? credits.students[0] : undefined;
   const period = defaultPeriod();
-
-  // Sınav türüne göre gruplanmış sonuçlar (birleştirilmiş karne)
-  const byType = new Map<string, typeof results>();
-  for (const r of results) {
-    if (!r.exam.targetStudentId) byType.set(r.exam.type, [...(byType.get(r.exam.type) ?? []), r]);
-  }
 
   const weakTopics = combinedTopics(results)
     .filter((t) => t.rate < 50)
@@ -151,22 +145,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </div>
         )}
         {results.length === 0 && personal.length === 0 && periodExams.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
-        {[...byType.entries()].map(([type, results]) => {
-          const secs = parseSections(results[results.length - 1].exam.sections);
-          const stats = results.map((r) => JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[]);
-          const avg = secs.map((_, si) => stats.reduce((s, x) => s + (x[si]?.net ?? 0), 0) / stats.length);
-          const avgTotal = results.reduce((s, r) => s + r.totalNet, 0) / results.length;
-          const maxNet = secs.reduce((s, x) => s + x.count, 0);
+        {examsByType.map(({ type, sections: secs, rows, avgNets: avg, avgTotal, avgScore, maxNet }) => {
           return (
             <div key={type} className="card mb-4 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 px-4 py-3">
                 <h3 className="card-title">
-                  {EXAM_TYPES[type]?.label ?? type} · {results.length} sınav
+                  {EXAM_TYPES[type]?.label ?? type} · {rows.length} sınav
                   <Link href={`/kurum/ogrenciler/${st.id}/birlesik?type=${type}`} className="no-print ml-3 text-xs font-medium text-brand-600 hover:underline">
                     Birleştirilmiş karne
                   </Link>
                 </h3>
-                <NetTrend values={results.map((r) => r.totalNet)} max={maxNet} />
+                <NetTrend values={rows.map((x) => x.result.totalNet)} max={maxNet} />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -174,8 +163,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <tr>
                       <th className={th}>Sınav</th>
                       <th className={th}>Tarih</th>
-                      {secs.map((s) => (
-                        <th key={s.name} className={`${th} text-right`}>{s.name}</th>
+                      {secs.map((name) => (
+                        <th key={name} className={`${th} text-right`}>{name}</th>
                       ))}
                       <th className={`${th} text-right`}>Toplam net</th>
                       <th className={`${th} text-right`}>Puan</th>
@@ -183,12 +172,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-rule/70">
-                    {results.map((r, i) => (
+                    {rows.map(({ result: r, nets }) => (
                       <tr key={r.id}>
                         <td className={`${td} font-medium`}>{r.exam.name}</td>
                         <td className={`${td} text-lead`}>{fmtDate(r.exam.date)}</td>
-                        {secs.map((s, si) => (
-                          <td key={s.name} className={`${td} text-right tabular-nums`}>{fmtNet(stats[i][si]?.net ?? 0)}</td>
+                        {nets.map((net, si) => (
+                          <td key={secs[si]} className={`${td} text-right tabular-nums`}>{net === null ? "—" : fmtNet(net)}</td>
                         ))}
                         <td className={`${td} text-right font-bold tabular-nums`}>{fmtNet(r.totalNet)}</td>
                         <td className={`${td} text-right tabular-nums`}>{fmtNet(r.score)}</td>
@@ -200,10 +189,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <tr className="border-t-2 border-graphite bg-paper font-semibold">
                       <td className={td} colSpan={2}>Ortalama (birleştirilmiş)</td>
                       {avg.map((a, si) => (
-                        <td key={si} className={`${td} text-right tabular-nums`}>{fmtNet(a)}</td>
+                        <td key={si} className={`${td} text-right tabular-nums`}>{a === null ? "—" : fmtNet(a)}</td>
                       ))}
-                      <td className={`${td} text-right tabular-nums`}>{fmtNet(avgTotal)}</td>
-                      <td className={`${td} text-right tabular-nums`}>{fmtNet(results.reduce((a, r) => a + r.score, 0) / results.length)}</td>
+                      <td className={`${td} text-right tabular-nums`}>{fmtNet(avgTotal ?? 0)}</td>
+                      <td className={`${td} text-right tabular-nums`}>{fmtNet(avgScore ?? 0)}</td>
                       <td />
                     </tr>
                   </tbody>

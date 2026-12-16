@@ -4,3 +4,4 @@ export * from "./omr";
 export * from "./topics";
 export * from "./items";
 export * from "./reader";
+export * from "./result-read";

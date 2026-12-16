@@ -205,7 +205,7 @@ async function writeExamUpdate(tx: Prisma.TransactionClient, exam: Awaited<Retur
       if (ch !== '?' && ch !== ' ' && !allowed.includes(ch)) throw invalid(`${s.name}: '${ch}' bu sınav türünde geçerli bir şık değil (${allowed}).`);
     }
   }
-  const total = sections.reduce((a, s) => a + s.count, 0);
+  const total = totalQuestions(sections);
   if (total > 180) throw invalid("Toplam soru sayısı en fazla 180 olabilir.");
 
   assertExamLayout(exam, n, sections);

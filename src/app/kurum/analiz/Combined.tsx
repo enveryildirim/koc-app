@@ -3,7 +3,7 @@ import FilterPanel from "@/shared/ui/FilterPanel";
 import DroppedFilters from "./_tabs/DroppedFilters";
 import { classroomsOf, listStudents } from "@/modules/enrollment/server";
 import { examResults, listExams } from "@/modules/exams/server";
-import { EXAM_TYPES, fmtDate, fmtNet, round2 } from "@/modules/exams";
+import { EXAM_TYPES, fmtDate, fmtNet, isReportedExam, round2, sectionColumns, statsByColumn } from "@/modules/exams";
 import { Empty, th, td } from "@/shared/ui/kurum";
 import ExportButton from "@/shared/ui/ExportButton";
 
@@ -15,7 +15,7 @@ const avg = (a: number[]) => (a.length ? round2(a.reduce((s, x) => s + x, 0) / a
  */
 export default async function Combined({ ownerId, view, type: askedType, examIds, classId: askedClassId, year, periodHref }: { ownerId: string; year?: { id: string; startsOn: string; endsOn: string } | null; view?: string; type?: string; examIds?: string | string[]; classId: string; periodHref?: string }) {
   const tab = view === "class" ? "class" : "selected";
-  const allExams = (await listExams(ownerId, "asc", year)).filter((exam) => !exam.targetStudentId && !exam.personalization);
+  const allExams = (await listExams(ownerId, "asc", year)).filter((exam) => isReportedExam(exam));
   const types = [...new Set(allExams.map((e) => e.type))];
   const examType = askedType && types.includes(askedType) ? askedType : types[0];
   const exams = allExams.filter((e) => e.type === examType);
@@ -46,21 +46,17 @@ export default async function Combined({ ownerId, view, type: askedType, examIds
   );
   if (!examType || exams.length === 0) return <>{header}<Empty>Seçilen yıllarda ortak deneme kaydı yok. {periodHref && <Link href={periodHref} className="underline">Dönem denemelerini gör</Link>}</Empty></>;
 
-  // Bölüm adları (sıralı birleşim)
-  const sectionNames: string[] = [];
-  for (const e of selected) for (const s of e.secs) if (!sectionNames.includes(s.name)) sectionNames.push(s.name);
+  // Bölüm sütunları: derse göre (bölüm anahtarı, GLOSSARY.md), ilk görüldüğü sırayla
+  const columns = sectionColumns(selected.map((e) => e.secs));
+  const sectionNames = columns.map((c) => c.name);
 
   const results = await examResults(ownerId, selected.map((e) => e.id));
-  const secIndex = new Map(selected.map((e) => [e.id, e.secs.map((s) => s.name)]));
+  const secsOf = new Map(selected.map((e) => [e.id, e.secs]));
   const netsOf = (r: (typeof results)[number]) => {
-    const st = JSON.parse(r.stats) as { net: number }[];
-    const names = secIndex.get(r.examId);
+    const secs = secsOf.get(r.examId);
     // Sonuçlar yalnızca seçili denemelerden istendiği için her zaman bulunur.
-    if (!names) throw new Error(`Deneme sonucu seçili denemelere ait değil: ${r.examId}`);
-    return sectionNames.map((n) => {
-      const i = names.indexOf(n);
-      return i >= 0 ? st[i]?.net ?? 0 : null;
-    });
+    if (!secs) throw new Error(`Deneme sonucu seçili denemelere ait değil: ${r.examId}`);
+    return statsByColumn(columns, secs, r.stats).map((s) => (s ? s.net : null));
   };
 
   const className = classes.find((c) => c.id === classId)?.name;

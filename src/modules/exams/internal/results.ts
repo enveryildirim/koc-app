@@ -3,7 +3,8 @@ import { prisma } from "@/shared/db";
 import { ymd } from "@/shared/date";
 import { invalid, notFound } from "@/shared/errors";
 import { classRosterOn, mainClassroomsByDate, studentNoMatcher } from "@/modules/enrollment/server";
-import { gradeExam, LETTERS, maxScore, normNo, parseSections, resolveScoring, round2 } from "../domain";
+import { gradeExam, LETTERS, maxScore, normNo, parseSections, resolveScoring, round2, totalQuestions } from "../domain";
+import { readStats } from "../result-read";
 import { getExam } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
 import { parse } from "@/shared/validation";
@@ -49,7 +50,7 @@ export async function importResults(ownerId: string, examId: string, input: unkn
   return prisma.$transaction(async (tx) => {
     const exam = await getExam(ownerId, examId, tx);
     if (exam.purpose === "WORKSHEET") throw invalid("Çalışma kâğıdına deneme sonucu girilemez.");
-    const total = exam.secs.reduce((s, x) => s + x.count, 0);
+    const total = totalQuestions(exam.secs);
     let saved = 0;
     const skipped: string[] = [];
     const badBooklet: string[] = [];
@@ -110,7 +111,7 @@ export async function examReport(ownerId: string, examId: string) {
         booklet: r.booklet,
         answers: r.answers,
         source: r.source,
-        stats: JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[],
+        stats: readStats(r.stats),
         totalNet: r.totalNet,
         score: r.score,
         rank: 0,

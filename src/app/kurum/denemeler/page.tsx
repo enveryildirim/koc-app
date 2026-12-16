@@ -5,7 +5,7 @@ import AcademicYearLinks from "@/modules/enrollment/ui/AcademicYearLinks";
 import { listExams, listPeriodExamDrafts } from "@/modules/exams/server";
 import PeriodExamDrafts from "@/modules/exams/ui/PeriodExamDrafts";
 import { fmtDateTime } from "@/shared/date";
-import { EXAM_TYPES, fmtDate, fmtNet, totalQuestions } from "@/modules/exams";
+import { EXAM_TYPES, examStatus, fmtDate, fmtNet, totalQuestions } from "@/modules/exams";
 import { Empty, PageHeader, th, td } from "@/shared/ui/kurum";
 import FirstUse from "@/shared/ui/FirstUse";
 import { listCourses } from "@/modules/schedule/server";
@@ -19,16 +19,6 @@ const STATUSES = [
   { key: "graded", label: "Puanlandı" },
   { key: "archived", label: "Arşiv" },
 ];
-
-type Listed = Awaited<ReturnType<typeof listExams>>[number];
-
-/** Liste durumu: kişisel denemede bütün kitapçıkların sonucu gelince "Puanlandı"; ortak denemede ilk sonuçla. */
-function examStatus(e: Listed) {
-  if (e.personalization?.archived) return "archived";
-  if (e.purpose === "WORKSHEET") return "worksheet";
-  if (e.personalization) return e.personalization.booklets > 0 && e.personalization.results >= e.personalization.booklets ? "graded" : "pending";
-  return e.resultCount > 0 ? "graded" : "pending";
-}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ year?: string; q?: string; status?: string }> }) {
   const ownerId = await requireOwner();

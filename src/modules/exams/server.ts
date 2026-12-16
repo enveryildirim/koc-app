@@ -5,6 +5,7 @@ export * from "./internal/results";
 export { scanResultVersions, saveScannedResults } from "./internal/scan-results";
 export * from "./internal/for-enrollment";
 export * from "./internal/for-planning";
+export * from "./internal/for-reporting";
 export { createExamFromBank, updateExamFromBank, examKeyDrift, syncExamKey, bookletOf } from "./internal/from-bank";
 export * from "./internal/for-bank";
 export * from "./internal/for-practice";

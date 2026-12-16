@@ -1,5 +1,7 @@
 # Mimari — Modüler monolit
 
+Alan kavramları [GLOSSARY.md](GLOSSARY.md), mimari kararlar [docs/adr/](docs/adr/) altındadır.
+
 DersTakip tek bir Next.js uygulaması ve tek bir veritabanı olarak çalışır. Kod ise iş alanına göre **modüllere** bölünmüştür. Her modül kendi tablolarının sahibidir. Dışarıya küçük bir arayüz sunar, iç işleyişini gizler. Modüller arasındaki kurallar ESLint ile otomatik denetlenir.
 
 ## Katmanlar
@@ -117,7 +119,7 @@ Kodda İngilizce ad, ekranda Türkçe ad:
   - `app/` ve `shared/` veritabanına (`@/shared/db`) doğrudan erişemez.
 - `server-only` paketi, sunucu kodunun istemci paketine girmesini derleme sırasında engeller.
 - Lint göreli ve takma adlı import yollarını çözer. Tablo sahipliği denetimi `prisma`, `db` ve `tx` üstünden doğrudan Prisma mutasyonlarını kapsar. İç içe yazmaları ve ham SQL’i kod incelemesinde denetleyin.
-- `npm test` birim testlerini çalıştırır (Vitest, `src/**/*.test.ts`, test dosyası test ettiği dosyanın yanında). Veritabanı ve Next.js gerekmez; saf fonksiyonlar test edilir: net ve puan hesabı, kitapçık eşlemesi, madde analizi (`exams`), optik okuyucu TXT satırı, optik form tarama ve kimlik şeridi (`shared/omr`; tarama testi formu canvas olmadan piksele çizer), başarı skoru, cevap normalleştirme, tarih ve uç değer yardımcıları. Bu hesaplara dokunan değişiklikte önce testi güncelleyin.
+- `npm test` birim testlerini çalıştırır (Vitest, `src/**/*.test.ts`, test dosyası test ettiği dosyanın yanında). Veritabanı ve Next.js gerekmez; saf fonksiyonlar test edilir: net ve puan hesabı, kitapçık eşlemesi, madde analizi, sonuç okuma ve deneme türü (`exams`), optik okuyucu TXT satırı, optik form tarama ve kimlik şeridi (`shared/omr`; tarama testi formu canvas olmadan piksele çizer), başarı skoru, cevap normalleştirme, tarih ve uç değer yardımcıları. Bu hesaplara dokunan değişiklikte önce testi güncelleyin.
 
 ## Sayfa geçişi
 

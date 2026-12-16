@@ -3,12 +3,12 @@
  * soru sayısı ve denemelerdeki başarı. Planlama, soru havuzu ve deneme tablolarını yalnızca okur.
  */
 import { prisma } from "@/shared/db";
+import { REPORTED_EXAM } from "@/modules/exams/server";
 import { activeAcademicYear } from "@/modules/enrollment/server";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
-import { parseSections, topicStats } from "@/modules/exams";
+import { parseSections, sectionIsSubject, topicStats } from "@/modules/exams";
 import { mondayOf, schoolYearOf, topicMatches } from "@/modules/planning";
 import { gradeScope, topicKey } from "@/modules/curriculum";
-import { sameSubject } from "@/modules/catalog";
 
 export type TopicTracking = {
   id: string;
@@ -49,7 +49,7 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
     }),
     scope.examTypes.length
       ? prisma.exam.findMany({
-          where: { ownerId, targetStudentId: null, date: working ? { gte: startOfDay(working.startsOn), lte: endOfDay(working.endsOn) } : undefined, type: { in: scope.examTypes }, results: { some: {} } },
+          where: { ownerId, ...REPORTED_EXAM, date: working ? { gte: startOfDay(working.startsOn), lte: endOfDay(working.endsOn) } : undefined, type: { in: scope.examTypes }, results: { some: {} } },
           select: { sections: true, results: { select: { answers: true, booklet: true } } },
         })
       : Promise.resolve([]),
@@ -86,8 +86,10 @@ export async function curriculumTracking(ownerId: string, subject: string, grade
       topics: Array.from({ length: s.count }, (_, i) => s.topics?.[i] || bankById.get(s.items?.[i] ?? "")?.topic || ""),
       outcomeIds: s.outcomeIds ?? s.items?.map((id) => bankById.get(id)?.curriculumTopicId ?? null),
     }));
+    // Bu derse ait bölümler: kimlik varsa kimlikle, yoksa adla (bölüm anahtarı, GLOSSARY.md)
+    const own = new Set(sections.filter((s) => sectionIsSubject(s, { id: subjectId, name: subject })).map((s) => s.name));
     return topicStats(sections, e.results, { byOutcome: true })
-      .filter((stat) => sameSubject(stat.section, subject) && (!stat.outcomeId || ids.has(stat.outcomeId)))
+      .filter((stat) => own.has(stat.section) && (!stat.outcomeId || ids.has(stat.outcomeId)))
       .map((stat) => ({ ...stat, topicId: stat.outcomeId ?? matchName(stat.topic) }));
   });
 

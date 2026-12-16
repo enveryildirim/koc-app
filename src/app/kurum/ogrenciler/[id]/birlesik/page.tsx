@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { findStudent } from "@/modules/enrollment/server";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { classStandings, studentResults } from "@/modules/exams/server";
-import { EXAM_TYPES, fmtDate, fmtNet, parseSections, round2 } from "@/modules/exams";
+import { EXAM_TYPES, fmtDate, fmtNet, isReportedExam, parseSections, round2, sectionColumns, statsByColumn, totalQuestions } from "@/modules/exams";
 import { combinedTopics, topicStatKey } from "@/modules/exams";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
   const [studentExams, institution] = await Promise.all([studentResults(ownerId, st.id), institutionName(ownerId)]);
-  const allResults = studentExams.filter((result) => !result.exam.targetStudentId);
+  const allResults = studentExams.filter((result) => isReportedExam(result.exam));
   const types = [...new Set(allResults.map((r) => r.exam.type))];
   const type = askedType && types.includes(askedType) ? askedType : types[0];
   const results = allResults.filter((r) => r.exam.type === type);
@@ -41,27 +41,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   );
   if (!type) return <>{header}<div className="card p-8 text-center text-sm text-lead">Öğrencinin deneme sonucu yok.</div></>;
 
-  const secNames: string[] = [];
-  for (const r of results) for (const s of parseSections(r.exam.sections)) if (!secNames.includes(s.name)) secNames.push(s.name);
+  // Bölüm sütunları: derse göre (bölüm anahtarı, GLOSSARY.md); deneme bölümleri farklı olabilir
+  const columns = sectionColumns(results.map((r) => parseSections(r.exam.sections)));
+  const secNames = columns.map((c) => c.name);
 
   // Her deneme için sınıf ortalaması ve sınıf sırası
   const standings = await classStandings(ownerId, st.id, results);
   const rows = results.map((r) => {
-    const names = parseSections(r.exam.sections).map((s) => s.name);
-    const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
+    const stats = statsByColumn(columns, parseSections(r.exam.sections), r.stats);
     const standing = standings.get(r.examId);
     // classStandings her sonuç için bir kayıt döndürür.
     if (!standing) throw new Error(`Sınıf sıralaması bulunamadı: ${r.examId}`);
     return {
       r,
-      nets: secNames.map((n) => (names.includes(n) ? stats[names.indexOf(n)]?.net ?? 0 : null)),
+      nets: stats.map((s) => (s ? s.net : null)),
       ...standing,
     };
   });
   const topics = combinedTopics(results).sort((a, b) => a.rate - b.rate);
   const weak = topics.filter((t) => t.rate < 50);
   const strong = [...topics].reverse().filter((t) => t.rate >= 75).slice(0, 6);
-  const maxNet = Math.max(...results.map((r) => parseSections(r.exam.sections).reduce((a, s) => a + s.count, 0)));
+  const maxTotal = Math.max(...results.map((r) => totalQuestions(parseSections(r.exam.sections))));
 
   return (
     <>
@@ -130,7 +130,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {rows.length >= 2 && (
           <>
             <h2 className="mt-5 mb-2 text-xs font-bold text-lead">Net gelişimi</h2>
-            <Trend values={rows.map((x) => x.r.totalNet)} classAvg={rows.map((x) => x.classAvg)} labels={rows.map((x) => x.r.exam.name)} max={maxNet} />
+            <Trend values={rows.map((x) => x.r.totalNet)} classAvg={rows.map((x) => x.classAvg)} labels={rows.map((x) => x.r.exam.name)} max={maxTotal} />
           </>
         )}
 

@@ -8,8 +8,8 @@ import type { Student, Classroom } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { parseSections, round2 } from "@/modules/exams";
-import { periodExamResultsForStudents } from "@/modules/exams/server";
+import { parseSections, readStats, round2, totalQuestions } from "@/modules/exams";
+import { REPORTED_EXAM, periodExamResultsForStudents } from "@/modules/exams/server";
 import { listStudents, mainClassroomsByDate, type StudentFilter } from "@/modules/enrollment/server";
 import { classTopicsForPeriod, nextOfficialExam, upcomingForStudent } from "@/modules/planning/server";
 import { hasCapability } from "@/modules/identity/server";
@@ -75,7 +75,7 @@ async function loadPeriod(ownerId: string, students: StudentWithClass[], from: s
       include: { assessment: { select: { date: true, title: true, type: true, course: { select: { name: true } } } } },
       orderBy: { assessment: { date: "desc" } },
     }),
-    prisma.examResult.findMany({ where: { studentId: { in: ids }, exam: { targetStudentId: null } }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
+    prisma.examResult.findMany({ where: { studentId: { in: ids }, exam: REPORTED_EXAM }, select: { studentId: true, examId: true, exam: { select: { type: true } } } }),
     periodExamResultsForStudents(ownerId, ids, start, end),
   ]);
   const examIds = [...new Set(results.filter((r) => !r.exam.targetStudentId).map((r) => r.examId))];
@@ -119,7 +119,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
     let v = peerCache.get(k);
     if (!v) {
       const all = peersOfExam.get(examId) ?? [];
-      v = (classroomId ? all.filter((p) => classOn(p.studentId, day)?.id === classroomId) : []).map((p) => ({ totalNet: p.totalNet, stats: JSON.parse(p.stats) as { net: number }[] }));
+      v = (classroomId ? all.filter((p) => classOn(p.studentId, day)?.id === classroomId) : []).map((p) => ({ totalNet: p.totalNet, stats: readStats(p.stats) }));
       peerCache.set(k, v);
     }
     return v;
@@ -141,7 +141,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
       /* ------------------------------- Denemeler ------------------------------- */
       const exams = (resultsOf.get(student.id) ?? []).map((r) => {
         const secs = parseSections(r.exam.sections);
-        const stats = JSON.parse(r.stats) as { d: number; y: number; b: number; net: number }[];
+        const stats = readStats(r.stats);
         const day = ymd(r.exam.date);
         const peers = peersFor(r.examId, classOn(student.id, day)?.id ?? null, day);
         const better = peers.filter((p) => p.totalNet > r.totalNet).length;
@@ -160,7 +160,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
           })),
           totalNet: r.totalNet,
           score: r.score,
-          maxNet: secs.reduce((a, s) => a + s.count, 0),
+          maxNet: totalQuestions(secs),
           classAvg: peers.length ? round2(peers.reduce((a, p) => a + p.totalNet, 0) / peers.length) : null,
           rank: peers.length ? better + 1 : null,
           peers: peers.length,
