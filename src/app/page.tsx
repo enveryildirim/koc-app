@@ -92,7 +92,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-[minmax(0,20rem)_1fr] md:py-20">
           <div>
             <h2 id="video" className="text-[2rem] leading-tight font-semibold">Videoda DersTakip</h2>
-            <p className="mt-3 max-w-[40ch] text-[15px] text-lead">Özetten veli karnesine, birim türleriyle birlikte. Video 78 saniye ve sessizdir.</p>
+            <p className="mt-3 max-w-[40ch] text-[15px] text-lead">Özetten veli karnesine, birim türleriyle birlikte. Video 87 saniye ve sessizdir.</p>
           </div>
           <video className="w-full rounded-xl ring-1 ring-rule" src="/videolar/derstakip-tanitim.mp4" poster="/videolar/derstakip-tanitim.jpg" controls preload="none" muted playsInline />
         </div>

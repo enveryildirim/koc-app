@@ -1,12 +1,13 @@
 /**
  * Tanıtım videosu için ekran görüntüleri.
  *
- * Demo seed'inin (npx prisma db seed) kurduğu "Örnek Kurum"un dört biriminde gezer: Örnek Lise'de Özet, soru havuzu,
- * havuzdan hazırlanmış sınavın kitapçığı ve sonuçları, haftalık takip, öğrenci kartı; ardından her birim türünün kendi
- * ekranı (Ortaokul yoklama, Lise okul devamsızlığı, Açık lise hazırlık, Dahili ezber çizelgesi) ve veli karnesi (telefon).
+ * Açılış sayfasının hikâyesini izler. Demo seed'inin (npx prisma db seed) kurduğu "Örnek Kurum"da gezer: Örnek Lise'de
+ * Özet, soru havuzu, havuzdan hazırlanmış sınavın kitapçığı ve sonuçları, haftalık takip, öğrenci kartı; Örnek Ortaokul'da
+ * deneme analizi (cevap benzerliği, konu analizi); birim türlerinin kendi ekranı (Ortaokul yoklama, Lise okul devamsızlığı,
+ * Açık lise hazırlık); telefonda ödev işaretleme ve veli karnesi.
  * Her ekranın görüntüsünü ve videoda imlecin gideceği / yakınlaşılacak öğelerin kutularını kaydeder.
  *
- * DİKKAT: Veli bağlantısı oluşturur (veriyi değiştirir). Yalnızca demo seed'i çalıştırılmış bir test veritabanı kopyasıyla
+ * DİKKAT: Veli bağlantısı oluşturur, bir ödevi işaretler (veriyi değiştirir). Yalnızca demo seed'i çalıştırılmış bir test veritabanı kopyasıyla
  * çalıştırın; sizin veritabanınızla değil.
  *
  * Kullanım (video/ klasöründen):
@@ -39,7 +40,7 @@ async function demoUnits() {
   const sql = `select i.type, i.id from Institution i join InstitutionGroup g on g.id = i.groupId where g.name = '${GROUP}';`;
   const { stdout } = await promisify(execFile)("sqlite3", [url.slice("file:".length), sql]);
   const units = Object.fromEntries(stdout.trim().split("\n").map((l) => l.split("|")));
-  for (const t of ["HIGH_SCHOOL", "MIDDLE_SCHOOL", "OPEN_HIGH_SCHOOL", "INTERNAL_COURSES"]) {
+  for (const t of ["HIGH_SCHOOL", "MIDDLE_SCHOOL", "OPEN_HIGH_SCHOOL"]) {
     if (!units[t]) throw new Error(`${GROUP} içinde ${t} birimi yok. Önce test veritabanında npx prisma db seed.`);
   }
   return units;
@@ -67,6 +68,10 @@ async function main() {
       attentionList: main.getByText("Risk durumuna düşenler", { exact: false }),
       upcoming: main.getByRole("heading", { name: "Önümüzdeki 7 gün" }),
     });
+    const login = async (p) => {
+      await ok(await p.request.post(`${BASE}/api/auth/login`, { data: DEMO }), "Demo girişi");
+      await ok(await p.request.post(`${BASE}/api/auth/institution`, { data: { institutionId: units.HIGH_SCHOOL } }), "Birim: HIGH_SCHOOL");
+    };
 
     // 2) Soru havuzu
     await go("/kurum/soru-havuzu");
@@ -76,6 +81,7 @@ async function main() {
       first: firstCard,
       outcome: main.getByText("Kazanım:", { exact: false }).first(),
       fromBank: main.getByRole("link", { name: "Havuzdan sınav" }).or(main.getByRole("button", { name: "Havuzdan sınav" })).first(),
+      mcp: page.getByRole("link", { name: "Yapay zekâ bağlantısı" }).first(),
     });
 
     // 3) Havuzdan hazırlanmış sınav: kitapçık ve sonuçlar
@@ -104,15 +110,39 @@ async function main() {
       missing: main.getByText("Girişi eksik", { exact: false }).first(),
       behind: main.getByText("Plana göre geride", { exact: false }).first(),
     });
+    // Veli bağlantısı önce kurulur: kartta "WhatsApp ile gönder" görünür, veli sahnesi aynı bağlantıyı açar
+    const studentId = studentHref.split("/").pop();
+    const links = await ok(await page.request.post(`${BASE}/api/org/parent-links`, { data: { action: "share", studentIds: [studentId] } }), "Veli linki");
     await go(studentHref);
     await shot(page, "ogrenci", {
       score: card(main.getByText("Başarı skoru", { exact: true })),
       parent: main.getByText("WhatsApp ile gönder", { exact: false }).first(),
     });
-    const studentId = studentHref.split("/").pop();
 
     // 5) Birim türleri
     await unit("MIDDLE_SCHOOL");
+    // Deneme analizi: cevap benzerliği (ilk çift açılır) ve konu analizi
+    await go("/kurum/denemeler");
+    const lgsHref = await main.locator("a[href^='/kurum/denemeler/c']:visible", { hasText: "LGS Deneme 3" }).first().getAttribute("href");
+    await go(`${lgsHref}?tab=similarity`);
+    const firstPair = main.locator("details").first();
+    await shot(page, "benzerlik", {
+      note: main.getByText("tek başına kopyayı kanıtlamaz", { exact: false }),
+      count: main.getByText("aynı yanlışı bulunan çift", { exact: false }),
+      first: firstPair.locator("summary"),
+      top: main.locator("details").nth(2),
+    });
+    await firstPair.locator("summary").click();
+    await shot(page, "benzerlikAcik", {
+      first: firstPair.locator("summary"),
+      table: firstPair.locator("table"),
+    }, { settle: 400 });
+    await go(`${lgsHref}?tab=topics`);
+    await shot(page, "konu", {
+      first: main.locator("tbody tr").first(),
+      fourth: main.locator("tbody tr").nth(3),
+    });
+
     await go("/kurum/yoklama");
     await shot(page, "ortaokul", {
       notify: main.getByText("Gelmeyenler: veliye bildir", { exact: false }),
@@ -134,18 +164,31 @@ async function main() {
       first: main.locator("tbody tr").first(),
     });
 
-    await unit("INTERNAL_COURSES");
-    await go("/kurum/ezber");
-    await shot(page, "dahili", {
-      kpis: card(main.getByText("Ezberi geciken öğrenci", { exact: false })),
-      first: main.locator("tbody tr").first(),
-      table: main.locator("table").first(),
-    });
 
-    // 6) Veli (telefon): takipteki öğrencinin veli karnesi
-    await unit("HIGH_SCHOOL");
-    const links = await ok(await page.request.post(`${BASE}/api/org/parent-links`, { data: { action: "share", studentIds: [studentId] } }), "Veli linki");
+    // 6) Telefonda ödev: tümü "Yaptı", bir öğrenci "Yapmadı"
     const phone = await browser.newContext(PHONE);
+    const tp = await phone.newPage();
+    await login(tp);
+    await tp.goto(`${BASE}/kurum/odevler`);
+    const hwHref = await tp.locator("main a[href^='/kurum/odevler/c']:visible", { hasText: "8-B Matematik" }).filter({ hasText: "Kareköklü" }).first().getAttribute("href");
+    await tp.goto(BASE + hwHref);
+    const tmain = tp.locator("main");
+    // Sayaç rozetleri (Yaptı … Bekliyor); sayfa üst çubuğun altında kalacak kadar kaydırılır
+    const done = tmain.getByText("Yaptı:", { exact: false }).first();
+    const waiting = tmain.getByText("Bekliyor:", { exact: false }).first();
+    const toTally = () => done.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 84));
+    await toTally();
+    const all = tmain.getByRole("button", { name: /Tümünü/ });
+    await shot(tp, "odev", { done, waiting, all });
+    await all.click();
+    await tp.getByText("Toplu işlem kaydedildi", { exact: false }).waitFor();
+    const missed = tmain.locator("tbody tr").nth(1).getByRole("button", { name: "Yapmadı", exact: true });
+    await missed.click();
+    await tp.waitForLoadState("networkidle");
+    await toTally();
+    await shot(tp, "odevIsaretli", { done, waiting, missed, row: tmain.locator("tbody tr").nth(1) });
+
+    // 7) Veli (telefon): takipteki öğrencinin veli karnesi
     const vp = await phone.newPage();
     await vp.goto(`${BASE}/veli/${links.students[studentId].token}`);
     await shot(vp, "veli", {

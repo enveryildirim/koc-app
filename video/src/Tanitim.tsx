@@ -18,14 +18,14 @@ export function tanitimDuration() {
   return Math.round(seconds * FPS) - (SCREEN_SCENES.length + 1) * FADE;
 }
 
-/** Genel tanıtım videosu (~80 sn): açılış, on ekran sahnesi, kapanış. Ses yok; anlatım ekran yazısıyla. */
+/** Genel tanıtım videosu (~85 sn): açılış, on bir ekran sahnesi, kapanış. Ses yok; anlatım ekran yazısıyla. */
 export const Tanitim: React.FC<TanitimProps> = ({ shots }) => {
   if (!shots) throw new Error("Ekran görüntüleri yüklenmedi (public/shots/shots.json). Önce npm run capture.");
   const transition = <TransitionSeries.Transition presentation={fade()} timing={linearTiming({ durationInFrames: FADE })} />;
   return (
     <TransitionSeries>
       <TransitionSeries.Sequence name="Açılış" durationInFrames={Math.round(INTRO * FPS)}>
-        <TitleCard title="DersTakip" lines={["Kurumunuzun takibi tek ekranda", "Özet, soru hazırlama, takibat ve veliye rapor"]} />
+        <TitleCard title="DersTakip" lines={["Kurumunuzun takibi tek ekranda", "Özet, takibat, soru hazırlama, optik okutma ve rapor"]} />
       </TransitionSeries.Sequence>
       {SCREEN_SCENES.map((spec) => (
         <Fragment key={spec.id}>

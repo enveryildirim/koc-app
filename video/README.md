@@ -9,26 +9,28 @@ Ana uygulamadan ayrı bir projedir: kendi `package.json` dosyası vardır. Kök 
 
 ## Akış
 
-Açılış sayfasının hikâyesini izler (yaklaşık 78 sn):
+Açılış sayfasının hikâyesini izler (yaklaşık 87 sn):
 
 1. **Açılış**: logo, "Kurumunuzun takibi tek ekranda".
 2. **Özet**: göstergeler, dikkat isteyenler, önümüzdeki 7 gün.
-3. **Soru hazırlama**: soru havuzu (kazanım), havuzdan hazırlanmış sınavın kitapçığı.
-4. **Denemeler**: katılım, ortalama net, sıralı sonuç listesi.
-5. **Takibat**: haftalık takipte dikkat isteyen öğrenci ve girişi eksik dersler.
-6. **Öğrenci kartı**: başarı skoru ve gerekçesi, veli karnesini WhatsApp ile gönderme.
-7. **Birim türleri**: Ortaokul (gelmeyenin velisine bildirim), Örgün lise (okul devamsızlığı sınırı), Açık lise (hazırlık), Dahili ders (ezber çizelgesi).
-8. **Veli (telefon)**: veli karnesi.
-9. **Kapanış**: üç "gerekmez" ve "adlar örnek veridir" notu.
+3. **Takibat**: haftalık takipte dikkat isteyen öğrenci ve girişi eksik dersler.
+4. **Veri girişi (telefon)**: ödevde tümü "Yaptı", bir öğrenci "Yapmadı".
+5. **Soru hazırlama**: soru havuzu (kazanım, yapay zekâ bağlantısı), havuzdan hazırlanmış sınavın kitapçığı.
+6. **Optik okutma**: katılım, ortalama net, sıralı sonuç listesi.
+7. **Deneme analizi**: cevap benzerliği (ilk çift açılır), konu analizi.
+8. **Birim türleri**: Ortaokul (gelmeyenin velisine bildirim), Örgün lise (okul devamsızlığı sınırı), Açık lise (hazırlık).
+9. **Rapor**: öğrenci kartında başarı skoru ve gerekçesi, veli karnesini WhatsApp ile gönderme.
+10. **Veli (telefon)**: veli karnesi.
+11. **Kapanış**: üç "gerekmez" ve "adlar örnek veridir" notu.
 
 Senaryo `src/scenes.ts` dosyasındadır. Her sahnenin başlığı, açıklaması, süresi ve adımları buradadır.
 Adımlar şunları belirler: hangi görüntü, kamera nereye yakınlaşır, imleç nereye tıklar, ne vurgulanır.
 
 ## Görüntüleri almak
 
-`capture/capture.mjs` demo seed'inin kurduğu **Örnek Kurum**un dört biriminde demo hesabıyla gezer ve ekranların
+`capture/capture.mjs` demo seed'inin kurduğu **Örnek Kurum**un birimlerinde demo hesabıyla gezer ve ekranların
 görüntülerini `public/shots/`, hedef kutularını `public/shots/shots.json` dosyasına yazar. Veli bağlantısı oluşturduğu
-için **yalnızca test veritabanı kopyasıyla** çalıştırın.
+ve bir ödevi işaretlediği için **yalnızca taze bir test veritabanıyla** çalıştırın (ödev sahnesi "Bekliyor" durumundan başlar).
 
 ```console
 # Ana uygulama klasöründe: demo seed'i çalıştırılmış veritabanının kopyası ve ayrı derleme klasörü

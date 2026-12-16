@@ -31,7 +31,7 @@ const Caption: React.FC<{ spec: ScreenSceneSpec; t: number }> = ({ spec, t }) =>
     <div style={{ position: "absolute", left: 110, top: 0, bottom: 0, width: 480, display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 18, ...rise(0.1) }}>
         <AnswerRow size={18} count={SCREEN_SCENES.length} fill={SCREEN_SCENES.map((_, i) => (i < index ? 0.42 : i === index ? interpolate(t, [0.3, 0.8], [0, 1], { ...clamp, easing: OUT }) : 0))} />
-        <span style={{ fontSize: 26, fontWeight: 500, color: C.ink, letterSpacing: 0.4 }}>{spec.who}</span>
+        <span style={{ fontSize: 26, fontWeight: 500, color: C.ink, letterSpacing: 0.4, whiteSpace: "nowrap" }}>{spec.who}</span>
       </div>
       <h1 style={{ margin: 0, fontFamily: HEAD, fontWeight: 700, fontSize: 66, lineHeight: 1.04, letterSpacing: -1, ...rise(0.2) }}>{spec.title}</h1>
       <p style={{ margin: 0, fontSize: 30, lineHeight: 1.45, color: C.lead, ...rise(0.4) }}>{spec.text}</p>
