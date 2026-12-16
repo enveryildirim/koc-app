@@ -1,108 +1,104 @@
 import Link from "next/link";
+import BankBand from "./_landing/BankBand";
+import EntryDemo from "./_landing/EntryDemo";
+import ProductHero from "./_landing/ProductHero";
+import UnitWeek from "./_landing/UnitWeek";
 
-/** Açılış: optik form şeridi doldurulur, net hesaplanır. Sayfanın tek hareketli anı. */
-const SHEET: { section: string; answers: string; key: string }[] = [
-  { section: "Türkçe", answers: "CADBBCACDA", key: "CADBBDACDA" },
-  { section: "Matematik", answers: "BDA CDBAAC", key: "BDACCDBAAD" },
+/**
+ * Açılış sayfası. Hero uygulamanın kendisini gösterir: Özet, soru hazırlama, takibat.
+ * Görsel dil optik form; kendiliğinden oynayan tek sahne hero'daki uygulama penceresi,
+ * diğer hareketler kullanıcı bir şey seçince oynar.
+ */
+
+/** Sistemin kendiliğinden fark ettikleri: Özet'teki "Dikkat isteyenler" listesinden örnekler. */
+const SIGNALS: [string, string, string][] = [
+  ["Notu düşen", "Emre T.", "Matematik: 2. yazılı 64 (1. yazılı 93)"],
+  ["Devamsızlık sınırı", "Can Ö.", "Özürsüz 9 gün; sınır 10"],
+  ["Ödev yapmayan", "Mert Y.", "Son 4 fizik ödevinin 3'ünü yapmadı"],
+  ["Kalma riski", "Murat A.", "3 zayıf ders; sınıf tekrarı riski"],
+  ["Planın gerisinde", "10-A Fizik", "Yıllık planın 2 hafta gerisinde"],
+  ["Yoklama alınmadı", "Salı 3. ders", "9-B Kimya, öğretmen adıyla listede"],
 ];
-/** LGS: 4 şık, 3 yanlış 1 doğruyu götürür. */
-const LETTERS = "ABCD";
-const WRONG_PER = 3;
 
-function AnswerSheet() {
-  let n = 0;
-  const stats = SHEET.map((s) => {
-    let d = 0;
-    let y = 0;
-    let b = 0;
-    [...s.answers].forEach((a, i) => (a === " " ? b++ : a === s.key[i] ? d++ : y++));
-    return { d, y, b, net: d - y / WRONG_PER };
-  });
-  const total = stats.reduce((a, s) => a + s.net, 0);
-  const fmt = (x: number) => x.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NO_NEED: [string, string][] = [
+  ["Veli uygulama indirmez", "Rapor ve bildirim WhatsApp'tan gider, karne telefonda tek bağlantıyla açılır."],
+  ["Öğretmen şifre ezberlemez", "Kişisel giriş bağlantısıyla telefondan girer; kurulum yoktur."],
+  ["Ayrı optik programı gerekmez", "Optik form sistemden basılır, cevap kâğıdı telefonla ya da okuyucuyla okunur."],
+];
+
+function Section({ id, title, lead, tone, children }: { id: string; title: string; lead: string; tone?: "paper"; children: React.ReactNode }) {
   return (
-    <figure aria-label="Örnek optik form ve hesaplanan net" className="rounded-lg bg-surface p-5 ring-1 ring-rule sm:p-6">
-      <div className="flex items-baseline justify-between border-b border-ink/30 pb-2 text-[13px] text-ink">
-        <span className="font-semibold">LGS Deneme 3, A kitapçığı</span>
-        <span className="num">Öğrenci no 1035</span>
+    <section aria-labelledby={id} className={`border-t border-rule ${tone === "paper" ? "bg-paper" : ""}`}>
+      <div className="mx-auto max-w-6xl px-4 py-16 md:py-20">
+        <h2 id={id} className="text-[2rem] leading-tight font-semibold sm:text-[2.4rem]">{title}</h2>
+        <p className="mt-3 mb-10 max-w-[60ch] text-[16px] text-lead">{lead}</p>
+        {children}
       </div>
-      <div className="mt-4 grid gap-6 sm:grid-cols-2">
-        {SHEET.map((s, si) => (
-          <div key={s.section}>
-            <div className="mb-2 text-[13px] font-semibold text-ink">{s.section}</div>
-            <ol className="space-y-1.5">
-              {[...s.answers].map((a, qi) => {
-                const delay = 0.25 + n++ * 0.07;
-                return (
-                  <li key={qi} className="flex items-center gap-2">
-                    <span className="num w-5 text-right text-[12px] text-ink/80">{qi + 1}</span>
-                    {[...LETTERS].map((L) => (
-                      <span key={L} className="relative grid size-[18px] place-items-center rounded-full border border-ink/60 text-[9px] text-ink/70">
-                        {L}
-                        {a === L && <span className="sheet-mark absolute inset-[1.5px] rounded-full bg-graphite" style={{ animationDelay: `${delay}s` }} />}
-                      </span>
-                    ))}
-                    {si === 1 && qi === 3 && <span className="text-[11px] text-lead">boş</span>}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        ))}
-      </div>
-      <figcaption className="sheet-result mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1 border-t border-rule pt-3 text-[15px]" style={{ animationDelay: `${0.35 + n * 0.07}s` }}>
-        {SHEET.map((s, i) => (
-          <span key={s.section} className="num">
-            {s.section} <b>{fmt(stats[i].net)}</b>
-          </span>
-        ))}
-        <span className="num ml-auto">
-          Toplam net <b className="font-display text-2xl [font-stretch:85%]">{fmt(total)}</b>
-        </span>
-      </figcaption>
-    </figure>
+    </section>
   );
 }
-
-const WEEK: [string, string][] = [
-  ["Deneme sonrası", "Hafta sonu denemesinin optik formlarını telefonla okutun ya da okuyucunun TXT dosyasını yükleyin. Sıralı liste, öğrenci karneleri ve konu analizi hazır olur."],
-  ["Her derste", "Yoklamayı birkaç dokunuşla alın, o derste işlenen konuyu yıllık planda işaretleyin."],
-  ["Hafta ortası", "Plana göre geride kalan dersleri, devamsızlığı artan ve ödev yapmayan öğrencileri tek ekranda görün."],
-  ["Hafta sonu", "Veli karnesini WhatsApp ile paylaşın: deneme sonuçları, ödevler, devam ve yaklaşan sınavlar."],
-];
 
 export default function Home() {
   return (
     <div>
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 md:grid-cols-[1fr_minmax(0,30rem)] md:py-20">
-        <div className="max-w-xl">
-          <h1 className="text-[2.6rem] leading-[1.05] font-semibold sm:text-[3.4rem]">Dershanenin günü: deneme, yoklama, plan ve veli karnesi bir arada</h1>
-          <p className="mt-5 max-w-[56ch] text-lg text-lead">
-            DersTakip deneme sınavlarını optik formdan okur, neti ve sıralamayı hesaplar. Yoklamayı, ödevleri ve yıllık ders planını takip eder, velilere karne gönderir.
+      <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 md:pt-20 md:pb-24">
+        <h1 className="max-w-[16ch] text-[2.9rem] leading-[1.02] font-semibold tracking-[-0.01em] sm:text-[4.2rem] lg:text-[4.8rem]">Kurumunuzun takibi tek ekranda.</h1>
+        <div className="mt-6">
+          <p className="max-w-[62ch] text-lg text-lead">
+            Özet her sabah dikkat isteyen öğrenciyi gösterir. Sınav soru havuzundan dakikalar içinde hazırlanır. Deneme, ödev, devam ve not öğrenci öğrenci izlenir, veliye rapor olarak gider.
           </p>
-          <div className="mt-8">
-            <Link href="/giris" className="btn-primary px-5 py-2.5 text-base">Giriş yap</Link>
-          </div>
+          <Link href="/giris" className="btn-primary mt-7 px-5 py-2.5 text-base">Giriş yap</Link>
         </div>
-        <AnswerSheet />
+        <div className="mt-12">
+          <ProductHero />
+        </div>
       </section>
 
-      <section className="border-t border-rule bg-surface/60">
-        <div className="mx-auto max-w-6xl px-4 py-14">
-          <h2 className="text-3xl font-semibold">Bir haftanız</h2>
-          <ol className="mt-6 divide-y divide-rule border-y border-rule">
-            {WEEK.map(([when, what]) => (
-              <li key={when} className="grid gap-1 py-4 sm:grid-cols-[12rem_1fr] sm:gap-6">
-                <span className="font-display text-xl font-semibold [font-stretch:82%]">{when}</span>
-                <span className="max-w-[68ch] text-[15px]">{what}</span>
+      <Section id="giris-kolay" title="Girmesi kolay" lead="Kayıt nerede doğuyorsa orada girilir: sınıfta telefondan, sınavdan sonra kameradan, okuldan gelen listeyle Excel'den." tone="paper">
+        <EntryDemo />
+      </Section>
+
+      <Section id="fark-eder" title="Siz fark etmeden önce" lead="DersTakip kayıtlara her gün sizin yerinize bakar. Dikkat isteyen öğrenci ya da ders, nedeniyle birlikte Özet ekranına ve raporlara düşer.">
+        <ul className="divide-y divide-rule border-y border-rule">
+          {SIGNALS.map(([kind, who, why]) => (
+            <li key={kind} className="grid gap-1 py-4 sm:grid-cols-[13rem_10rem_1fr] sm:items-baseline sm:gap-6">
+              <span className="font-display text-xl font-semibold [font-stretch:82%]">{kind}</span>
+              <span className="text-[15px] font-medium text-ink">{who}</span>
+              <span className="text-[15px]">{why}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 max-w-[62ch] text-[15px] text-lead">
+          Deneme, ödev, devam ve not tek bir başarı skorunda birleşir; düşüş başladığında skor yanındaki nedenle birlikte görünür.
+        </p>
+      </Section>
+
+      <Section id="birimler" title="Her birim kendi işine göre" lead="Ortaokul, örgün lise, açık lise ve dahili ders birimleri tek kurum hesabında durur. Her birimin menüsü, Özet'i ve raporları kendi türüne göre şekillenir; öğrenciler ve raporlar birbirine karışmaz." tone="paper">
+        <UnitWeek />
+      </Section>
+
+      <Section id="soru-havuzu" title="Soru havuzu" lead="Sorular müfredattaki kazanımlara bağlı durur; sınavı konu konu kurarsınız, deneme analizi de aynı kazanımlara göre çıkar.">
+        <BankBand />
+      </Section>
+
+      <section aria-labelledby="gerekmez" className="border-t border-rule bg-graphite text-surface">
+        <div className="mx-auto max-w-6xl px-4 py-16 md:py-20">
+          <h2 id="gerekmez" className="sr-only">Gerekmeyenler</h2>
+          <ul className="grid gap-10 md:grid-cols-3 md:gap-12">
+            {NO_NEED.map(([title, text]) => (
+              <li key={title}>
+                <p className="font-display text-[1.9rem] leading-[1.05] font-semibold [font-stretch:82%]">{title}</p>
+                <p className="mt-3 max-w-[38ch] text-[15px] text-surface/70">{text}</p>
               </li>
             ))}
-          </ol>
-          <p className="mt-8 max-w-[68ch] text-[15px] text-lead">
-            Öğretmenler soru havuzundan sınav ve çalışma kâğıdı hazırlar; kâğıt sınavlar için optik form yazdırıp telefonla okutur.
-          </p>
+          </ul>
+          <div className="mt-14 flex flex-wrap items-center justify-between gap-6 border-t border-surface/15 pt-10">
+            <p className="max-w-[40ch] font-display text-[1.6rem] leading-tight font-semibold [font-stretch:82%]">Kurumunuz DersTakip&apos;te açıldıysa giriş yapın.</p>
+            <Link href="/giris" className="btn px-5 py-2.5 text-base bg-surface text-graphite hover:bg-surface/85">Giriş yap</Link>
+          </div>
         </div>
       </section>
+
     </div>
   );
 }
