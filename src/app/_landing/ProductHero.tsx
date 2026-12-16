@@ -4,18 +4,20 @@ import { animate, AnimatePresence, motion, useInView, useMotionValue, useReduced
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Açılışın tek kendiliğinden oynayan sahnesi: uygulama penceresi üç ekranı sırayla gösterir.
- * Özet (kurumun bugünü), Soru hazırlama (havuzdan kitapçık), Takibat (öğrencinin gidişatı).
- * Sekmeye tıklanınca otomatik ilerleme durur; hareket azaltılmışsa hiç oynamaz.
+ * Açılışın tek kendiliğinden oynayan sahnesi: uygulama penceresi beş ekranı sırayla gösterir.
+ * Özet → Takibat → Soru hazırlama → Optik okutma → Rapor. Soru hazırlamada kurulan tarama sınavı
+ * optik okutmada okunur, sonucu raporla veliye gider. Her sahne kendi hareketi bitip okunacak kadar
+ * durunca (ms) sonrakine geçer. Sekmeye tıklanınca ya da Durdur'a basılınca durur; hareket azaltılmışsa hiç oynamaz.
  */
 const SCENES = [
-  { key: "ozet", tab: "Özet", menu: "Özet" },
-  { key: "soru", tab: "Soru hazırlama", menu: "Soru havuzu" },
-  { key: "takip", tab: "Takibat", menu: "Öğrenciler" },
+  { key: "ozet", tab: "Özet", menu: "Özet", ms: 6500 },
+  { key: "takip", tab: "Takibat", menu: "Öğrenciler", ms: 6500 },
+  { key: "soru", tab: "Soru hazırlama", menu: "Soru havuzu", ms: 6000 },
+  { key: "optik", tab: "Optik okutma", menu: "Denemeler", ms: 7500 },
+  { key: "rapor", tab: "Rapor", menu: "Veli raporları", ms: 7000 },
 ] as const;
 type SceneKey = (typeof SCENES)[number]["key"];
 
-const SCENE_MS = 7000;
 const MENU = ["Özet", "Yoklama", "Öğrenciler", "Denemeler", "Soru havuzu", "Veli raporları"];
 
 const tr = (v: number, digits = 0) => v.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -49,7 +51,7 @@ function Summary({ reduce }: { reduce: boolean | null }) {
   const attention: [string, string, string][] = [
     ["Emre T.", "8-A", "Matematik: 2. yazılı 64 (1. yazılı 93)"],
     ["Can Ö.", "10-B", "Özürsüz devamsızlık 9 gün, sınır 10"],
-    ["Mert Y.", "8-B", "Son 4 fizik ödevinin 3'ünü yapmadı"],
+    ["Mert Y.", "8-B", "Son 4 fen ödevinin 3'ünü yapmadı"],
   ];
   return (
     <div>
@@ -95,7 +97,7 @@ function Summary({ reduce }: { reduce: boolean | null }) {
   );
 }
 
-/* ---------- 2. Soru hazırlama ---------- */
+/* ---------- 3. Soru hazırlama ---------- */
 
 const QUESTIONS = [
   "(0,5)⁻² · 2,5 işleminin sonucu kaçtır?",
@@ -176,18 +178,12 @@ function QuestionBuild({ reduce }: { reduce: boolean | null }) {
   );
 }
 
-/* ---------- 3. Takibat ---------- */
+/* ---------- 2. Takibat ---------- */
 
 /** Başarı skoru, 12 hafta: düzenli gider, son üç haftada düşer. */
 const SCORE = [72, 74, 73, 76, 78, 77, 79, 80, 78, 71, 66, 62];
 
 function Tracking({ reduce }: { reduce: boolean | null }) {
-  const [sent, setSent] = useState(!!reduce);
-  useEffect(() => {
-    if (reduce) return;
-    const t = setTimeout(() => setSent(true), 4200);
-    return () => clearTimeout(t);
-  }, [reduce]);
   const W = 560;
   const H = 150;
   const min = 55;
@@ -242,14 +238,166 @@ function Tracking({ reduce }: { reduce: boolean | null }) {
             </li>
           ))}
         </ul>
-        <motion.div layout className={`mt-5 flex items-center justify-center gap-2 rounded-md py-2 text-[13px] font-medium transition-colors duration-300 ${sent ? "bg-[#f4e6eb] text-[#a03d62]" : "bg-[#262a2e] text-white"}`}>
+        <motion.p {...rise(reduce, 2.4)} className="mt-5 text-[12px] text-[#5f656c]">
+          Emre T. bu sabah Özet&apos;te, dikkat isteyenler listesinde.
+        </motion.p>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 4. Optik okutma ---------- */
+
+/** Soru hazırlamada kurulan tarama sınavının kişisel formları; net = doğru − yanlış / 3. */
+const READS: [string, string, number][] = [
+  ["Emre T.", "8-A", 13.67],
+  ["Yusuf A.", "8-A", 17.33],
+  ["Ahmet K.", "8-A", 15],
+  ["Mert Y.", "8-B", 11.33],
+  ["Ömer D.", "8-B", 16.67],
+];
+const ALREADY_READ = 21;
+const PASS_MS = 600;
+
+function OpticRead({ reduce }: { reduce: boolean | null }) {
+  const [read, setRead] = useState(reduce ? READS.length : 0);
+  const [sorted, setSorted] = useState(!!reduce);
+  useEffect(() => {
+    if (reduce) return;
+    const t = READS.map((_, i) => setTimeout(() => setRead(i + 1), 400 + (i + 1) * PASS_MS));
+    t.push(setTimeout(() => setSorted(true), 400 + READS.length * PASS_MS + 700));
+    return () => t.forEach(clearTimeout);
+  }, [reduce]);
+  const sheet = Math.min(read, READS.length - 1);
+  const rows = READS.slice(0, read);
+  const list = sorted ? [...rows].sort((x, y) => y[2] - x[2]) : rows;
+  const scanning = read < READS.length;
+  return (
+    <div className="grid gap-6 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="relative self-start rounded-md bg-[#eceee9] p-3">
+        <div className="rounded bg-white p-2.5 shadow-[0_1px_0_rgba(0,0,0,.08)]">
+          <p className="text-[9px] text-[#5f656c]">8. sınıf tarama sınavı, A kitapçığı</p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={sheet} initial={reduce ? false : { opacity: 0.2 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
+              <p className="mb-2 text-[11px] font-semibold">
+                {READS[sheet][0]} <span className="font-normal text-[#5f656c]">{READS[sheet][1]}</span>
+              </p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                {Array.from({ length: 10 }, (_, q) => (
+                  <div key={q} className="flex items-center gap-1">
+                    <span className="num w-3 text-right text-[8px] text-[#a03d62]">{q + 1}</span>
+                    {[0, 1, 2, 3].map((o) => (
+                      <span key={o} className="relative size-2.5 rounded-full border border-[#a03d62]/60">
+                        {(q * 3 + sheet * 2 + (q % 3)) % 4 === o && <span className="absolute inset-[1.5px] rounded-full bg-[#262a2e]" />}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2.5 flex gap-[3px]" aria-hidden>
+                {Array.from({ length: 14 }, (_, i) => (
+                  <span key={i} className={`h-2.5 w-1 ${(i * 7 + sheet * 3) % 5 < 2 ? "bg-[#262a2e]" : "bg-black/10"}`} />
+                ))}
+              </p>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        {!reduce && scanning && (
+          <motion.span
+            aria-hidden
+            className="absolute inset-x-2 h-0.5 bg-[#a03d62] shadow-[0_0_10px_2px_rgba(160,61,98,.45)]"
+            initial={{ top: "6%" }}
+            animate={{ top: ["6%", "94%"] }}
+            transition={{ duration: PASS_MS / 1000, ease: "linear", repeat: Infinity, delay: 0.4 }}
+          />
+        )}
+        <span aria-hidden className="absolute top-1 left-1 size-3.5 border-t-2 border-l-2 border-[#262a2e]" />
+        <span aria-hidden className="absolute top-1 right-1 size-3.5 border-t-2 border-r-2 border-[#262a2e]" />
+        <span aria-hidden className="absolute bottom-1 left-1 size-3.5 border-b-2 border-l-2 border-[#262a2e]" />
+        <span aria-hidden className="absolute right-1 bottom-1 size-3.5 border-r-2 border-b-2 border-[#262a2e]" />
+        <p className="mt-2 text-center text-[10px] text-[#5f656c]">Numara alttaki kimlik şeridinden okunur</p>
+      </div>
+      <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p className="text-[13px] font-semibold">{sorted ? "Sıralı sonuç listesi" : "Okunan formlar"}</p>
+          <p className="text-[12px] text-[#5f656c]">
+            <b className="num text-[#262a2e]">{ALREADY_READ + read}</b> / 26 form
+          </p>
+        </div>
+        <ul className="mt-2 divide-y divide-black/10 border-y border-black/10 text-[13px]">
+          {list.map(([n, c, net], i) => (
+            <motion.li key={n} layout={!reduce} initial={reduce ? false : { opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, layout: { type: "spring", stiffness: 300, damping: 30 } }} className="flex items-baseline gap-3 py-2">
+              <span className="num w-4 text-[12px] text-[#5f656c]">{sorted ? `${i + 1}.` : ""}</span>
+              <span className="font-medium">{n}</span>
+              <span className="text-[12px] text-[#5f656c]">{c}</span>
+              <span className="num ml-auto">{tr(net, 2)} net</span>
+            </motion.li>
+          ))}
+        </ul>
+        <AnimatePresence>
+          {sorted && (
+            <motion.p initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : 0.5 }} className="mt-4 rounded bg-[#262a2e] py-1.5 text-center text-[12px] font-medium text-white">
+              26 form okundu, sıralı liste hazır
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 5. Rapor ---------- */
+
+const REPORT: [string, string][] = [
+  ["Deneme", "Tarama sınavı 13,67 net, sınıf ortalaması 14,80"],
+  ["Okul notu", "Matematik 2. yazılı 64"],
+  ["Ödev", "5 ödevden 3'ünü yaptı, 2'si eksik"],
+  ["Devam", "Bu hafta bütün derslere geldi"],
+  ["Yaklaşan", "Perşembe, LGS Deneme 4"],
+];
+
+function Report({ reduce }: { reduce: boolean | null }) {
+  const [sent, setSent] = useState(!!reduce);
+  useEffect(() => {
+    if (reduce) return;
+    const t = setTimeout(() => setSent(true), 3600);
+    return () => clearTimeout(t);
+  }, [reduce]);
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+      <div>
+        <p className="text-[12px] text-[#5f656c]">Veli raporu, 8–14 Aralık</p>
+        <p className="font-display text-xl font-semibold [font-stretch:85%]">Emre T., 8-A</p>
+        <dl className="mt-3 divide-y divide-black/10 border-y border-black/10 text-[13px]">
+          {REPORT.map(([k, v], i) => (
+            <motion.div key={k} {...rise(reduce, 0.15 + i * 0.18)} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-2">
+              <dt className="text-[#5f656c]">{k}</dt>
+              <dd className={i === 1 ? "font-medium text-[#a03d62]" : ""}>{v}</dd>
+            </motion.div>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <p className="text-[13px] font-semibold">Veliye gidecek mesaj</p>
+        <motion.div {...rise(reduce, 1.2)} className="mt-2 rounded-lg rounded-tl-none bg-[#e7f3e4] px-3.5 py-3 text-[13px] leading-relaxed">
+          Sayın veli, Emre&apos;nin 8–14 Aralık raporu hazır. <span className="font-medium text-[#1f6f43] underline underline-offset-2">Raporu aç</span>
+          {sent && <span className="mt-1 block text-right text-[11px] text-[#5f656c]">16:40 ✓✓</span>}
+        </motion.div>
+        <motion.div layout={!reduce} className={`mt-4 flex items-center justify-center gap-2 rounded-md py-2 text-[13px] font-medium transition-colors duration-300 ${sent ? "bg-[#f4e6eb] text-[#a03d62]" : "bg-[#262a2e] text-white"}`}>
           {sent && (
             <svg viewBox="0 0 16 16" className="size-4">
               <motion.path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.3 }} />
             </svg>
           )}
-          {sent ? "Veli raporu gönderildi" : "Veli raporu gönder"}
+          {sent ? "Gönderildi" : "WhatsApp ile gönder"}
         </motion.div>
+        <AnimatePresence>
+          {sent && (
+            <motion.p initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: reduce ? 0 : 0.3 }} className="mt-3 text-[12px] text-[#5f656c]">
+              Veli raporu telefonda açar, uygulama indirmez. Gönderim kayda geçti.
+            </motion.p>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -264,48 +412,61 @@ export default function ProductHero() {
   const [scene, setScene] = useState<SceneKey>("ozet");
   const [auto, setAuto] = useState(true);
   const playing = auto && !reduce && inView;
+  const current = SCENES.find((s) => s.key === scene) ?? SCENES[0];
 
   useEffect(() => {
     if (!playing) return;
     const t = setTimeout(() => {
       const i = SCENES.findIndex((s) => s.key === scene);
       setScene(SCENES[(i + 1) % SCENES.length].key);
-    }, SCENE_MS);
+    }, current.ms);
     return () => clearTimeout(t);
-  }, [playing, scene]);
-
-  const current = SCENES.find((s) => s.key === scene) ?? SCENES[0];
+  }, [playing, scene, current.ms]);
 
   return (
     <div ref={ref}>
-      <div role="tablist" aria-label="Uygulamadan ekranlar" className="flex flex-wrap gap-x-8 gap-y-2">
-        {SCENES.map((s) => {
-          const on = s.key === scene;
-          return (
-            <button
-              key={s.key}
-              role="tab"
-              type="button"
-              aria-selected={on}
-              aria-controls="hero-ekran"
-              onClick={() => {
-                setAuto(false);
-                setScene(s.key);
-              }}
-              className={`relative pb-2.5 font-display text-xl font-semibold [font-stretch:85%] ${on ? "text-graphite" : "text-lead hover:text-graphite"}`}
-            >
-              {s.tab}
-              <span className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-full bg-rule">
-                {on &&
-                  (playing ? (
-                    <motion.span key={`${s.key}-run`} className="block h-full bg-ink" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: SCENE_MS / 1000, ease: "linear" }} />
-                  ) : (
-                    <span className="block h-full w-full bg-ink" />
-                  ))}
-              </span>
-            </button>
-          );
-        })}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div role="tablist" aria-label="Uygulamadan ekranlar" className="flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-8">
+          {SCENES.map((s) => {
+            const on = s.key === scene;
+            return (
+              <button
+                key={s.key}
+                role="tab"
+                type="button"
+                aria-selected={on}
+                aria-controls="hero-ekran"
+                onClick={() => {
+                  setAuto(false);
+                  setScene(s.key);
+                }}
+                className={`relative pb-2.5 font-display text-lg font-semibold [font-stretch:85%] sm:text-xl ${on ? "text-graphite" : "text-lead hover:text-graphite"}`}
+              >
+                {s.tab}
+                <span className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-full bg-rule">
+                  {on &&
+                    (playing ? (
+                      <motion.span key={`${s.key}-run`} className="block h-full bg-ink" initial={{ width: "0%" }} animate={{ width: "100%" }} transition={{ duration: s.ms / 1000, ease: "linear" }} />
+                    ) : (
+                      <span className="block h-full w-full bg-ink" />
+                    ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {!reduce && (
+          <button type="button" onClick={() => setAuto((a) => !a)} className="mb-2.5 inline-flex items-center gap-1.5 text-[13px] text-lead hover:text-graphite">
+            <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
+              {auto ? (
+                <path d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor" />
+              ) : (
+                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+              )}
+            </svg>
+            {auto ? "Durdur" : "Oynat"}
+          </button>
+        )}
       </div>
 
       <div id="hero-ekran" role="tabpanel" aria-label={current.tab} className="paper mt-5 overflow-hidden rounded-xl bg-white text-[#262a2e] shadow-[0_30px_60px_-30px_rgba(38,42,46,.35)] ring-1 ring-black/10">
@@ -341,8 +502,10 @@ export default function ProductHero() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={scene} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -10 }} transition={{ duration: 0.25 }}>
                 {scene === "ozet" && <Summary reduce={reduce} />}
-                {scene === "soru" && <QuestionBuild reduce={reduce} />}
                 {scene === "takip" && <Tracking reduce={reduce} />}
+                {scene === "soru" && <QuestionBuild reduce={reduce} />}
+                {scene === "optik" && <OpticRead reduce={reduce} />}
+                {scene === "rapor" && <Report reduce={reduce} />}
               </motion.div>
             </AnimatePresence>
           </div>

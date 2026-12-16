@@ -30,8 +30,8 @@ const UNITS: Unit[] = [
         "Önceki notuna göre 15 puan ve üzeri düşen öğrenciler ayrı listede görünür.",
       ],
       [
-        "Haftada iki kez",
-        "Veli raporu WhatsApp ile gider: denemeler, ödevler, devam ve yaklaşan sınavlar.",
+        "Düzenli veli bildirimi",
+        "Denemeler, ödevler, devam ve yaklaşan sınavlar WhatsApp ile veliye gider.",
       ],
     ],
   },
@@ -81,29 +81,6 @@ const UNITS: Unit[] = [
       ],
     ],
   },
-  {
-    key: "dahili",
-    label: "Dahili ders",
-    who: "Seviye ve devre düzeninde ders veren birimler için.",
-    rows: [
-      [
-        "Her ders",
-        "Ezberleri grup grup işaretleyin: verdi, eksik, veremedi. Teslimi geçen parça gecikmiş olarak işlenir.",
-      ],
-      [
-        "Devre ortası",
-        "Tahrirî imtihanı optik formla yapın ya da okuyucunun dosyasını yükleyin.",
-      ],
-      [
-        "Devre sonunda",
-        "Devre karnesini yazdırın: imtihan sonuçları, ezber durumu, devam ve hoca notu.",
-      ],
-      [
-        "Seviye geçişi",
-        "Sonuçlara göre önerilen geçişleri onaylayın, öğrencileri bir sonraki seviyeye toplu taşıyın.",
-      ],
-    ],
-  },
 ];
 
 /** Kâğıt rengi sabit balon: dolu, yarım ya da boş. Mini ekranlarda durum işareti. */
@@ -130,7 +107,7 @@ function Mark({
   );
 }
 
-/** Satır × sütun balon tablosu: ezber çizelgesi ve hazırlık matrisi aynı dili konuşur. */
+/** Satır × sütun balon tablosu: açık lise hazırlık matrisi. */
 function MarkTable({
   title,
   sub,
@@ -264,35 +241,19 @@ function MiniScreen({
 }) {
   if (unit === "ortaokul") return <Notice reduce={reduce} />;
   if (unit === "lise") return <AbsenceLimit reduce={reduce} />;
-  if (unit === "acik")
-    return (
-      <MarkTable
-        reduce={reduce}
-        sub="Hazırlık, son dönem denemesi"
-        title="Kim hangi derse hazır"
-        cols={["Mat", "Biy", "Tar", "Edb"]}
-        rows={[
-          ["Bilal", "11h1"],
-          ["Burak", "h01h"],
-          ["Murat", "1h11"],
-          ["Kaan", "0h1h"],
-        ]}
-        legend={["hazır", "sınırda", "hazır değil"]}
-      />
-    );
   return (
     <MarkTable
       reduce={reduce}
-      sub="Ezber çizelgesi, Seviye-2"
-      title="Bu haftanın parçaları"
-      cols={["1", "2", "3", "4", "5"]}
+      sub="Hazırlık, son dönem denemesi"
+      title="Kim hangi derse hazır"
+      cols={["Mat", "Biy", "Tar", "Edb"]}
       rows={[
-        ["Yusuf", "111h1"],
-        ["Ömer", "11h00"],
-        ["Hasan", "11111"],
-        ["Ali", "1h1h0"],
+        ["Bilal", "11h1"],
+        ["Burak", "h01h"],
+        ["Murat", "1h11"],
+        ["Kaan", "0h1h"],
       ]}
-      legend={["verdi", "eksik", "veremedi"]}
+      legend={["hazır", "sınırda", "hazır değil"]}
     />
   );
 }

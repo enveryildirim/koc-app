@@ -1,11 +1,14 @@
 import Link from "next/link";
 import BankBand from "./_landing/BankBand";
 import EntryDemo from "./_landing/EntryDemo";
+import ExamAnalysis from "./_landing/ExamAnalysis";
 import ProductHero from "./_landing/ProductHero";
 import UnitWeek from "./_landing/UnitWeek";
 
 /**
- * Açılış sayfası. Hero uygulamanın kendisini gösterir: Özet, soru hazırlama, takibat.
+ * Açılış sayfası. Hero uygulamanın kendisini gösterir: Özet, takibat, soru hazırlama, optik okutma, rapor.
+ * Hikâye: veri kolay girer → sistem sizin yerinize fark eder → sınav havuzdan hazırlanır → deneme hemen analiz edilir
+ * → her birim kendi ihtiyacını bulur.
  * Görsel dil optik form; kendiliğinden oynayan tek sahne hero'daki uygulama penceresi,
  * diğer hareketler kullanıcı bir şey seçince oynar.
  */
@@ -14,7 +17,7 @@ import UnitWeek from "./_landing/UnitWeek";
 const SIGNALS: [string, string, string][] = [
   ["Notu düşen", "Emre T.", "Matematik: 2. yazılı 64 (1. yazılı 93)"],
   ["Devamsızlık sınırı", "Can Ö.", "Özürsüz 9 gün; sınır 10"],
-  ["Ödev yapmayan", "Mert Y.", "Son 4 fizik ödevinin 3'ünü yapmadı"],
+  ["Ödev yapmayan", "Mert Y.", "Son 4 fen ödevinin 3'ünü yapmadı"],
   ["Kalma riski", "Murat A.", "3 zayıf ders; sınıf tekrarı riski"],
   ["Planın gerisinde", "10-A Fizik", "Yıllık planın 2 hafta gerisinde"],
   ["Yoklama alınmadı", "Salı 3. ders", "9-B Kimya, öğretmen adıyla listede"],
@@ -45,7 +48,7 @@ export default function Home() {
         <h1 className="max-w-[16ch] text-[2.9rem] leading-[1.02] font-semibold tracking-[-0.01em] sm:text-[4.2rem] lg:text-[4.8rem]">Kurumunuzun takibi tek ekranda.</h1>
         <div className="mt-6">
           <p className="max-w-[62ch] text-lg text-lead">
-            Özet her sabah dikkat isteyen öğrenciyi gösterir. Sınav soru havuzundan dakikalar içinde hazırlanır. Deneme, ödev, devam ve not öğrenci öğrenci izlenir, veliye rapor olarak gider.
+            Özet her sabah dikkat isteyen öğrenciyi gösterir. Sınav soru havuzundan hazırlanır, optik formlar telefonla okunur, sonuç veliye rapor olarak gider.
           </p>
           <Link href="/giris" className="btn-primary mt-7 px-5 py-2.5 text-base">Giriş yap</Link>
         </div>
@@ -54,11 +57,11 @@ export default function Home() {
         </div>
       </section>
 
-      <Section id="giris-kolay" title="Girmesi kolay" lead="Kayıt nerede doğuyorsa orada girilir: sınıfta telefondan, sınavdan sonra kameradan, okuldan gelen listeyle Excel'den." tone="paper">
+      <Section id="veri-girisi" title="Kolay veri girişi işinizi kolaylaştırır" lead="Kayıt nerede doğuyorsa orada girilir: sınıfta öğretmenin telefonundan, okuldan gelen listeyle Excel'den." tone="paper">
         <EntryDemo />
       </Section>
 
-      <Section id="fark-eder" title="Siz fark etmeden önce" lead="DersTakip kayıtlara her gün sizin yerinize bakar. Dikkat isteyen öğrenci ya da ders, nedeniyle birlikte Özet ekranına ve raporlara düşer.">
+      <Section id="fark-eder" title="Siz fark etmeden önce" lead="Proaktif takip: sorunu siz aramazsınız, DersTakip size getirir. Kayıtlara her gün bakar; notu düşen, devamsızlık sınırına yaklaşan, ödev yapmayan öğrenciyi nedeniyle birlikte Özet'e koyar. Bir tıkla öğrenci kartına, oradan veliye geçersiniz.">
         <ul className="divide-y divide-rule border-y border-rule">
           {SIGNALS.map(([kind, who, why]) => (
             <li key={kind} className="grid gap-1 py-4 sm:grid-cols-[13rem_10rem_1fr] sm:items-baseline sm:gap-6">
@@ -73,13 +76,27 @@ export default function Home() {
         </p>
       </Section>
 
-      <Section id="birimler" title="Her birim kendi işine göre" lead="Ortaokul, örgün lise, açık lise ve dahili ders birimleri tek kurum hesabında durur. Her birimin menüsü, Özet'i ve raporları kendi türüne göre şekillenir; öğrenciler ve raporlar birbirine karışmaz." tone="paper">
+      <Section id="soru-havuzu" title="Soru havuzu" lead="Sorular müfredattaki kazanımlara bağlı durur. MCP desteğiyle Claude, ChatGPT ya da Gemini gibi yapay zekâ aracınız kitaptaki ve PDF'teki soruları dakikalar içinde havuza aktarır. Öğretmen onaylayınca soruyu sınavda kullanırsınız." tone="paper">
+        <BankBand />
+      </Section>
+
+      <Section id="deneme-analizi" title="Deneme biter, analiz hazır" lead="Formlar okunduğu anda sıralı liste, konu ve soru analizi çıkar. Aynı yanlış cevapları paylaşan öğrenci çiftleri ayrı listede görünür; kopya şüphesini dakikalar içinde incelersiniz.">
+        <ExamAnalysis />
+      </Section>
+
+      <Section id="birimler" title="Her birime özgü özellikler, ihtiyaca tam çözüm" lead="Ortaokul, örgün lise ve açık lise birimleri tek kurum hesabında durur. Her birimin menüsü, Özet'i ve raporları kendi türüne göre şekillenir; öğrenciler ve raporlar birbirine karışmaz." tone="paper">
         <UnitWeek />
       </Section>
 
-      <Section id="soru-havuzu" title="Soru havuzu" lead="Sorular müfredattaki kazanımlara bağlı durur; sınavı konu konu kurarsınız, deneme analizi de aynı kazanımlara göre çıkar.">
-        <BankBand />
-      </Section>
+      <section aria-labelledby="video" className="border-t border-rule">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-[minmax(0,20rem)_1fr] md:py-20">
+          <div>
+            <h2 id="video" className="text-[2rem] leading-tight font-semibold">Videoda DersTakip</h2>
+            <p className="mt-3 max-w-[40ch] text-[15px] text-lead">Özetten veli karnesine, birim türleriyle birlikte. Video 78 saniye ve sessizdir.</p>
+          </div>
+          <video className="w-full rounded-xl ring-1 ring-rule" src="/videolar/derstakip-tanitim.mp4" poster="/videolar/derstakip-tanitim.jpg" controls preload="none" muted playsInline />
+        </div>
+      </section>
 
       <section aria-labelledby="gerekmez" className="border-t border-rule bg-graphite text-surface">
         <div className="mx-auto max-w-6xl px-4 py-16 md:py-20">

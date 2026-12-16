@@ -3,12 +3,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useState } from "react";
 
-/** "Girmesi kolay": giriş yolu seçilir, telefon ekranı o yolun kısa sahnesini oynatır. */
+/** "Kolay veri girişi": giriş yolu seçilir, telefon ekranı o yolun kısa sahnesini oynatır. */
 type Way = { key: string; label: string; text: string };
 
 const WAYS: Way[] = [
   { key: "yoklama", label: "Telefondan yoklama", text: "Günün programı hazır gelir. Gelmeyene dokunulur, gerisi geldi sayılır; yoklama birkaç saniyede biter." },
-  { key: "optik", label: "Optik formu telefonla okutun", text: "Optik form sistemden basılır. Cevap kâğıdı telefonun kamerasıyla okunur; öğrenci ve kitapçık formdan tanınır." },
+  { key: "odev", label: "Ödevi telefondan işaretleyin", text: "Öğretmen ödevi sınıfta açar, her öğrencinin karşısında Yaptı, Eksik ya da Yapmadı'ya dokunur. Yapma oranı Özet'e ve veli raporuna kendiliğinden geçer." },
   { key: "excel", label: "Excel'den toplu aktarın", text: "Öğrenci listesi, okul notları ve resmî sonuçlar Excel'den gelir. Önizleme hatalı satırı kaydetmeden önce gösterir." },
   { key: "not", label: "Kaydet ve sonraki", text: "Sözlü ve şifâhî puanı cetvelden seçin, sıradaki öğrenciye geçin. Değerlendirilmeyen öğrenci uyarılır." },
 ];
@@ -54,49 +54,50 @@ function Attendance({ reduce }: { reduce: boolean | null }) {
   );
 }
 
-function OpticScan({ reduce }: { reduce: boolean | null }) {
-  const marks = ["CADB", "BDAC", "ACDB", "DBCA", "CBAD"];
+/** Ödev kontrolü: durumlar sırayla işaretlenir, yapmayan öğrenci Özet'e düşer. */
+const HOMEWORK: [string, number][] = [
+  ["Emre T.", 0],
+  ["Yusuf A.", 0],
+  ["Mert Y.", 2],
+  ["Ahmet K.", 1],
+  ["Ömer D.", 0],
+];
+const HOMEWORK_STATES = ["Yaptı", "Eksik", "Yapmadı"];
+
+function HomeworkCheck({ reduce }: { reduce: boolean | null }) {
   return (
-    <div>
-      <div className="relative overflow-hidden rounded-md bg-[#eceee9] p-3">
-        <div className="rounded bg-white p-2.5 shadow-[0_1px_0_rgba(0,0,0,.08)]">
-          <p className="mb-1.5 text-[10px] font-semibold">LGS Deneme 3, A kitapçığı</p>
-          <div className="space-y-1">
-            {marks.map((row, ri) => (
-              <div key={ri} className="flex items-center gap-1.5">
-                <span className="num w-3 text-right text-[9px] text-[#a03d62]">{ri + 1}</span>
-                {"ABCD".split("").map((L) => (
-                  <span key={L} className="relative size-3.5 rounded-full border border-[#a03d62]/60">
-                    {row[ri % 4] === L && <span className="absolute inset-[2px] rounded-full bg-[#262a2e]" />}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-        {!reduce && (
-          <motion.div
-            aria-hidden
-            className="absolute inset-x-2 h-0.5 bg-[#a03d62] shadow-[0_0_10px_2px_rgba(160,61,98,.45)]"
-            initial={{ top: "8%", opacity: 0 }}
-            animate={{ top: ["8%", "92%", "8%"], opacity: [0, 1, 0] }}
-            transition={{ duration: 1.4, ease: "easeInOut" }}
-          />
-        )}
-        <span aria-hidden className="absolute top-1.5 left-1.5 size-4 border-t-2 border-l-2 border-[#262a2e]" />
-        <span aria-hidden className="absolute top-1.5 right-1.5 size-4 border-t-2 border-r-2 border-[#262a2e]" />
-        <span aria-hidden className="absolute bottom-1.5 left-1.5 size-4 border-b-2 border-l-2 border-[#262a2e]" />
-        <span aria-hidden className="absolute right-1.5 bottom-1.5 size-4 border-r-2 border-b-2 border-[#262a2e]" />
-      </div>
-      <motion.div {...item(reduce, 6)} className="mt-4 text-[13px]">
-        <p className="font-semibold">Okundu: Ahmet K., A kitapçığı</p>
-        <p className="num mt-1 text-[#5f656c]">
-          Türkçe 8,67 &nbsp; Matematik 7,67 &nbsp; <b className="text-[#262a2e]">Net 16,33</b>
-        </p>
-      </motion.div>
-      <motion.div {...item(reduce, 8)} className="mt-3 rounded-md bg-[#262a2e] py-2 text-center text-[13px] font-medium text-white">
-        Sıradaki kâğıt
-      </motion.div>
+    <div className="text-[13px]">
+      <p className="text-[12px] text-[#5f656c]">Fen Bilimleri, 8-B, teslim 12 Aralık</p>
+      <p className="font-semibold">Kuvvet ve enerji, ödev 4</p>
+      <ul className="mt-3 divide-y divide-black/10 border-y border-black/10">
+        {HOMEWORK.map(([n, state], i) => (
+          <li key={n} className="flex items-center justify-between gap-2 py-2">
+            <span className={state === 2 ? "font-medium text-[#a03d62]" : ""}>{n}</span>
+            <span className="flex gap-0.5 rounded-md bg-[#eceee9] p-0.5 text-[10.5px]">
+              {HOMEWORK_STATES.map((label, si) => {
+                const on = si === state;
+                return (
+                  <motion.span
+                    key={label}
+                    initial={false}
+                    animate={on && !reduce ? { backgroundColor: ["rgba(0,0,0,0)", si === 2 ? "#a03d62" : "#262a2e"], color: ["#5f656c", "#ffffff"] } : undefined}
+                    transition={{ delay: 0.3 + i * 0.32, duration: 0.15 }}
+                    className={`rounded px-1.5 py-0.5 ${on && reduce ? (si === 2 ? "bg-[#a03d62] text-white" : "bg-[#262a2e] text-white") : on ? "" : "text-[#5f656c]"}`}
+                  >
+                    {label}
+                  </motion.span>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <motion.p {...item(reduce, 9)} className="mt-4 text-[12px]">
+        Yapma oranı <b className="num">%60</b>
+      </motion.p>
+      <motion.p {...item(reduce, 10)} className="mt-2 border-l-2 border-[#a03d62] pl-2.5 text-[12px] text-[#a03d62]">
+        Mert Y. son 4 ödevin 3&apos;ünü yapmadı. Özet&apos;te dikkat isteyenler listesinde.
+      </motion.p>
     </div>
   );
 }
@@ -213,7 +214,7 @@ export default function EntryDemo() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={way.key} initial={reduce ? false : { opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={reduce ? undefined : { opacity: 0, x: -18 }} transition={{ duration: 0.2 }}>
               {way.key === "yoklama" && <Attendance reduce={reduce} />}
-              {way.key === "optik" && <OpticScan reduce={reduce} />}
+              {way.key === "odev" && <HomeworkCheck reduce={reduce} />}
               {way.key === "excel" && <ExcelImport reduce={reduce} />}
               {way.key === "not" && <ScoreNext reduce={reduce} />}
             </motion.div>

@@ -5,7 +5,7 @@ import { useState } from "react";
 
 /** Soru havuzu: bir sorunun kaynaktan kitapçığa yolu. Adımlar gerçekten sıralı, bu yüzden numaralı. */
 const STEPS: [string, string][] = [
-  ["Kaynaktan alın", "Kitap ya da deneme PDF'inde soruyu kırpın; şekli soruyla birlikte gelir. Yapay zekâ aracınız da soru aktarabilir ya da yeni soru yazabilir."],
+  ["Kaynaktan alın", "Kitap ya da deneme PDF'inde soruyu kırpın; şekli soruyla birlikte gelir. Yapay zekâ aracınız MCP bağlantısıyla bir kitaptaki soruları toplu aktarır ya da yeni soru yazar."],
   ["Konuya bağlanır", "Soru ders, konu ve kazanımla etiketlenir. Aynı soru havuza ikinci kez girmez."],
   ["Öğretmen onaylar", "Onaylanmayan soru hiçbir sınava girmez; yapay zekânın yazdığı da dahil."],
   ["Kitapçığa girer", "Onaylı sorulardan sınav, deneme ya da çalışma kâğıdı hazırlanır, optik formu birlikte basılır."],
@@ -55,6 +55,10 @@ function Stage({ step, reduce }: { step: number; reduce: boolean | null }) {
           />
         </div>
         <Lines n={4} from={2} />
+        <motion.p {...pop(1.1)} className="mt-4 flex items-center gap-2 border-t border-black/10 pt-3 text-[11px]">
+          <span className="rounded bg-[#262a2e] px-1.5 py-0.5 text-[10px] font-semibold text-white">MCP</span>
+          Yapay zekâ aracınızdan 12 soru geldi, onay bekliyor.
+        </motion.p>
       </div>
     );
   if (step === 1)
@@ -121,7 +125,10 @@ export default function BankBand() {
               <button type="button" aria-pressed={on} onClick={() => setStep(i)} className="group flex w-full gap-4 py-4 text-left">
                 <span className={`num mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] text-[13px] font-semibold ${on ? "border-graphite bg-graphite text-surface" : "border-ink/60 text-ink group-hover:border-ink"}`}>{i + 1}</span>
                 <span>
-                  <span className={`block font-display text-xl font-semibold [font-stretch:82%] ${on ? "" : "text-lead group-hover:text-graphite"}`}>{title}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className={`font-display text-xl font-semibold [font-stretch:82%] ${on ? "" : "text-lead group-hover:text-graphite"}`}>{title}</span>
+                    {i === 0 && <span className="rounded-full bg-ink-soft px-2.5 py-0.5 text-[12px] font-medium text-ink">MCP desteği</span>}
+                  </span>
                   {on && <span className="mt-1 block max-w-[58ch] text-[15px]">{text}</span>}
                 </span>
               </button>
