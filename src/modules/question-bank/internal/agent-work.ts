@@ -15,8 +15,9 @@ import { getFile } from "@/shared/storage";
 import { normalizeLevel } from "@/shared/cognitive";
 import { foldName, levelKey, subjectKey } from "@/modules/catalog";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
-import { countBlanks, isQuestionType, LIMITS, MAX_OPTIONS, normalizeAnswer, OPTION_LETTERS, parseContent, plainText, splitFill, TEXT_LIMITS, type QuestionContent } from "../index";
+import { countBlanks, isQuestionType, LIMITS, MAX_OPTIONS, normalizeAnswer, OPTION_LETTERS, parseContent, plainText, splitFill, TEXT_LIMITS, type BankScope, type QuestionContent } from "../index";
 import { canonizer, cleanExplanation, NO_ANSWER, searchOf } from "./items";
+import { scopeWhere } from "./list-items";
 
 /** Bakım listesinin durumları: hangi eksiğe göre süzülür. */
 export const WORK_STATUSES = {
@@ -41,6 +42,8 @@ export type WorkFilter = {
   images?: boolean;
   offset?: number;
   limit?: number;
+  /** Yapay zekâ bağlantısının ders / düzey kapsamı */
+  scope?: BankScope;
 };
 
 const WORK_LIMIT = 20;
@@ -58,7 +61,7 @@ export const MAINTENANCE_NOTE = "Bakım notu:";
  * Kesilmiş sorularda görsel, metni yoksa (ya da `images`) base64 olarak eklenir. `total`: süzgece uyan bütün sorular.
  */
 export async function workQueue(ownerId: string, f: WorkFilter = {}) {
-  const where: Prisma.QuestionItemWhereInput = { ownerId, archivedAt: null, withdrawnByAuthorAt: null };
+  const where: Prisma.QuestionItemWhereInput = { ownerId, archivedAt: null, withdrawnByAuthorAt: null, ...scopeWhere(f.scope) };
   const and: Prisma.QuestionItemWhereInput[] = [];
   if (f.subject) where.subject = f.subject;
   if (f.grade) where.grade = f.grade;
@@ -136,14 +139,15 @@ export type AgentEdit = {
 /**
  * Agent'ın düzenlemelerini yazar. Önce hepsi doğrulanır (bir hata varsa hiçbiri yazılmaz; hata "3. soru: …" diye başlar),
  * sonra yalnızca boş alanlar doldurulur. Soru başına doldurulan ve dolu olduğu için dokunulmayan alanları döndürür.
+ * `by.scope`: bağlantının kapsamı dışındaki soru "bulunamadı" sayılır; `by.aiBy`: değiştiren bağlantı, soruya yazılır.
  */
-export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
+export async function agentUpdate(ownerId: string, list: AgentEdit[], by: { scope?: BankScope; aiBy?: string } = {}) {
   if (!Array.isArray(list) || !list.length) throw invalid("Düzenleme yok.");
   if (list.length > LIMITS.batch) throw invalid(`Tek seferde en fazla ${LIMITS.batch} soru.`);
   const ids = list.map((x) => String(x.id));
   if (new Set(ids).size !== ids.length) throw invalid("Her soru bir düzenleme listesinde yalnızca bir kez yer alabilir.");
   const rows = await prisma.questionItem.findMany({
-    where: { ownerId, id: { in: ids }, archivedAt: null, withdrawnByAuthorAt: null },
+    where: { ownerId, id: { in: ids }, archivedAt: null, withdrawnByAuthorAt: null, ...scopeWhere(by.scope) },
     select: {
       id: true, type: true, content: true, transcript: true, imageKey: true, answer: true, explanation: true, topic: true, level: true,
       subject: true, grade: true, text: true, sourceNote: true, agentNote: true, curriculumTopicId: true, transcriptBy: true,
@@ -260,6 +264,7 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[]) {
         Object.assign(data, { transcript: JSON.stringify(p.transcript), transcriptBy: "AI", text });
       }
       if (p.topic || p.transcript) data.searchText = searchOf(tags, text, p.r.sourceNote);
+      if (by.aiBy && (p.filled.length || p.noted)) data.aiBy = by.aiBy;
       return { snapshot: p.r, data };
     });
 

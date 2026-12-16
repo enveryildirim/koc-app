@@ -1,9 +1,9 @@
 /**
  * Veli karnesi: bir öğrencinin seçilen dönemdeki deneme, ödev ve devam özeti;
- * paylaşım linkleri (parentToken/parentSharedAt/parentViewedAt) ve öğretmen görüşü (parentNote).
- * Student tablosunun yalnızca bu veli alanlarını reporting yazar.
+ * paylaşım linkleri (parentTokenHash/parentTokenSealed/parentSharedAt/parentViewedAt) ve öğretmen görüşü (parentNote).
+ * Student tablosunun yalnızca bu veli alanlarını reporting yazar. Bağlantı anahtarı düz metin saklanmaz (shared/secret-token).
  */
-import { randomBytes } from "crypto";
+import { issueSecretToken, openToken, sealToken, tokenHash, usedWithin } from "@/shared/secret-token";
 import type { Student, Classroom } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
@@ -19,7 +19,20 @@ import { schoolStandings } from "./school-records";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
 import { attendanceSummary, homeworkSummary } from "./summary";
 
-export const newParentToken = () => randomBytes(18).toString("base64url");
+/** Veli bağlantısı 180 gün açılmazsa (paylaşımdan ya da velinin son açışından bu yana) geçersiz olur; yeniden paylaşılır. */
+export const PARENT_LINK_IDLE_DAYS = 180;
+
+type ParentLinkFields = { parentTokenSealed: string | null; parentSharedAt: Date | null; parentViewedAt: Date | null };
+
+const parentLinkActive = (s: Pick<ParentLinkFields, "parentSharedAt" | "parentViewedAt">, now = Date.now()) => {
+  const last = [s.parentSharedAt, s.parentViewedAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
+  return usedWithin(last, PARENT_LINK_IDLE_DAYS, now);
+};
+
+/** Panelde gösterilecek veli bağlantısı anahtarı: yoksa, süresi dolmuşsa ya da şifreli kopya açılamıyorsa null. */
+export function parentLinkToken(s: ParentLinkFields) {
+  return s.parentTokenSealed && parentLinkActive(s) ? openToken(s.parentTokenSealed) : null;
+}
 
 const ParentLinksInput = z.object({
   action: z.enum(["share", "renew", "revoke"], "Geçersiz istek."),
@@ -290,9 +303,9 @@ export async function parentReportByToken(
   token: string, from: string, to: string, viewerId: string | null,
   optionsFor: (ownerId: string) => Promise<ParentReportOptions> = async () => ({}),
 ) {
-  if (token.length < 20) return null;
-  const student = await prisma.student.findUnique({ where: { parentToken: token }, include: { classroom: true } });
-  if (!student) return null;
+  if (token.length < 20 || token.length > 64) return null;
+  const student = await prisma.student.findUnique({ where: { parentTokenHash: tokenHash(token) }, include: { classroom: true } });
+  if (!student || !parentLinkActive(student)) return null;
   if (viewerId !== student.ownerId) {
     await prisma.student.update({ where: { id: student.id }, data: { parentViewedAt: new Date() } });
   }
@@ -309,7 +322,7 @@ function shareRow(s: StudentWithClass) {
     className: s.classroom?.name ?? "Kurum dışı",
     parentName: s.parentName,
     parentPhone: s.parentPhone,
-    token: s.parentToken,
+    token: parentLinkToken(s),
     sharedAt: s.parentSharedAt?.toISOString() ?? null,
     viewedAt: s.parentViewedAt?.toISOString() ?? null,
     note: s.parentNote,
@@ -324,7 +337,7 @@ export async function parentShares(ownerId: string, filter: StudentFilter) {
 
 /**
  * Veli karnesi linklerini yönetir.
- *  - share:  linki olmayanlara link oluşturur (varsa aynısını korur)
+ *  - share:  geçerli linki olmayanlara link oluşturur (geçerli olanı korur; süresi dolmuşsa yenisini üretir)
  *  - renew:  yeni link üretir (eski link geçersiz olur)
  *  - revoke: linki iptal eder
  * Başka kurumun öğrencileri sessizce atlanır.
@@ -334,12 +347,21 @@ export async function manageParentLinks(ownerId: string, input: unknown) {
   const students = await prisma.student.findMany({ where: { ownerId, id: { in: studentIds } } });
   const out: Record<string, { token: string | null; sharedAt: string | null }> = {};
   for (const s of students) {
-    let data: { parentToken: string | null; parentSharedAt: Date | null; parentViewedAt?: null };
-    if (action === "revoke") data = { parentToken: null, parentSharedAt: null, parentViewedAt: null };
-    else if (action === "renew" || !s.parentToken) data = { parentToken: newParentToken(), parentSharedAt: new Date(), parentViewedAt: null };
-    else data = { parentToken: s.parentToken, parentSharedAt: s.parentSharedAt };
-    const u = await prisma.student.update({ where: { id: s.id }, data });
-    out[s.id] = { token: u.parentToken, sharedAt: u.parentSharedAt?.toISOString() ?? null };
+    const current = action === "share" ? parentLinkToken(s) : null;
+    if (current) {
+      out[s.id] = { token: current, sharedAt: s.parentSharedAt?.toISOString() ?? null };
+      continue;
+    }
+    if (action === "revoke") {
+      await prisma.student.update({ where: { id: s.id }, data: { parentToken: null, parentTokenHash: null, parentTokenSealed: null, parentSharedAt: null, parentViewedAt: null } });
+      out[s.id] = { token: null, sharedAt: null };
+      continue;
+    }
+    // renew ya da geçerli bağlantısı olmayan (hiç yok, süresi dolmuş, gösterilemiyor) öğrenciye yeni bağlantı
+    const { token, hash, sealed } = issueSecretToken();
+    const sharedAt = new Date();
+    await prisma.student.update({ where: { id: s.id }, data: { parentToken: null, parentTokenHash: hash, parentTokenSealed: sealed, parentSharedAt: sharedAt, parentViewedAt: null } });
+    out[s.id] = { token, sharedAt: sharedAt.toISOString() };
   }
   return out;
 }
@@ -350,4 +372,15 @@ export async function saveParentNote(ownerId: string, input: unknown) {
   const st = await prisma.student.findFirst({ where: { id: studentId, ownerId }, select: { id: true } });
   if (!st) throw notFound("Bulunamadı.");
   await prisma.student.update({ where: { id: st.id }, data: { parentNote: note } });
+}
+
+/** Açılışta: eski düz metin veli anahtarlarını özet + şifreli kopyaya taşır (instrumentation-node). Taşınan sayısını döndürür. */
+export async function sealLegacyParentLinks() {
+  const rows = await prisma.student.findMany({ where: { parentToken: { not: null } }, select: { id: true, parentToken: true } });
+  for (const { id, parentToken } of rows) {
+    if (parentToken) {
+      await prisma.student.update({ where: { id }, data: { parentToken: null, parentTokenHash: tokenHash(parentToken), parentTokenSealed: sealToken(parentToken) } });
+    }
+  }
+  return rows.length;
 }

@@ -276,6 +276,11 @@ model McpOAuthGrant {
   accessHash      String?               @unique
   accessExpiresAt DateTime?
   refreshVersion  Int                   @default(0)
+  /// Yetki kapsamı (izin ekranında seçilir): read (yalnız okuma) | write (okuma + onaya soru gönderme, eksik alan doldurma)
+  access          String                @default("write")
+  /// Bağlantının erişebildiği dersler ve düzeyler (katalog kimlikleri, JSON dizi). Boş metin = hepsi
+  subjectIds      String                @default("")
+  levelIds        String                @default("")
   expiresAt       DateTime
   createdAt       DateTime              @default(now())
   lastUsedAt      DateTime?
@@ -302,7 +307,8 @@ model Invite {
 }
 
 /// Kişisel giriş linki (öğretmen / etüt mesulü). identity modülünündür; ad ve rol schedule'dan eşitlenir.
-/// Link yenilenir ya da kaldırılırsa bu linkle açılmış oturumlar da geçersiz olur.
+/// Link yenilenir ya da kaldırılırsa bu linkle açılmış oturumlar da geçersiz olur. 90 gün kullanılmazsa (giriş ya da
+/// oturumla işlem) geçersiz olur. Anahtar düz metin saklanmaz: özet + şifreli kopya (shared/secret-token).
 model AccessLink {
   id         String    @id @default(cuid())
   ownerId    String
@@ -311,8 +317,12 @@ model AccessLink {
   name       String
   /// TEACHER | MENTOR (Teacher.role ile aynı)
   role       String
-  token      String    @unique
+  /// Eski düz metin anahtar: açılışta özet + şifreli kopyaya taşınır ve boşaltılır (instrumentation-node > sealLegacyTokens)
+  token      String?   @unique
+  tokenHash  String?   @unique
+  tokenSealed String   @default("")
   createdAt  DateTime  @default(now())
+  /// Son kullanım: linkle giriş ya da linkle açılmış oturumda işlem (saatte bir güncellenir)
   lastUsedAt DateTime?
 
   @@index([ownerId])
@@ -444,8 +454,12 @@ model Student {
   parentPhone    String            @default("")
   /// Kurum dışı öğrenci (STS: dışarıdan sınava katılan)
   external       Boolean           @default(false)
-  /// Veli karnesi paylaşım anahtarı (giriş gerektirmeyen link). null = paylaşılmadı / iptal edildi
+  /// Eski düz metin veli anahtarı: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
   parentToken    String?           @unique
+  /// Veli karnesi paylaşım anahtarının özeti ve şifreli kopyası (giriş gerektirmeyen link). null = paylaşılmadı / iptal edildi.
+  /// 180 gün açılmazsa (paylaşımdan ya da son görülmeden bu yana) geçersiz olur
+  parentTokenHash   String?        @unique
+  parentTokenSealed String?
   parentSharedAt DateTime?
   parentViewedAt DateTime?
   /// Veli karnesinde gösterilen öğretmen / rehberlik görüşü
@@ -545,8 +559,11 @@ model Exam {
   /// Öğrenciye özel denemede tek katılımcı.
   targetStudentId String?
   targetStudent   Student?     @relation("IndividualExamStudent", fields: [targetStudentId], references: [id], onDelete: Cascade)
-  /// Çözüm sayfası (/cozum/<token>, girişsiz): kitapçığa basılan QR'ın anahtarı; ilk gerektiğinde üretilir
+  /// Eski düz metin çözüm anahtarı: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
   solutionToken String?      @unique
+  /// Çözüm sayfası (/cozum/<token>, girişsiz): kitapçığa basılan QR'ın anahtarının özeti ve şifreli kopyası; ilk gerektiğinde üretilir
+  solutionTokenHash   String? @unique
+  solutionTokenSealed String?
   /// Öğretmen "Çözümleri yayınla" deyince true; kapalıyken QR okutulsa da çözümler görünmez
   solutionsOpen Boolean      @default(false)
   createdAt     DateTime     @default(now())
@@ -624,8 +641,11 @@ model ExamResult {
   score         Float    @default(0)
   /// OMR | TXT | MANUAL
   source        String   @default("MANUAL")
-  /// Karnedeki kişisel çözüm QR'ının anahtarı (yalnızca bu öğrencinin yanlış ve boşları); ilk gerektiğinde üretilir
+  /// Eski düz metin anahtar: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
   solutionToken String?  @unique
+  /// Karnedeki kişisel çözüm QR'ının anahtarının özeti ve şifreli kopyası (yalnızca bu öğrencinin yanlış ve boşları); ilk gerektiğinde üretilir
+  solutionTokenHash   String? @unique
+  solutionTokenSealed String?
   createdAt     DateTime @default(now())
 
   @@unique([examId, studentId])
@@ -919,6 +939,9 @@ model QuestionItem {
   /// Onay bekliyor: yapay zekâ (MCP) ile eklenen soru, öğretmen onaylayana kadar havuz listesinde ve sınav kurarken görünmez
   /// ("Onay bekleyen" süzgecinde listelenir)
   needsReview         Boolean              @default(false)
+  /// Yapay zekâ ile ekleyen ya da son değiştiren bağlantı: "onaylayan kişi · istemci adı" (ör. "Ayşe Yılmaz · Claude").
+  /// Bağlantı silinse de kalır; elle girilen soruda boş
+  aiBy                String               @default("")
   /// Yapay zekâ agent'ının notu: emin olmadığı noktalar (öğretmen onaylarken okur; onaydan sonra soru ayrıntısında kalır)
   agentNote           String               @default("")
   /// Yapay zekâ sorusunun nasıl yapıldığı: transcribed (kaynaktan olduğu gibi aktarıldı) | adapted (kaynaktan uyarlandı) |

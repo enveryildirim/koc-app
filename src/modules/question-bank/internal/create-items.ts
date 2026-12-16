@@ -74,7 +74,8 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
  * Kaydı kimin yazdığı: AI (MCP üzerinden bir yapay zekâ agent'ı) ise soru onay bekler.
  * allowSimilar: elle yazmada havuzdaki bir soruyla "Aynı soru" çıkarsa kayıt onay ister (409 + confirm); kullanıcı onaylarsa true gelir.
  */
-export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean };
+/** `aiBy`: yapay zekâ sorusunu ekleyen bağlantı ("onaylayan · istemci"); soruda kalır, onay ekranında görünür. */
+export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean; aiBy?: string };
 
 const short = (s: string, n = 70) => {
   const t = stripEmphasis(s).replace(/\s+/g, " ").trim();
@@ -113,7 +114,7 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
       const agentNote = ai ? note : "";
       // Uyarlanan / yeni yazılan sorunun cevabını agent bulmuştur; aktarılanda kaynağın anahtarı mı, agent mı (bilinmiyorsa boş)
       const answerBy = !ai ? "" : basis !== "transcribed" ? "agent" : (givenBy ?? "");
-      return { ...tags, ...c, ...extra, agentNote, basis, answerBy, searchText: searchOf(c, w.text, extra.sourceNote), type: w.type, content: JSON.stringify(w.content), text: w.text, answer: w.answer, origin: ai ? "AI" : "MANUAL", needsReview: ai };
+      return { ...tags, ...c, ...extra, agentNote, basis, answerBy, searchText: searchOf(c, w.text, extra.sourceNote), type: w.type, content: JSON.stringify(w.content), text: w.text, answer: w.answer, origin: ai ? "AI" : "MANUAL", needsReview: ai, aiBy: ai ? (by.aiBy ?? "").slice(0, 200) : "" };
     } catch (e) {
       if (label && e instanceof Error && !e.message.startsWith(label)) throw invalid(`${label}: ${e.message}`);
       throw e;

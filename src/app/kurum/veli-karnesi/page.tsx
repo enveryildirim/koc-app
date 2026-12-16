@@ -1,5 +1,5 @@
 import { classroomsOf } from "@/modules/enrollment/server";
-import { institutionName, requireOwner } from "@/modules/identity/server";
+import { institutionName, isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { normalizePeriod, parentShares } from "@/modules/reporting/server";
 import { Empty, PageHeader } from "@/shared/ui/kurum";
 import ParentPanel from "@/modules/reporting/ui/parent/ParentPanel";
@@ -14,6 +14,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const classes = await classroomsOf(ownerId);
   const institution = await institutionName(ownerId);
+  const canShare = await isAccountOwner();
   const classId = sp.class ?? classes[0]?.id ?? "";
   const { from, to } = normalizePeriod(sp.from, sp.to);
 
@@ -36,6 +37,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           from={from}
           to={to}
           students={students}
+          canShare={canShare}
         />
       )}
     </>

@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronDown, PlugZap } from "lucide-react";
 import { mcpAddress } from "@/mcp/endpoint";
 import { accountOwnerOrThrow, institutionName, institutionProfile, isAccountOwner, listMcpGrants, requireOwner, revokeMcpGrant } from "@/modules/identity/server";
 import { INSTITUTION_TYPE_LABELS } from "@/modules/identity";
+import { listLevels, listSubjects } from "@/modules/catalog/server";
 import { fmtDateTime } from "@/shared/date";
 import { mcpConnection, MCP_SETTINGS_PATH } from "@/shared/mcp";
 import { PageHeader } from "@/shared/ui/kurum";
@@ -22,6 +23,12 @@ export default async function Page() {
   const ownerId = await requireOwner();
   const [endpoint, canManage, profile, name] = await Promise.all([mcpAddress(), isAccountOwner(), institutionProfile(ownerId), institutionName(ownerId)]);
   const grants = canManage ? await listMcpGrants(ownerId) : [];
+  // Kapsamdaki ders ve düzeylerin adları (silinmiş kimlik listede görünmez)
+  const [subjects, levels] = grants.some((g) => g.scope.subjectIds || g.scope.levelIds)
+    ? await Promise.all([listSubjects(ownerId), listLevels(ownerId)])
+    : [[], []];
+  const names = new Map([...subjects, ...levels].map((x) => [x.id, x.name]));
+  const scopeText = (ids: string[] | null, all: string) => (ids ? ids.map((id) => names.get(id)).filter(Boolean).join(", ") || "hiçbiri" : all);
   const unit = { name, group: profile.group.name, type: INSTITUTION_TYPE_LABELS[profile.type] };
   const resource = endpoint?.resource;
   const prompt = resource && setupPrompt(resource, unit);
@@ -106,6 +113,12 @@ export default async function Page() {
                     <span className="font-semibold [overflow-wrap:anywhere]">{grant.client.name}</span>
                     <span className="text-xs text-lead [overflow-wrap:anywhere]">{new URL(grant.redirectUri).host}</span>
                     <span className="text-xs text-lead">{grant.lastUsedAt ? `Son kullanım ${fmtDateTime(grant.lastUsedAt)}` : "Henüz kullanılmadı"}</span>
+                    <span className="basis-full text-xs text-lead [overflow-wrap:anywhere]">
+                      Onaylayan <span className="font-semibold text-graphite">{grant.approvedBy.name}</span> ({grant.approvedBy.email})
+                      {" · "}{grant.scope.access === "read" ? "Yalnızca okuma" : "Okuma ve onaya soru gönderme"}
+                      {" · "}Dersler: {scopeText(grant.scope.subjectIds, "tümü")}
+                      {" · "}Düzeyler: {scopeText(grant.scope.levelIds, "tümü")}
+                    </span>
                     <form action={disconnect} className="ms-auto">
                       <input type="hidden" name="id" value={grant.id} />
                       <button className="link-danger">Bağlantıyı kaldır</button>

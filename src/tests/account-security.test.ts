@@ -101,7 +101,7 @@ describe("yapay zekâ bağlantıları", () => {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }), resource);
     if (!auth) throw new Error("Yetki isteği okunamadı.");
-    const code = await approveMcpAuthorization(auth, userId, ids.unit);
+    const code = await approveMcpAuthorization(auth, userId, ids.unit, { access: "write", subjectIds: null, levelIds: null });
     if (!code) throw new Error("Yetki onaylanamadı.");
     const tokens = await exchangeMcpToken(new URLSearchParams({
       client_id: client.client_id, grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: callback,
@@ -112,7 +112,7 @@ describe("yapay zekâ bağlantıları", () => {
 
   it("hesabın bütün erişimi kapanınca bağlantı da kapanır", async () => {
     const { clientId, access_token, refresh_token } = await connect(ids.owner);
-    await expect(ownerFromMcpToken(access_token, resource)).resolves.toEqual({ id: ids.unit });
+    await expect(ownerFromMcpToken(access_token, resource)).resolves.toMatchObject({ id: ids.unit, by: "Yönetici · MCP istemcisi" });
 
     await endAccountAccess(ids.owner);
 

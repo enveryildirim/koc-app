@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { api, readJson } from "@/shared/http";
-import { tooMany } from "@/shared/errors";
+import { invalid, tooMany } from "@/shared/errors";
 import { clientIp, hit } from "@/shared/rateLimit";
 import { login } from "@/modules/identity/server";
 
@@ -11,8 +11,11 @@ const WINDOW = 15 * 60_000;
  * E-posta sınırı adrese bağlı: başkası bir hesabı kendi adresinden deneyerek sahibini kilitleyemez; genel sınır dağıtık denemeyi yavaşlatır.
  * Gövde 16 KB ile sınırlı; adres sınırı aşılınca e-posta sayaçları hiç açılmaz ve e-posta sayaç anahtarına özeti
  * olarak girer: kimliği doğrulanmamış istekler sayaç belleğine istedikleri boyutta metin bırakamasın.
+ * Gövde yalnız `application/json` kabul edilir: başka bir sitedeki form (text/plain) giriş isteği gönderemez
+ * (giriş CSRF'i; ayrıca middleware başka siteden gelen isteği reddeder).
  */
 export const POST = api(async (req) => {
+  if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) throw invalid("İstek biçimi geçersiz.");
   const body = (await readJson(req)) as { email?: unknown } | null;
   const email = String(body?.email ?? "").toLowerCase().trim();
   const ip = clientIp(req);

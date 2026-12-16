@@ -13,7 +13,7 @@ import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
 import ParentCard from "@/modules/reporting/ui/parent/ParentCard";
 import { combinedTopics, topicStatKey } from "@/modules/exams";
-import { creditOverview, defaultPeriod, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
+import { creditOverview, defaultPeriod, parentLinkToken, studentOverview, studentSuccessScore } from "@/modules/reporting/server";
 import StudentCreditCard from "@/modules/reporting/ui/credits/StudentCreditCard";
 import ScoreCard from "@/modules/reporting/ui/score/ScoreCard";
 import { studentAssessments } from "@/modules/assessment/server";
@@ -100,6 +100,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <ParentCard
         institution={institution}
+        canShare={manager}
         from={period.from}
         to={period.to}
         student={{
@@ -109,7 +110,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           className: st.classroom?.name ?? "",
           parentName: st.parentName,
           parentPhone: st.parentPhone,
-          token: st.parentToken,
+          token: parentLinkToken(st),
           sharedAt: st.parentSharedAt?.toISOString() ?? null,
           viewedAt: st.parentViewedAt?.toISOString() ?? null,
           note: st.parentNote,

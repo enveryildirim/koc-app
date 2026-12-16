@@ -28,3 +28,12 @@ describe("POST /api/auth/login", () => {
     expect((await post("198.51.100.3", "{")).status).toBe(400);
   });
 });
+
+describe("POST /api/auth/login içerik türü", () => {
+  it("JSON olmayan gövdeyi (başka sitedeki form) reddeder", async () => {
+    login.mockClear();
+    const res = await POST(new Request("http://x/api/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.c", password: "x" }), headers: { "x-forwarded-for": "198.51.100.9", "content-type": "text/plain" } }), undefined);
+    expect(res.status).toBe(400);
+    expect(login).not.toHaveBeenCalled();
+  });
+});

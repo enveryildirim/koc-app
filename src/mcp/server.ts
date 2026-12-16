@@ -25,6 +25,7 @@ async function main() {
     ownerId: async () => (await resolveLocalOwner(process.env.MCP_OWNER_EMAIL, process.env.MCP_OWNER_INSTITUTION_ID)).id,
     appUrl: process.env.MCP_APP_URL ?? "http://localhost:3000",
     localFiles: true,
+    by: "Yerel bağlantı",
   });
   await server.connect(new StdioServerTransport());
   console.error(`Ders Takip MCP ready for ${owner.name}`);

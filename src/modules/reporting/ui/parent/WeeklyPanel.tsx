@@ -26,7 +26,8 @@ export type WeeklyPanelRow = ShareStudent & {
   risk: { level: ScoreLevel | null; reasons: string[] } | null;
 };
 
-type Props = { institution: string; weekStart: string; period?: ReportPeriod; template: WeeklyTemplate; rows: WeeklyPanelRow[] };
+/** `canShare`: eksik karne bağlantılarını oluşturabilir (yalnız kurum yöneticisi). */
+type Props = { institution: string; weekStart: string; period?: ReportPeriod; template: WeeklyTemplate; rows: WeeklyPanelRow[]; canShare: boolean };
 
 async function post(body: Record<string, unknown>) {
   const res = await fetch("/api/org/parent-links/weekly", {
@@ -41,7 +42,7 @@ async function post(body: Record<string, unknown>) {
 
 const fmt = (iso: string) => fmtDateTime(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default function WeeklyPanel({ institution, weekStart, period = "WEEKLY", template: initialTemplate, rows: initial }: Props) {
+export default function WeeklyPanel({ institution, weekStart, period = "WEEKLY", template: initialTemplate, rows: initial, canShare }: Props) {
   const [rows, setRows] = useState(initial);
   const [template, setTemplate] = useState(initialTemplate);
   const [draftTemplate, setDraftTemplate] = useState(initialTemplate);
@@ -186,7 +187,7 @@ export default function WeeklyPanel({ institution, weekStart, period = "WEEKLY",
             Bekleyen {pending.length} mesajı kopyala
           </button>
         )}
-        {noLink.length > 0 && (
+        {noLink.length > 0 && canShare && (
           <button className="btn-secondary" disabled={busy} onClick={createLinks}>
             {noLink.length} öğrenciye karne bağlantısı oluştur
           </button>
@@ -202,7 +203,7 @@ export default function WeeklyPanel({ institution, weekStart, period = "WEEKLY",
               veliye gösterilmez.
             </li>
           )}
-          {noLink.length > 0 && <li>Karne bağlantısı olmayan öğrencilerin mesajı bağlantısız gider.</li>}
+          {noLink.length > 0 && <li>Karne bağlantısı olmayan öğrencilerin mesajı bağlantısız gider.{!canShare && " Bağlantıyı kurum yöneticisi oluşturur."}</li>}
         </ul>
       )}
 

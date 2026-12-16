@@ -5,8 +5,11 @@ import { manageLinks, reportUrl, shareMessage, ShareStudent, whatsappUrl } from 
 import { NoteEditor } from "./ParentPanel";
 import { fmtDateTime } from "@/shared/date";
 
-/** Öğrenci profilindeki veli karnesi kartı (son 30 gün). */
-export default function ParentCard({ student: initial, institution, from, to }: { student: ShareStudent; institution: string; from: string; to: string }) {
+/**
+ * Öğrenci profilindeki veli karnesi kartı (son 30 gün). `canShare`: bağlantıyı oluşturup yenileyebilir (yalnız kurum yöneticisi);
+ * etüt mesulü var olan bağlantıyı gönderebilir ve iptal edebilir.
+ */
+export default function ParentCard({ student: initial, institution, from, to, canShare }: { student: ShareStudent; institution: string; from: string; to: string; canShare: boolean }) {
   const [s, setS] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -50,11 +53,13 @@ export default function ParentCard({ student: initial, institution, from, to }: 
             >
               Bağlantıyı kopyala
             </button>
-            <button className="btn-secondary" disabled={busy} onClick={() => act("renew")}>Yenile</button>
+            {canShare && <button className="btn-secondary" disabled={busy} onClick={() => act("renew")}>Yenile</button>}
             <button className="btn-danger" disabled={busy} onClick={() => act("revoke")}>İptal et</button>
           </>
-        ) : (
+        ) : canShare ? (
           <button className="btn-primary" disabled={busy} onClick={() => act("share")}>Veli bağlantısı oluştur</button>
+        ) : (
+          <span className="self-center text-[12.5px] text-lead">Veli bağlantısını kurum yöneticisi oluşturur.</span>
         )}
         <button className="btn-secondary" onClick={() => setEditing(!editing)}>✎ Öğretmen görüşü{s.note ? " (var)" : ""}</button>
       </div>

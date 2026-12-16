@@ -50,8 +50,8 @@ export default function QuestionCard({
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {q.origin === "AI" && (
-                <span className="shrink-0 text-xs text-lead" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}`}>
-                  YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}
+                <span className="shrink-0 text-xs text-lead" title={`Yapay zekâ agent'ı ile (MCP) eklendi${isBasis(q.basis) ? `: ${BASIS[q.basis].hint.toLocaleLowerCase("tr-TR")}` : ""}${q.aiBy ? `. Bağlantı: ${q.aiBy}` : ""}`}>
+                  YZ{isBasis(q.basis) ? ` · ${BASIS[q.basis].label}` : ""}{q.needsReview && q.aiBy ? ` · ${q.aiBy}` : ""}
                 </span>
               )}
               {q.needsReview && (q.basis === "transcribed" || !q.basis) && q.answerBy === "agent" && (

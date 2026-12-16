@@ -10,7 +10,7 @@
  * Kayıtlar mümkün olduğunca modüllerin kendi fonksiyonlarıyla yazılır (ekranların beklediği biçim). Bütün adlar kurgusaldır.
  */
 import { PrismaClient } from "@prisma/client";
-import { randomBytes } from "crypto";
+import { issueSecretToken } from "@/shared/secret-token";
 import writeExcel from "write-excel-file/node";
 import { importWrittenResults } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
@@ -29,6 +29,10 @@ import {
   type SeedClass,
 } from "./seed-kurum";
 import { SAMPLE_CURRICULUM } from "./sample-curriculum";
+
+/** Bağlantı anahtarları uygulamadaki gibi özet + şifreli kopya olarak yazılır (shared/secret-token). */
+const linkToken = () => { const t = issueSecretToken(); return { tokenHash: t.hash, tokenSealed: t.sealed }; };
+const parentToken = () => { const t = issueSecretToken(); return { parentTokenHash: t.hash, parentTokenSealed: t.sealed }; };
 
 const today = () => ymd(daysAgo(0));
 const ahead = (n: number) => addDays(today(), n);
@@ -302,7 +306,7 @@ export async function seedOrtaokul(prisma: PrismaClient, ownerId: string): Promi
   for (const [name, branch, role] of teacherDefs) {
     const t = await prisma.teacher.create({ data: { ownerId, name, branch, role: role ?? "TEACHER" } });
     teachers[branch] = t.id;
-    await prisma.accessLink.create({ data: { ownerId, teacherId: t.id, name, role: role ?? "TEACHER", token: randomBytes(18).toString("base64url") } });
+    await prisma.accessLink.create({ data: { ownerId, teacherId: t.id, name, role: role ?? "TEACHER", ...linkToken() } });
   }
   const classDefs = [
     { name: "5-A", level: "5", size: 14 }, { name: "6-A", level: "6", size: 15 }, { name: "7-A", level: "7", size: 16 },
@@ -435,7 +439,7 @@ export async function seedOrtaokul(prisma: PrismaClient, ownerId: string): Promi
     const shared = new Date(Date.now() - (5 + i) * 3600000);
     await prisma.student.update({
       where: { id: st.id },
-      data: { parentToken: randomBytes(18).toString("base64url"), parentSharedAt: shared, parentViewedAt: i % 2 ? new Date(shared.getTime() + 30 * 60000) : null },
+      data: { ...parentToken(), parentSharedAt: shared, parentViewedAt: i % 2 ? new Date(shared.getTime() + 30 * 60000) : null },
     });
   }
   return classes;

@@ -15,6 +15,27 @@ const pkceVerifier = /^[A-Za-z0-9._~-]{43,128}$/;
 const ownerMembership = { role: "OWNER" };
 const activeRegistration = (now: Date) => ({ OR: [{ registrationExpiresAt: null }, { registrationExpiresAt: { gt: now } }] });
 
+/**
+ * Bağlantının yetki kapsamı (izin ekranında seçilir, her araç çağrısında uygulanır):
+ * - `access`: read = yalnız okuma; write = okuma + onaya soru gönderme ve eksik alan doldurma;
+ * - `subjectIds` / `levelIds`: erişilen dersler ve düzeyler (katalog kimlikleri); null = hepsi.
+ */
+export type McpScope = { access: "read" | "write"; subjectIds: string[] | null; levelIds: string[] | null };
+
+const idList = (v: string[] | null) => (v ? JSON.stringify([...new Set(v)].slice(0, 500)) : "");
+function readIds(v: string) {
+  if (!v) return null;
+  try {
+    const list = JSON.parse(v);
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return []; // Bozuk kayıt hiçbir şeye erişmez
+  }
+}
+const scopeOf = (g: { access: string; subjectIds: string; levelIds: string }): McpScope => ({
+  access: g.access === "read" ? "read" : "write", subjectIds: readIds(g.subjectIds), levelIds: readIds(g.levelIds),
+});
+
 function validRedirect(uri: string) {
   if (/[\\\s#]/.test(uri)) return false;
   try {
@@ -76,7 +97,8 @@ export async function readMcpAuthorization(params: URLSearchParams, resource: st
 
 type Authorization = NonNullable<Awaited<ReturnType<typeof readMcpAuthorization>>>;
 
-export async function approveMcpAuthorization(auth: Authorization, userId: string, ownerId: string) {
+/** İzni verir ve tek kullanımlık kodu döndürür. Kapsamdaki ders / düzey kimliklerinin birime ait olduğunu çağıran denetler (izin ekranı). */
+export async function approveMcpAuthorization(auth: Authorization, userId: string, ownerId: string, scope: McpScope) {
   const now = new Date();
   const code = randomToken("dt_code_");
   return prisma.$transaction(async (tx) => {
@@ -93,6 +115,7 @@ export async function approveMcpAuthorization(auth: Authorization, userId: strin
       data: {
         clientId: auth.clientId, resource: auth.resource, redirectUri: auth.redirectUri, challenge: auth.challenge,
         userId, ownerId, codeHash: hash(code), expiresAt: new Date(now.getTime() + CODE_MS),
+        access: scope.access === "read" ? "read" : "write", subjectIds: idList(scope.subjectIds), levelIds: idList(scope.levelIds),
       },
     });
     return code;
@@ -199,12 +222,19 @@ export async function exchangeMcpToken(params: URLSearchParams, authorization: s
   };
 }
 
+/**
+ * Erişim belirtecinin bağlantısı: birim, kapsam ve değişikliklere yazılacak etiket (`by`: "onaylayan · istemci").
+ * Geçersizse null.
+ */
 export async function ownerFromMcpToken(token: string, resource: string) {
   if (!/^dt_access_[\w-]{43}$/.test(token)) return null;
   const now = new Date();
   const grant = await prisma.mcpOAuthGrant.findFirst({
     where: { accessHash: hash(token), resource, accessExpiresAt: { gt: now }, expiresAt: { gt: now }, membership: ownerMembership },
-    select: { id: true, lastUsedAt: true, membership: { select: { institution: { select: { id: true } } } } },
+    select: {
+      id: true, lastUsedAt: true, access: true, subjectIds: true, levelIds: true, client: { select: { name: true } },
+      membership: { select: { institution: { select: { id: true } }, user: { select: { name: true } } } },
+    },
   });
   if (!grant) return null;
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() > 60_000) {
@@ -213,15 +243,24 @@ export async function ownerFromMcpToken(token: string, resource: string) {
     });
     if (!touched.count) return null;
   }
-  return grant.membership.institution;
+  return {
+    id: grant.membership.institution.id,
+    scope: scopeOf(grant),
+    by: `${grant.membership.user.name} · ${grant.client.name}`,
+  };
 }
 
 export function listMcpGrants(ownerId: string) {
   return prisma.mcpOAuthGrant.findMany({
     where: { ownerId, codeHash: null, expiresAt: { gt: new Date() }, membership: ownerMembership },
     orderBy: { createdAt: "desc" },
-    select: { id: true, createdAt: true, lastUsedAt: true, client: { select: { name: true } }, redirectUri: true },
-  });
+    select: {
+      id: true, createdAt: true, lastUsedAt: true, client: { select: { name: true } }, redirectUri: true,
+      access: true, subjectIds: true, levelIds: true, membership: { select: { user: { select: { name: true, email: true } } } },
+    },
+  }).then((list) => list.map(({ access, subjectIds, levelIds, membership, ...g }) => ({
+    ...g, scope: scopeOf({ access, subjectIds, levelIds }), approvedBy: membership.user,
+  })));
 }
 
 export function revokeMcpGrant(ownerId: string, id: string) {

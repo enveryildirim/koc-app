@@ -8,7 +8,8 @@ import { MCP_ID } from "@/shared/mcp";
 
 /**
  * Uzaktan MCP (Streamable HTTP, durumsuz): soru havuzu araçları (src/mcp/bank-server.ts).
- * Kimlik: OAuth erişim belirteci; belirtecin izni tek birime bağlıdır (izin ekranında seçilir).
+ * Kimlik: OAuth erişim belirteci; belirtecin izni tek birime ve izin ekranında seçilen kapsama (okuma/yazma, dersler,
+ * düzeyler) bağlıdır; kapsam her araç çağrısında uygulanır.
  * Her istek için yeni sunucu + transport (oturum tutulmaz). Görsel yalnızca base64 kabul edilir.
  */
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ async function handle(req: Request) {
       }
       if (Array.isArray(parsedBody)) return requestError(400, -32600, "Her HTTP isteğinde bir MCP mesajı gönderin.");
     }
-    const server = await createBankServer({ ownerId: async () => owner.id, appUrl: issuer, localFiles: false });
+    const server = await createBankServer({ ownerId: async () => owner.id, appUrl: issuer, localFiles: false, scope: owner.scope, by: owner.by });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY_BYTES,
     });

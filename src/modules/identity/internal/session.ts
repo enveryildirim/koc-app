@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/shared/db";
 import { authSecret, secureCookies } from "../config";
+import { accessLinkActive } from "./access-policy";
 import { toInstitutionType, type InstitutionType } from "../institution-types";
 
 const COOKIE = "sk_session";
@@ -123,7 +124,11 @@ export const getSession = cache(async (): Promise<Session | null> => {
     if (!payload.sub) return null;
     if (typeof payload.lid !== "string") return await accountSession(payload.sub, payload.institutionId, payload.sv);
     const link = await prisma.accessLink.findFirst({ where: { id: payload.lid, ownerId: payload.sub } });
-    if (!link) return null;
+    if (!link || !accessLinkActive(link)) return null;
+    // Oturumla yapılan işlem de linkin kullanımı sayılır (saatte bir yazılır): her gün çalışan öğretmenin linki düşmez
+    if (!link.lastUsedAt || Date.now() - link.lastUsedAt.getTime() > SEEN_MS) {
+      await prisma.accessLink.update({ where: { id: link.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
+    }
     return {
       ownerId: link.ownerId, account: null, active: null, institutions: [], admin: false,
       staff: { teacherId: link.teacherId, name: link.name, role: link.role === "MENTOR" ? "MENTOR" : "TEACHER", linkId: link.id },

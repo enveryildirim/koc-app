@@ -22,6 +22,8 @@ export type GridItem = {
   needsReview: boolean;
   /** Agent'ın emin olmadığı noktalar (yapay zekâ sorusunda; boş = not yok) */
   agentNote: string;
+  /** Yapay zekâ ile ekleyen ya da son değiştiren bağlantı: "onaylayan · istemci" (boş = bilinmiyor / elle) */
+  aiBy: string;
   /** Yapay zekâ sorusunun nasıl yapıldığı (BASIS); elle girilende boş */
   basis: string;
   /** Yapay zekâ sorusunda cevabın kaynağı: key (kaynağın anahtarı) | agent (agent çözdü) */

@@ -20,7 +20,7 @@ export type TeacherRow = {
   role: string;
   slotCount: number;
   /** Kişisel giriş linki (yoksa null); lastUsedAt ISO */
-  link?: { token: string; lastUsedAt: string | null } | null;
+  link?: { token: string | null; lastUsedAt: string | null; expired: boolean } | null;
   /** Etüt mesulünün hesabı (e-posta + şifreyle giriş); yoksa null */
   account?: { email: string; status: "active" | "invited"; inviteExpiresAt: string | null } | null;
   /** Etüt mesulünün sorumlu olduğu sınıflar */

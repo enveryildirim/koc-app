@@ -92,6 +92,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           period={period}
           template={template}
           rows={rows.map((r) => ({ ...r, risk: riskOf.get(r.id) ?? null }))}
+          canShare={owner}
         />
       )}
     </>

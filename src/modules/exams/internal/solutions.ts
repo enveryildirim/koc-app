@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
 import { prisma } from "@/shared/db";
+import { issueSecretToken, openToken, sealToken, tokenHash } from "@/shared/secret-token";
 import { notFound } from "@/shared/errors";
 import { bankItemsByIds, itemImage } from "@/modules/question-bank/server";
 import { answerLabel, isOptical, opticalLetter } from "@/modules/question-bank";
@@ -15,29 +15,39 @@ import { SolutionsInput } from "./schemas";
  * - Sonucun anahtarı (`ExamResult.solutionToken`) yalnızca o öğrencinin yanlış ve boş bıraktığı soruları, kendi kitapçığının
  *   numaralarıyla ve verdiği cevapla açar.
  * - Öğretmen yayınlayana kadar (`solutionsOpen`) sayfa kapalıdır: QR deneme sırasında kitapçığın üstündedir.
- * - Anahtarlar ilk gerektiğinde (kitapçık / karne basılırken) üretilir; tahmin edilemez (144 bit).
+ * - Anahtarlar ilk gerektiğinde (kitapçık / karne basılırken) üretilir; tahmin edilemez (144 bit). Basılı QR'da durdukları için
+ *   süresizdir. Veritabanında özet + şifreli kopya saklanır (shared/secret-token): yeniden basımda aynı QR çıkar.
  * - Yalnızca havuzdan kurulmuş bölümlerin soruları gösterilir; öğrenci ve sonuç verisinden yalnızca öğrencinin adı görünür.
  */
 
-const newToken = () => randomBytes(18).toString("base64url");
-
-/** Denemenin çözüm anahtarı; yoksa üretir. Deneme kurumun değilse null. */
+/** Denemenin çözüm anahtarı; yoksa (ya da şifreli kopya açılamıyorsa) yenisini üretir. Deneme kurumun değilse null. */
 export async function examSolutionToken(ownerId: string, examId: string) {
-  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId, personalization: null }, select: { solutionToken: true } });
+  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId, personalization: null }, select: { solutionTokenSealed: true } });
   if (!exam) return null;
-  if (exam.solutionToken) return exam.solutionToken;
-  const token = newToken();
-  await prisma.exam.update({ where: { id: examId }, data: { solutionToken: token } });
+  const current = openToken(exam.solutionTokenSealed);
+  if (current) return current;
+  const { token, hash, sealed } = issueSecretToken();
+  await prisma.exam.update({ where: { id: examId }, data: { solutionTokenHash: hash, solutionTokenSealed: sealed } });
   return token;
+}
+
+/** Denemenin var olan çözüm anahtarı (üretmez); yoksa null. Sayfada bağlantıyı göstermek için. */
+export async function currentExamSolutionToken(ownerId: string, examId: string) {
+  const exam = await prisma.exam.findFirst({ where: { id: examId, ownerId }, select: { solutionTokenSealed: true } });
+  return openToken(exam?.solutionTokenSealed);
 }
 
 /** Denemedeki her sonucun kişisel çözüm anahtarı (sonuç id → anahtar); eksikleri üretir. */
 export async function resultSolutionTokens(ownerId: string, examId: string) {
-  const rows = await prisma.examResult.findMany({ where: { examId, exam: { ownerId } }, select: { id: true, solutionToken: true } });
+  const rows = await prisma.examResult.findMany({ where: { examId, exam: { ownerId } }, select: { id: true, solutionTokenSealed: true } });
   const out = new Map<string, string>();
   for (const r of rows) {
-    const token = r.solutionToken ?? newToken();
-    if (!r.solutionToken) await prisma.examResult.update({ where: { id: r.id }, data: { solutionToken: token } });
+    let token = openToken(r.solutionTokenSealed);
+    if (!token) {
+      const issued = issueSecretToken();
+      token = issued.token;
+      await prisma.examResult.update({ where: { id: r.id }, data: { solutionTokenHash: issued.hash, solutionTokenSealed: issued.sealed } });
+    }
     out.set(r.id, token);
   }
   return out;
@@ -56,10 +66,11 @@ const EXAM_SELECT = { id: true, ownerId: true, name: true, date: true, purpose: 
 /** Anahtarın denemesi (ve kişisel anahtarsa sonucu). Geçersizse null. */
 async function resolveToken(token: string) {
   if (!token || token.length > 64) return null;
-  const exam = await prisma.exam.findUnique({ where: { solutionToken: token }, select: EXAM_SELECT });
+  const hash = tokenHash(token);
+  const exam = await prisma.exam.findUnique({ where: { solutionTokenHash: hash }, select: EXAM_SELECT });
   if (exam) return { exam, result: null };
   const result = await prisma.examResult.findUnique({
-    where: { solutionToken: token },
+    where: { solutionTokenHash: hash },
     select: { id: true, booklet: true, answers: true, student: { select: { firstName: true, lastName: true } }, exam: { select: EXAM_SELECT } },
   });
   return result ? { exam: result.exam, result } : null;
@@ -150,4 +161,17 @@ export async function solutionImage(token: string, itemId: string) {
   });
   if (!inExam) throw notFound("Görsel bulunamadı.");
   return itemImage(found.exam.ownerId, itemId);
+}
+
+/** Açılışta: eski düz metin çözüm anahtarlarını özet + şifreli kopyaya taşır (instrumentation-node). Taşınan sayısını döndürür. */
+export async function sealLegacySolutionTokens() {
+  const exams = await prisma.exam.findMany({ where: { solutionToken: { not: null } }, select: { id: true, solutionToken: true } });
+  for (const { id, solutionToken: t } of exams) {
+    if (t) await prisma.exam.update({ where: { id }, data: { solutionToken: null, solutionTokenHash: tokenHash(t), solutionTokenSealed: sealToken(t) } });
+  }
+  const results = await prisma.examResult.findMany({ where: { solutionToken: { not: null } }, select: { id: true, solutionToken: true } });
+  for (const { id, solutionToken: t } of results) {
+    if (t) await prisma.examResult.update({ where: { id }, data: { solutionToken: null, solutionTokenHash: tokenHash(t), solutionTokenSealed: sealToken(t) } });
+  }
+  return exams.length + results.length;
 }

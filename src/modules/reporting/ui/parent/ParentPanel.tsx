@@ -14,12 +14,14 @@ type Props = {
   from: string;
   to: string;
   students: ShareStudent[];
+  /** Bağlantı oluşturma ve yenileme yalnız kurum yöneticisinde; etüt mesulü var olanı gönderir, iptal edebilir */
+  canShare: boolean;
 };
 
 const fmt = (iso: string | null) =>
   iso ? fmtDateTime(iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
-export default function ParentPanel({ institution, classes, classId, from, to, students: initial }: Props) {
+export default function ParentPanel({ institution, classes, classId, from, to, students: initial, canShare }: Props) {
   const router = useRouter();
   const [students, setStudents] = useState(initial);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,9 +98,11 @@ export default function ParentPanel({ institution, classes, classId, from, to, s
             {students.length} öğrenci · {withLink.length} bağlantı hazır · {students.filter((s) => s.viewedAt).length} veli görüntüledi
           </span>
           <div className="ml-auto flex flex-wrap gap-2">
-            <button className="btn-primary" disabled={busy} onClick={() => act("share", (sel.length ? sel : students).map((s) => s.id))}>
-              {sel.length ? `Seçilen ${sel.length} öğrenciye` : "Tüm sınıfa"} bağlantı oluştur
-            </button>
+            {canShare && (
+              <button className="btn-primary" disabled={busy} onClick={() => act("share", (sel.length ? sel : students).map((s) => s.id))}>
+                {sel.length ? `Seçilen ${sel.length} öğrenciye` : "Tüm sınıfa"} bağlantı oluştur
+              </button>
+            )}
             <button
               className="btn-secondary"
               disabled={withLink.length === 0}
@@ -196,15 +200,15 @@ export default function ParentPanel({ institution, classes, classId, from, to, s
                               <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => copy(msg, "Mesaj ve bağlantı kopyalandı.")}>Kopyala</button>
                               <a className="btn-secondary px-2.5 py-1 text-xs" href={url} target="_blank" rel="noreferrer">Önizle</a>
                             </>
-                          ) : (
+                          ) : canShare ? (
                             <button className="btn-secondary px-2.5 py-1 text-xs" disabled={busy} onClick={() => act("share", [s.id])}>Bağlantı oluştur</button>
-                          )}
+                          ) : null}
                           <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setNoteFor(noteFor === s.id ? null : s.id)}>✎ Görüş</button>
                           {s.token && (
                             <details className="relative">
                               <summary className="btn-secondary cursor-pointer list-none px-2 py-1 text-xs">⋯</summary>
                               <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg bg-surface p-1 text-left shadow-lg ring-1 ring-rule">
-                                <button className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-paper" onClick={() => act("renew", [s.id])}>Yeni bağlantı üret</button>
+                                {canShare && <button className="block w-full rounded px-3 py-1.5 text-left text-xs hover:bg-paper" onClick={() => act("renew", [s.id])}>Yeni bağlantı üret</button>}
                                 <button className="block w-full rounded px-3 py-1.5 text-left text-xs text-red-700 hover:bg-red-50" onClick={() => act("revoke", [s.id])}>Bağlantıyı iptal et</button>
                               </div>
                             </details>

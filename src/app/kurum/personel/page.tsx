@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       branch: t.branch,
       role: t.role,
       slotCount: t.slotCount,
-      link: l ? { token: l.token, lastUsedAt: l.lastUsedAt?.toISOString() ?? null } : null,
+      link: l ? { token: l.token, lastUsedAt: l.lastUsedAt?.toISOString() ?? null, expired: l.expired } : null,
       account: accounts.get(t.id) ?? null,
       classes: classrooms.filter((c) => c.mentorId === t.id).map((c) => ({ id: c.id, name: c.name })),
       courseCount: courses.filter((c) => c.teacherId === t.id).length,

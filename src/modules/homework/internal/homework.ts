@@ -6,6 +6,7 @@ import { field, parse, z } from "@/shared/validation";
 import { getClassroom, listStudents } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
 import { resolveSubject } from "@/modules/catalog/server";
+import { requireCapability } from "@/modules/identity/server";
 import { HOMEWORK, HOMEWORK_KINDS, emptyCounts, isMemorizationDebt, tally, type StatusCounts } from "../labels";
 
 /** `teacherId`: öğretmen oturumu; yalnızca girdiği sınıf + dersin ödevleri. */
@@ -14,6 +15,14 @@ type Opts = { teacherId?: string };
 async function assertTeaches(ownerId: string, opts: Opts, classroomId: string, subject: string, creating = false) {
   if (!opts.teacherId || (await teachesSubject(ownerId, opts.teacherId, classroomId, subject))) return;
   throw creating ? invalid("Yalnızca girdiğiniz derslere ödev verebilirsiniz.") : notFound("Ödev bulunamadı.");
+}
+
+/** Ezber parçası ve performans görevi, birimin o yeteneği açıksa verilir (yalnız arayüzde değil, burada da). Tür sonradan değişmez. */
+const KIND_CAPABILITY = { MEMORIZATION: "memorization", PERFORMANCE_TASK: "performanceTasks" } as const;
+
+async function assertKindAllowed(ownerId: string, kind: string) {
+  const capability = KIND_CAPABILITY[kind as keyof typeof KIND_CAPABILITY];
+  if (capability) await requireCapability(ownerId, capability);
 }
 
 const REQUIRED = "Ders, başlık ve teslim tarihi zorunludur.";
@@ -101,6 +110,7 @@ export async function findHomework(ownerId: string, id: string) {
 /** Yeni ödev: sınıfın tüm öğrencileri (ek üyeler dahil) için PENDING durum kaydı oluşturur. */
 export async function createHomework(ownerId: string, input: unknown, opts: Opts = {}) {
   const { classroomId, ...data } = parse(HomeworkCreateInput, input);
+  await assertKindAllowed(ownerId, data.kind);
   const classroom = await getClassroom(ownerId, classroomId);
   await assertTeaches(ownerId, opts, classroom.id, data.subject, true);
   const students = await listStudents(ownerId, { inClass: classroom.id });

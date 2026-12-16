@@ -1,7 +1,9 @@
 /**
  * Question bank MCP server (tools and prompts), shared by the two entry points:
  * - local stdio: src/mcp/server.ts (`npm run mcp`), owner from MCP_OWNER_EMAIL or the only account, images by local path or base64;
- * - remote HTTP: src/app/api/mcp/route.ts, unit from the OAuth grant (chosen on the consent screen), images as base64 only.
+ * - remote HTTP: src/app/api/mcp/route.ts, unit and scope from the OAuth grant (chosen on the consent screen), images as base64 only.
+ *   Scope: read-only connections get no writing tools or prompts; subject / grade limits hide every question, subject,
+ *   grade and curriculum row outside them, and saving outside them is refused.
  *
  * Lets whichever agent the user is working in (Claude Code, Claude Desktop, Cursor…) put questions into the bank, however
  * the user wants them made (transcribed from their material, adapted, or newly written): the agent does the work;
@@ -94,6 +96,10 @@ export type BankServerOptions = {
   appUrl: string;
   /** true: image.path reads the local disk (stdio only). Remote callers must send base64 */
   localFiles: boolean;
+  /** Connection scope (remote: chosen on the consent screen). Omitted: full access (local server) */
+  scope?: { access: "read" | "write"; subjectIds: string[] | null; levelIds: string[] | null };
+  /** Who made the change, stored on questions the connection adds or fills: "approver · client" */
+  by?: string;
 };
 
 export async function createBankServer(opts: BankServerOptions) {
@@ -104,10 +110,29 @@ export async function createBankServer(opts: BankServerOptions) {
   const { curriculumOutcomes } = await import("@/modules/curriculum/server");
   const { mergeGrades, mergeSubjectNames, normGrade, subjectKey } = await import("@/modules/curriculum");
   const { levelKey } = await import("@/modules/catalog");
-  const { catalogNames } = await import("@/modules/catalog/server");
+  const { catalogNames, listLevels, listSubjects } = await import("@/modules/catalog/server");
   const { COGNITIVE_LEVELS, COGNITIVE_HINTS } = await import("@/shared/cognitive");
 
   const ownerId = opts.ownerId;
+  const scope = opts.scope ?? { access: "write" as const, subjectIds: null, levelIds: null };
+  const canWrite = scope.access === "write";
+  const limited = !!(scope.subjectIds || scope.levelIds);
+  const bankScope = { subjectIds: scope.subjectIds, levelIds: scope.levelIds };
+  const by = opts.by ?? "";
+
+  /** Subject and grade keys the connection may see; null = no limit. Resolved per call (catalog names can change). */
+  async function allowed(id: string) {
+    const [subjects, levels] = await Promise.all([
+      scope.subjectIds ? listSubjects(id) : Promise.resolve(null),
+      scope.levelIds ? listLevels(id) : Promise.resolve(null),
+    ]);
+    const subjectIds = new Set(scope.subjectIds ?? []);
+    const levelIds = new Set(scope.levelIds ?? []);
+    return {
+      subjects: subjects && new Set(subjects.filter((s) => subjectIds.has(s.id)).map((s) => subjectKey(s.name))),
+      grades: levels && new Set(levels.filter((l) => levelIds.has(l.id)).map((l) => levelKey(l.name))),
+    };
+  }
   /** Review link for the connection's unit: the bank page offers to switch when the browser has another unit open. */
   const reviewUrl = (id: string) => `${opts.appUrl.replace(/\/$/, "")}/kurum/soru-havuzu?status=review&unit=${encodeURIComponent(id)}`;
 
@@ -117,12 +142,18 @@ export async function createBankServer(opts: BankServerOptions) {
     return { name, institution: profile.group.name, type: INSTITUTION_TYPE_LABELS[profile.type] };
   }
 
-  /** Subjects and grades from the institution's catalog (plus any the bank uses; no built-in defaults): what agents may save under. */
+  /**
+   * Subjects and grades from the institution's catalog (plus any the bank uses; no built-in defaults): what agents may save under.
+   * Limited to the connection's scope, curriculum rows included.
+   */
   async function known(id: string) {
-    const [summary, outcomes, catalog] = await Promise.all([bankSummary(id), curriculumOutcomes(id), catalogNames(id)]);
-    const subjects = mergeSubjectNames(catalog.subjects, summary.subjects);
-    const grades = mergeGrades(catalog.grades, summary.grades);
-    return { summary, outcomes, subjects, grades };
+    const [summary, allOutcomes, catalog, scoped] = await Promise.all([bankSummary(id), curriculumOutcomes(id), catalogNames(id), allowed(id)]);
+    const subjectOk = (s: string) => !scoped.subjects || scoped.subjects.has(subjectKey(s));
+    const gradeOk = (g: string) => !scoped.grades || scoped.grades.has(levelKey(g));
+    const subjects = mergeSubjectNames(catalog.subjects, summary.subjects).filter(subjectOk);
+    const grades = mergeGrades(catalog.grades, summary.grades).filter(gradeOk);
+    const outcomes = allOutcomes.filter((o) => subjectOk(o.subject) && gradeOk(o.grade));
+    return { summary, outcomes, subjects, grades, subjectOk, gradeOk };
   }
 
   const server = new McpServer({
@@ -130,7 +161,10 @@ export async function createBankServer(opts: BankServerOptions) {
     title: MCP_NAME,
     version: packageInfo.version,
     icons: [{ src: new URL("/ders-takip-mcp.svg", opts.appUrl).href, mimeType: "image/svg+xml", sizes: ["any"] }],
-  }, { instructions: INSTRUCTIONS, maxToolInputElements: 4_096 });
+  }, {
+    instructions: canWrite ? INSTRUCTIONS : `${INSTRUCTIONS}\n\nThis connection is read-only: it can read the bank and the curriculum but can't save or change questions. If the user wants that, they reconnect and allow writing on the consent screen.`,
+    maxToolInputElements: 4_096,
+  });
 
   server.registerTool(
     "get_bank_context",
@@ -150,7 +184,7 @@ export async function createBankServer(opts: BankServerOptions) {
     ({ subject, grade }) =>
       run(async () => {
         const id = await ownerId();
-        const [{ summary, outcomes, subjects, grades }, unit] = await Promise.all([known(id), unitOf(id)]);
+        const [{ summary, outcomes, subjects, grades, subjectOk }, unit] = await Promise.all([known(id), unitOf(id)]);
         const sets = new Map<string, { subject: string; grade: string; topics: number }>();
         // Only sets add_questions accepts (subject and grade known to the institution)
         const subjectKeys = new Set(subjects.map(subjectKey));
@@ -170,6 +204,10 @@ export async function createBankServer(opts: BankServerOptions) {
           : undefined;
         return {
           unit,
+          connection: {
+            canWrite,
+            ...(limited ? { limitedTo: "the subjects and grades listed here; questions outside them are invisible to this connection" } : {}),
+          },
           institutionRules: institutionRules(),
           subjects,
           grades,
@@ -185,9 +223,9 @@ export async function createBankServer(opts: BankServerOptions) {
           maxQuestionsPerCall: qb.LIMITS.batch,
           curriculumSets: [...sets.values()],
           ...(curriculum ? { curriculum } : {}),
-          bankTopics: subject ? Object.entries(summary.topics).find(([s]) => same(s, subject))?.[1] ?? [] : undefined,
-          bankSize: summary.total,
-          pendingReview: summary.pending,
+          bankTopics: subject && subjectOk(subject) ? Object.entries(summary.topics).find(([s]) => same(s, subject))?.[1] ?? [] : undefined,
+          // Counts cover the whole unit; a limited connection doesn't see them
+          ...(limited ? {} : { bankSize: summary.total, pendingReview: summary.pending }),
         };
       }),
   );
@@ -222,7 +260,9 @@ export async function createBankServer(opts: BankServerOptions) {
       run(async () => {
         if (similarTo) {
           if (!subject) throw invalid("similarTo needs subject.");
-          const [r] = await similarForDrafts(await ownerId(), [{ subject, content: { stem: similarTo.stem, options: similarTo.options }, type: similarTo.type, answer: similarTo.answer }], { top: Math.min(limit, 10) });
+          const id = await ownerId();
+          if (limited && !(await known(id)).subjectOk(subject)) throw invalid(`subject "${subject}" is outside this connection's scope.`);
+          const [r] = await similarForDrafts(id, [{ subject, content: { stem: similarTo.stem, options: similarTo.options }, type: similarTo.type, answer: similarTo.answer }], { top: Math.min(limit, 10), scope: bankScope });
           return {
             similar: r.bank.map((q) => ({
               id: q.id,
@@ -241,7 +281,7 @@ export async function createBankServer(opts: BankServerOptions) {
               : "No similar question found (text comparison only; figures are not compared).",
           };
         }
-        const { total, items } = await listItems(await ownerId(), { q: query, subject, topic, type });
+        const { total, items } = await listItems(await ownerId(), { q: query, subject, topic, type, scope: bankScope });
         return {
           total,
           questions: items.slice(0, limit).map((q) => ({
@@ -300,7 +340,8 @@ export async function createBankServer(opts: BankServerOptions) {
     };
   };
 
-  server.registerTool(
+  // Read-only connections don't get writing tools
+  if (canWrite) server.registerTool(
     "add_questions",
     {
       title: "Add questions to the bank",
@@ -320,8 +361,9 @@ export async function createBankServer(opts: BankServerOptions) {
         const subjectKeys = new Set(k.subjects.map(subjectKey));
         const gradeKeys = new Set(k.grades.map(levelKey));
         questions.forEach((q, i) => {
-          if (q.confirmedNew) return;
           const at = many ? `${i + 1}. soru: ` : "";
+          if (q.confirmedNew && limited) throw invalid(`${at}this connection is limited to some subjects and grades, so it can't create new ones. Use one of the subjects and grades from get_bank_context.`);
+          if (q.confirmedNew) return;
           if (!subjectKeys.has(subjectKey(q.subject)))
             throw invalid(`${at}unknown subject "${q.subject}". Use one of: ${k.subjects.join(", ")}. If the user wants a new subject, confirm with them and set confirmedNew: true.`);
           if (!gradeKeys.has(levelKey(q.grade)))
@@ -339,7 +381,7 @@ export async function createBankServer(opts: BankServerOptions) {
           id,
           questions.map((q) => ({ ...tidy({ ...q, image: undefined, confirmedNew: undefined, answerSource: undefined }), answerBy: q.answerSource === "key" ? "key" : q.answerSource === "solved" ? "agent" : undefined })),
           images,
-          { origin: "AI" },
+          { origin: "AI", aiBy: by },
         );
         const byBasis = questions.reduce<Record<string, number>>((a, q) => ({ ...a, [q.basis]: (a[q.basis] ?? 0) + 1 }), {});
         return {
@@ -404,7 +446,7 @@ export async function createBankServer(opts: BankServerOptions) {
             grade = match;
           }
         }
-        const { total, items } = await workQueue(id, { ...f, subject, grade });
+        const { total, items } = await workQueue(id, { ...f, subject, grade, scope: bankScope });
         const meta = {
           total,
           returned: items.length,
@@ -428,7 +470,8 @@ export async function createBankServer(opts: BankServerOptions) {
     },
   );
 
-  server.registerTool(
+  // Read-only connections don't get writing tools
+  if (canWrite) server.registerTool(
     "update_questions",
     {
       title: "Fill missing fields of bank questions",
@@ -466,7 +509,7 @@ export async function createBankServer(opts: BankServerOptions) {
     ({ questions }) =>
       run(async () => {
         const id = await ownerId();
-        const r = await agentUpdate(id, questions);
+        const r = await agentUpdate(id, questions, { scope: bankScope, aiBy: by });
         return {
           ...r,
           reviewUrl: reviewUrl(id),
@@ -478,7 +521,7 @@ export async function createBankServer(opts: BankServerOptions) {
       }),
   );
 
-  server.registerPrompt(
+  if (canWrite) server.registerPrompt(
     "transcribe_questions",
     {
       title: "Transcribe cut questions",
@@ -492,7 +535,7 @@ export async function createBankServer(opts: BankServerOptions) {
     (args) => ({ messages: [{ role: "user", content: { type: "text", text: transcribeQuestionsPrompt(args) } }] }),
   );
 
-  server.registerPrompt(
+  if (canWrite) server.registerPrompt(
     "maintain_questions",
     {
       title: "Fill in missing answers, solutions, topics",
@@ -508,7 +551,7 @@ export async function createBankServer(opts: BankServerOptions) {
     (args) => ({ messages: [{ role: "user", content: { type: "text", text: maintainQuestionsPrompt(args, STATUS) } }] }),
   );
 
-  server.registerPrompt(
+  if (canWrite) server.registerPrompt(
     "write_questions",
     {
       title: "Write questions",
@@ -528,7 +571,7 @@ export async function createBankServer(opts: BankServerOptions) {
     (args) => ({ messages: [{ role: "user", content: { type: "text", text: writeQuestionsPrompt(args) } }] }),
   );
 
-  server.registerPrompt(
+  if (canWrite) server.registerPrompt(
     "import_questions",
     {
       title: "Import questions from material",

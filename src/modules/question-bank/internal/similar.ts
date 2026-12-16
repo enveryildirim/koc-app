@@ -4,6 +4,8 @@ import { subjectKey } from "@/modules/curriculum";
 import { answerKey, findSimilar, groupSimilar, type SimDoc, type SimilarKind } from "../similarity";
 import { parseContent, plainText, type QuestionContent } from "../written";
 import { hashDistance, IMAGE_SAME } from "./image-hash";
+import { scopeWhere } from "./list-items";
+import type { BankScope } from "../types";
 
 /** Benzer sorunun ekranda / agent'a gösterilen özeti. */
 export type SimilarQuestion = {
@@ -51,12 +53,12 @@ const doc = (id: string, c: QuestionContent, type = "", answer = ""): SimDoc => 
  * Arşivdekiler ve onay bekleyenler de dahil: arşivdeki bir sorunun tekrarı da tekrardır; aynı soruyu iki agent eklemiş olabilir.
  * Ders adı yazılış farkı gözetmeden eşleşir. Sınıf düzeyiyle daraltılmaz (aynı soru başka düzeyde de tekrardır).
  */
-async function poolOf(ownerId: string, subjects: string[]) {
+async function poolOf(ownerId: string, subjects: string[], scope?: BankScope) {
   const keys = new Set(subjects.map(subjectKey));
   const names = (await prisma.questionItem.groupBy({ by: ["subject"], where: { ownerId } })).map((g) => g.subject).filter((s) => keys.has(subjectKey(s)));
   if (!names.length) return [];
   const rows = await prisma.questionItem.findMany({
-    where: { ownerId, subject: { in: names }, withdrawnByAuthorAt: null, ...TEXTED },
+    where: { ownerId, subject: { in: names }, withdrawnByAuthorAt: null, ...TEXTED, ...scopeWhere(scope) },
     select: { id: true, subject: true, topic: true, grade: true, type: true, answer: true, content: true, transcript: true, imageKey: true, needsReview: true, archivedAt: true },
   });
   return rows.flatMap((r) => {
@@ -159,11 +161,12 @@ export async function similarForItem(ownerId: string, id: string) {
  * Sonuç taslak sırasıyla; taslaklar arası eşleşme `draft` (diğer taslağın sırası, 0'dan) ile döner.
  * `exclude`: düzenlenen sorunun kendisi.
  */
-export async function similarForDrafts(ownerId: string, drafts: SimilarDraft[], opts: { exclude?: string; top?: number } = {}) {
+/** `opts.scope`: yapay zekâ bağlantısında yalnızca kapsamdaki sorularla karşılaştırılır (kapsam dışı soru görünmez). */
+export async function similarForDrafts(ownerId: string, drafts: SimilarDraft[], opts: { exclude?: string; top?: number; scope?: BankScope } = {}) {
   const res: { bank: SimilarQuestion[]; drafts: { index: number; kind: SimilarKind }[] }[] = drafts.map(() => ({ bank: [], drafts: [] }));
   const usable = drafts.map((d, i) => ({ ...d, i })).filter((d) => plainText(d.content));
   if (!usable.length) return res;
-  const pool = (await poolOf(ownerId, [...new Set(usable.map((d) => d.subject))])).filter((r) => r.id !== opts.exclude);
+  const pool = (await poolOf(ownerId, [...new Set(usable.map((d) => d.subject))], opts.scope)).filter((r) => r.id !== opts.exclude);
   const rowOf = new Map(pool.map((r) => [r.id, r]));
   const poolBy = bySubject(pool);
   for (const [k, ds] of bySubject(usable)) {

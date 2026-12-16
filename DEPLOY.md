@@ -101,7 +101,7 @@ Dokploy → uygulama → **Environment**.
 
 | Değişken | Değer | Zorunlu | Açıklama |
 |---|---|---|---|
-| `AUTH_SECRET` | 48+ karakter rastgele | Evet | Üretmek için: `openssl rand -base64 48`. Değişirse herkesin oturumu kapanır |
+| `AUTH_SECRET` | 48+ karakter rastgele | Evet | Üretmek için: `openssl rand -base64 48`. Değişirse herkesin oturumu kapanır; giriş, veli ve çözüm bağlantıları çalışmaya devam eder ama panel onları gösteremez (yenilenmeleri gerekir) |
 | `DATABASE_URL` | `file:/app/data/app.db` | Evet | Mutlak yol; volume içinde |
 | `STORAGE_DIR` | `/app/data/storage` | Evet | Kesim görselleri ve kaynak dosyalar |
 | `APP_URL` | `https://derstakip.<kurum>.com` | Evet | Kitapçık ve karnelere basılan çözüm QR'larının adresi. Yoksa `MCP_APP_URL`, o da yoksa isteğin adresi kullanılır |

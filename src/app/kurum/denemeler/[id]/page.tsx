@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { hasCapability, requireUser } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
-import { examKeyDrift, examReport, findExam, findPeriodExam } from "@/modules/exams/server";
+import { currentExamSolutionToken, examKeyDrift, examReport, findExam, findPeriodExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
 import SolutionsToggle from "@/modules/exams/ui/SolutionsToggle";
 import { publicOrigin } from "@/shared/origin";
@@ -68,6 +68,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const drift = exam.secs.some((s) => s.items?.length) ? await examKeyDrift(ownerId, id) : [];
   const keyed = sectionsKeyed(exam.secs, exam.letters.length);
   const multi = exam.letters.length > 1;
+  const solutionToken = exam.solutionsOpen ? await currentExamSolutionToken(ownerId, id) : null;
   const fallbackTab = worksheet || !keyed ? "key" : "results";
   const base = `/kurum/denemeler/${id}`;
   // "Uç değerleri ayır" sekmeler arasında açık kalır
@@ -136,7 +137,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="no-print mb-4 flex flex-wrap items-center gap-2">
           {!exam.targetStudent && <ExamCourse examId={id} courseId={exam.courseId} courses={courses.filter((c) => c.kind !== "STUDY").map((c) => ({ id: c.id, label: `${c.classroomName} · ${c.name}` }))} />}
           {hasBankItems && (
-            <SolutionsToggle examId={id} open={exam.solutionsOpen} url={exam.solutionsOpen && exam.solutionToken ? `${await publicOrigin()}/cozum/${exam.solutionToken}` : null} />
+            <SolutionsToggle examId={id} open={exam.solutionsOpen} url={exam.solutionsOpen && solutionToken ? `${await publicOrigin()}/cozum/${solutionToken}` : null} />
           )}
           {hasBankItems && !exam.resultCount && (
             <Link href={`/kurum/denemeler/havuzdan?${new URLSearchParams({ edit: id })}`} className="btn-secondary" title="Soru ekleyin, çıkarın ya da sırasını değiştirin. Sorunun kendisi soru havuzunda düzenlenir.">

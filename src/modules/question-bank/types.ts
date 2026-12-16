@@ -12,6 +12,12 @@ export type DetectedBox = Crop & { topic?: string; answer?: string; text?: strin
 
 export type QuestionOrigin = "MANUAL" | "AUTO" | "AI";
 
+/**
+ * Yapay zekâ bağlantısının (MCP) erişebildiği dersler ve düzeyler: katalog kimlikleri. null ya da verilmemiş = hepsi.
+ * Kapsam dışı soru bağlantıya hiç görünmez (listede, aramada, benzer soruda) ve değiştirilemez.
+ */
+export type BankScope = { subjectIds?: string[] | null; levelIds?: string[] | null };
+
 /** Yapay zekâ sorusunun nasıl yapıldığı; onay ekranında rozet olarak görünür. */
 export const BASIS = {
   transcribed: { label: "Aktarıldı", hint: "Kullanıcının verdiği kaynaktan olduğu gibi aktarıldı" },

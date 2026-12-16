@@ -6,7 +6,7 @@
  * Bütün adlar kurgusaldır.
  */
 import { PrismaClient } from "@prisma/client";
-import { randomBytes } from "crypto";
+import { issueSecretToken } from "@/shared/secret-token";
 import { EXAM_TYPES, gradeExam, LETTERS, makeBooklet, resolveScoring } from "../src/modules/exams/domain";
 import { nationalHolidays, schoolYearOf } from "../src/modules/planning/calendar";
 import { defaultPlanStart, layoutPlan, mondayOf, parsePlan } from "../src/modules/planning/plan";
@@ -14,6 +14,10 @@ import { addDays } from "../src/shared/date";
 import { maxTotalOf } from "../src/modules/assessment/index";
 import { SAMPLE_CURRICULUM } from "./sample-curriculum";
 import { RUBRIC_PRESETS } from "./sample-rubrics";
+
+/** Bağlantı anahtarları uygulamadaki gibi özet + şifreli kopya olarak yazılır (shared/secret-token). */
+const linkToken = () => { const t = issueSecretToken(); return { tokenHash: t.hash, tokenSealed: t.sealed }; };
+const parentToken = () => { const t = issueSecretToken(); return { parentTokenHash: t.hash, parentTokenSealed: t.sealed }; };
 
 export const FIRST = [
   "Ahmet", "Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Emre", "Esra", "Burak", "Merve", "Can", "Selin", "Kerem", "Nil",
@@ -611,7 +615,7 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
   // Kişisel giriş linkleri: etüt mesulleri ve yeni öğretmenler (Ders programı → Öğretmenler'den kopyalanır)
   for (const [name, id] of [...Object.entries(mentor), ...Object.entries(staff)]) {
     await prisma.accessLink.create({
-      data: { ownerId, teacherId: id, name, role: mentor[name] ? "MENTOR" : "TEACHER", token: randomBytes(18).toString("base64url") },
+      data: { ownerId, teacherId: id, name, role: mentor[name] ? "MENTOR" : "TEACHER", ...linkToken() },
     });
   }
   // Eksik giriş örneği: bu öğretmenlerin son günlerdeki bazı derslerinin yoklaması alınmamış olsun
@@ -643,7 +647,7 @@ export async function seedLise(prisma: PrismaClient, ownerId: string): Promise<S
     await prisma.student.update({
       where: { id: st.id },
       data: {
-        parentToken: randomBytes(18).toString("base64url"),
+        ...parentToken(),
         parentSharedAt: shared,
         parentViewedAt: i % 3 === 0 ? null : new Date(shared.getTime() + 40 * 60000),
         parentNote: notes[i] ?? "",
@@ -769,7 +773,7 @@ export async function seedDahili(prisma: PrismaClient, ownerId: string, lise: Se
   ]) {
     const t = await prisma.teacher.create({ data: { ownerId, name, branch, role } });
     teachers[name] = t.id;
-    await prisma.accessLink.create({ data: { ownerId, teacherId: t.id, name, role, token: randomBytes(18).toString("base64url") } });
+    await prisma.accessLink.create({ data: { ownerId, teacherId: t.id, name, role, ...linkToken() } });
   }
 
   const WEEKEND = [["09:00", "09:40"], ["09:50", "10:30"], ["10:40", "11:20"], ["11:30", "12:10"], ["13:30", "14:10"], ["14:20", "15:00"], ["15:10", "15:50"]];

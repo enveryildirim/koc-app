@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { matchOutcome, type OutcomeRow } from "@/modules/curriculum";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
-import { isQuestionType, parseContent, searchKey, type QuestionType } from "../index";
+import { isQuestionType, parseContent, searchKey, type BankScope, type QuestionType } from "../index";
 
 /** Süzgeçteki zorluk (adres parametresi): geçersizse orta. */
 function cleanDifficulty(v: unknown) {
@@ -30,7 +30,17 @@ export type ItemFilter = {
   archived?: boolean;
   /** true: yalnızca onay bekleyenler (yapay zekâ ile eklenen); aksi hâlde onay bekleyenler listelenmez */
   review?: boolean;
+  /** Yapay zekâ bağlantısının ders / düzey kapsamı */
+  scope?: BankScope;
 };
+
+/** Kapsam koşulu: yalnızca izin verilen derslerin ve düzeylerin soruları. */
+export function scopeWhere(scope: BankScope | undefined): Prisma.QuestionItemWhereInput {
+  const where: Prisma.QuestionItemWhereInput = {};
+  if (scope?.subjectIds) where.subjectId = { in: scope.subjectIds };
+  if (scope?.levelIds) where.levelId = { in: scope.levelIds };
+  return where;
+}
 
 const PAGE_SIZE = 120;
 /** Cevabı eksik sayılan sorular: açık uçluda örnek cevap isteğe bağlıdır. */
@@ -53,6 +63,7 @@ export function whereOf(ownerId: string, f: ItemFilter) {
   // Türkçe harflerde büyük/küçük harf ayırmadan: saklanan anahtar ve aranan sözcük aynı işlemden geçer
   if (f.q && searchKey(f.q)) where.searchText = { contains: searchKey(f.q) };
   if (f.only || f.except) where.id = { ...(f.only ? { in: f.only } : {}), ...(f.except ? { notIn: f.except } : {}) };
+  Object.assign(where, scopeWhere(f.scope));
   return where;
 }
 
@@ -62,7 +73,7 @@ export async function listItems(ownerId: string, f: ItemFilter = {}, page = 1) {
   const select = {
     id: true, subject: true, topic: true, grade: true, difficulty: true, level: true, answer: true, origin: true, page: true,
     type: true, content: true, imageKey: true, curriculumTopicId: true, archivedAt: true, explanation: true, sourceNote: true,
-    needsReview: true, agentNote: true, basis: true, answerBy: true, transcript: true, transcriptBy: true, source: { select: { name: true } },
+    needsReview: true, agentNote: true, aiBy: true, basis: true, answerBy: true, transcript: true, transcriptBy: true, source: { select: { name: true } },
     personalQuestionId: true, publication: { select: { questionId: true } },
   } satisfies Prisma.QuestionItemSelect;
   const orderBy: Prisma.QuestionItemOrderByWithRelationInput[] = [{ createdAt: "desc" }, { page: "asc" }];

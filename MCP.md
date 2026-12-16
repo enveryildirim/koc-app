@@ -107,7 +107,12 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 
 ## 5. Güvenlik
 
-- **Kapsam:** Bağlantı seçilen birimin bütün soru havuzuna erişir (okuma, soru ekleme, eksik alan doldurma); başka birime erişemez. **Önemli eksik:** yetki daraltılamıyor; yalnızca okuma, yalnızca belirli dersler ya da belirli bir öğretmen seçilemiyor (sırada; `notes/sonraki-isler.md` > 3).
+- **Kapsam:** Bağlantı tek birime bağlıdır; başka birime erişemez. İzin ekranında yönetici şunları seçer:
+  - **Ne yapabilsin:** yalnızca okuma ya da okuma + onaya soru gönderme ve eksik alan doldurma. Salt okuma bağlantısına yazma araçları (`add_questions`, `update_questions`) ve yazma tarifleri hiç verilmez.
+  - **Dersler ve düzeyler:** hiçbiri seçilmezse hepsi. Sınır dışındaki sorular, dersler, düzeyler ve müfredat satırları bağlantıya görünmez (liste, arama, benzer soru); sınır dışına soru kaydedilemez, yeni ders ya da düzey açılamaz (`confirmedNew`).
+  - Kapsam izin kaydında durur (`McpOAuthGrant.access`, `subjectIds`, `levelIds`) ve her araç çağrısında uygulanır.
+- **Kim yaptı:** Bağlantı onaylayan hesaba bağlıdır. Eklenen ya da doldurulan her soruya "onaylayan · istemci" etiketi yazılır (`QuestionItem.aiBy`); soru kartında görünür ve bağlantı kaldırılsa da kalır. Bağlantı listesinde onaylayan, yetki ve kapsam görünür.
+- **Öğretmen bağlantısı:** Öğretmenler hesapsız (giriş bağlantısıyla) girdiği için bağlantıyı bugün yalnız birim yöneticisi onaylar; öğretmene özel bağlantı için yönetici, kapsamı o öğretmenin dersleriyle sınırlayabilir.
 - **OAuth:** Birimin yöneticisi bağlantıya izin verir veya panelden kaldırır. İzni veren hesap "Tüm cihazlardan çık" dediğinde ya da şifresi davet bağlantısıyla yeniden belirlendiğinde o hesabın onayladığı bütün bağlantılar da kapanır (çalınan bir oturumla verilmiş izin kalmasın); agent'ın yeniden bağlanması gerekir. İzin verilirken seçilen birimin yöneticisi olunduğu sunucuda yeniden denetlenir. Erişim belirteci bir saat, bağlantı 90 gün geçerlidir. Yenileme belirteci her kullanımda değişir. Eski bir yenileme belirteci yeniden kullanılırsa izin kapanır.
 - **Saklama:** Uygulama belirteçlerin kendisini saklamaz, yalnızca özetini tutar.
 - **Paylaşılan veri:** Agent'a yalnızca soru havuzu ve müfredat bilgisi gider. Öğrenci ve sonuç verisi MCP'den paylaşılmaz.
@@ -122,7 +127,7 @@ Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfre
 | `src/mcp/bank-server.ts` | Araçlar ve tarifler (`createBankServer`); iki giriş noktası da bunu kullanır |
 | `src/mcp/server.ts` | Yerel giriş (stdio, `npm run mcp`); birim `MCP_OWNER_INSTITUTION_ID` / `MCP_OWNER_EMAIL` ya da tek birim |
 | `src/app/api/mcp/route.ts` | Uzak giriş (Streamable HTTP, durumsuz, JSON yanıt); birim OAuth izninden |
-| `src/app/mcp/yetki/page.tsx` | İzin ekranı: birim seçimi (yöneticisi olunan birimler), onay |
+| `src/app/mcp/yetki/page.tsx` | İzin ekranı: birim seçimi (yöneticisi olunan birimler), yetki (okuma / yazma), ders ve düzey sınırı, onay |
 | `src/modules/identity/internal/mcp-oauth.ts` | İstemci kaydı, OAuth izinleri ve belirteçlerin doğrulanması |
 | `src/shared/mcp.ts` | Ad sabitleri; `mcpConnection`: birime özel istemci adı ve kimliği |
 | `src/mcp/guide.ts` | Agent talimatları (İngilizce): sunucu talimatı ve tarif metinleri |
