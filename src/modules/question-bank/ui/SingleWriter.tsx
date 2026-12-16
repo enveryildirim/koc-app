@@ -217,6 +217,7 @@ export default function SingleWriter({ common, setCommon, edit, returnTo }: { co
             </button>
           )}
           <span className="text-xs text-lead">Resmi soru kutusuna yapıştırabilir ya da sürükleyebilirsiniz.</span>
+          <span className="text-xs text-lead">İki yıldız arası kalın basılır: **değildir**</span>
         </div>
         {imageSrc && (
           // eslint-disable-next-line @next/next/no-img-element -- yerel önizleme / kimlik doğrulamalı görsel
