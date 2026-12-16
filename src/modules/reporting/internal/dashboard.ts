@@ -19,7 +19,14 @@ export async function institutionDashboard(ownerId: string) {
   const [studentCount, classCount, exams, todaySlots, todaySessions, att, hw, upcoming, absentTop] = await Promise.all([
     prisma.student.count({ where: { ownerId, external: false } }),
     prisma.classroom.count({ where: { ownerId, ...classroom } }),
-    prisma.exam.findMany({ where: { ownerId }, orderBy: { date: "desc" }, take: 5, include: { results: { select: { totalNet: true } } } }),
+    prisma.exam.findMany({
+      where: { ownerId }, orderBy: { date: "desc" }, take: 5,
+      include: {
+        results: { select: { totalNet: true } },
+        // Dönem denemesinin sonucu katılımcının cevaplarıdır (ExamResult yok)
+        personalization: { select: { _count: { select: { participants: { where: { answers: { not: null } } } } } } },
+      },
+    }),
     prisma.scheduleSlot.findMany({ where: { ownerId, dayOfWeek: dow, classroom }, include: { classroom: true, teacher: true }, orderBy: { startTime: "asc" } }),
     prisma.lessonSession.findMany({ where: { ownerId, date: today }, select: { slotId: true } }),
     prisma.attendance.groupBy({ by: ["status"], where: { session: { ownerId, date: { gte: monthAgo } } }, _count: true }),
@@ -50,8 +57,12 @@ export async function institutionDashboard(ownerId: string) {
     dow,
     studentCount,
     classCount,
-    /** Son 5 deneme (yeniden eskiye), katılım ve ortalama netle. */
-    exams: exams.map(({ results, ...e }) => ({ ...e, participants: results.length, avgNet: avg(results.map((r) => r.totalNet)) })),
+    /** Son 5 deneme (yeniden eskiye), katılım ve ortalama netle (dönem denemesinde net yoktur). */
+    exams: exams.map(({ results, personalization, ...e }) => ({
+      ...e,
+      participants: personalization ? personalization._count.participants : results.length,
+      avgNet: avg(results.map((r) => r.totalNet)),
+    })),
     /** Bugünün program dersleri; `taken`: yoklaması alındı mı. */
     todaySlots: todaySlots.map((s) => ({ ...s, taken: taken.has(s.id) })),
     attendance: {

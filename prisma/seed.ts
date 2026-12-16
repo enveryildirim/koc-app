@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { seedDahili, seedLise } from "./seed-kurum";
+import { prepareYear, seedAcikLise, seedAcikLisePaket, seedDahiliPaket, seedLisePaket, seedOrtaokul, seedOrtaokulPaket } from "./seed-paketler";
 import { backfillCatalog } from "./catalog-backfill";
 
 const prisma = new PrismaClient();
@@ -27,7 +28,12 @@ async function main() {
   const dahili =
     (await prisma.institution.findFirst({ where: { groupId: group.id, type: "INTERNAL_COURSES", name: "Örnek Dahili" } })) ??
     (await prisma.institution.create({ data: { name: "Örnek Dahili", type: "INTERNAL_COURSES", groupId: group.id } }));
-  for (const institutionId of [user.id, dahili.id]) {
+  const unit = async (name: string, type: string) =>
+    (await prisma.institution.findFirst({ where: { groupId: group.id, type, name } })) ??
+    (await prisma.institution.create({ data: { name, type, groupId: group.id } }));
+  const ortaokul = await unit("Örnek Ortaokul", "MIDDLE_SCHOOL");
+  const acik = await unit("Örnek Açık Lise", "OPEN_HIGH_SCHOOL");
+  for (const institutionId of [user.id, dahili.id, ortaokul.id, acik.id]) {
     await prisma.institutionMembership.upsert({
       where: { userId_institutionId: { userId: user.id, institutionId } },
       create: { userId: user.id, institutionId, role: "OWNER" },
@@ -37,11 +43,23 @@ async function main() {
 
   const liseClasses = await seedLise(prisma, user.id);
   await seedDahili(prisma, dahili.id, liseClasses);
-  // Örnek verideki ders / düzey adlarından ders kataloğu ve bağlar
-  await backfillCatalog(prisma, user.id, { apply: true });
-  await backfillCatalog(prisma, dahili.id, { apply: true });
+  await seedOrtaokul(prisma, ortaokul.id);
+  await seedAcikLise(prisma, acik.id);
+  // Eğitim yılı, dönemler ve yerleşimler; ardından örnek verideki ders / düzey adlarından ders kataloğu ve bağlar
+  const years = {
+    lise: await prepareYear(prisma, user.id, ["1. dönem", "2. dönem"]),
+    dahili: await prepareYear(prisma, dahili.id, ["1. devre", "2. devre"]),
+    ortaokul: await prepareYear(prisma, ortaokul.id, ["1. dönem", "2. dönem"]),
+    acik: await prepareYear(prisma, acik.id, ["1. dönem", "2. dönem"]),
+  };
+  for (const id of [user.id, dahili.id, ortaokul.id, acik.id]) await backfillCatalog(prisma, id, { apply: true });
+  // Tür paketleri (okul notları, ezber, devre karnesi, bildirim, dönem dersleri, dönem denemesi)
+  await seedLisePaket(prisma, user.id, years.lise);
+  await seedDahiliPaket(prisma, dahili.id, years.dahili);
+  await seedOrtaokulPaket(prisma, ortaokul.id, years.ortaokul);
+  await seedAcikLisePaket(prisma, acik.id, years.acik);
 
-  console.log("Seed tamamlandı → Örnek Kurum (Örnek Lise, Örnek Dahili); giriş: demo@derstakip.com / demo1234");
+  console.log("Seed tamamlandı → Örnek Kurum (Örnek Lise, Örnek Dahili, Örnek Ortaokul, Örnek Açık Lise); giriş: demo@derstakip.com / demo1234");
 }
 
 main()

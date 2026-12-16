@@ -15,36 +15,40 @@ import { maxTotalOf } from "../src/modules/assessment/index";
 import { SAMPLE_CURRICULUM } from "./sample-curriculum";
 import { RUBRIC_PRESETS } from "./sample-rubrics";
 
-const FIRST = [
+export const FIRST = [
   "Ahmet", "Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Emre", "Esra", "Burak", "Merve", "Can", "Selin", "Kerem", "Nil",
   "Arda", "Defne", "Mert", "İrem", "Ozan", "Sude", "Yusuf", "Ecrin", "Ömer", "Azra", "Efe", "Duru", "Kaan", "Ela", "Alp", "Ceren",
 ];
-const LAST = [
+export const LAST = [
   "Yılmaz", "Kaya", "Demir", "Çelik", "Şahin", "Yıldız", "Yıldırım", "Öztürk", "Aydın", "Özdemir", "Arslan", "Doğan", "Kılıç",
   "Aslan", "Çetin", "Kara", "Koç", "Kurt", "Özkan", "Şimşek", "Polat", "Erdoğan", "Güneş", "Çakır",
 ];
 
-const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const daysAgo = (n: number) => {
+export const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+export const ymd = (d: Date) => d.toISOString().slice(0, 10);
+export const daysAgo = (n: number) => {
   const d = new Date();
   d.setHours(10, 0, 0, 0);
   d.setDate(d.getDate() - n);
   return d;
 };
-const phone = () =>
+export const phone = () =>
   `05${30 + Math.floor(Math.random() * 30)} ${100 + Math.floor(Math.random() * 900)} ${10 + Math.floor(Math.random() * 90)} ${10 + Math.floor(Math.random() * 90)}`;
 
 /** Seed'deki bir öğrencinin kopyalanabilir bilgileri (dahili birime aktarım). */
 export type SeedStudent = { id: string; studentNo: string; firstName: string; lastName: string; phone: string; parentName: string; parentPhone: string };
-type SeedClass = { id: string; name: string; students: SeedStudent[] };
+export type SeedClass = { id: string; name: string; students: SeedStudent[] };
 
 /**
  * Yalnızca bu birimin verisi temizlenir: aynı veritabanındaki diğer birimlere dokunulmaz.
  * Kendi ownerId alanı olmayan tablolar üst kayıt üzerinden süzülür. Sıra, yabancı anahtarlara göre korunur.
  */
-async function clearUnit(prisma: PrismaClient, ownerId: string) {
+export async function clearUnit(prisma: PrismaClient, ownerId: string, opts: { questions?: boolean } = {}) {
   const own = { ownerId };
+  await prisma.absenceNotice.deleteMany({ where: own });
+  await prisma.termReportNote.deleteMany({ where: own });
+  await prisma.levelDecision.deleteMany({ where: own });
+  await prisma.periodExamDraft.deleteMany({ where: own });
   await prisma.setting.deleteMany({ where: own });
   await prisma.parentDispatch.deleteMany({ where: own });
   await prisma.curriculumTopic.deleteMany({ where: own });
@@ -65,10 +69,14 @@ async function clearUnit(prisma: PrismaClient, ownerId: string) {
   await prisma.exam.deleteMany({ where: own });
   await prisma.student.deleteMany({ where: own });
   await prisma.classroom.deleteMany({ where: own });
+  // Eğitim yılı dönemleri, dönem dersleri ve resmî sonuçlarla birlikte silinir (sınıflardan sonra: sınıf yılı korur)
+  await prisma.academicYear.deleteMany({ where: own });
+  // Soru havuzu yalnızca örnek verinin kendi sorularını üreten birimlerde silinir (Örnek Lise'nin havuzu korunur)
+  if (opts.questions) await prisma.questionItem.deleteMany({ where: own });
 }
 
 /** Son 7 haftanın yoklamaları: programdaki her ders için oturum ve sınıfın (ek üyeler dahil) yoklaması. */
-async function fillAttendance(
+export async function fillAttendance(
   prisma: PrismaClient,
   ownerId: string,
   studentsByClass: Map<string, { id: string }[]>,
@@ -106,7 +114,7 @@ async function fillAttendance(
 }
 
 /** Takvim: resmî tatiller ve birimin kendi etkinlikleri. Yıllık planların atlayacağı tatilleri döndürür. */
-async function seedCalendar(prisma: PrismaClient, ownerId: string, extra: { kind: string; title: string; startDate: string; endDate: string; note?: string; classroomId?: string; parentVisible?: boolean }[]) {
+export async function seedCalendar(prisma: PrismaClient, ownerId: string, extra: { kind: string; title: string; startDate: string; endDate: string; note?: string; classroomId?: string; parentVisible?: boolean }[]) {
   const year = schoolYearOf(ymd(daysAgo(0)));
   const events = [
     ...nationalHolidays(year).map((h) => ({ ownerId, kind: "HOLIDAY", title: h.title, startDate: h.date, endDate: h.date, parentVisible: true })),
@@ -118,7 +126,7 @@ async function seedCalendar(prisma: PrismaClient, ownerId: string, extra: { kind
 }
 
 /** Yıllık plan: kaynak metinden haftalara yerleşir; `behind` kadar geride kalan konu işlenmemiş görünür. */
-async function seedPlan(
+export async function seedPlan(
   prisma: PrismaClient,
   ownerId: string,
   cal: { year: number; holidays: { start: string; end: string }[] },
@@ -150,7 +158,7 @@ type AssessDef = { cls: string; course: string; rubric: string; type: string; da
  * Hazır cetveller ve son haftalardan değerlendirmeler. Sözlülerde sınıfın bir kısmı değerlendirilir
  * (sınıf sayfasında "değerlendirilmedi" uyarısı görünsün); her sınıftan bir öğrenci son notta düşer.
  */
-async function seedAssessments(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: AssessDef[]) {
+export async function seedAssessments(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: AssessDef[], minSkill = 0.45) {
   const rubricByName = new Map<string, { id: string; name: string; criteria: { name: string; max: number }[] }>();
   for (const p of RUBRIC_PRESETS) {
     const r = await prisma.rubric.create({ data: { ownerId, name: p.name, kind: p.kind, criteria: JSON.stringify(p.criteria) } });
@@ -158,7 +166,7 @@ async function seedAssessments(prisma: PrismaClient, ownerId: string, classes: S
   }
   const assessSkill = new Map<string, number>();
   const skillOf = (id: string) => {
-    if (!assessSkill.has(id)) assessSkill.set(id, 0.45 + Math.random() * 0.5);
+    if (!assessSkill.has(id)) assessSkill.set(id, minSkill + Math.random() * (0.95 - minSkill));
     return assessSkill.get(id)!;
   };
   const dropping = new Set(classes.flatMap((c) => c.students.slice(2, 3).map((s) => s.id)));
@@ -197,7 +205,7 @@ async function seedAssessments(prisma: PrismaClient, ownerId: string, classes: S
 }
 
 /** Ödev ve öğrencilerin durumları; `markShare` kadarı işaretlenmiş, kalanı bekliyor. */
-async function seedHomework(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: { cls: string; subject: string; title: string; dueAgo: number; markShare: number }[]) {
+export async function seedHomework(prisma: PrismaClient, ownerId: string, classes: SeedClass[], defs: { cls: string; subject: string; title: string; dueAgo: number; markShare: number }[]) {
   for (const h of defs) {
     const c = classes.find((x) => x.name === h.cls)!;
     const due = daysAgo(h.dueAgo);
@@ -822,7 +830,7 @@ export async function seedDahili(prisma: PrismaClient, ownerId: string, lise: Se
     { cls: "SEVİYE-2", course: "Tecvid", rubric: "Bilgi sözlüsü", type: "ORAL", days: [24, 10], share: 0.7, plan: true },
     { cls: "SEVİYE-1", course: "Kur'ân-ı Kerîm", rubric: "Kur'an okuma", type: "ORAL", days: [20, 6], share: 0.5 },
     { cls: "SEVİYE-1", course: "İslam Tarihi", rubric: "Bilgi sözlüsü", type: "ORAL", days: [16], share: 0.5 },
-  ]);
+  ], 0.6);
 
   // Okuyucu (FMT) örneği: notes/ornek-fmt.txt ile birebir; 3 bölüm, A/B kitapçık (B'de her bölümün sırası ters), biçim kayıtlı.
   // Sonuç yok; dosya "Okuyucu dosyası (TXT)" sekmesinden yüklenerek denenir (öğrenci no 2001–2020, Seviye-1).

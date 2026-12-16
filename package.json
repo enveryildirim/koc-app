@@ -61,6 +61,6 @@
     "prisma@6.19.3": true
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx --require ./prisma/server-only-stub.cjs prisma/seed.ts"
   }
 }
