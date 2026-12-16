@@ -58,7 +58,7 @@ export const statusesFor = (kind: string | null | undefined) =>
   (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : kind === "PERFORMANCE_TASK" ? PERFORMANCE_STATUS : STATUS);
 
 /**
- * Ezber borcu: teslim günü geçmiş ve verilmemiş (eksik ya da veremedi) parça. Geç verilen parça "verdi" olur ve borç
- * olmaktan çıkar. `today`: YYYY-MM-DD; teslim günü bugünden önceyse geçmiştir.
+ * Geciken ezber: teslim günü geçmiş ve verilmemiş (eksik ya da veremedi) parça. Geç verilen parça "verdi" olur ve artık
+ * gecikmiş sayılmaz. `today`: YYYY-MM-DD; teslim günü bugünden önceyse geçmiştir.
  */
 export const isMemorizationDebt = (status: string, dueDay: string, today: string) => dueDay < today && (status === "PARTIAL" || status === "NOT_DONE");

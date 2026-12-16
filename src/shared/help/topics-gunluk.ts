@@ -327,7 +327,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   {
     paths: ["/kurum/ezber"],
     title: "Ezber çizelgesi",
-    purpose: "Grubun ezber parçalarını ve her öğrencinin parçayı verip vermediğini tek tabloda gösterir; teslimi geçmiş, verilmemiş parça borç sayılır.",
+    purpose: "Grubun ezber parçalarını ve her öğrencinin parçayı verip vermediğini tek tabloda gösterir; teslimi geçmiş, verilmemiş parça gecikmiş sayılır.",
     video: HELP_VIDEOS.memorization,
     tasks: [
       {
@@ -348,8 +348,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     ],
     faq: [
       {
-        q: "Borç nedir, ne zaman kalkar?",
-        a: "Teslim günü geçtiği hâlde “Eksik” ya da “Veremedi” olan parça borçtur ve kırmızı çerçeveyle görünür. Öğrenci sonradan verince “Verdi” işaretleyin; borç kalkar, veliye de “Verdi” görünür.",
+        q: "Geciken parça nedir, gecikme ne zaman kalkar?",
+        a: "Teslim günü geçtiği hâlde “Eksik” ya da “Veremedi” olan parça gecikmiştir ve kırmızı çerçeveyle görünür. Öğrenci sonradan verince “Verdi” işaretleyin; gecikme kalkar, veliye de “Verdi” görünür.",
       },
       {
         q: "Ezber parçaları ödev oranına katılır mı?",

@@ -62,7 +62,7 @@ export default function TermNoteEditor({ termId, rows: initial, previewBase }: {
               <td className="px-2 py-2 text-right tabular-nums">{fmt(r.written)}</td>
               <td className="px-2 py-2 text-right tabular-nums">
                 {r.memorization}
-                {r.debts > 0 && <span className="block text-xs text-red-700">{r.debts} borç</span>}
+                {r.debts > 0 && <span className="block text-xs text-red-700">{r.debts} gecikmiş</span>}
               </td>
               <td className="px-2 py-2">
                 <select

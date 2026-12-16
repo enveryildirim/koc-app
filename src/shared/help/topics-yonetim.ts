@@ -839,7 +839,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
   {
     paths: ["/ogretmen/ezber"],
     title: "Ezber çizelgesi",
-    purpose: "Girdiğiniz grupların ezber parçalarını ve her öğrencinin parçayı verip vermediğini gösterir; teslimi geçmiş, verilmemiş parça borçtur.",
+    purpose: "Girdiğiniz grupların ezber parçalarını ve her öğrencinin parçayı verip vermediğini gösterir; teslimi geçmiş, verilmemiş parça gecikmiştir.",
     tasks: [
       {
         title: "Dinleyip işaretlemek",
@@ -860,7 +860,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     faq: [
       {
         q: "Öğrenci parçayı sonradan verirse?",
-        a: "Hücreyi “Verdi” yapın; borç kalkar ve veliye “Verdi” görünür.",
+        a: "Hücreyi “Verdi” yapın; gecikme kalkar ve veliye “Verdi” görünür.",
       },
     ],
     related: [{ href: "/ogretmen", label: "Bugün" }],

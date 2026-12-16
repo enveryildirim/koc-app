@@ -88,7 +88,7 @@ const UNITS: Unit[] = [
     rows: [
       [
         "Her ders",
-        "Ezberleri grup grup işaretleyin: verdi, eksik, veremedi. Veremeyenin eksiği borç olarak işlenir.",
+        "Ezberleri grup grup işaretleyin: verdi, eksik, veremedi. Teslimi geçen parça gecikmiş olarak işlenir.",
       ],
       [
         "Devre ortası",

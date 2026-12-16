@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Ezber çizelgesi: seçili grubun ezber parçaları ve öğrenci durumları. Parça, "Ezber" türünde bir ödevdir; hoca hücreye
- * tıklayarak verdi / eksik / veremedi işaretler. Teslimi geçmiş, verilmemiş parça borç sayılır.
+ * tıklayarak verdi / eksik / veremedi işaretler. Teslimi geçmiş, verilmemiş parça gecikmiş sayılır.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ class?: string }> }) {
   const ownerId = await requireOwner();
@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Kpi label="Parça" value={sheet.parts.length} />
         <Kpi label="Teslimi geçenlerde verme" value={rate === null ? "—" : `%${rate}`} />
-        <Kpi label="Borcu olan öğrenci" value={sheet.students.length ? `${inDebt}/${sheet.students.length}` : "—"} />
+        <Kpi label="Ezberi geciken öğrenci" value={sheet.students.length ? `${inDebt}/${sheet.students.length}` : "—"} />
       </div>
       {subjects.length === 0 ? (
         <Empty>Bu grubun dersi yok; parça eklemek için önce derslerini girin. <Link href="/kurum/dersler" className="underline">Dersler</Link></Empty>

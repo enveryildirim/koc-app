@@ -275,7 +275,7 @@ export async function memorizationSheet(ownerId: string, classroomId: string, to
 }
 
 /**
- * Kurumun ezber borcu olan öğrencileri, borcu çok olan önce: Özet ve karne için. Borç: teslim günü bugünden önce olan,
+ * Kurumun ezberi geciken öğrencileri, geciken parçası çok olan önce: Özet ve karne için. Geciken parça: teslim günü bugünden önce olan,
  * "eksik" ya da "veremedi" durumundaki parça.
  */
 export async function memorizationDebts(ownerId: string, today: string, studentIds?: string[]) {

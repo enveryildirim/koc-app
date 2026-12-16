@@ -18,7 +18,7 @@ export function percentAverage(list: { percent: number | null; absent?: boolean 
 /**
  * Ezber özeti: dönemde teslimi olan parçalar. Oran, teslim günü geçmiş ve işaretlenmiş (verdi / eksik / veremedi)
  * parçalarda "verdi"nin payıdır; dinlenmemiş ve teslimi gelmemiş parça orana girmez (ödev oranındaki "Bekliyor" gibi).
- * Borç: teslimi geçmiş, eksik ya da veremedi.
+ * Geciken: teslimi geçmiş, eksik ya da veremedi.
  */
 export function memorizationSummary(parts: { status: string; due: string }[], today: string) {
   const due = parts.filter((p) => p.due < today && p.status !== "PENDING");

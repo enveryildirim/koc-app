@@ -567,7 +567,7 @@ describe("Eğitim akışları", () => {
     await expect(saveAcademicTerms(other.ownerId, academicYearId, { terms: [] })).rejects.toMatchObject({ kind: "not_found" });
   });
 
-  it("Ezber çizelgesi: teslimi geçmiş, verilmemiş parça borçtur; geç verilince borç kalkar; başka birimde görünmez", async () => {
+  it("Ezber çizelgesi: teslimi geçmiş, verilmemiş parça gecikmiştir; geç verilince gecikme kalkar; başka birimde görünmez", async () => {
     const { ownerId } = await institution("Dahili Ezber", "INTERNAL_COURSES");
     const other = await institution("Ezber Görmeyen Kurum");
     const group = await createClassroom(ownerId, { name: "Seviye 2" });
@@ -593,7 +593,7 @@ describe("Eğitim akışları", () => {
 
     await setHomeworkStatuses(ownerId, past.id, { updates: [{ studentId: ali.id, status: "DONE" }] });
     expect(await memorizationDebts(ownerId, schoolDay)).toEqual([]);
-    // Teslim günü geçince eksik parça da borç olur
+    // Teslim günü geçince eksik parça da gecikmiş olur
     expect(await memorizationDebts(ownerId, "2026-12-19")).toMatchObject([{ id: ali.id, parts: [{ title: "Mülk 11–20", status: "PARTIAL" }] }]);
   });
 

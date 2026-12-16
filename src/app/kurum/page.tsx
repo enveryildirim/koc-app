@@ -408,7 +408,7 @@ export default async function Page() {
                         <Link href={`/kurum/ogrenciler/${s.id}`} className="block py-2 hover:text-ink">
                           <span className="flex justify-between gap-3">
                             <span>{s.name} <span className="text-lead">{s.parts[0].classroom}</span></span>
-                            <span className="num whitespace-nowrap text-red-700">{s.parts.length} parça borç</span>
+                            <span className="num whitespace-nowrap text-red-700">{s.parts.length} parça gecikmiş</span>
                           </span>
                           <span className="block truncate text-[13px] text-lead">{s.parts.map((p) => p.title).join(", ")}</span>
                         </Link>

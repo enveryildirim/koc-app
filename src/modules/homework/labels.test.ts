@@ -10,7 +10,7 @@ describe("ezber etiketleri", () => {
     expect(statusesFor(undefined).PENDING.label).toBe("Bekliyor");
   });
 
-  it("borç: teslim günü bugünden önce ve verilmemiş; teslim günü ve verilen parça borç değildir", () => {
+  it("geciken: teslim günü bugünden önce ve verilmemiş; teslim günü ve verilen parça gecikmiş değildir", () => {
     expect(isMemorizationDebt("NOT_DONE", "2026-12-14", "2026-12-15")).toBe(true);
     expect(isMemorizationDebt("PARTIAL", "2026-12-14", "2026-12-15")).toBe(true);
     expect(isMemorizationDebt("NOT_DONE", "2026-12-15", "2026-12-15")).toBe(false);

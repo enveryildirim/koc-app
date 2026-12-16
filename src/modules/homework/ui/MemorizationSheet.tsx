@@ -16,7 +16,7 @@ const SHORT: Record<string, string> = { DONE: "✓", PARTIAL: "½", NOT_DONE: "�
 
 /**
  * Ezber çizelgesi: satırda öğrenci, sütunda ezber parçası. Hücreye tıklamak durumu değiştirir ve hemen kaydeder.
- * Teslimi geçmiş, verilmemiş parça borçtur (kırmızı çerçeve); geç verilince "verdi" olur ve borç kalkar.
+ * Teslimi geçmiş, verilmemiş parça gecikmiştir (kırmızı çerçeve); geç verilince "verdi" olur ve gecikme kalkar.
  */
 export default function MemorizationSheet({
   classroomId,
@@ -81,7 +81,7 @@ export default function MemorizationSheet({
                   </th>
                 ))}
                 <th className="px-3 py-2 text-right font-medium">Verdi</th>
-                <th className="px-3 py-2 text-right font-medium">Borç</th>
+                <th className="px-3 py-2 text-right font-medium">Geciken</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule/70">
@@ -102,8 +102,8 @@ export default function MemorizationSheet({
                             type="button"
                             onClick={() => cycle(s.id, i)}
                             disabled={busy !== null}
-                            aria-label={`${s.name}, ${parts[i].title}: ${st.label}${debt ? " (borç)" : ""}`}
-                            title={`${st.label}${debt ? " · borç" : ""} (değiştirmek için tıklayın)`}
+                            aria-label={`${s.name}, ${parts[i].title}: ${st.label}${debt ? " (gecikmiş)" : ""}`}
+                            title={`${st.label}${debt ? " · gecikmiş" : ""} (değiştirmek için tıklayın)`}
                             className={`h-8 w-full min-w-10 rounded-md text-sm font-semibold ${st.cls} ${debt ? "ring-2 ring-red-500" : ""} ${busy === `${s.id}/${parts[i].id}` ? "opacity-50" : ""}`}
                           >
                             {SHORT[c] ?? "·"}
@@ -119,7 +119,7 @@ export default function MemorizationSheet({
             </tbody>
           </table>
           <p className="border-t border-rule px-3 py-2 text-xs text-lead">
-            ✓ verdi · ½ eksik · ✗ veremedi · · dinlenmedi. Kırmızı çerçeve: teslim günü geçmiş, verilmemiş parça (borç).
+            ✓ verdi · ½ eksik · ✗ veremedi · · dinlenmedi. Kırmızı çerçeve: teslim günü geçmiş, verilmemiş parça (gecikmiş).
           </p>
         </div>
       )}

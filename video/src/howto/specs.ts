@@ -289,7 +289,7 @@ export const HOWTOS: HowToSpec[] = [
     title: "Ezber parçası eklemek ve işaretlemek",
     who: "Yönetici · Ezber çizelgesi",
     steps: [
-      "Grubu seçin; kırmızı çerçeve teslimi geçmiş borçtur.",
+      "Grubu seçin; kırmızı çerçeve teslimi geçmiş, verilmemiş parçadır.",
       "“+ Parça ekle”: dersi, parçayı ve teslim gününü yazın.",
       "Öğrenci dinlendikçe hücreye tıklayın: ✓ verdi, ½ eksik, ✗ veremedi.",
     ],

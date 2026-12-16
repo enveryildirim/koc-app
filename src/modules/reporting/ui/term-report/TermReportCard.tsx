@@ -103,7 +103,7 @@ export default function TermReportCard({ report, student: s }: { report: Pick<Te
             <p className="mb-1.5 text-xs">
               {m.total} parça: verdi <b>{m.done}</b>, eksik <b>{m.partial}</b>, veremedi <b>{m.notDone}</b>
               {m.total - m.done - m.partial - m.notDone > 0 && <>, dinlenmedi <b>{m.total - m.done - m.partial - m.notDone}</b></>}
-              {m.debts > 0 && <span className="font-semibold text-red-700"> · {m.debts} parça borç</span>}
+              {m.debts > 0 && <span className="font-semibold text-red-700"> · {m.debts} parça gecikmiş</span>}
             </p>
             <ul className="flex flex-wrap gap-1">
               {m.parts.map((p, i) => (
