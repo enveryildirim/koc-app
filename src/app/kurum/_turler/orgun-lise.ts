@@ -30,4 +30,5 @@ export default {
     { path: "/kurum/veli-karnesi", text: "Örgün lisede karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması, okul devamsızlığı ve zayıf ders varsa sorumluluk ya da sınıf tekrarı riski.", needs: ["schoolRecords"] },
     { path: "/kurum", text: "Örgün lisede “Dikkat isteyenler”de okul devamsızlık sınırına yaklaşan ve yıl sonu ortalaması 50’nin altında dersi olan öğrenciler listelenir. “Notu düşen öğrenciler”de son notu öncekinden 15 puan ya da daha fazla düşenler görünür.", needs: ["schoolRecords"] },
   ],
+  transferTemplate: "MEB_HIGH",
 } satisfies Experience;

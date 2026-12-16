@@ -4,6 +4,7 @@
  * yalnızca bu dosyayı import eder; birbirini import etmez (ESLint). İş kuralı içermez, yalnızca seçim ve ad içerir.
  */
 import type { ReportPeriod } from "@/modules/reporting";
+import type { TransferTemplateKey } from "@/modules/transfer";
 import type { Capability } from "@/modules/identity";
 import type { SetupSpec } from "@/modules/reporting/server";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
@@ -107,4 +108,6 @@ export type Experience = {
   absenceNotice?: boolean;
   /** Veli raporunun varsayılan sıklığı; kurum yöneticisi Veli raporları sayfasında değiştirir. Verilmezse Haftalık. */
   reportPeriod?: ReportPeriod;
+  /** Yönetim panelinde (kurum taşıma) bu türün birimine önerilen hazır şablon; diğer şablonlar da seçilebilir. */
+  transferTemplate?: TransferTemplateKey;
 };

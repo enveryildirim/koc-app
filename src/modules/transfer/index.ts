@@ -3,6 +3,8 @@
  * (aynı ya da başka ortamda) içe aktarma. İstemci + sunucu güvenli tanımlar.
  */
 
+export * from "./templates";
+
 /** Paket biçim sürümü: paketin dosya düzeni değişirse artar. */
 export const TRANSFER_FORMAT = 1;
 

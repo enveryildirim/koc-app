@@ -54,4 +54,5 @@ export default {
       needs: ["yearPlan"],
     },
   ],
+  transferTemplate: "INTERNAL_LEVELS",
 } satisfies Experience;

@@ -32,4 +32,5 @@ export default {
     { path: "/kurum/takvim", text: "Okul yazılılarını “Tür” alanında “Okul yazılısı” seçerek girin; sınıfa bağlayabilirsiniz. Özet’te “yazılıya X gün” görünür.", needs: ["schoolRecords"] },
     { path: "/kurum/veli-karnesi", text: "Ortaokulda karnede “Okul notları ve devamsızlığı” bölümü de çıkar: dönem puanları, yıl sonu ortalaması ve okul devamsızlığı.", needs: ["schoolRecords"] },
   ],
+  transferTemplate: "MEB_MIDDLE",
 } satisfies Experience;

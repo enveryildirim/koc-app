@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { QUESTION_OPTIONS, TRANSFER_MAX_MB, TRANSFER_PARTS, type TransferReport } from "../index";
+import { QUESTION_OPTIONS, TRANSFER_MAX_MB, TRANSFER_PARTS, TRANSFER_TEMPLATES, type TransferReport, type TransferTemplateKey } from "../index";
 
 /** Yönetim paneli → seçili kurum: paketi indirme (dışa aktar) ve paket yükleme (önizle → uygula). */
 type Stage =
@@ -38,8 +38,13 @@ function formatSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** Yönetim paneli → seçili kurum: paketi indirme (dışa aktar) ve paket yükleme (seç → önizleme → ekle → sonuç). */
-export default function InstitutionTransfer({ institution }: { institution: { id: string; name: string } }) {
+const TEMPLATE_KEYS = Object.keys(TRANSFER_TEMPLATES) as TransferTemplateKey[];
+
+/**
+ * Yönetim paneli → seçili kurum: paketi indirme (dışa aktar), paket ya da hazır şablon yükleme (seç → önizleme → ekle → sonuç).
+ * `recommended`: birimin türüne önerilen şablon (kurum deneyiminden; listede önce gelir).
+ */
+export default function InstitutionTransfer({ institution, recommended }: { institution: { id: string; name: string }; recommended?: TransferTemplateKey }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [questions, setQuestions] = useState(true);
@@ -47,6 +52,10 @@ export default function InstitutionTransfer({ institution }: { institution: { id
   const [plans, setPlans] = useState(false);
   const [holidays, setHolidays] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  /** Önizlenen / eklenen hazır şablon (dosya yerine) */
+  const [template, setTemplate] = useState<TransferTemplateKey | null>(null);
+  const templateKeys = recommended ? [recommended, ...TEMPLATE_KEYS.filter((k) => k !== recommended)] : TEMPLATE_KEYS;
+  const [templateChoice, setTemplateChoice] = useState<TransferTemplateKey>(templateKeys[0]);
   const [stage, setStage] = useState<Stage>({ kind: "idle" });
   const [dragging, setDragging] = useState(false);
   /** Sınıfların ekleneceği eğitim yılı; boş = sunucunun varsayılan seçimi */
@@ -68,17 +77,38 @@ export default function InstitutionTransfer({ institution }: { institution: { id
     if (apply) router.refresh();
   }
 
+  /** Hazır şablon: paketle aynı önizleme ve ekleme; sınıf ya da dosya içermez. */
+  async function sendTemplate(key: TransferTemplateKey, apply: boolean) {
+    setStage({ kind: "sending", apply, percent: 100 });
+    const res = await fetch(`${base}/template`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ template: key, apply }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => ({})) as (TransferReport & { error?: string }) | undefined;
+    if (!res?.ok || !data) return setStage({ kind: "error", message: data?.error || "Şablon eklenemedi. Yeniden deneyin." });
+    setStage({ kind: apply ? "done" : "preview", report: data });
+    if (apply) router.refresh();
+  }
+
+  function previewTemplate() {
+    if (sending) return;
+    setFile(null);
+    setTemplate(templateChoice);
+    void sendTemplate(templateChoice, false);
+  }
+
   /** Dosya seçilince önizleme kendiliğinden başlar; onaylanmadan hiçbir şey eklenmez. */
   function pick(next: File | undefined) {
     if (!next || sending) return;
     if (!/\.zip$/i.test(next.name)) return setStage({ kind: "error", message: "Paket .zip dosyası olmalı (Dışa aktar'dan indirilen dosya)." });
     setFile(next);
+    setTemplate(null);
     setYearId("");
     void upload(next, false, "");
   }
 
   function reset() {
     setFile(null);
+    setTemplate(null);
     setYearId("");
     setStage({ kind: "idle" });
     if (fileRef.current) fileRef.current.value = "";
@@ -86,7 +116,10 @@ export default function InstitutionTransfer({ institution }: { institution: { id
 
   const report = stage.kind === "preview" || stage.kind === "done" ? stage.report : undefined;
   const nothingNew = report?.rows.every((r) => !r.created) ?? false;
-  const step = stage.kind === "done" || (stage.kind === "sending" && stage.apply) ? 3 : file ? 2 : 1;
+  const chosen = file !== null || template !== null;
+  const step = stage.kind === "done" || (stage.kind === "sending" && stage.apply) ? 3 : chosen ? 2 : 1;
+  /** Önizlemedeki içeriği ekler (paket ya da şablon). */
+  const applyChosen = () => (template ? sendTemplate(template, true) : file && upload(file, true));
 
   return (
     <section className="mt-8 border-t border-rule pt-6" aria-labelledby="transfer-title">
@@ -120,7 +153,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
         <div className="min-w-0 space-y-3">
           <h4 className="text-sm font-semibold">İçe aktar</h4>
           <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Adımlar">
-            {["Paketi seçin", "Kontrol edin", "Ekleyin"].map((label, i) => (
+            {["Paket ya da şablon seçin", "Kontrol edin", "Ekleyin"].map((label, i) => (
               <li key={label} aria-current={step === i + 1 ? "step" : undefined}
                 className={step === i + 1 ? "font-semibold text-graphite" : step > i + 1 ? "text-lead line-through decoration-rule" : "text-lead"}>
                 {i + 1}. {label}
@@ -130,7 +163,24 @@ export default function InstitutionTransfer({ institution }: { institution: { id
           <input ref={fileRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-hidden="true"
             onChange={(e) => pick(e.target.files?.[0])} />
 
-          {!file ? (
+          {!chosen && (
+            <div className="space-y-2 rounded-lg px-3 py-3 ring-1 ring-rule">
+              <label className="block text-sm font-semibold">
+                Hazır şablon
+                <select className="input mt-1 w-full font-normal" value={templateChoice} onChange={(e) => setTemplateChoice(e.target.value as TransferTemplateKey)}>
+                  {templateKeys.map((k) => (
+                    <option key={k} value={k}>{TRANSFER_TEMPLATES[k].name}{k === recommended ? " (bu birimin türü)" : ""}</option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs text-lead">
+                {TRANSFER_TEMPLATES[templateChoice].description} {TRANSFER_TEMPLATES[templateChoice].subjects.length} ders, {TRANSFER_TEMPLATES[templateChoice].levels.length} düzey; birimde olanlar atlanır.
+              </p>
+              <button type="button" className="btn-secondary" onClick={previewTemplate}>Şablonu önizle</button>
+            </div>
+          )}
+
+          {!chosen ? (
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
@@ -145,10 +195,19 @@ export default function InstitutionTransfer({ institution }: { institution: { id
           ) : (
             <div className="flex items-center gap-3 rounded-lg bg-paper px-3 py-2 ring-1 ring-rule">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium" title={file.name}>{file.name}</span>
-                <span className="text-xs text-lead">{formatSize(file.size)}</span>
+                {template ? (
+                  <>
+                    <span className="block truncate text-sm font-medium">{TRANSFER_TEMPLATES[template].name}</span>
+                    <span className="text-xs text-lead">Hazır şablon</span>
+                  </>
+                ) : file && (
+                  <>
+                    <span className="block truncate text-sm font-medium" title={file.name}>{file.name}</span>
+                    <span className="text-xs text-lead">{formatSize(file.size)}</span>
+                  </>
+                )}
               </span>
-              {!sending && stage.kind !== "done" && <button type="button" className="text-xs text-lead underline hover:text-graphite" onClick={reset}>Başka dosya</button>}
+              {!sending && stage.kind !== "done" && <button type="button" className="text-xs text-lead underline hover:text-graphite" onClick={reset}>{template ? "Başka seçim" : "Başka dosya"}</button>}
             </div>
           )}
 
@@ -161,7 +220,7 @@ export default function InstitutionTransfer({ institution }: { institution: { id
               <p className="text-sm text-lead">
                 {stage.percent < 100
                   ? `Yükleniyor… %${stage.percent}`
-                  : stage.apply ? `${institution.name} kurumuna ekleniyor… Büyük paketlerde bir dakika sürebilir.` : "Paket inceleniyor…"}
+                  : stage.apply ? `${institution.name} kurumuna ekleniyor… Büyük paketlerde bir dakika sürebilir.` : template ? "Şablon inceleniyor…" : "Paket inceleniyor…"}
               </p>
             </div>
           )}
@@ -170,8 +229,8 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900">
               <p>{stage.message}</p>
               <div className="mt-2 flex gap-3">
-                {file && <button type="button" className="font-semibold underline" onClick={() => upload(file, false, "")}>Yeniden dene</button>}
-                <button type="button" className="underline" onClick={reset}>Başka dosya seç</button>
+                {(file || template) && <button type="button" className="font-semibold underline" onClick={() => (template ? sendTemplate(template, false) : file && upload(file, false, ""))}>Yeniden dene</button>}
+                <button type="button" className="underline" onClick={reset}>{template ? "Başka seçim" : "Başka dosya seç"}</button>
               </div>
             </div>
           )}
@@ -180,13 +239,13 @@ export default function InstitutionTransfer({ institution }: { institution: { id
             <div role="status" className="space-y-3">
               {stage.kind === "done" ? (
                 <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900">
-                  <b>Eklendi.</b> Paketteki kayıtlar artık {institution.name} kurumunda; kurum panelinden görebilirsiniz.
+                  <b>Eklendi.</b> {template ? "Şablondaki" : "Paketteki"} kayıtlar artık {institution.name} kurumunda; kurum panelinden görebilirsiniz.
                 </p>
               ) : (
                 <p className="text-sm"><b>Önizleme.</b> <span className="text-lead">Henüz hiçbir şey eklenmedi.</span></p>
               )}
               <p className="text-xs text-lead">
-                Kaynak: {report.source.institution}, {new Date(report.source.exportedAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}
+                Kaynak: {report.source.institution}{template ? "" : <>, {new Date(report.source.exportedAt).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}</>}
               </p>
               {report.years && stage.kind === "preview" && file && (
                 report.years.options.length ? (
@@ -217,17 +276,17 @@ export default function InstitutionTransfer({ institution }: { institution: { id
                   ))}
                 </tbody>
               </table>
-              {stage.kind === "preview" && file && (
+              {stage.kind === "preview" && chosen && (
                 nothingNew ? (
-                  <p className="text-sm text-lead">Paketteki her şey bu kurumda zaten var; eklenecek yeni kayıt yok.</p>
+                  <p className="text-sm text-lead">{template ? "Şablondaki" : "Paketteki"} her şey bu kurumda zaten var; eklenecek yeni kayıt yok.</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn-primary" onClick={() => upload(file, true)}>{institution.name} kurumuna ekle</button>
+                    <button type="button" className="btn-primary" onClick={() => void applyChosen()}>{institution.name} kurumuna ekle</button>
                     <button type="button" className="btn-secondary" onClick={reset}>Vazgeç</button>
                   </div>
                 )
               )}
-              {stage.kind === "done" && <button type="button" className="btn-secondary" onClick={reset}>Başka paket yükle</button>}
+              {stage.kind === "done" && <button type="button" className="btn-secondary" onClick={reset}>Başka paket ya da şablon</button>}
             </div>
           )}
         </div>
