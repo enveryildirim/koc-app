@@ -282,4 +282,177 @@ export const HOWTOS: HowToSpec[] = [
       },
     ],
   },
+
+  /* ---------------- Dahili ders ---------------- */
+  {
+    id: "ezber-takibi",
+    title: "Ezber parçası eklemek ve işaretlemek",
+    who: "Yönetici · Ezber çizelgesi",
+    steps: [
+      "Grubu seçin; kırmızı çerçeve teslimi geçmiş borçtur.",
+      "“+ Parça ekle”: dersi, parçayı ve teslim gününü yazın.",
+      "Öğrenci dinlendikçe hücreye tıklayın: ✓ verdi, ½ eksik, ✗ veremedi.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 22,
+        beats: [
+          { at: 0, shot: "ezber-cizelge", step: 1, focus: "all" },
+          { at: 1.2, focus: ["ezber-cizelge.debt"], zoom: 1.6, highlight: ["ezber-cizelge.debt"] },
+          { at: 4.4, step: 2, focus: "all", highlight: [] },
+          { at: 5.0, cursor: "ezber-cizelge.add", click: true },
+          { at: 5.3, shot: "ezber-form", focus: ["ezber-form.form"], zoom: 1.3, highlight: ["ezber-form.title", "ezber-form.due"] },
+          { at: 9.0, cursor: "ezber-form.submit", click: true, highlight: [] },
+          { at: 9.3, shot: "ezber-eklendi", focus: ["ezber-eklendi.head", "ezber-eklendi.column"], zoom: 1.4, highlight: ["ezber-eklendi.head"] },
+          { at: 12.0, shot: "ezber-isaretli", step: 3, highlight: ["ezber-isaretli.a", "ezber-isaretli.c", "ezber-isaretli.e"] },
+          { at: 17.0, focus: ["ezber-isaretli.legend"], zoom: 1.6, highlight: ["ezber-isaretli.legend"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "devre-karnesi",
+    title: "Devre karnesini doldurmak",
+    who: "Yönetici · Devre karnesi",
+    steps: [
+      "Grubu ve devreyi seçin; devam, şifâhî ve ezber kayıtlardan gelir.",
+      "Adab notunu seçin, hoca görüşünü yazın; kendiliğinden kaydedilir.",
+      "Öğrencinin adına tıklayıp karnesini görün; “Yazdır” ile basın.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 21,
+        beats: [
+          { at: 0, shot: "karne-liste", step: 1, focus: "all" },
+          { at: 1.2, focus: ["karne-liste.table"], highlight: ["karne-liste.row"] },
+          { at: 4.4, step: 2, focus: ["karne-liste.conduct", "karne-liste.comment"], zoom: 1.5, highlight: ["karne-liste.conduct", "karne-liste.comment"] },
+          { at: 6.6, cursor: "karne-liste.conduct", click: true, highlight: [] },
+          { at: 6.9, shot: "karne-yazildi", focus: ["karne-yazildi.row"], zoom: 1.5, highlight: ["karne-yazildi.conduct", "karne-yazildi.comment"] },
+          { at: 9.6, highlight: ["karne-yazildi.saved"] },
+          { at: 11.6, step: 3, cursor: "karne-yazildi.link", click: true, highlight: [] },
+          { at: 11.9, shot: "karne-onizleme", focus: ["karne-onizleme.card"], highlight: ["karne-onizleme.comment"] },
+          { at: 16.4, focus: "all", highlight: ["karne-onizleme.print"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "seviye-gecisi",
+    title: "Seviye geçiş kararını vermek",
+    who: "Etüt mesulü · Seviye geçişi",
+    steps: [
+      "Grubu seçin; sistem devam, şifâhî ve ezberden geçer ya da kalır önerir.",
+      "“Önerileri onayla” ile öneriler karar olarak yazılır.",
+      "Gerekirse kararı değiştirin; sarı çerçeve öneriden farklı karardır.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 20,
+        beats: [
+          { at: 0, shot: "seviye-liste", step: 1, focus: "all", highlight: ["seviye-liste.kpi"] },
+          { at: 2.0, focus: ["seviye-liste.target"], zoom: 1.4, highlight: ["seviye-liste.reason"] },
+          { at: 5.6, step: 2, focus: "all", highlight: ["seviye-liste.approve"] },
+          { at: 6.8, cursor: "seviye-liste.approve", click: true, highlight: [] },
+          { at: 7.1, shot: "seviye-onaylandi", highlight: ["seviye-onaylandi.decided"] },
+          { at: 10.0, step: 3, cursor: "seviye-onaylandi.select", click: true, highlight: [] },
+          { at: 10.3, shot: "seviye-degisti", focus: ["seviye-degisti.target"], zoom: 1.4, highlight: ["seviye-degisti.select"] },
+          { at: 14.4, focus: "all", highlight: ["seviye-degisti.note"] },
+        ],
+      },
+    ],
+  },
+
+  /* ---------------- Açık lise ---------------- */
+  {
+    id: "donem-denemesi",
+    title: "Dönem derslerinden deneme hazırlamak",
+    who: "Yönetici · Dönem denemeleri",
+    steps: [
+      "Deneme adını yazın; dönemin tüm öğrencileri seçili gelir.",
+      "Dersi kapsama alın, havuzdan soruları “Seç”in; her ders için tekrarlayın.",
+      "“Kitapçıkları önizle”: her öğrenciye yalnız kendi dersleri düşer.",
+      "“Denemeyi ve kitapçıkları oluştur”a basın; kitapçıkları yazdırın.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 30,
+        beats: [
+          { at: 0, shot: "kisisel-bilgi", step: 1, focus: ["kisisel-bilgi.meta"], zoom: 1.3, highlight: ["kisisel-bilgi.name"] },
+          { at: 2.6, highlight: ["kisisel-bilgi.scope"] },
+          { at: 5.0, shot: "kisisel-ders", step: 2, focus: "all", highlight: ["kisisel-ders.first"] },
+          { at: 6.6, cursor: "kisisel-ders.pool", click: true, highlight: [] },
+          { at: 6.9, shot: "kisisel-secildi", highlight: ["kisisel-secildi.chosen", "kisisel-secildi.order"] },
+          { at: 10.4, highlight: ["kisisel-secildi.first"] },
+          { at: 12.4, shot: "kisisel-hazir", focus: "all", highlight: ["kisisel-hazir.courses"] },
+          { at: 14.0, focus: ["kisisel-hazir.bar"], zoom: 1.6, highlight: ["kisisel-hazir.total"] },
+          { at: 15.8, step: 3, cursor: "kisisel-hazir.preview", click: true, highlight: [] },
+          { at: 16.1, shot: "kisisel-onizleme", focus: ["kisisel-onizleme.section"], highlight: ["kisisel-onizleme.head"] },
+          { at: 20.6, step: 4, highlight: ["kisisel-onizleme.create"] },
+          { at: 21.8, cursor: "kisisel-onizleme.create", click: true, highlight: [] },
+          { at: 22.1, shot: "kisisel-olustu", focus: "all", highlight: ["kisisel-olustu.title"] },
+          { at: 24.6, highlight: ["kisisel-olustu.print"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "resmi-sonuclar",
+    title: "Resmî sınav sonuçlarını aktarmak",
+    who: "Yönetici · Hazırlık",
+    steps: [
+      "“Excel şablonunu indir”: dönemin bütün öğrenci–dersleri gelir.",
+      "Puan sütununu doldurun; sınava girmeyene “G” yazın.",
+      "Dosyayı seçip “Önizle”, sonra “Aktarımı onayla”ya basın.",
+      "“Karşılaştırmayı gör”: denemede hazır olanların ne kadarı geçti?",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 26,
+        beats: [
+          { at: 0, shot: "resmi-sablon", step: 1, focus: ["resmi-sablon.form"], zoom: 1.3, highlight: ["resmi-sablon.template"] },
+          { at: 2.6, cursor: "resmi-sablon.template", click: true },
+          { at: 3.0, shot: "resmi-excel", step: 2, focus: ["resmi-excel.score"], zoom: 1.6, highlight: ["resmi-excel.score"] },
+          { at: 7.4, shot: "resmi-onizleme", step: 3, focus: ["resmi-onizleme.summary"], zoom: 1.4, highlight: ["resmi-onizleme.counts"] },
+          { at: 10.4, cursor: "resmi-onizleme.approve", click: true, highlight: [] },
+          { at: 10.7, shot: "resmi-aktarildi", highlight: ["resmi-aktarildi.done"] },
+          { at: 12.6, step: 4, cursor: "resmi-aktarildi.compare", click: true },
+          { at: 12.9, shot: "resmi-karsilastirma", focus: "all", highlight: [] },
+          { at: 14.0, highlight: ["resmi-karsilastirma.table"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "donem-dersleri",
+    title: "Dönem derslerini Excel'den aktarmak",
+    who: "Yönetici · Dönem dersleri",
+    steps: [
+      "Excel'e her satıra bir öğrenci ve bir ders yazın (no, kod, ad).",
+      "Eğitim yılını ve kayıt dönemini seçin, dosyayı seçin.",
+      "Katalogda olmayan dersler için “Eksik dersleri oluştur”u işaretleyin.",
+      "“Önizle”, eşleşmelere bakın, “Aktarımı onayla”ya basın.",
+    ],
+    segments: [
+      {
+        device: "desktop",
+        seconds: 24,
+        beats: [
+          { at: 0, shot: "donem-excel", step: 1, focus: ["donem-excel.header"], zoom: 1.3, highlight: ["donem-excel.header"] },
+          { at: 4.6, shot: "donem-form", step: 2, focus: ["donem-form.form"], zoom: 1.2, highlight: ["donem-form.term", "donem-form.file"] },
+          { at: 8.0, step: 3, highlight: ["donem-form.create"] },
+          { at: 10.6, step: 4, cursor: "donem-form.preview", click: true, highlight: [] },
+          { at: 10.9, shot: "donem-onizleme", focus: "all" },
+          { at: 12.4, focus: ["donem-onizleme.summary"], zoom: 1.5, highlight: ["donem-onizleme.counts"] },
+          { at: 15.0, cursor: "donem-onizleme.approve", click: true, highlight: [] },
+          { at: 15.3, shot: "donem-aktarildi", focus: ["donem-aktarildi.section"], zoom: 1.4, highlight: ["donem-aktarildi.done"] },
+          { at: 18.4, highlight: ["donem-aktarildi.next"] },
+        ],
+      },
+    ],
+  },
 ];

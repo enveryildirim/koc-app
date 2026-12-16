@@ -18,4 +18,12 @@ export const HELP_VIDEOS = {
   pdfQuestions: video("pdf-den-soru", "PDF'den soru havuzuna soru eklemek", 31),
   poolExam: video("havuzdan-sinav", "Havuzdan sınav hazırlamak", 25),
   curriculumPlan: video("mufredattan-plan", "Müfredattan yıllık plan oluşturmak", 31),
+  // Dahili ders
+  memorization: video("ezber-takibi", "Ezber parçası eklemek ve işaretlemek", 27),
+  termReport: video("devre-karnesi", "Devre karnesini doldurmak", 26),
+  levelPromotion: video("seviye-gecisi", "Seviye geçiş kararını vermek", 25),
+  // Açık lise
+  periodExam: video("donem-denemesi", "Dönem derslerinden deneme hazırlamak", 35),
+  officialResults: video("resmi-sonuclar", "Resmî sınav sonuçlarını aktarmak", 31),
+  periodCourses: video("donem-dersleri", "Dönem derslerini Excel'den aktarmak", 29),
 } satisfies Record<string, HelpVideo>;

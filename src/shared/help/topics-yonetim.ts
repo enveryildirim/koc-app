@@ -10,6 +10,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     paths: ["/kurum/ogrenciler/donem-dersleri"],
     title: "Dönemlik ders aktarımı",
     purpose: "Öğrencilerin kayıt döneminde alacağı dersleri Excel’den yükler.",
+    video: HELP_VIDEOS.periodCourses,
     tasks: [{
       title: "Dönem listesini yüklemek",
       steps: [

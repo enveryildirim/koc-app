@@ -16,7 +16,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { BASE, card, collector, ok, ownerPage, PHONE, setupSampleInstitution } from "./lib.mjs";
+import { BASE, card, collector, ok, ownerPage, PHONE, setupSampleInstitution, setupTypedUnit } from "./lib.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, "..", "public", "howto");
@@ -156,7 +156,7 @@ const FLOWS = {
     // Dosyanın içeriği (çizim)
     const sheet = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     const rows = NEW_STUDENTS.map(([ad, soyad, veli]) => ["", ad, soyad, "9-B", veli]);
-    await sheet.setContent(sheetHtml(rows));
+    await sheet.setContent(sheetHtml("ogrenciler-9B.xlsx", ["Numara", "Ad", "Soyad", "Sınıf", "Veli Adı"], rows));
     await shot(sheet, "ogrenci-excel", { header: sheet.locator("tr").nth(1) }, { settle: 200 });
     await sheet.close();
 
@@ -463,7 +463,241 @@ const FLOWS = {
     await page.waitForURL((u) => !u.search.includes("edit"));
     await shot(page, "plan-kaydedildi", { table: page.locator("main table").first(), first: page.locator("main tbody tr").first() });
   },
+
+  /* ---------------- Dahili ders birimi (UNITS: INTERNAL_COURSES) ---------------- */
+
+  /** Yönetici gruba ezber parçası ekler, hocanın dinlediği öğrencileri çizelgede işaretler. */
+  "ezber-takibi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/ezber`);
+    await page.getByRole("link", { name: "SEVİYE-2", exact: true }).click();
+    await page.waitForURL(/class=/);
+    const add = page.getByRole("button", { name: "+ Parça ekle" });
+    const debt = page.locator("main td button.ring-red-500").first();
+    await shot(page, "ezber-cizelge", { add, debt, table: page.locator("main table") });
+    await add.click();
+    const form = page.locator("main form").filter({ has: page.getByRole("button", { name: "Parçayı ekle" }) });
+    await form.locator("#mem-subject").selectOption("Kur'ân-ı Kerîm");
+    await form.locator("#mem-title").fill(PART);
+    // Örnek verinin son parçası bir hafta sonra; yenisi ondan bir hafta sonra
+    await form.locator("#mem-due").fill(new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10));
+    await form.locator("#mem-title").blur();
+    const submit = form.getByRole("button", { name: "Parçayı ekle" });
+    await shot(page, "ezber-form", { form, title: form.locator("#mem-title"), due: form.locator("#mem-due"), submit });
+    await submit.click();
+    // Eklenince çizelge yeni sütunla yeniden kurulur (form kapanır)
+    const cell = (i) => page.locator(`main td button[aria-label*="${PART}"]`).nth(i);
+    await cell(0).waitFor();
+    const head = page.locator("main th", { hasText: PART });
+    await shot(page, "ezber-eklendi", { head, column: cell(0), kpi: page.getByText("Parça", { exact: true }).first() });
+    // Hoca dinledikçe: verdi, verdi, eksik (iki tık), veremedi (üç tık)
+    for (const [i, clicks] of [[0, 1], [1, 1], [2, 2], [3, 1], [4, 3]]) {
+      for (let k = 0; k < clicks; k++) {
+        await cell(i).click();
+        await page.waitForLoadState("networkidle");
+        await page.waitForFunction((sel) => !document.querySelector(sel)?.disabled, `main td button[aria-label*="${PART}"]`);
+      }
+    }
+    await shot(page, "ezber-isaretli", { head, a: cell(0), c: cell(2), e: cell(4), legend: page.getByText("✓ verdi", { exact: false }) });
+  },
+
+  /** Yönetici devre karnesinde adab notunu ve hoca görüşünü yazar, öğrencinin karnesini açar. */
+  "devre-karnesi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/devre-karnesi`);
+    await page.getByRole("link", { name: "SEVİYE-1", exact: true }).click();
+    await page.waitForURL(/class=/);
+    // Görüşü yazılmamış ilk öğrenci (örnek veride bir kısmına yazılmış)
+    const rows = page.locator("main tbody tr");
+    const empty = await rows.evaluateAll((trs) => trs.findIndex((tr) => !tr.querySelector("textarea")?.value));
+    const row = rows.nth(empty);
+    const name = (await row.locator("td a").first().textContent()).trim();
+    const conduct = row.getByRole("combobox", { name: `${name} adab notu` });
+    const comment = row.getByRole("textbox", { name: `${name} hoca görüşü` });
+    await shot(page, "karne-liste", { table: page.locator("main table"), row, conduct, comment, print: page.getByRole("link", { name: "Karneleri yazdır" }) });
+    await conduct.selectOption("VERY_GOOD");
+    await row.getByText("kaydedildi ✓", { exact: false }).waitFor();
+    await comment.fill("Ezberlerini zamanında veriyor. Tecvid kurallarında biraz daha tekrar yapmalı.");
+    await page.locator("main h1").first().click();
+    await page.waitForLoadState("networkidle");
+    await row.getByText("kaydedildi ✓", { exact: false }).waitFor();
+    await shot(page, "karne-yazildi", { row, conduct, comment, saved: row.getByText("kaydedildi ✓", { exact: false }), link: row.locator("td a").first() });
+    await row.locator("td a").first().click();
+    await page.waitForURL(/view=yazdir/);
+    const print = page.getByRole("button", { name: "Yazdır" });
+    await print.waitFor();
+    await shot(page, "karne-onizleme", { print, card: page.locator("main .break-after-page").first(), comment: page.getByText("Tecvid kurallarında", { exact: false }).first() });
+  },
+
+  /** Etüt mesulü sistemin geçer / kalır önerilerini onaylar, gerekirse birini değiştirir. */
+  "seviye-gecisi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/seviye-gecisi`);
+    await page.getByRole("link", { name: "SEVİYE-1", exact: true }).click();
+    await page.waitForURL(/class=/);
+    const approve = page.getByRole("button", { name: /^Önerileri onayla \([1-9]/ });
+    await approve.waitFor();
+    const rows = page.locator("main tbody tr");
+    // Kalır önerisi olan satır (yoksa son satır): videoda kararı değiştirilen öğrenci
+    const repeat = rows.filter({ has: page.locator(".badge", { hasText: "Kalır" }) });
+    const target = (await repeat.count()) ? repeat.first() : rows.last();
+    const reason = target.locator("td").nth(4);
+    await shot(page, "seviye-liste", { approve, table: page.locator("main table"), target, reason, kpi: page.getByText("Geçer önerisi", { exact: true }) });
+    await approve.click();
+    await page.getByRole("button", { name: "Önerileri onayla (0)" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    const decided = card(page.getByText("Karar verilen", { exact: true }));
+    const select = target.getByRole("combobox");
+    await shot(page, "seviye-onaylandi", { decided, select, table: page.locator("main table") });
+    const current = await select.inputValue();
+    await select.selectOption(current === "REPEAT" ? "PASS" : "REPEAT");
+    await page.waitForLoadState("networkidle");
+    await target.locator("select.ring-amber-400").waitFor();
+    await shot(page, "seviye-degisti", { select, target, note: page.getByText("Sarı çerçeve", { exact: false }) });
+  },
+
+  /* ---------------- Açık lise birimi (UNITS: OPEN_HIGH_SCHOOL) ---------------- */
+
+  /** Yönetici öğrencilerin kendi dönem derslerinden kişisel kitapçıklı deneme hazırlar. */
+  "donem-denemesi": async ({ page }) => {
+    await page.goto(`${BASE}/kurum/denemeler/kisisel`);
+    const meta = page.locator("main fieldset").first();
+    const name = meta.getByLabel("Deneme adı");
+    await name.fill("1. dönem genel tekrar denemesi");
+    await name.blur();
+    await shot(page, "kisisel-bilgi", { meta, name, scope: page.getByRole("radiogroup", { name: "Katılımcı kapsamı" }) });
+
+    const courses = page.getByRole("navigation", { name: "Dersler" });
+    const boxes = courses.locator("input[type=checkbox]");
+    const n = await boxes.count();
+    const pickQuestions = async (count) => {
+      const pick = page.locator("main section ul li").getByRole("button", { name: "Seç", exact: true });
+      await pick.first().waitFor();
+      for (let k = 0; k < count; k++) {
+        await pick.first().click();
+        await page.waitForTimeout(120);
+      }
+    };
+    // İlk ders: kapsama al, havuzdan dört soru seç (videoda gösterilen)
+    await boxes.nth(0).check();
+    await shot(page, "kisisel-ders", { courses, first: courses.locator("li").first(), pool: page.locator("main section ul li").getByRole("button", { name: "Seç", exact: true }).first() });
+    await pickQuestions(4);
+    const order = page.locator("aside", { has: page.locator("#print-order") });
+    await shot(page, "kisisel-secildi", { courses, first: courses.locator("li").first(), order, chosen: page.locator("main section ul li.ring-brand-600").first() });
+    // Diğer dersler
+    for (let i = 1; i < n; i++) {
+      await boxes.nth(i).check();
+      await pickQuestions(4);
+    }
+    const bar = page.locator("main div.sticky.bottom-0");
+    const previewBtn = page.getByRole("button", { name: "Kitapçıkları önizle" });
+    await shot(page, "kisisel-hazir", { bar, total: bar.getByText("soru seçildi", { exact: false }), courses, preview: previewBtn });
+    await previewBtn.click();
+    const head = page.locator("#period-preview");
+    await head.waitFor();
+    await page.waitForTimeout(800);
+    const create = page.getByRole("button", { name: "Denemeyi ve kitapçıkları oluştur" });
+    await shot(page, "kisisel-onizleme", { head, section: card(head), create });
+    await create.click();
+    await page.waitForURL(/\/kurum\/denemeler\/(?!kisisel)[^/?]+/, { timeout: 60_000 });
+    await page.locator("main h1").first().waitFor();
+    await shot(page, "kisisel-olustu", { title: page.locator("main h1").first(), print: page.getByRole("link", { name: "Kitapçık ve optikleri yazdır" }).or(page.getByRole("button", { name: "Kitapçık ve optikleri yazdır" })) });
+  },
+
+  /** Yönetici resmî dönem sınavı sonuçlarını şablonla aktarır, denemelerle karşılaştırmayı açar. */
+  "resmi-sonuclar": async ({ page, browser }) => {
+    await page.goto(`${BASE}/kurum/hazirlik/resmi-sonuclar`);
+    const template = page.getByRole("button", { name: "Excel şablonunu indir" });
+    await shot(page, "resmi-sablon", { template, form: page.locator("main form").first() });
+    const [download] = await Promise.all([page.waitForEvent("download"), template.click()]);
+    const { default: readXlsx } = await import(new URL("../../node_modules/read-excel-file/node/index.js", import.meta.url).href);
+    const [headers, ...rows] = await readXlsx(await download.path());
+    const rand = seeded(11);
+    // Puan: öğrenciye göre tutarlı bir düzey; birkaç öğrenci sınava girmedi (G)
+    const level = new Map();
+    const filled = rows.map((r) => {
+      if (!level.has(r[0])) level.set(r[0], 35 + rand() * 50);
+      const score = rand() < 0.04 ? "G" : String(Math.round(Math.min(100, Math.max(5, level.get(r[0]) + (rand() - 0.5) * 30))));
+      return [...r.slice(0, 4), score];
+    });
+    const sheet = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await sheet.setContent(sheetHtml(download.suggestedFilename(), headers, filled.slice(0, 14)));
+    await shot(sheet, "resmi-excel", { score: sheet.locator("td:nth-child(6)").nth(1) }, { settle: 200 });
+    await sheet.close();
+
+    await page.locator("main input[type=file]").setInputFiles({ name: download.suggestedFilename(), mimeType: XLSX, buffer: await xlsx(headers, filled, "Resmî Sonuçlar") });
+    const previewBtn = page.getByRole("button", { name: "Önizle" });
+    await previewBtn.click();
+    const summary = page.locator("main section", { hasText: "Aktarım özeti" });
+    await summary.waitFor();
+    const approve = page.getByRole("button", { name: "Aktarımı onayla" });
+    await shot(page, "resmi-onizleme", { summary, counts: summary.locator("ul").first(), approve });
+    await approve.click();
+    const compare = page.getByRole("link", { name: "Karşılaştırmayı gör" });
+    await compare.waitFor();
+    await shot(page, "resmi-aktarildi", { done: page.getByRole("heading", { name: "Aktarım tamamlandı" }), compare });
+    await compare.click();
+    await page.waitForURL(/view=sonuclar/);
+    await page.locator("main table").first().waitFor();
+    await shot(page, "resmi-karsilastirma", { table: page.locator("main table").first(), first: page.locator("main tbody tr").first() });
+  },
+  /** Yönetici gelecek dönemin derslerini Excel'den aktarır; katalogda olmayan dersler oluşturulur. */
+  "donem-dersleri": async ({ page, browser }) => {
+    const students = (await classStudents(page, "Cumartesi grubu")).slice(0, 6);
+    const rows = students.flatMap(({ no, name }, i) =>
+      NEXT_TERM.filter((_, j) => (i + j) % 4 !== 3).map(([code, subject, credit]) => [no, name, code, subject, "Zorunlu", credit, "1", "2"]));
+    const headers = ["Öğrenci No", "Ad Soyad", "Ders Kodu", "Ders Adı", "Kategori", "Kredi", "Oturum", "Ders Dönemi"];
+    const sheet = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await sheet.setContent(sheetHtml("donemlik-dersler-2.xlsx", headers, rows.slice(0, 14)));
+    await shot(sheet, "donem-excel", { header: sheet.locator("tr").nth(1) }, { settle: 200 });
+    await sheet.close();
+
+    await page.goto(`${BASE}/kurum/ogrenciler/donem-dersleri`);
+    const form = page.locator("main form").first();
+    const term = form.getByLabel("Kayıt dönemi");
+    await term.selectOption("2");
+    await form.locator("input[type=file]").setInputFiles({ name: "donemlik-dersler-2.xlsx", mimeType: XLSX, buffer: await xlsx(headers, rows, "Dönemlik Dersler") });
+    const create = form.getByLabel("Eksik dersleri katalogda oluştur");
+    await create.check();
+    const previewBtn = form.getByRole("button", { name: "Önizle" });
+    await shot(page, "donem-form", { form, term, file: form.locator("input[type=file]"), create: form.locator("label", { hasText: "Eksik dersleri" }), preview: previewBtn });
+    await previewBtn.click();
+    const summary = page.locator("main section", { hasText: "Aktarım özeti" });
+    await summary.waitFor();
+    const approve = page.getByRole("button", { name: "Aktarımı onayla" });
+    await page.locator("main details", { hasText: "Öğrenci ve ders eşleştirmeleri" }).locator("summary").click();
+    await approve.scrollIntoViewIfNeeded();
+    await shot(page, "donem-onizleme", { summary, counts: summary.locator("ul").first(), approve });
+    await approve.click();
+    const done = page.getByRole("heading", { name: "Aktarım tamamlandı" });
+    await done.waitFor();
+    await done.scrollIntoViewIfNeeded();
+    await shot(page, "donem-aktarildi", { done, section: page.locator("main section", { has: done }), next: page.getByRole("link", { name: "Deneme hazırla" }) });
+  },
+
 };
+
+/** Tür birimlerinde çekilen videolar: id → birim türü (lib.mjs TYPED_UNITS). Diğerleri örgün lise örnek kurumunda çekilir. */
+const UNITS = {
+  "ezber-takibi": "INTERNAL_COURSES",
+  "devre-karnesi": "INTERNAL_COURSES",
+  "seviye-gecisi": "INTERNAL_COURSES",
+  "donem-denemesi": "OPEN_HIGH_SCHOOL",
+  "donem-dersleri": "OPEN_HIGH_SCHOOL",
+  "resmi-sonuclar": "OPEN_HIGH_SCHOOL",
+};
+
+/** Ezber videosunda eklenen parça. */
+const PART = "Rahmân 26–50";
+
+/** Açık lise videosunda aktarılan gelecek dönem dersleri (kod, ad, kredi). Katalogda yoklar; aktarımda oluşturulur. */
+const NEXT_TERM = [["102", "Türk Dili ve Edebiyatı 6", 4], ["206", "Matematik 4", 4], ["312", "Fizik 3", 2], ["413", "Tarih 4", 2]];
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Başlık ve satırlardan .xlsx (ana uygulamanın write-excel-file paketiyle). */
+async function xlsx(headers, rows, sheet) {
+  const { default: write } = await import(new URL("../../node_modules/write-excel-file/node/index.js", import.meta.url).href);
+  const data = [headers, ...rows].map((r) => r.map((v) => (v === null || v === undefined || v === "" ? null : { value: String(v) })));
+  return write(data, { sheet, buffer: true });
+}
 
 /**
  * PDF'den kesilecek uydurma test (9. sınıf matematik); cevaplar: B C D C D E.
@@ -523,13 +757,12 @@ const NEW_STUDENTS = [
 ];
 
 /** Excel dosyasının nasıl görüneceğini gösteren tablo (videoda dosyanın içeriği olarak). */
-function sheetHtml(rows) {
-  const head = ["", "A", "B", "C", "D", "E"];
-  const cols = ["Numara", "Ad", "Soyad", "Sınıf", "Veli Adı"];
-  const cell = (v, extra = "") => `<td style="border:1px solid #d9dcd6;padding:9px 14px;${extra}">${v}</td>`;
+function sheetHtml(file, cols, rows) {
+  const head = ["", ...cols.map((_, i) => String.fromCharCode(65 + i))];
+  const cell = (v, extra = "") => `<td style="border:1px solid #d9dcd6;padding:9px 14px;${extra}">${v ?? ""}</td>`;
   const body = [cols, ...rows].map((r, i) => `<tr>${cell(i + 1, "background:#f3f4f1;color:#777;text-align:center;width:40px")}${r.map((v) => cell(v, i === 0 ? "font-weight:600;background:#eef6ee" : "")).join("")}</tr>`).join("");
   return `<!doctype html><html><body style="margin:0;font:17px Arial,sans-serif;color:#222;background:#fff">
-<div style="background:#217346;color:#fff;padding:12px 20px;font-size:18px">ogrenciler-9B.xlsx</div>
+<div style="background:#217346;color:#fff;padding:12px 20px;font-size:18px">${file}</div>
 <table style="border-collapse:collapse;margin:0;width:100%">
 <tr>${head.map((h) => `<td style="border:1px solid #d9dcd6;background:#f3f4f1;color:#777;text-align:center;padding:6px">${h}</td>`).join("")}</tr>${body}</table></body></html>`;
 }
@@ -545,16 +778,25 @@ async function main() {
   const unknown = only.filter((id) => !FLOWS[id]);
   if (unknown.length) throw new Error(`Bilinmeyen video: ${unknown.join(", ")}. Seçenekler: ${Object.keys(FLOWS).join(", ")}`);
 
-  // SAMPLE_ID: denemelerde var olan örnek kurumu kullan (her çalıştırmada yeni kurum açılmasın)
-  const sample = process.env.SAMPLE_ID ? { id: process.env.SAMPLE_ID } : await setupSampleInstitution();
+  const chosen = Object.keys(FLOWS).filter((id) => !only.length || only.includes(id));
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   try {
-    const page = await ownerPage(browser, sample.id);
-    const ctx = { browser, page, sample };
-    for (const [id, flow] of Object.entries(FLOWS)) {
-      if (only.length && !only.includes(id)) continue;
+    // Her birim yalnızca gerekirse kurulur. SAMPLE_ID: denemelerde var olan örnek kurumu kullan (her çalıştırmada yeni kurum açılmasın)
+    const contexts = {};
+    const contextFor = async (type) => {
+      if (contexts[type]) return contexts[type];
+      if (type === "HIGH_SCHOOL") {
+        const sample = process.env.SAMPLE_ID ? { id: process.env.SAMPLE_ID } : await setupSampleInstitution();
+        contexts[type] = { browser, page: await ownerPage(browser, sample.id), sample };
+      } else {
+        const unit = await setupTypedUnit(type);
+        contexts[type] = { browser, page: await ownerPage(browser, unit.id, unit.owner), sample: unit };
+      }
+      return contexts[type];
+    };
+    for (const id of chosen) {
       console.log(`— ${id}`);
-      await flow(ctx);
+      await FLOWS[id](await contextFor(UNITS[id] ?? "HIGH_SCHOOL"));
     }
   } finally {
     await browser.close();

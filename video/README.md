@@ -82,6 +82,11 @@ npm run render:howto -- yoklama-almak      # yalnızca biri
 Tek bir videoyu yeniden çekmek için kimliklerini verin: `npm run capture:howto -- odev-vermek`. Var olan görüntüler korunur,
 yalnızca o videonunkiler değişir. Süre değişirse `src/shared/help/videos.ts` içindeki saniyeyi de güncelleyin (test uyarır).
 
+Tür birimlerine özgü videolar (Dahili ders: ezber, devre karnesi, seviye geçişi; Açık lise: dönem denemesi, resmî sonuçlar,
+dönem dersleri) ayrı bir kurumda çekilir: betik her tür için yeni bir birim ve o birimin kendi yöneticisini açar
+(menüde birim seçici görünmesin), veriyi `prisma/seed-video-tur.ts` yazar. Hangi videonun hangi birimde çekildiği
+`capture/howto.mjs` içindeki `UNITS` listesindedir; yalnızca bu videolar istenirse örgün lise örnek kurumu kurulmaz.
+
 Çekim de hafta içi bir günde yapılmalı. PDF'den soru videosu, uygulamanın soruları kendiliğinden bulmasına dayanır:
 6 soru bulunamazsa betik durur.
 

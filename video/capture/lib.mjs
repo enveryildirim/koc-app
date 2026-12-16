@@ -88,11 +88,7 @@ export async function collector(out, json) {
  * Dönen: { id, name, … } (örnek kurum).
  */
 export async function setupSampleInstitution() {
-  if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
-  const databaseUrl = process.env.VIDEO_DATABASE_URL;
-  if (!databaseUrl?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
-    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
-  }
+  const databaseUrl = checkTarget();
   const admin = await request.newContext({ baseURL: BASE });
   try {
     await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
@@ -115,11 +111,54 @@ export async function setupSampleInstitution() {
   }
 }
 
-/** Kurum yöneticisi olarak giriş yapmış masaüstü sayfası. */
-export async function ownerPage(browser, institutionId) {
+/**
+ * Tür videoları için ayrı kurum ve birim (Dahili ders, Açık lise): her birimin kendi yöneticisi olur, böylece menüde birim
+ * seçici görünmez. Veri prisma/seed-video-tur.ts ile yazılır. Dönen: { id, name, owner }.
+ */
+export const TYPED_UNITS = {
+  INTERNAL_COURSES: { name: "Örnek Dahili Kurs", owner: { name: "Zehra Okur", email: "dahili@ornek-kurum.local", password: OWNER.password } },
+  OPEN_HIGH_SCHOOL: { name: "Örnek Açık Lise", owner: { name: "Zehra Okur", email: "acik-lise@ornek-kurum.local", password: OWNER.password } },
+};
+
+export async function setupTypedUnit(type) {
+  const def = TYPED_UNITS[type];
+  if (!def) throw new Error(`Bilinmeyen birim türü: ${type}`);
+  const databaseUrl = checkTarget();
+  const admin = await request.newContext({ baseURL: BASE });
+  try {
+    await ok(await admin.post("/api/auth/login", { data: ADMIN }), "Yönetici girişi");
+    const acc = await admin.post("/api/admin/accounts", { data: def.owner });
+    if (!acc.ok() && acc.status() !== 409) await ok(acc, "Hesap");
+    const group = await ok(await admin.post("/api/admin/institution-groups", { data: { name: def.name } }), "Çekim kurumu");
+    const unit = await ok(await admin.post(`/api/admin/institution-groups/${group.id}/institutions`, { data: { name: def.name, type } }), "Çekim birimi");
+    await promisify(execFile)(process.execPath, ["--import", "tsx", "prisma/seed-video-tur.ts", type, unit.id], {
+      cwd: fileURLToPath(new URL("../../", import.meta.url)),
+      env: { ...process.env, DATABASE_URL: databaseUrl, TSX_TSCONFIG_PATH: "tsconfig.mcp.json" },
+      timeout: 300_000,
+    });
+    await ok(await admin.post(`/api/admin/institutions/${unit.id}/members`, { data: { role: "OWNER", email: def.owner.email } }), "Üyelik");
+    console.log(`${def.name}:`, unit.id);
+    return { id: unit.id, name: def.name, owner: def.owner };
+  } finally {
+    await admin.dispose();
+  }
+}
+
+/** Çekim yalnızca yerel sunucuda ve ayrı test veritabanıyla yapılır; veritabanı adresini döndürür. */
+function checkTarget() {
+  if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
+  const databaseUrl = process.env.VIDEO_DATABASE_URL;
+  if (!databaseUrl?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
+    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
+  }
+  return databaseUrl;
+}
+
+/** Kurum yöneticisi olarak giriş yapmış masaüstü sayfası (owner verilmezse örnek kurumun yöneticisi). */
+export async function ownerPage(browser, institutionId, owner = OWNER) {
   const ctx = await browser.newContext(DESKTOP);
   const page = await ctx.newPage();
-  await ok(await page.request.post(`${BASE}/api/auth/login`, { data: { email: OWNER.email, password: OWNER.password } }), "Kurum girişi");
+  await ok(await page.request.post(`${BASE}/api/auth/login`, { data: { email: owner.email, password: owner.password } }), "Kurum girişi");
   await ok(await page.request.post(`${BASE}/api/auth/institution`, { data: { institutionId } }), "Kurum seçimi");
   return page;
 }

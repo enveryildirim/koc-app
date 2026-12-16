@@ -328,6 +328,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/ezber"],
     title: "Ezber çizelgesi",
     purpose: "Grubun ezber parçalarını ve her öğrencinin parçayı verip vermediğini tek tabloda gösterir; teslimi geçmiş, verilmemiş parça borç sayılır.",
+    video: HELP_VIDEOS.memorization,
     tasks: [
       {
         title: "Ezber parçası eklemek",
@@ -495,6 +496,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
     paths: ["/kurum/denemeler/kisisel"],
     title: "Dönem derslerinden deneme hazırla",
     purpose: "Tek denemede her öğrenciye kendi dönem derslerinden kitapçık hazırlar. Hazırlık taslak olarak kaydedilir.",
+    video: HELP_VIDEOS.periodExam,
     tasks: [{
       title: "Kitapçıkları oluşturmak",
       steps: [

@@ -241,6 +241,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/hazirlik"],
     title: "Hazırlık",
     purpose: "Açık lisede her öğrencinin bu dönemki derslerinde son dönem denemesi puanını gösterir. Renkler sınava hazır, sınırda ya da hazır olmayan dersleri ayırır.",
+    video: HELP_VIDEOS.officialResults,
     tasks: [
       {
         title: "Bir dersten hazır olmayan öğrencileri bulmak",
@@ -314,6 +315,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/hazirlik/resmi-sonuclar"],
     title: "Resmî sınav sonuçları",
     purpose: "AÖL dönem sınavı sonuçlarını Excel ile toplu olarak girer. Sonuçlar Hazırlık sayfasında denemelerle karşılaştırılır.",
+    video: HELP_VIDEOS.officialResults,
     tasks: [
       {
         title: "Sonuçları Excel ile girmek",
@@ -583,6 +585,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/devre-karnesi"],
     title: "Devre karnesi",
     purpose: "Grubun seçili devredeki devamını, şifâhî ve tahriri ortalamalarını, ezberini gösterir; adab notu ve hoca görüşü buradan yazılır.",
+    video: HELP_VIDEOS.termReport,
     tasks: [
       {
         title: "Adab ve hoca görüşü yazmak",
@@ -620,6 +623,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     paths: ["/kurum/seviye-gecisi"],
     title: "Seviye geçişi",
     purpose: "Yıl boyunca devam, şifâhî ortalaması ve ezberden her öğrenci için geçer ya da kalır önerir; kararı etüt mesulü verir.",
+    video: HELP_VIDEOS.levelPromotion,
     tasks: [
       {
         title: "Karar vermek",
