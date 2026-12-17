@@ -16,7 +16,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         title: "Havuza soru eklemek",
         steps: [
           "Sağ üstteki “+ Soru ekle” düğmesine basın.",
-          "Tek soru için “Soru yaz”, hazır metin için “Word’den yapıştır” seçin.",
+          "“Soru yaz” ile yeni soru yazın (içeride hazır metin için “Yapıştır ve böl” sekmesi de vardır).",
           "Kitap ya da sayfa fotoğrafı için “PDF veya fotoğraftan kes” seçin.",
         ],
       },

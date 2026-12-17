@@ -1,5 +1,4 @@
 "use client";
-import { COGNITIVE_LEVELS } from "@/shared/cognitive";
 import { matchOutcome, normGrade, subjectKey, type OutcomeRow } from "@/modules/curriculum";
 import { DIFFICULTY } from "../index";
 import type { Common, EditItem } from "./writerShared";
@@ -46,13 +45,6 @@ export default function CommonFields({ common, setCommon, subjects, topics, grad
         <span className="text-xs text-lead">Zorluk</span>
         <select className="input" value={common.difficulty} onChange={(e) => setCommon({ difficulty: Number(e.target.value) })}>
           {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </label>
-      <label>
-        <span className="text-xs text-lead">Bilişsel düzey</span>
-        <select className="input" value={common.level} onChange={(e) => setCommon({ level: e.target.value })}>
-          <option value="">—</option>
-          {COGNITIVE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
         </select>
       </label>
       <label className="w-56">

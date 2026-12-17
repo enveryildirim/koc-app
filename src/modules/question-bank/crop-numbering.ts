@@ -29,3 +29,35 @@ export function cropSourceNote(note: string, sourceName: string, page: number, n
 export function questionNumberFromSourceNote(note: string) {
   return parseQuestionNumber(note.match(/(?:^| · )soru (\d+)$/)?.[1] ?? "");
 }
+
+/**
+ * Bir kutuyu listede `from` konumundan `to` konumuna taşır.
+ * Listede numaralandırma yapılmışsa, yeni sıraya göre numaraları baştan ardışık yeniden atar.
+ */
+export function reorderAndRenumber<T extends { number?: string }>(list: T[], from: number, to: number, fallbackStart = 1): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+
+  const parsed = list.map((b) => parseQuestionNumber(b.number ?? "")).filter((n): n is number => n !== undefined);
+  if (!parsed.length) return next;
+  const start = Math.min(...parsed) || fallbackStart;
+  return next.map((b, i) => ({ ...b, number: String(start + i) }));
+}
+
+/**
+ * `fromIndex` sorusunun konusunu kendisinden sonraki boş konulu sorulara kopyalar;
+ * başka bir özel konu atanmış ilk soruda durur.
+ */
+export function applyTopicDown<T extends { topic: string }>(list: T[], fromIndex: number): T[] {
+  const source = list[fromIndex]?.topic.trim();
+  if (!source || fromIndex < 0 || fromIndex >= list.length - 1) return list;
+  const next = [...list];
+  for (let i = fromIndex + 1; i < next.length; i++) {
+    const existing = next[i].topic.trim();
+    if (existing && existing !== source) break;
+    next[i] = { ...next[i], topic: source };
+  }
+  return next;
+}

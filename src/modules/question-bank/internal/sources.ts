@@ -22,7 +22,7 @@ export async function createSource(ownerId: string, name: string, files: UploadF
   if (!isPdf && kinds.includes("pdf")) throw invalid("PDF ile resimler aynı kaynağa eklenemez.");
   const maxMB = isPdf ? LIMITS.sourceMB : LIMITS.imageMB;
   if (files.some((f) => f.bytes.length > maxMB * 1024 * 1024)) throw invalid(`Dosya en fazla ${maxMB} MB olabilir.`);
-  if (files.length > 200) throw invalid("Bir kaynağa en fazla 200 resim eklenebilir.");
+  if (files.length > LIMITS.maxImages) throw invalid(`Bir kaynağa en fazla ${LIMITS.maxImages} resim eklenebilir.`);
 
   const title = name.trim() || files[0].name.replace(/\.[^.]+$/, "") || "Adsız kaynak";
   const keys: string[] = [];
@@ -71,6 +71,38 @@ export async function sourceFile(ownerId: string, id: string, n: number) {
   const f = key ? await getFile(ownerId, key) : null;
   if (!f) throw notFound("Dosya bulunamadı.");
   return f;
+}
+
+/** Mevcut bir resim kaynağına yeni sayfalar (resimler) ekler. */
+export async function appendSourceFiles(ownerId: string, id: string, files: UploadFile[]) {
+  if (!files.length) throw invalid("En az bir resim seçin.");
+  const src = await prisma.questionSource.findFirst({ where: { id, ownerId } });
+  if (!src) throw notFound("Kaynak bulunamadı.");
+  if (src.kind !== "IMAGE") throw invalid("Yalnızca resim kaynaklarına yeni sayfa eklenebilir.");
+
+  const sniffed = files.map((f) => sniff(f.bytes));
+  const kinds = sniffed.flatMap((k) => (k ? [k] : []));
+  if (kinds.length !== sniffed.length || kinds.includes("pdf")) {
+    throw invalid("Yalnızca PNG, JPG ya da WEBP resmi ekleyebilirsiniz.");
+  }
+  if (files.some((f) => f.bytes.length > LIMITS.imageMB * 1024 * 1024)) {
+    throw invalid(`Dosya en fazla ${LIMITS.imageMB} MB olabilir.`);
+  }
+  const existing = keysOf(src.files);
+  if (existing.length + files.length > LIMITS.maxImages) {
+    throw invalid(`Bir kaynağa en fazla ${LIMITS.maxImages} resim eklenebilir.`);
+  }
+
+  const added: string[] = [];
+  try {
+    for (let i = 0; i < files.length; i++) added.push(await putFile(ownerId, kinds[i], files[i].bytes));
+    const next = [...existing, ...added];
+    await prisma.questionSource.update({ where: { id: src.id }, data: { files: JSON.stringify(next) } });
+    return { files: next.length, firstAddedPage: existing.length + 1 };
+  } catch (e) {
+    await removeFiles(ownerId, added);
+    throw e;
+  }
 }
 
 /** Kaynağı ve dosyalarını siler; kesilmiş sorular havuzda kalır (kaynak bağlantısı kopar). */

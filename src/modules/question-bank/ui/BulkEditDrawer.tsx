@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ANSWERS, DIFFICULTY, type QuestionPatch } from "../index";
-import { COGNITIVE_LEVELS } from "@/shared/cognitive";
 import Drawer from "@/shared/ui/Drawer";
 import { gradeLabel, type BulkResult, type GridItem } from "./gridShared";
 
@@ -123,22 +122,13 @@ export default function BulkEditDrawer({
             {topicOptions.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="text-xs text-lead">Zorluk</span>
-            <select className="input" {...field("difficulty")}>
-              <option value="">— değiştirme —</option>
-              {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-xs text-lead">Bilişsel düzey</span>
-            <select className="input" {...field("level")}>
-              <option value="">— değiştirme —</option>
-              {COGNITIVE_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
-            </select>
-          </label>
-        </div>
+        <label className="block">
+          <span className="text-xs text-lead">Zorluk</span>
+          <select className="input" {...field("difficulty")}>
+            <option value="">— değiştirme —</option>
+            {Object.entries(DIFFICULTY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
         <label className="block">
           <span className="text-xs text-lead">Doğru cevap <span className="text-lead/80">(yalnız çoktan seçmeli sorulara uygulanır)</span></span>
           <select className="input" {...field("answer")}>

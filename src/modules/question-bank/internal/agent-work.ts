@@ -25,7 +25,6 @@ export const WORK_STATUSES = {
   no_explanation: "Çözümü yazılmamış",
   no_topic: "Konusu girilmemiş",
   no_outcome: "Müfredattaki bir kazanıma bağlı değil",
-  no_level: "Bilişsel düzeyi girilmemiş",
   untranscribed: "Kesilmiş (görsel) ve metni yazılmamış",
   agent_note: "Agent notu var",
 } as const;
@@ -71,7 +70,6 @@ export async function workQueue(ownerId: string, f: WorkFilter = {}) {
     case "no_explanation": where.explanation = ""; break;
     case "no_topic": and.push({ topic: "" }); break;
     case "no_outcome": where.curriculumTopicId = null; break;
-    case "no_level": where.level = ""; break;
     case "untranscribed": Object.assign(where, { content: "", transcript: "", imageKey: { not: "" } }); break;
     case "agent_note": where.agentNote = { not: "" }; break;
   }

@@ -72,7 +72,7 @@ const CUT = `Cut questions (images in the bank without text)
 - Text you saved earlier can be corrected with update_questions text; text a teacher wrote is kept.`;
 
 const MAINTAIN = `Maintaining questions already in the bank
-- list_questions gives questions that miss something (status: no_answer, no_explanation, no_topic, no_outcome, no_level, untranscribed, agent_note), filtered by subject, grade and topic. update_questions fills them.
+- list_questions gives questions that miss something (status: no_answer, no_explanation, no_topic, no_outcome, untranscribed, agent_note), filtered by subject, grade and topic. update_questions fills them.
 - You can only fill EMPTY fields. A field that has a value is never changed; if you think it is wrong, write that in note.
 - Answers: solve each question from scratch, as if there were no key. Give an answer only when you are confident; write the reasoning in explanation. If you are not sure (unclear wording, more than one defensible option, a fact you can't verify), don't answer: put the reason in note.
 - Topic: use a curriculum topic name for the question's subject and grade, exactly as get_bank_context returns it. If none fits, leave it and say so in note.

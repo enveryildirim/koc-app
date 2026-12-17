@@ -151,7 +151,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           actions={
             <>
               <Link href="/kurum/soru-havuzu/kaynaklar" className="btn-primary">PDF / fotoğraf yükle</Link>
-              <Link href="/kurum/soru-havuzu/yaz?mode=paste" className="btn-secondary">Word&apos;den yapıştır</Link>
               <Link href="/kurum/soru-havuzu/yaz" className="btn-secondary">Soru yaz</Link>
             </>
           }

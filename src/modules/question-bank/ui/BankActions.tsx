@@ -40,7 +40,6 @@ export default function BankActions() {
         </summary>
         <div className={menu}>
           <Link className={entry} onClick={close} href={`${MANAGED_BANK}/yaz`}>Soru yaz</Link>
-          <Link className={entry} onClick={close} href={`${MANAGED_BANK}/yaz?mode=paste`}>Word’den yapıştır</Link>
           <Link className={entry} onClick={close} href={`${MANAGED_BANK}/kaynaklar`}>PDF veya fotoğraftan kes</Link>
         </div>
       </details>

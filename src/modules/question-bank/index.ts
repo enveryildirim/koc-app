@@ -11,4 +11,4 @@ export const ANSWERS = ["A", "B", "C", "D", "E"] as const;
 
 /** Tek seferde kaydedilebilecek soru sayısı ve dosya sınırları (sunucu da denetler). */
 /** `requestMB`: tek yükleme isteğinin üst sınırı (kaynak resimleri ya da bir kayıt turundaki soru görselleri toplamı). */
-export const LIMITS = { batch: 60, sourceMB: 40, imageMB: 15, cropMB: 5, requestMB: 200 };
+export const LIMITS = { batch: 60, sourceMB: 40, imageMB: 15, cropMB: 5, requestMB: 200, maxImages: 20 };
