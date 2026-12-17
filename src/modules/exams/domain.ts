@@ -70,7 +70,7 @@ export const EXAM_TYPES: Record<
   SERBEST: {
     label: "Serbest",
     choices: 5,
-    wrongPer: 4,
+    wrongPer: 0,
     sections: [{ name: "Genel", count: 20 }],
   },
 };
@@ -400,4 +400,26 @@ export function levelStats(sections: ExamSection[], results: { answers: string; 
     }
   }
   return [...map.values()].filter((x) => x.questions).map((x) => ({ ...x, rate: x.total ? Math.round((x.correct * 100) / x.total) : 0 }));
+}
+
+/**
+ * Deneme detay sayfasının varsayılan sekmesini belirler:
+ * - Çalışma kâğıdı veya cevap anahtarı eksikse: Hazırlık ("key")
+ * - Sonuç girilmişse: Sonuçlar ("results")
+ * - Sonuç yoksa ve sınav tarihi bugün veya geçmişteyse: Optik form tara ("scan")
+ * - Sonuç yoksa ve sınav tarihi ilerideyse: Hazırlık ("key")
+ */
+export function defaultExamTab(params: {
+  worksheet: boolean;
+  keyed: boolean;
+  resultCount: number;
+  examDate: Date;
+  now?: Date;
+}): "key" | "scan" | "results" {
+  if (params.worksheet || !params.keyed) return "key";
+  if (params.resultCount > 0) return "results";
+  const today = params.now ?? new Date();
+  const examDay = new Date(params.examDate.getFullYear(), params.examDate.getMonth(), params.examDate.getDate());
+  const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return examDay <= todayDay ? "scan" : "key";
 }

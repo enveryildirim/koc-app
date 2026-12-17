@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Lexend } from "next/font/google";
+import { Instrument_Sans, Lexend, Scheherazade_New } from "next/font/google";
 import "./globals.css";
 import { Suspense } from "react";
 import SiteHeader from "@/shared/ui/SiteHeader";
@@ -9,6 +9,7 @@ import ChromeGate from "@/shared/ui/ChromeGate";
 
 const body = Lexend({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
 const head = Instrument_Sans({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-head", display: "swap" });
+const arabic = Scheherazade_New({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-arabic", display: "swap" });
 
 export const metadata: Metadata = {
   title: "DersTakip – Kurum için deneme, takip ve soru havuzu",
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className={`${body.variable} ${head.variable}`} suppressHydrationWarning>
+    <html lang="tr" className={`${body.variable} ${head.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
         {/* Tema ilk boyamadan önce kurulur (yanıp sönmesin); data-theme bu yüzden sunucu HTML'inden farklıdır. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

@@ -18,7 +18,16 @@ export default function PeriodExamPrint({ exam, participants, questions, formVer
   return (
     <div>
       <style>{`
-        @page periodBooklet { size: A4; margin: 12mm; }
+        @page periodBooklet {
+          size: A4;
+          margin: 12mm 12mm 14mm;
+          @top-left { content: ""; }
+          @top-center { content: ""; }
+          @top-right { content: ""; }
+          @bottom-left { content: ""; }
+          @bottom-center { content: "Sayfa " counter(page) " / " counter(pages); font-size: 9pt; color: #555; }
+          @bottom-right { content: ""; }
+        }
         @page periodOptical { size: A4; margin: 0; }
         @media print {
           .period-booklet { page: periodBooklet; }

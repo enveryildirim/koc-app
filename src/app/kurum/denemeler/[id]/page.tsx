@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { hasCapability, requireUser } from "@/modules/identity/server";
-import { EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
+import { defaultExamTab, EXAM_TYPES, fmtDate, fmtNet, sectionsKeyed, totalQuestions } from "@/modules/exams";
 import { currentExamSolutionToken, examKeyDrift, examReport, findExam, findPeriodExam } from "@/modules/exams/server";
 import KeySync from "@/modules/exams/ui/KeySync";
 import SolutionsToggle from "@/modules/exams/ui/SolutionsToggle";
@@ -69,7 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const keyed = sectionsKeyed(exam.secs, exam.letters.length);
   const multi = exam.letters.length > 1;
   const solutionToken = exam.solutionsOpen ? await currentExamSolutionToken(ownerId, id) : null;
-  const fallbackTab = worksheet || !keyed ? "key" : "results";
+  const fallbackTab = defaultExamTab({ worksheet, keyed, resultCount: exam.resultCount, examDate: exam.date });
   const base = `/kurum/denemeler/${id}`;
   // "Uç değerleri ayır" sekmeler arasında açık kalır
   const uc = outliersOn(sp.outliers);
@@ -145,6 +145,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Link>
           )}
           {hasBankItems && <Link href={`${base}/kitapcik`} className={worksheet ? "btn-primary" : "btn-secondary"}>{worksheet ? "Çalışma kağıdını yazdır" : "Soru kitapçığı"}</Link>}
+          {(hasBankItems || keyed) && <Link href={`${base}/kitapcik?gorunum=cevap`} className="btn-secondary">Cevap anahtarını yazdır</Link>}
           {!worksheet && <Link href={`${base}/form`} target="_blank" className="btn-secondary">Optik formu yazdır</Link>}
         </div>
         <KeyTab ownerId={ownerId} id={id} exam={exam} />

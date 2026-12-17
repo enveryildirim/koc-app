@@ -70,6 +70,17 @@ export const ExamCourseInput = z.object({ courseId: field.optId() });
 
 export const FormSettingsInput = z.object({ studentNo: z.boolean().default(true) });
 
+export const PrintSettingsInput = z.object({
+  fontSize: z.enum(["normal", "large", "xlarge"]).default("normal"),
+  arabicScale: z.union([z.literal(1), z.literal(1.25), z.literal(1.5), z.literal(1.75)]).default(1.25),
+  density: z.enum(["normal", "compact", "tight"]).default("normal"),
+  sectionBreaks: z.boolean().default(true),
+  quote: z.string().max(300, "Söz en fazla 300 karakter olabilir.").default(""),
+  cover: z.boolean().default(false),
+  coverNotes: z.string().max(1500, "Kurallar en fazla 1500 karakter olabilir.").default(""),
+  coverSignature: z.boolean().default(true),
+});
+
 export const SolutionsInput = z.object({ open: z.boolean("Geçersiz istek.") });
 
 const col = (message: string) => z.number(message);

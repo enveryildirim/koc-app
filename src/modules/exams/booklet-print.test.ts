@@ -7,7 +7,7 @@ const queryFrom = (href: string): BookletPrintQuery => Object.fromEntries(new UR
 describe("kitapçık baskısı", () => {
   it("bütün uygun belgeleri sekmeye koyar ve toplu baskıya kitapçıkla başlar", () => {
     const state = bookletPrintState({}, exam);
-    expect(state.documents.map((doc) => doc.id)).toEqual(["kitapcik", "optik", "cevap", "cozum"]);
+    expect(state.documents.map((doc) => doc.id)).toEqual(["kitapcik", "ogretmen", "optik", "cevap", "cozum"]);
     expect(state.documents.filter((doc) => doc.bulk).map((doc) => doc.id)).toEqual(["kitapcik"]);
     expect(state.preview.id).toBe("kitapcik");
   });
@@ -34,7 +34,7 @@ describe("kitapçık baskısı", () => {
 
   it("çalışma kâğıdında optiği ve çözümü olmayan sınavda çözüm sekmesini kaldırır", () => {
     const state = bookletPrintState({ optik: "1", cozum: "1", gorunum: "optik" }, { ...exam, worksheet: true, solvable: false });
-    expect(state.documents.map((doc) => doc.id)).toEqual(["kitapcik", "cevap"]);
+    expect(state.documents.map((doc) => doc.id)).toEqual(["kitapcik", "ogretmen", "cevap"]);
     expect(state.preview.id).toBe("kitapcik");
     expect(state.cols).toBe(1);
   });

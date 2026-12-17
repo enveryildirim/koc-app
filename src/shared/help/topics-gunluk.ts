@@ -648,23 +648,23 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   },
 
   {
-    paths: ["/kurum/denemeler/[id]/kitapcik"],
+    paths: ["/kurum/denemeler/[id]/kitapcik", "/kurum/denemeler/[id]/kitapcik/sinif"],
     title: "Soru kitapçığı",
-    purpose: "Havuzdan kurulan denemenin kitapçığını, optik formunu, cevap anahtarını ve çözümlerini önizler ve yazdırır.",
+    purpose: "Havuzdan kurulan denemenin kitapçığını, öğretmen nüshasını, optik formunu, cevap anahtarını ve çözümlerini sayfa sayfa önizler; tekli, toplu ya da sınıfa özel yazdırır.",
     tasks: [
       {
-        title: "Kitapçığı yazdırmak",
+        title: "Kitapçığı ve öğretmen nüshasını yazdırmak",
         steps: [
-          "“Baskı ayarları” bölümünde “Tek sütun” ya da “İki sütun” seçin.",
-          "Birden çok kitapçık varsa “Kitapçık türü” seçin.",
-          "Önizlemede “Kitapçık” sekmesindeyken “Kitapçığı yazdır” düğmesine basın.",
+          "“Baskı ayarları” bölümünde sütun sayısı, yazı boyutu, Arapça/Osmanlıca boyutu, kapak sayfası ve söz ayarlarını seçin; ayarlar bu sınav için otomatik saklanır.",
+          "Son sayfada az soru kalırsa üstteki “Sığdır” düğmesiyle sayfa sayısını azaltabilirsiniz.",
+          "Önizlemede “Kitapçık” ya da doğru şıkları işaretli “Öğretmen nüshası” sekmesindeyken yazdırın.",
         ],
       },
       {
-        title: "Hepsini tek seferde yazdırmak",
+        title: "Sınıf için kişiye özel yazdırmak",
         steps: [
-          "“Toplu yazdırmaya ekle” altında “Optik form”, “Cevap anahtarı” ya da “Çözümler” seçin.",
-          "Üstteki “Toplu yazdır” düğmesine basın.",
+          "Baskı ayarlarının altındaki “Sınıf için kişiye özel yazdır” bağlantısına tıklayın.",
+          "Sınıfı, kitapçık dağıtımını (A/B sırayla ya da tek tür) ve çift taraflı hizalamayı seçip yazdırın.",
         ],
       },
     ],

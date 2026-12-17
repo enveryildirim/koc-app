@@ -551,6 +551,8 @@ model Exam {
   readerFormat  String       @default("")
   /// Optik formda öğrenci numarası alanı. false: alan basılmaz, okuturken öğrenci listeden seçilir (kişisel form her durumda şeritten okunur)
   omrStudentNo  Boolean      @default(true)
+  /// Kitapçık baskı ayarları JSON: yazı boyutu, Arapça ölçeği, yoğunluk, kapak sayfası, söz vb.
+  printSettings String       @default("")
   /// EXAM | WORKSHEET (çalışma kağıdı: puanlanmaz, yalnızca yazdırılır)
   purpose       String       @default("EXAM")
   /// Hocanın kendi sınavıysa bağlı ders (Course); kurum denemesinde boş

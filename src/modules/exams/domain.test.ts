@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeScore,
+  defaultExamTab,
   formatTopicSpec,
   gradeExam,
   keyFor,
@@ -156,5 +157,23 @@ describe("konu aralığı metni", () => {
 
   it("parseSections bozuk JSON'da boş liste döner", () => {
     expect(parseSections("{")).toEqual([]);
+  });
+});
+
+describe("defaultExamTab: deneme varsayılan sekmesi", () => {
+  const today = new Date(2026, 11, 17, 14, 0);
+  it("çalışma kâğıdı veya eksik anahtarda Hazırlık açılır", () => {
+    expect(defaultExamTab({ worksheet: true, keyed: true, resultCount: 5, examDate: today, now: today })).toBe("key");
+    expect(defaultExamTab({ worksheet: false, keyed: false, resultCount: 0, examDate: today, now: today })).toBe("key");
+  });
+  it("sonuç varsa Sonuçlar açılır", () => {
+    expect(defaultExamTab({ worksheet: false, keyed: true, resultCount: 1, examDate: today, now: today })).toBe("results");
+  });
+  it("sonuç yoksa ve sınav bugün ya da geçmişteyse Optik form tara açılır", () => {
+    expect(defaultExamTab({ worksheet: false, keyed: true, resultCount: 0, examDate: today, now: today })).toBe("scan");
+    expect(defaultExamTab({ worksheet: false, keyed: true, resultCount: 0, examDate: new Date(2026, 11, 10), now: today })).toBe("scan");
+  });
+  it("sonuç yoksa ve sınav ilerideyse Hazırlık açılır", () => {
+    expect(defaultExamTab({ worksheet: false, keyed: true, resultCount: 0, examDate: new Date(2026, 11, 20), now: today })).toBe("key");
   });
 });

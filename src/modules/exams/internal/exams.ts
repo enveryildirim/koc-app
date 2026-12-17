@@ -6,9 +6,10 @@ import { conflict, invalid, notFound } from "@/shared/errors";
 import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, gradeExam, LETTERS, mappedKey, orderFor, parseSections, resolveScoring, setBooklet, totalQuestions, trimBooklets, type AltBooklet, type ExamSection } from "../domain";
 import { assignedSections } from "../period-exam";
 import { readerFormatError } from "../reader";
+import { parsePrintSettings } from "../print-settings";
 import { findCourse } from "@/modules/schedule/server";
 import { parse } from "@/shared/validation";
-import { bookletCountOf, ExamCourseInput, ExamInput, ExamUpdateInput, FormSettingsInput, ReaderFormatInput } from "./schemas";
+import { bookletCountOf, ExamCourseInput, ExamInput, ExamUpdateInput, FormSettingsInput, PrintSettingsInput, ReaderFormatInput } from "./schemas";
 
 /** Kitapçık sayısının veritabanı alanları. */
 export const bookletFields = (n: number) => ({ bookletB: n > 1, booklets: Math.max(2, n) });
@@ -24,7 +25,7 @@ export async function findExam(ownerId: string, id: string, db: Pick<Prisma.Tran
   const secs = parseSections(rest.sections);
   const letters = bookletLetters(bookletCount(rest));
   const targetStudent = student ? { id: student.id, name: `${student.firstName} ${student.lastName}`, studentNo: student.studentNo, className: student.classroom?.name ?? "" } : null;
-  return { ...rest, targetStudent, secs, letters, scoringResolved: resolveScoring(rest.type, secs, rest.scoring), resultCount: _count.results };
+  return { ...rest, targetStudent, secs, letters, scoringResolved: resolveScoring(rest.type, secs, rest.scoring), printSettingsParsed: parsePrintSettings(rest.printSettings), resultCount: _count.results };
 }
 
 /** Öğrenci kartındaki kişisel denemeler, sonucu henüz olmayanlar dahil. */
@@ -115,6 +116,29 @@ export async function setOmrStudentNo(ownerId: string, id: string, input: unknow
   const exam = await prisma.exam.findFirst({ where: { id, ownerId, personalization: null }, select: { id: true } });
   if (!exam) throw notFound();
   await prisma.exam.update({ where: { id: exam.id }, data: { omrStudentNo: studentNo } });
+}
+
+/** Kitapçık baskı ayarlarını kaydeder (yazı boyutu, Arapça ölçeği, yoğunluk, söz, kapak). */
+export async function setExamPrintSettings(ownerId: string, id: string, input: unknown) {
+  const settings = parse(PrintSettingsInput, input);
+  const exam = await prisma.exam.findFirst({ where: { id, ownerId, personalization: null }, select: { id: true } });
+  if (!exam) throw notFound();
+  await prisma.exam.update({ where: { id: exam.id }, data: { printSettings: JSON.stringify(settings) } });
+}
+
+/** Kurumun yakın zamanda bir sınavda kullandığı son söz (boşsa ""). */
+export async function lastExamQuote(ownerId: string, excludeExamId?: string): Promise<string> {
+  const recent = await prisma.exam.findMany({
+    where: { ownerId, printSettings: { not: "" }, ...(excludeExamId ? { id: { not: excludeExamId } } : {}) },
+    orderBy: { createdAt: "desc" },
+    take: 10,
+    select: { printSettings: true },
+  });
+  for (const row of recent) {
+    const q = parsePrintSettings(row.printSettings).quote.trim();
+    if (q) return q;
+  }
+  return "";
 }
 
 /**
