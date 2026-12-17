@@ -88,6 +88,13 @@ async function handle(req: Request) {
   }
 }
 
+function methodNotAllowed() {
+  return Response.json(
+    { jsonrpc: "2.0", error: { code: -32000, message: "Yönteme izin verilmiyor." }, id: null },
+    { status: 405, headers: { ...NO_STORE, Allow: "POST" } },
+  );
+}
+
 export const POST = handle;
-export const GET = handle;
-export const DELETE = handle;
+export const GET = methodNotAllowed;
+export const DELETE = methodNotAllowed;
