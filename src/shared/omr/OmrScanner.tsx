@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { send } from "@/shared/ui/request";
+import { archiveScan, labelArchivedScans } from "./archive-client";
 import { WRONG_FORM } from "./form-code";
 import type { FormSpec } from "./layout";
 import { MAX_PHOTO_DIM } from "./photo-quality";
 import { readPhoto, type PhotoReaderReply } from "./read-photo";
 import ScanCamera, { type CameraReading } from "./ScanCamera";
 import ScanReview, { type KeyItem } from "./ScanReview";
+import type { ScanResult } from "./scan";
 import { reviewIssues, scanNumber, type ScanOutcome, type ScanState, type Sheet } from "./session";
 
 export type { KeyItem } from "./ScanReview";
@@ -23,7 +25,7 @@ type Props = {
   wrongPer: number;
 };
 
-type Job = { number: number; image: Blob };
+type Job = { number: number; image: Blob; fileName: string };
 const labels = {
   queued: "Sırada", reading: "Okunuyor", ready: "Kayda hazır",
   review: "Kontrol gerekli", retry: "Tekrar çekilecek", saved: "Kaydedildi", kept: "Kayıtlı sonuç korundu",
@@ -56,6 +58,8 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const mounted = useRef(false);
   const previewUrls = useRef(new Map<number, string>());
   const worker = useRef<Worker | null>(null);
+  /** Form numarası → optik arşivindeki okuma kimliği (kayıtta son cevaplar eklenir). */
+  const archived = useRef(new Map<number, Promise<string | null>>());
 
   useEffect(() => {
     mounted.current = true;
@@ -119,12 +123,18 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       if (!job) break;
       patch(job.number, { status: "reading" });
       setLastReadNumber(job.number);
+      let preview: Blob | null = null;
+      let size: { width: number; height: number } | undefined;
+      const archive = (result: { scan?: ScanResult; error?: string }) => archived.current.set(job.number, archiveScan({
+        original: job.image, preview, context: saveUrl, fileName: job.fileName, spec, ...size, ...result,
+      }));
       try {
         const canvas = await photoCanvas(job.image);
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) throw new Error("Görüntü işlenemedi.");
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
-        const preview = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+        size = { width: image.width, height: image.height };
+        preview = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
         if (!mounted.current) break;
         if (preview) {
           releasePreview(job.number);
@@ -133,6 +143,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
           patch(job.number, { image: { url, width: image.width, height: image.height } });
         }
         const scan = await readInWorker(image);
+        archive({ scan });
         if (!mounted.current) break;
         patch(job.number, {
           status: "done",
@@ -143,8 +154,10 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
           reviewed: [],
         });
       } catch (failure) {
+        const error = failure instanceof Error ? failure.message : "Form okunamadı.";
+        archive({ error });
         if (!mounted.current) break;
-        patch(job.number, { status: "retry", error: failure instanceof Error ? failure.message : "Form okunamadı." });
+        patch(job.number, { status: "retry", error });
       }
     }
     processing.current = false;
@@ -185,7 +198,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       const previousNumbers = new Set(previous.map((sheet) => sheet.number));
       return [...previous.map((sheet) => changed.get(sheet.number) ?? sheet), ...added.filter(({ sheet }) => !previousNumbers.has(sheet.number)).map(({ sheet }) => sheet)];
     });
-    pending.current.push(...added.map(({ image, sheet }) => ({ image, number: sheet.number })));
+    pending.current.push(...added.map(({ image, sheet }) => ({ image, number: sheet.number, fileName: sheet.fileName })));
     void processQueue();
     return added[0].sheet.number;
   }
@@ -223,6 +236,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
     for (const [number, outcome] of byId) {
       if (outcome.status === "saved") releasePreview(number);
     }
+    void labelSaved(ready.filter(({ sheet }) => byId.get(sheet.number)?.status === "saved").map(({ sheet }) => sheet));
     setSheets((previous) => previous.map((sheet) => {
       const outcome = byId.get(sheet.number);
       if (!outcome) return sheet;
@@ -233,6 +247,15 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
     }));
     const saved = result.data.outcomes.filter((outcome) => outcome.status === "saved").length;
     setSaveStatus(`${saved} form kaydedildi.${saved < ready.length ? ` Kalan ${ready.length - saved} formu kontrol edin.` : ""}`);
+  }
+
+  /** Kaydedilen formların son cevaplarını arşivdeki okumalara ekler (okuyucu için doğru etiket). */
+  async function labelSaved(saved: Sheet[]) {
+    const items = await Promise.all(saved.map(async (sheet) => {
+      const id = await archived.current.get(sheet.number);
+      return id ? [{ id, studentNo: sheet.studentNo, booklet: sheet.booklet, answers: sheet.answers }] : [];
+    }));
+    await labelArchivedScans(items.flat());
   }
 
   function openCamera(number?: number) {

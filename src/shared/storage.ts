@@ -9,6 +9,8 @@ import path from "path";
  * Bulut depoya (S3/R2) geçişte yalnızca bu dosya değişir.
  */
 const ROOT = path.resolve(process.env.STORAGE_DIR ?? "storage");
+/** Depo kökü; kurum klasörleri dışındaki altyapı dosyaları (ör. optik arşivi) için. */
+export const STORAGE_ROOT = ROOT;
 const SAFE_OWNER = /^[A-Za-z0-9_-]{1,64}$/;
 const SAFE_KEY = /^[a-z0-9-]{36}\.(pdf|png|jpg|webp)$/;
 
