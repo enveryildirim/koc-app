@@ -15,4 +15,4 @@ export { academicTermOn, allAcademicTerms, findAcademicTerm, listAcademicTerms, 
 export { levelDecisions, placePromotedStudents, promotionPlacement, saveLevelDecisions } from "./internal/level-decisions";
 export { readWorkbookSheet } from "./internal/workbook";
 export { importSchoolRecords, schoolGradeSheet, schoolRecordTemplate, schoolSubjects, setSchoolAbsence, setSchoolGrade, studentSchoolRecords } from "./internal/school-records";
-export { aolSyncStatus, cancelAolSync, importAolSync, startAolSync } from "./internal/aol-sync";
+export { aolLoginRoster, aolSyncStatus, cancelAolSync, deleteAolLogin, importAolLogins, importAolSync, setAolLogin, startAolSync } from "./internal/aol-sync";

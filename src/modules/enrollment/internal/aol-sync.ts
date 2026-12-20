@@ -4,32 +4,146 @@ import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound, tooLarge } from "@/shared/errors";
 import { AolError, fetchAolStudent } from "@/shared/aol-web/client";
 import { parseAolTerm, type AolCourse } from "@/shared/aol-web/parse";
-import { parse } from "@/shared/validation";
+import { openToken, sealToken } from "@/shared/secret-token";
+import { field, parse, z } from "@/shared/validation";
 import {
   AOL_SYNC_DELAY_SECONDS, AOL_SYNC_MAX_STUDENTS, aolOfficialScore, maskUsername, readCredentialRows, rowsFromText,
   type AolCredentialIssue, type AolSyncItemStatus, type AolSyncStatus,
 } from "../aol-sync";
+import { fullName } from "../names";
+import { normStudentNo } from "../studentInput";
 import { ImportInput, applyPeriodCoursePreview, buildPeriodCoursePreview, type PeriodCourseFile } from "./period-course-import";
 import { readWorkbookSheet } from "./workbook";
 
 /**
- * AÖL sistemi aktarımı (notes/aol-sistem-aktarimi.md): öğrencilerin AÖL bilgileriyle Dönem Dersleri sayfası sırayla
- * çekilir, sonra önizlenip dönem dersi ve resmî sonuç kayıtlarına yazılır.
+ * AÖL sistemi aktarımı (notes/aol-sistem-aktarimi.md).
  *
- * İş sunucu sürecinin belleğindedir (tek süreç, Dokploy). Şifreler yalnızca kuyrukta durur ve öğrencinin işi bitince
- * silinir; kayda, günlüğe ve yanıta yazılmaz. Biten iş JOB_TTL_MS sonra bellekten silinir. Platform genelinde aynı anda
- * tek iş çalışır (AÖL sitesine yük binmesin).
+ * Giriş bilgileri: öğrencinin AÖL kullanıcı adı ve şifresi `StudentAolLogin`te AES-256-GCM ile şifreli durur
+ * (`aol-login-seal` anahtarı). Ekrana ve yanıtlara yalnızca maskeli kullanıcı adı çıkar; şifre hiçbir yanıtta yoktur.
+ *
+ * Aktarım: kurum yöneticisi öğrencileri seçer; Dönem Dersleri sayfası sırayla çekilir, sonra önizlenip dönem dersi ve
+ * resmî sonuç kayıtlarına yazılır. İş sunucu sürecinin belleğindedir (tek süreç, Dokploy); açılmış şifreler yalnızca
+ * kuyrukta durur ve öğrencinin işi bitince silinir. Biten iş JOB_TTL_MS sonra bellekten silinir. Platform genelinde
+ * aynı anda tek iş çalışır (AÖL sitesine yük binmesin).
  */
 const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
+const SEAL = "aol-login-seal" as const;
+
+// ——— Giriş bilgileri ———
+
+/** Öğrenciler ve AÖL bilgisi durumu (şifresiz, kullanıcı adı maskeli). */
+export async function aolLoginRoster(ownerId: string) {
+  const students = await prisma.student.findMany({
+    where: { ownerId },
+    select: {
+      id: true, studentNo: true, firstName: true, lastName: true, external: true,
+      classroom: { select: { name: true } },
+      aolLogin: { select: { usernameMasked: true, updatedAt: true, lastSyncAt: true, lastSyncError: true, lastAolName: true } },
+    },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+  });
+  return students.map((s) => ({
+    id: s.id, studentNo: s.studentNo, name: fullName(s), classroom: s.classroom?.name ?? (s.external ? "Kurum dışı" : ""),
+    login: s.aolLogin && {
+      masked: s.aolLogin.usernameMasked,
+      updatedAt: s.aolLogin.updatedAt.toISOString(),
+      lastSyncAt: s.aolLogin.lastSyncAt?.toISOString() ?? null,
+      lastSyncError: s.aolLogin.lastSyncError,
+      lastAolName: s.aolLogin.lastAolName,
+      nameMismatch: !!s.aolLogin.lastAolName && foldName(s.aolLogin.lastAolName) !== foldName(fullName(s)),
+    },
+  }));
+}
+
+const LoginInput = z.object({
+  username: z.string().trim().regex(/^\d{5,11}$/, "T.C. ya da AÖL kullanıcı adı 5–11 rakam olmalı."),
+  password: z.string().min(1, "Şifre gerekli.").max(64, "Şifre en fazla 64 karakter olabilir."),
+});
+
+async function storeLogin(studentId: string, username: string, password: string) {
+  const data = {
+    usernameSealed: sealToken(username, SEAL), passwordSealed: sealToken(password, SEAL), usernameMasked: maskUsername(username),
+    lastSyncAt: null, lastSyncError: "", lastAolName: "",
+  };
+  await prisma.studentAolLogin.upsert({ where: { studentId }, create: { studentId, ...data }, update: data });
+}
+
+/** Tek öğrencinin AÖL bilgisini yazar (yenisi eskisinin yerine geçer). */
+export async function setAolLogin(ownerId: string, studentId: string, input: unknown) {
+  const { username, password } = parse(LoginInput, input);
+  const student = await prisma.student.findFirst({ where: { id: studentId, ownerId }, select: { id: true } });
+  if (!student) throw notFound("Öğrenci bulunamadı.");
+  await storeLogin(student.id, username, password);
+  return { masked: maskUsername(username) };
+}
+
+export async function deleteAolLogin(ownerId: string, studentId: string) {
+  await prisma.studentAolLogin.deleteMany({ where: { studentId, student: { ownerId } } });
+}
+
+async function readMatrix(form: FormData): Promise<unknown[][]> {
+  const upload = form.get("file");
+  const text = String(form.get("text") ?? "");
+  if (upload instanceof File && upload.size) {
+    if (upload.size > 2 * MB) throw tooLarge("Dosya en fazla 2 MB olabilir.");
+    if (/\.xlsx$/i.test(upload.name)) return readWorkbookSheet(Buffer.from(await upload.arrayBuffer()), [], "Excel dosyasında sekme yok.");
+    const bytes = new Uint8Array(await upload.arrayBuffer());
+    try {
+      return rowsFromText(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    } catch {
+      return rowsFromText(new TextDecoder("windows-1254").decode(bytes)); // Türkçe Windows Excel'in CSV'si
+    }
+  }
+  if (text.trim()) {
+    if (text.length > 200_000) throw tooLarge("Liste çok uzun.");
+    return rowsFromText(text);
+  }
+  throw invalid("Listeyi yükleyin ya da yapıştırın.");
+}
+
+/**
+ * Toplu AÖL bilgisi: her satırda Öğrenci No, T.C. ve şifre. Öğrenci kurum numarasıyla bulunur; bulunamayan ve hatalı
+ * satır atlanıp bildirilir. Bilgisi olan öğrencinin bilgisi yenisiyle değişir.
+ */
+export async function importAolLogins(ownerId: string, form: FormData) {
+  const { credentials, issues } = readCredentialRows(await readMatrix(form));
+  if (credentials.length > 2000) throw invalid("Tek seferde en çok 2000 satır yüklenebilir.");
+  const students = await prisma.student.findMany({ where: { ownerId }, select: { id: true, studentNo: true } });
+  const byNo = new Map<string, string[]>();
+  for (const s of students) {
+    const key = normStudentNo(s.studentNo);
+    byNo.set(key, [...(byNo.get(key) ?? []), s.id]);
+  }
+  const seen = new Set<string>();
+  let saved = 0;
+  for (const c of credentials) {
+    if (!c.studentNo) { issues.push({ line: c.line, message: `${maskUsername(c.username)}: Öğrenci No gerekli; satır atlandı.` }); continue; }
+    const ids = byNo.get(normStudentNo(c.studentNo)) ?? [];
+    if (ids.length !== 1) {
+      issues.push({ line: c.line, message: ids.length ? `Öğrenci No ${c.studentNo} birden çok öğrencide var; satır atlandı.` : `Öğrenci No ${c.studentNo} bulunamadı; satır atlandı.` });
+      continue;
+    }
+    if (seen.has(ids[0])) { issues.push({ line: c.line, message: `Öğrenci No ${c.studentNo} listede birden çok kez var; ilki kaydedildi.` }); continue; }
+    seen.add(ids[0]);
+    await storeLogin(ids[0], c.username, c.password);
+    saved++;
+  }
+  issues.sort((a, b) => a.line - b.line);
+  return { saved, issues };
+}
+
+// ——— Aktarım işi ———
 
 type Item = {
   line: number;
+  studentId: string;
   studentNo: string;
+  name: string;
   masked: string;
   status: AolSyncItemStatus;
   error?: string;
-  studentName?: string;
+  aolName?: string;
   term?: string;
   courses?: AolCourse[];
 };
@@ -41,7 +155,7 @@ type Job = {
   finishedAt?: Date;
   items: Item[];
   issues: AolCredentialIssue[];
-  /** Sıradaki öğrencilerin giriş bilgileri: işlenen öğrencinin kaydı hemen silinir. */
+  /** Sıradaki öğrencilerin açılmış giriş bilgileri: işlenen öğrencinin kaydı hemen silinir. */
   queue: Map<number, { username: string; password: string }>;
 };
 
@@ -57,40 +171,37 @@ function expire() {
 
 const running = () => [...store.jobs.values()].find((job) => job.status === "running");
 
-async function readList(form: FormData) {
-  const upload = form.get("file");
-  const text = String(form.get("text") ?? "");
-  let matrix: unknown[][];
-  if (upload instanceof File && upload.size) {
-    if (upload.size > 2 * MB) throw tooLarge("Dosya en fazla 2 MB olabilir.");
-    if (/\.xlsx$/i.test(upload.name)) matrix = await readWorkbookSheet(Buffer.from(await upload.arrayBuffer()), [], "Excel dosyasında sekme yok.");
-    else {
-      const bytes = new Uint8Array(await upload.arrayBuffer());
-      let decoded: string;
-      try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { decoded = new TextDecoder("windows-1254").decode(bytes); } // Türkçe Windows Excel'in CSV'si
-      matrix = rowsFromText(decoded);
-    }
-  } else if (text.trim()) {
-    if (text.length > 200_000) throw tooLarge("Liste çok uzun.");
-    matrix = rowsFromText(text);
-  } else throw invalid("Öğrenci listesini yükleyin ya da yapıştırın.");
-  const result = readCredentialRows(matrix);
-  if (!result.credentials.length) throw invalid(result.issues[0]?.message ?? "Listede öğrenci yok. Her satırda T.C. ve şifre olmalı.");
-  if (result.credentials.length > AOL_SYNC_MAX_STUDENTS) throw invalid(`Bir aktarımda en çok ${AOL_SYNC_MAX_STUDENTS} öğrenci çekilebilir.`);
-  return result;
-}
+const StartInput = z.object({ studentIds: field.ids("Aktarılacak öğrencileri seçin.") });
 
-/** Listeyi okuyup işi başlatır ve hemen döner; iş arka planda sürer. */
-export async function startAolSync(ownerId: string, form: FormData) {
+/** Seçilen öğrencilerle işi başlatır ve hemen döner; iş arka planda sürer. */
+export async function startAolSync(ownerId: string, input: unknown) {
   expire();
-  const { credentials, issues } = await readList(form);
+  const { studentIds } = parse(StartInput, input);
+  if (studentIds.length > AOL_SYNC_MAX_STUDENTS) throw invalid(`Bir aktarımda en çok ${AOL_SYNC_MAX_STUDENTS} öğrenci çekilebilir.`);
   const busy = running();
   if (busy) throw conflict(busy.ownerId === ownerId ? "Bu birimde süren bir aktarım var." : "Başka bir birimin AÖL aktarımı sürüyor. Birkaç dakika sonra tekrar deneyin.");
-  const job: Job = {
-    id: randomUUID(), ownerId, status: "running", startedAt: new Date(), issues,
-    items: credentials.map((c) => ({ line: c.line, studentNo: c.studentNo, masked: maskUsername(c.username), status: "waiting" })),
-    queue: new Map(credentials.map((c) => [c.line, { username: c.username, password: c.password }])),
-  };
+  const students = await prisma.student.findMany({
+    where: { ownerId, id: { in: studentIds } },
+    select: { id: true, studentNo: true, firstName: true, lastName: true, aolLogin: { select: { usernameSealed: true, passwordSealed: true, usernameMasked: true } } },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+  });
+  if (students.length !== studentIds.length) throw notFound("Seçilen öğrencilerden biri bulunamadı.");
+  const issues: AolCredentialIssue[] = [];
+  const items: Item[] = [];
+  const queue: Job["queue"] = new Map();
+  for (const s of students) {
+    const username = openToken(s.aolLogin?.usernameSealed, SEAL);
+    const password = openToken(s.aolLogin?.passwordSealed, SEAL);
+    if (!s.aolLogin || username === null || password === null) {
+      issues.push({ line: 0, message: `${fullName(s)}: ${s.aolLogin ? "AÖL bilgisi açılamadı (anahtar değişmiş olabilir), yeniden girin" : "AÖL bilgisi yok"}; atlandı.` });
+      continue;
+    }
+    const line = items.length + 1;
+    items.push({ line, studentId: s.id, studentNo: s.studentNo, name: fullName(s), masked: s.aolLogin.usernameMasked, status: "waiting" });
+    queue.set(line, { username, password });
+  }
+  if (!items.length) throw invalid(issues[0]?.message ?? "Seçilen öğrencilerin AÖL bilgisi yok.");
+  const job: Job = { id: randomUUID(), ownerId, status: "running", startedAt: new Date(), issues, items, queue };
   store.jobs.set(ownerId, job);
   void run(job);
   return { id: job.id };
@@ -112,7 +223,7 @@ async function run(job: Job) {
       item.status = "running";
       try {
         const student = await fetchAolStudent(login.username, login.password);
-        Object.assign(item, { status: "done", studentName: student.studentName, term: student.term, courses: student.courses });
+        Object.assign(item, { status: "done", aolName: student.studentName, term: student.term, courses: student.courses });
       } catch (e) {
         item.status = "failed";
         if (e instanceof AolError) item.error = e.message;
@@ -121,12 +232,17 @@ async function run(job: Job) {
           console.error("AÖL aktarımı:", e instanceof Error ? e.name : "hata"); // ayrıntı (istek gövdesi) günlüğe yazılmaz
         }
       }
+      // Öğrenci listesinde son aktarım sonucu görünsün; öğrenci bu arada silinmiş olabilir
+      await prisma.studentAolLogin.updateMany({
+        where: { studentId: item.studentId },
+        data: { lastSyncAt: new Date(), lastSyncError: item.error ?? "", ...(item.aolName ? { lastAolName: item.aolName } : {}) },
+      }).catch(() => undefined);
       if (index < job.items.length - 1) await pause(job, (min + Math.random() * (max - min)) * 1000);
     }
   } finally {
     job.queue.clear();
     if (job.status === "running") job.status = "done";
-    for (const item of job.items) if (item.status === "waiting" || item.status === "running") item.status = "waiting";
+    for (const item of job.items) if (item.status === "running") item.status = "waiting";
     job.finishedAt = new Date();
   }
 }
@@ -163,11 +279,14 @@ export async function aolSyncStatus(ownerId: string) {
     suggestion: aolTerm ? { academicYearId: year?.id ?? null, term: aolTerm.term } : null,
     items: job.items.map(({ courses, ...item }) => ({
       ...item,
+      nameMismatch: !!item.aolName && foldName(item.aolName) !== foldName(item.name),
       courseCount: courses?.length ?? 0,
       scoreCount: courses?.filter((c) => aolOfficialScore(c.score) !== undefined).length ?? 0,
     })),
   };
 }
+
+// ——— Kayda aktarma ———
 
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const wholeOrNull = (n: number | null) => (n !== null && Number.isInteger(n) && n >= 0 && n < 1000 ? n : null);
@@ -182,7 +301,7 @@ function jobFile(job: Job): PeriodCourseFile & { scores: { studentRow: number; s
   let line = 0;
   for (const item of job.items) {
     if (item.status !== "done" || !item.courses?.length) continue;
-    students.push({ row: item.line, name: item.studentName ?? "", no: item.studentNo });
+    students.push({ row: item.line, name: item.name, no: item.studentNo });
     for (const course of item.courses) {
       const key = JSON.stringify([course.code, foldName(course.name)]);
       const subject = subjects.get(key) ?? { row: SUBJECT_ROW_BASE + subjects.size, code: course.code, name: course.name };
@@ -201,14 +320,15 @@ function jobFile(job: Job): PeriodCourseFile & { scores: { studentRow: number; s
 }
 
 /**
- * Biten (ya da durdurulan) işin önizlemesi; `approval` ile çağrılırsa kaydeder. Dönem dersleri mevcut dönem dersi
- * aktarımının kurallarıyla, puanlar resmî sonuç olarak yazılır. Kaldırma yalnızca bu işte çekilen öğrencilere uygulanır.
+ * Biten (ya da durdurulan) işin önizlemesi; `approval` ile çağrılırsa kaydeder. Öğrenci seçimle geldiği için eşleşme
+ * kesindir (öğrenci eşleştirmesi istemciden alınmaz). Dönem dersleri mevcut dönem dersi aktarımının kurallarıyla,
+ * puanlar resmî sonuç olarak yazılır. Kaldırma yalnızca bu işte çekilen öğrencilere uygulanır.
  */
 export async function importAolSync(ownerId: string, raw: unknown) {
-  const input = parse(ImportInput, raw);
   const job = store.jobs.get(ownerId);
-  if (!job) throw notFound("Aktarım bulunamadı. Listeyi yeniden yükleyip aktarımı başlatın.");
+  if (!job) throw notFound("Aktarım bulunamadı. Öğrencileri seçip aktarımı yeniden başlatın.");
   if (job.status === "running") throw conflict("Aktarım sürüyor. Bitince kaydedebilirsiniz.");
+  const input = { ...parse(ImportInput, raw), students: Object.fromEntries(job.items.map((i) => [i.line, i.studentId])) };
   const file = jobFile(job);
   if (!file.rows.length) throw invalid("Bu aktarımda ders bilgisi alınan öğrenci yok.");
   const { academicYearId, term } = input;
@@ -232,21 +352,17 @@ export async function importAolSync(ownerId: string, raw: unknown) {
     for (const s of file.scores) {
       const studentId = studentIds.get(s.studentRow);
       const subjectRef = subjectRefs.get(s.subjectRow);
-      if (!studentId || !subjectRef) continue; // eşleşmeyen öğrenci ya da ders: önizlemede zaten sorun olarak görünür
+      const subject = subjectInfo.get(s.subjectRow);
+      if (!studentId || !subjectRef || !subject) continue; // eşleşmeyen ders: önizlemede zaten sorun olarak görünür
       const old = before.has(`${studentId}/${subjectRef}`) ? before.get(`${studentId}/${subjectRef}`) : undefined;
       const action = old === undefined ? "add" : old === s.score ? "same" : "update";
-      const subject = subjectInfo.get(s.subjectRow);
-      if (!subject) continue;
       scoreChanges.push({ student: studentNames.get(s.studentRow) ?? "", code: subject.code, subject: subject.name, before: old, after: s.score, action });
       if (action !== "same") pendingScores.push({ studentId, subjectRef, score: s.score });
     }
     const scoreCounts = { add: 0, update: 0, same: 0 };
     for (const c of scoreChanges) scoreCounts[c.action]++;
     const approval = preview.approval ? digest([preview.approval, previous, pendingScores]) : null;
-    const result = {
-      ...preview, approval,
-      scores: { counts: scoreCounts, changes: scoreChanges },
-    };
+    const result = { ...preview, approval, scores: { counts: scoreCounts, changes: scoreChanges } };
 
     if (!input.approval) return { ...result, saved: false };
     if (input.approval !== approval) {

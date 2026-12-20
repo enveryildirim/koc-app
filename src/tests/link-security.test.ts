@@ -80,6 +80,12 @@ describe("şifreli anahtar", () => {
     expect(openToken(sealed.slice(0, -2) + (sealed.endsWith("A") ? "BB" : "AA"))).toBeNull();
     expect(openToken("abc123")).toBeNull();
   });
+
+  it("amaçlar ayrı anahtar kullanır: AÖL giriş bilgisi bağlantı anahtarıyla açılmaz", () => {
+    const sealed = sealToken("Çğ12ş", "aol-login-seal");
+    expect(openToken(sealed, "aol-login-seal")).toBe("Çğ12ş");
+    expect(openToken(sealed)).toBeNull();
+  });
 });
 
 describe("öğretmen giriş bağlantısı", () => {
