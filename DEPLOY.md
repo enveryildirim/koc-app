@@ -108,10 +108,18 @@ Dokploy → uygulama → **Environment**.
 | `MCP_APP_URL` | `https://derstakip.<kurum>.com` | Evet | Yapay zekâ bağlantısındaki adres ve onay bağlantıları |
 | `APP_TIME_ZONE` | `Europe/Istanbul` | Hayır | Varsayılan zaten bu |
 | `COOKIE_SECURE` | — | Hayır | Yalnızca yerelde HTTP üzerinden üretim derlemesi denerken `false`. Yayında boş bırakın |
+| `AOL_WEB_BASE_URL` | — | Hayır | Yalnızca yerel denemede sahte AÖL sunucusu için. **Yayında tanımlamayın**; boşsa gerçek site (`https://aolweb.meb.gov.tr/`) kullanılır |
 
 `AUTH_SECRET` ve diğer gizli değerleri **build argümanı olarak değil**, çalışma zamanı ortam değişkeni olarak girin; build argümanları imajın içinde kalabilir.
 
 ---
+
+### AÖL sisteminden aktarım (notes/aol-sistem-aktarimi.md)
+
+- **Dış bağlantı:** Sunucu `https://aolweb.meb.gov.tr` adresine HTTPS ile çıkabilmeli. Site yurt dışı ya da veri merkezi adreslerini engelliyorsa aktarım "AÖL sistemine ulaşılamadı" hatası verir. Container içinden denemek için: `node -e "fetch('https://aolweb.meb.gov.tr/ogrenci_giris.aspx').then(r=>console.log(r.status))"` (200 beklenir).
+- **`AUTH_SECRET` sabit kalmalı:** AÖL şifreleri bu anahtardan türetilen anahtarla şifrelenir. Değişirse kayıtlı şifreler açılmaz ve yeniden girilmeleri gerekir.
+- **Tek kopya:** Aktarım işi uygulama sürecinin belleğinde yürür. Container yeniden başlarsa süren aktarım yarıda kalır; kayıtlı bilgiler durur, aktarım yeniden başlatılır.
+- **Yetki:** Platform yöneticisi `/admin` → birim → yetenekler → "AÖL sisteminden aktarım" ile yalnızca ilgili açık lise biriminde açar.
 
 ## 5. İlk kurulum (Dokploy)
 
