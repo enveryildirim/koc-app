@@ -23,6 +23,31 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     }],
     related: [{ href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden deneme hazırla" }],
   },
+  {
+    paths: ["/kurum/ogrenciler/aol-aktarimi"],
+    title: "AÖL sisteminden aktarım",
+    purpose: "Öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini ve sınav puanlarını çeker, önizledikten sonra kaydeder.",
+    tasks: [
+      {
+        title: "Öğrencileri AÖL'den çekmek",
+        steps: [
+          "Excel ya da CSV dosyası seçin veya “Yapıştır” sekmesine her satıra T.C. ve şifre yazın. Başa Öğrenci No eklerseniz öğrenci kurum numarasıyla eşleştirilir.",
+          "İzin kutusunu işaretleyip “Aktarımı başlat” düğmesine basın. Öğrenciler sırayla çekilir; sayfadan ayrılabilirsiniz.",
+          "Alınamayan öğrencinin satırında nedeni yazar. Şifre hatasında o öğrenci için tekrar denenmez.",
+          "Süren aktarımı “Durdur” ile kesebilirsiniz; o ana kadar alınanlar kalır.",
+        ],
+      },
+      {
+        title: "Çekilen bilgileri kaydetmek",
+        steps: [
+          "“Kayda aktar” bölümünde eğitim yılı ve kayıt dönemini kontrol edin. AÖL'nin bildirdiği döneme göre önerilir.",
+          "“Önizle” düğmesine basın. Öğrenci ve ders eşleştirmelerini, eklenecek dersleri ve puanları kontrol edin.",
+          "Eşleştirme ya da seçenek değiştiyse “Önizlemeyi yenile” düğmesine basın, sonra “Kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    related: [{ href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" }],
+  },
 
   // ——— Planlama ———
   {

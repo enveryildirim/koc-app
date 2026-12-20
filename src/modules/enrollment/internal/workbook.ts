@@ -34,7 +34,8 @@ export async function readWorkbookSheet(bytes: Buffer, sheets: string[], missing
     }
     const bounded = Buffer.from(zipSync(files, { level: 0 }));
     const names = await readSheetNames(bounded);
-    const sheet = sheets.find((name) => names.includes(name));
+    // Boş liste: ilk sekme (serbest biçimli listeler)
+    const sheet = sheets.length ? sheets.find((name) => names.includes(name)) : names[0];
     if (!sheet) throw invalid(missing);
     return await readExcel(bounded, { sheet });
   } catch (error) {

@@ -2,6 +2,7 @@
 
 exports[`birim türleri > türlerin varsayılan yetenekleri > HIGH_SCHOOL 1`] = `
 {
+  "aolSync": "none",
   "assessments": "on",
   "attendance": "on",
   "commonExams": "on",
@@ -25,6 +26,7 @@ exports[`birim türleri > türlerin varsayılan yetenekleri > HIGH_SCHOOL 1`] = 
 
 exports[`birim türleri > türlerin varsayılan yetenekleri > INTERNAL_COURSES 1`] = `
 {
+  "aolSync": "none",
   "assessments": "on",
   "attendance": "on",
   "commonExams": "on",
@@ -48,6 +50,7 @@ exports[`birim türleri > türlerin varsayılan yetenekleri > INTERNAL_COURSES 1
 
 exports[`birim türleri > türlerin varsayılan yetenekleri > MIDDLE_SCHOOL 1`] = `
 {
+  "aolSync": "none",
   "assessments": "on",
   "attendance": "on",
   "commonExams": "on",
@@ -71,6 +74,7 @@ exports[`birim türleri > türlerin varsayılan yetenekleri > MIDDLE_SCHOOL 1`] 
 
 exports[`birim türleri > türlerin varsayılan yetenekleri > OPEN_HIGH_SCHOOL 1`] = `
 {
+  "aolSync": "off",
   "assessments": "none",
   "attendance": "off",
   "commonExams": "off",

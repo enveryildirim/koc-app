@@ -12,7 +12,7 @@ import type { Prisma } from "@prisma/client";
 
 const MB = 1024 * 1024;
 const mapping = z.record(z.string().regex(/^\d{1,5}$/), z.string()).default({});
-const ImportInput = z.object({
+export const ImportInput = z.object({
   academicYearId: field.id("Eğitim yılını seçin."),
   term: field.int(1, 3, "Kayıt dönemini seçin."),
   students: mapping,
@@ -86,7 +86,15 @@ type Change = { row: number | null; student: string; subject: string; code: stri
 const rowKey = (row: Pick<Stored, "subjectId" | "studentId">) => `${row.studentId}/${row.subjectId}`;
 const fields = (row: Stored) => [row.sourceCode, row.sourceName, row.credit, row.coursePeriod, row.category, row.session];
 
-async function buildPreview(ownerId: string, input: z.output<typeof ImportInput>, file: Awaited<ReturnType<typeof readPeriodCourseWorkbook>>, db: Prisma.TransactionClient) {
+export type PeriodCourseFile = Awaited<ReturnType<typeof readPeriodCourseWorkbook>>;
+export type PeriodCourseOptions = z.output<typeof ImportInput>;
+
+/**
+ * Önizleme: eşleştirmeler, değişiklikler, sorunlar ve onay özeti. Excel aktarımı ve AÖL sistemi aktarımı ortak kullanır.
+ * `removeOnlyFileStudents`: kaldırma yalnızca dosyada eşleşen öğrencilerin derslerine uygulanır (AÖL aktarımı: listede
+ * olmayan ya da girişi başarısız öğrencinin dersleri silinmez). Excel aktarımında dosya bütün dönemi temsil eder.
+ */
+export async function buildPeriodCoursePreview(ownerId: string, input: PeriodCourseOptions, file: PeriodCourseFile, db: Prisma.TransactionClient, removeOnlyFileStudents = false) {
   const { academicYearId, term } = input;
   const year = await db.academicYear.findFirst({ where: { id: academicYearId, ownerId }, select: { id: true } });
   if (!year) throw notFound("Eğitim yılı bulunamadı.");
@@ -181,7 +189,8 @@ async function buildPreview(ownerId: string, input: z.output<typeof ImportInput>
     changes.push({ row, student: student.name, subject: subject.name, code: subject.code, action, credit: data.credit });
   }
   const studentNames = new Map(students.map((s) => [s.id, fullName(s)]));
-  const removals = input.replace ? previous.filter((row) => !seen.has(rowKey(row))) : [];
+  const fileStudents = new Set(studentMatches.map((row) => row.id).filter(Boolean));
+  const removals = input.replace ? previous.filter((row) => !seen.has(rowKey(row)) && (!removeOnlyFileStudents || fileStudents.has(row.studentId))) : [];
   for (const row of removals) changes.push({
     row: null, student: studentNames.get(row.studentId) ?? "", subject: row.sourceName, code: row.sourceCode,
     action: "remove", credit: row.credit,
@@ -209,30 +218,43 @@ export async function importPeriodCourses(ownerId: string, form: FormData) {
   const input = parse(ImportInput, raw);
   const file = await readPeriodCourseWorkbook(Buffer.from(await upload.arrayBuffer()));
   return prisma.$transaction(async (tx) => {
-    const { preview, pending, removals, newSubjects } = await buildPreview(ownerId, input, file, tx);
+    const { preview, pending, removals, newSubjects } = await buildPeriodCoursePreview(ownerId, input, file, tx);
     if (!input.approval) return { ...preview, saved: false };
     if (input.approval !== preview.approval) {
       if (preview.approval && !pending.length && !removals.length) return { ...preview, saved: true };
       throw conflict("Dönem kayıtları veya eşleştirmeler değişti. Dosyayı yeniden önizleyin.");
     }
-    const { academicYearId, term } = input;
-    const createdIds = new Map<string, string>();
-    for (const [reference, draft] of newSubjects) {
-      const subject = await createSubject(ownerId, draft, tx);
-      createdIds.set(reference, subject.id);
-    }
-    for (const data of pending) {
-      const { studentId, subjectId: reference, ...value } = data;
-      const subjectId = createdIds.get(reference) ?? reference;
-      await tx.studentPeriodCourse.upsert({
-        where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
-        create: { academicYearId, term, studentId, subjectId, ...value },
-        update: value,
-      });
-    }
-    for (const { studentId, subjectId } of removals) await tx.studentPeriodCourse.delete({
-      where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
-    });
+    await applyPeriodCoursePreview(ownerId, input, { pending, removals, newSubjects }, tx);
     return { ...preview, saved: true };
   }, { timeout: 30_000 });
+}
+
+/**
+ * Önizlenen değişiklikleri yazar (çağıran işlemin içinde). Yeni katalog dersleri önce oluşturulur; dönen harita
+ * önizlemedeki `new:<satır>` başvurusunu oluşan dersin kimliğine çevirir.
+ */
+export async function applyPeriodCoursePreview(
+  ownerId: string,
+  { academicYearId, term }: Pick<PeriodCourseOptions, "academicYearId" | "term">,
+  { pending, removals, newSubjects }: Pick<Awaited<ReturnType<typeof buildPeriodCoursePreview>>, "pending" | "removals" | "newSubjects">,
+  tx: Prisma.TransactionClient,
+) {
+  const createdIds = new Map<string, string>();
+  for (const [reference, draft] of newSubjects) {
+    const subject = await createSubject(ownerId, draft, tx);
+    createdIds.set(reference, subject.id);
+  }
+  for (const data of pending) {
+    const { studentId, subjectId: reference, ...value } = data;
+    const subjectId = createdIds.get(reference) ?? reference;
+    await tx.studentPeriodCourse.upsert({
+      where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
+      create: { academicYearId, term, studentId, subjectId, ...value },
+      update: value,
+    });
+  }
+  for (const { studentId, subjectId } of removals) await tx.studentPeriodCourse.delete({
+    where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
+  });
+  return createdIds;
 }
