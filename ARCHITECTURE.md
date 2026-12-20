@@ -26,7 +26,7 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 |---|---|---|---|
 | `identity` | User, InstitutionGroup (kurum), Institution (birim: tür ve yetenek ayarı), InstitutionMembership, AccessLink | — | `/giris`, `/kayit`, `/o/[token]`, `/api/auth/*` |
 | `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
-| `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember, StudentPeriodCourse, StudentAolLogin (AÖL giriş bilgisi, şifreli) | identity, catalog | `/kurum/ogrenciler`, `/kurum/ogrenciler/aol-aktarimi`, `/kurum/siniflar/[id]`, `/api/org/{classes,students,aol-sync}` |
+| `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember, StudentPeriodCourse, StudentAolLogin (AÖL okul no ve şifreli parola) | identity, catalog | `/kurum/ogrenciler`, `/kurum/ogrenciler/aol-aktarimi`, `/kurum/siniflar/[id]`, `/api/org/{classes,students,aol-sync}` |
 | `exams` | Exam, ExamResult, ExamPersonalization, ExamParticipant, ExamQuestionImage | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
 | `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |

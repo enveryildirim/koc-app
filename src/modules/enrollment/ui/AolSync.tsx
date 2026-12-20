@@ -120,7 +120,7 @@ function StudentPicker({ roster, running, onStarted }: { roster: Roster; running
               <th className="w-8 py-1"><input type="checkbox" aria-label="AÖL bilgisi olanların hepsini seç" checked={allSelected} disabled={!selectable.length}
                 onChange={(e) => setSelected((old) => { const next = new Set(old); for (const s of selectable) if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })} /></th>
               <th className="pr-3 font-medium">No</th><th className="pr-3 font-medium">Ad Soyad</th><th className="pr-3 font-medium">Sınıf</th>
-              <th className="pr-3 font-medium">AÖL bilgisi</th><th className="pr-3 font-medium">Son aktarım</th><th />
+              <th className="pr-3 font-medium">AÖL okul no</th><th className="pr-3 font-medium">Son aktarım</th><th />
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
@@ -132,7 +132,7 @@ function StudentPicker({ roster, running, onStarted }: { roster: Roster; running
                 <td className="pr-3 align-top text-lead">{s.classroom}</td>
                 <td className="pr-3 align-top">
                   {editing === s.id ? <LoginForm studentId={s.id} onDone={() => { setEditing(null); router.refresh(); }} onCancel={() => setEditing(null)} /> :
-                    s.login ? <span className="font-mono">{s.login.masked}</span> : <span className="text-lead">Yok</span>}
+                    s.login ? <span className="tabular-nums">{s.login.schoolNo}</span> : <span className="text-lead">Yok</span>}
                 </td>
                 <td className="pr-3 align-top">
                   {!s.login?.lastSyncAt ? <span className="text-lead">—</span> : (
@@ -163,7 +163,7 @@ function StudentPicker({ roster, running, onStarted }: { roster: Roster; running
 }
 
 function LoginForm({ studentId, onDone, onCancel }: { studentId: string; onDone: () => void; onCancel: () => void }) {
-  const [username, setUsername] = useState("");
+  const [schoolNo, setSchoolNo] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -171,7 +171,7 @@ function LoginForm({ studentId, onDone, onCancel }: { studentId: string; onDone:
   async function save() {
     setBusy(true);
     setError("");
-    const result = await send(`/api/org/aol-sync/logins/${studentId}`, "PUT", { username, password });
+    const result = await send(`/api/org/aol-sync/logins/${studentId}`, "PUT", { schoolNo, password });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     onDone();
@@ -180,9 +180,9 @@ function LoginForm({ studentId, onDone, onCancel }: { studentId: string; onDone:
   return (
     <form className="grid gap-1.5" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <div className="flex flex-wrap gap-1.5">
-        <input className="input w-36" inputMode="numeric" placeholder="T.C." aria-label="T.C. ya da AÖL kullanıcı adı" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+        <input className="input w-36" inputMode="numeric" placeholder="AÖL okul no" aria-label="AÖL okul numarası" value={schoolNo} onChange={(e) => setSchoolNo(e.target.value)} autoFocus />
         <input className="input w-32" type="password" autoComplete="new-password" placeholder="Şifre" aria-label="AÖL şifresi" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button className="btn-primary" disabled={busy || !username || !password}>Kaydet</button>
+        <button className="btn-primary" disabled={busy || !schoolNo || !password}>Kaydet</button>
         <button type="button" className="btn-secondary" onClick={onCancel}>Vazgeç</button>
       </div>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
@@ -231,11 +231,11 @@ function LoginUpload({ open }: { open: boolean }) {
           <input className="input block max-w-md" type="file" accept=".xlsx,.csv,.txt" aria-label="Dosya" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         ) : (
           <textarea className="input min-h-28 w-full font-mono" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off"
-            aria-label="Öğrenci No, T.C. ve şifreler" placeholder={"5001\t12345678901\tsifre1\n5002\t23456789012\tsifre2"} />
+            aria-label="Öğrenci No, AÖL okul no ve şifreler" placeholder={"5001\t123456\tsifre1\n5002\t234567\tsifre2"} />
         )}
         <p className="text-sm text-lead">
-          Sütunlar: <strong>Öğrenci No</strong>, <strong>T.C.</strong> (ya da AÖL kullanıcı adı) ve <strong>Şifre</strong>. Başlık satırı olabilir.
-          Öğrenci kurum numarasıyla bulunur; bilgisi olan öğrencinin bilgisi yenisiyle değişir. Bilgiler şifreli saklanır, ekranda şifre gösterilmez.
+          Sütunlar: <strong>Öğrenci No</strong> (bizdeki kurum numarası), <strong>Okul No</strong> (AÖL okul numarası) ve <strong>Şifre</strong>. Başlık satırı olabilir.
+          Öğrenci kurum numarasıyla bulunur; bilgisi olan öğrencinin bilgisi yenisiyle değişir. Şifre şifreli saklanır ve ekranda gösterilmez.
         </p>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
@@ -292,14 +292,14 @@ function Progress({ job, onCancelled }: { job: Job; onCancelled: () => Promise<v
       <div className="max-h-80 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-white text-left text-lead">
-            <tr><th className="py-1 pr-3 font-medium">No</th><th className="pr-3 font-medium">Ad Soyad</th><th className="pr-3 font-medium">T.C.</th><th className="pr-3 font-medium">Durum</th><th className="pr-3 text-right font-medium">Ders</th><th className="text-right font-medium">Puan</th></tr>
+            <tr><th className="py-1 pr-3 font-medium">No</th><th className="pr-3 font-medium">Ad Soyad</th><th className="pr-3 font-medium">AÖL okul no</th><th className="pr-3 font-medium">Durum</th><th className="pr-3 text-right font-medium">Ders</th><th className="text-right font-medium">Puan</th></tr>
           </thead>
           <tbody className="divide-y divide-rule">
             {items.map((item) => (
               <tr key={item.line}>
                 <td className="py-1 pr-3 tabular-nums">{item.studentNo}</td>
                 <td className="pr-3">{item.name}{item.nameMismatch && <span className="block text-amber-800">AÖL&apos;deki adı: {item.aolName}</span>}</td>
-                <td className="pr-3 font-mono">{item.masked}</td>
+                <td className="pr-3 tabular-nums">{item.schoolNo}</td>
                 <td className={`pr-3 ${statusTone[item.status]}`}>{!running && item.status === "waiting" ? "Çekilmedi" : AOL_ITEM_STATUS_LABELS[item.status]}{item.error && ` · ${item.error}`}</td>
                 <td className="pr-3 text-right tabular-nums">{item.status === "done" ? item.courseCount : ""}</td>
                 <td className="text-right tabular-nums">{item.status === "done" ? item.scoreCount : ""}</td>

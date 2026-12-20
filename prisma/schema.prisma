@@ -511,15 +511,14 @@ model StudentPeriodCourse {
   @@index([subjectId])
 }
 
-/// AÖL öğrenci sistemi giriş bilgisi (enrollment; notes/aol-sistem-aktarimi.md). Kullanıcı adı ve şifre AES-256-GCM ile
-/// şifreli saklanır (shared/secret-token, AUTH_SECRET'tan ayrı türetilen anahtar); ekrana yalnızca maskeli kullanıcı adı gelir.
-/// Kurum taşıma paketine girmez.
+/// AÖL öğrenci sistemi giriş bilgisi (enrollment; notes/aol-sistem-aktarimi.md). Kullanıcı adı AÖL okul numarasıdır
+/// (açık saklanır, ekranda gösterilir); şifre AES-256-GCM ile şifreli (shared/secret-token, AUTH_SECRET'tan ayrı
+/// türetilen anahtar) ve hiçbir yanıtta yoktur. Kurum taşıma paketine girmez.
 model StudentAolLogin {
   studentId      String    @id
-  usernameSealed String
+  /// AÖL okul numarası (giriş kullanıcı adı)
+  schoolNo       String
   passwordSealed String
-  /// Ekranda gösterilen: 123*****901
-  usernameMasked String
   updatedAt      DateTime  @updatedAt
   /// Son aktarım: zamanı, sonucu ("" = başarılı, aksi hâlde hata iletisi) ve AÖL'deki ad
   lastSyncAt     DateTime?

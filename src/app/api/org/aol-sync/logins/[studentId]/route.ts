@@ -4,7 +4,7 @@ import { api, type Params } from "@/shared/http";
 
 type Ctx = Params<{ studentId: string }>;
 
-/** Öğrencinin AÖL bilgisini (`{ username, password }`) yazar; şifreli saklanır. */
+/** Öğrencinin AÖL bilgisini (`{ schoolNo, password }`) yazar; şifre şifreli saklanır. */
 export const PUT = api<Ctx>(async (req, ctx) => {
   const ownerId = await accountOwnerOrThrow();
   await requireCapability(ownerId, "aolSync");

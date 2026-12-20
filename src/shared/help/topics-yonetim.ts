@@ -31,10 +31,10 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "AÖL bilgilerini girmek",
         steps: [
-          "Toplu giriş için “AÖL bilgilerini toplu yükle” bölümünü açın. Her satıra Öğrenci No, T.C. ve şifre yazın ya da Excel/CSV dosyası seçin.",
+          "Toplu giriş için “AÖL bilgilerini toplu yükle” bölümünü açın. Her satıra Öğrenci No (kurum numarası), Okul No (AÖL okul numarası) ve şifre yazın ya da Excel/CSV dosyası seçin.",
           "İzin kutusunu işaretleyip “Bilgileri kaydet” düğmesine basın. Öğrenci kurum numarasıyla bulunur; bulunamayan satırlar listelenir.",
-          "Tek öğrenci için satırdaki “Ekle” ya da “Değiştir” bağlantısına basın, T.C. ve şifreyi girip “Kaydet” düğmesine basın.",
-          "Bilgiler şifreli saklanır; ekranda yalnızca T.C.'nin ilk ve son rakamları görünür, şifre hiç görünmez.",
+          "Tek öğrenci için satırdaki “Ekle” ya da “Değiştir” bağlantısına basın, AÖL okul numarasını ve şifreyi girip “Kaydet” düğmesine basın.",
+          "Şifre şifreli saklanır ve ekranda hiç görünmez. AÖL okul numarası kurum öğrenci numarasından ayrıdır.",
         ],
       },
       {
