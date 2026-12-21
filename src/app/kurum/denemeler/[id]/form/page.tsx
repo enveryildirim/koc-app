@@ -63,7 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {c.name}
             </Link>
           ))}
-          <PrintButton label={`${students.length} formu yazdır`} />
+          {students.length > 0 && <PrintButton label={`${cls?.name} · ${students.length} formu yazdır`} />}
         </div>
         <p className="max-w-[80ch] text-sm text-lead">
           Her öğrenciye adı ve numarası basılı bir form çıkar; numara kodlanmaz, okuyucu alt kenardaki kimlik şeridinden okur. Formlar kişiye özeldir, fotokopiyle
@@ -85,7 +85,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               },
             };
             return (
-              <div key={st.id} className="paper print-page mx-auto break-after-page bg-white shadow-lg print:shadow-none" style={page}>
+              <div key={st.id} className="paper print-sheet mx-auto bg-white shadow-lg print:shadow-none" style={page}>
                 <FormSvg info={info} style={{ ...page, display: "block" }} />
               </div>
             );

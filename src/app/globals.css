@@ -252,6 +252,9 @@ table,
 
 @media print {
   .print-page { position: fixed; top: 0; left: 0; margin: 0 !important; }
+  /* Çok sayfalı basım: her form kendi sayfasında; fixed olursa hepsi ilk sayfaya üst üste biner */
+  .print-sheet { margin: 0 !important; break-after: page; page-break-after: always; }
+  .print-sheet:last-child { break-after: auto; page-break-after: auto; }
 }
 
 @media print {

@@ -629,8 +629,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         title: "Kişisel formları yazdırmak",
         steps: [
-          "Deneme sayfasında “Optik form tara” sekmesinden “Kişisel formları yazdır” düğmesine basın.",
-          "Üstten sınıfı seçin.",
+          "Deneme sayfasında “Optik form tara” sekmesinde “Optik form yazdır” bölümünü açın, “Öğrenciye özel formlar” satırında “Sınıf sınıf yazdır”a basın.",
+          "Üstten sınıfı seçin; sınıftaki her öğrenci için bir sayfa hazırlanır.",
           "“… formu yazdır” düğmesine basın; bu formları fotokopiyle çoğaltmayın.",
         ],
       },

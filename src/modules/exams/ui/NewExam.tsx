@@ -17,7 +17,7 @@ export default function NewExam({ courses = [], formats = [], types }: { courses
   const [name, setName] = useState("");
   const [type, setType] = useState(() => offered[0]?.[0] ?? "SERBEST");
   const [date, setDate] = useState(() => ymd());
-  const [booklets, setBooklets] = useState(2);
+  const [booklets, setBooklets] = useState(1);
   const [courseId, setCourseId] = useState("");
   const [readerFrom, setReaderFrom] = useState("");
   const [err, setErr] = useState("");

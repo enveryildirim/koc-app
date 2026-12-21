@@ -3,14 +3,21 @@ import { COGNITIVE_HINTS, type CognitiveLevel } from "@/shared/cognitive";
 import { levelStats, orderFor, topicStatKey, topicStats, type TopicStat } from "@/modules/exams";
 import { Empty, th, td } from "@/shared/ui/kurum";
 import ExportButton from "@/shared/ui/ExportButton";
+import { OutlierToggle, withOutliers } from "@/shared/ui/Outliers";
 import ClassFilter from "./ClassFilter";
 import type { ClassOption, Exam, Report, ReportRow } from "./types";
 
 /* -------------------------------- Konu analizi ------------------------------- */
-export default function TopicsTab({ exam, report, rows, base, fileBase, classes, classId }: { exam: Exam; report: Report; rows: ReportRow[]; base: string; fileBase: string; classes: ClassOption[]; classId: string }) {
+export default function TopicsTab({ exam, report, rows: allRows, base, fileBase, classes, classId, uc }: { exam: Exam; report: Report; rows: ReportRow[]; base: string; fileBase: string; classes: ClassOption[]; classId: string; uc: boolean }) {
   const options = { byOutcome: true, includeUnassigned: true };
+  // Uç değerler (düğme açıkken) madde analizindeki gibi oranlara katılmaz; kurum karşılaştırması da kurumun uç değerleri ayrılarak
+  const scopeA = classId ? report.classAvg.get(classId) : report.general;
+  const outIds = new Set(uc && scopeA ? [...scopeA.low, ...scopeA.high].map((o) => o.id) : []);
+  const genOut = new Set(uc ? [...report.general.low, ...report.general.high].map((o) => o.id) : []);
+  const rows = allRows.filter((r) => !outIds.has(r.id));
+  const generalRows = report.rows.filter((r) => !genOut.has(r.id));
   const stats = topicStats(exam.secs, rows, options).sort((a, b) => Number(b.total > 0) - Number(a.total > 0) || a.rate - b.rate);
-  const general = classId ? topicStats(exam.secs, report.rows, options) : stats;
+  const general = classId ? topicStats(exam.secs, generalRows, options) : stats;
   const genRate = new Map(general.flatMap((g) => g.total ? [[topicStatKey(g), g.rate] as const] : []));
   const linked = stats.filter((t) => t.outcomeId);
   const unlinked = stats.filter((t) => !t.outcomeId);
@@ -27,7 +34,7 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
     }
   }
   const levels = levelStats(exam.secs, rows);
-  const genLevel = new Map((classId ? levelStats(exam.secs, report.rows) : levels).map((l) => [l.level, l.rate]));
+  const genLevel = new Map((classId ? levelStats(exam.secs, generalRows) : levels).map((l) => [l.level, l.rate]));
   return (
     <>
       {levels.length > 0 && (
@@ -63,9 +70,15 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
       {stats.length > 0 && (
         <div className="mt-3">
           <div className="no-print mb-4 flex flex-wrap items-center gap-2">
-            <ClassFilter base={base} tab="topics" classes={classes} classId={classId} />
+            <ClassFilter base={base} tab="topics" classes={classes} classId={classId} extra={uc ? "&outliers=1" : ""} />
+            <OutlierToggle on={uc} href={withOutliers(`${base}?tab=topics${classId ? `&class=${classId}` : ""}`, !uc)} />
+            {uc && (
+              <span className="text-[13px] text-lead">
+                {!scopeA?.fences ? "Grup küçük, ayrılmadı." : outIds.size ? `${outIds.size} uç değer oranlara katılmadı: ${[...scopeA.low, ...scopeA.high].map((o) => o.name).join(", ")}.` : "Uç değer yok."}
+              </span>
+            )}
             <ExportButton
-              fileName={`${fileBase} - konu analizi`}
+              fileName={`${fileBase} - konu analizi${outIds.size ? " (uç değerler ayrıldı)" : ""}`}
               headers={["Ders", "Konu", "Soru sayısı", "Doğru oranı %", "Kazanım bağı", ...(classId ? ["Kurum %"] : [])]}
               rows={stats.map((t) => [t.section, topicLabel(t), t.questions, t.total ? t.rate : null, t.outcomeId ? "Var" : "Yok", ...(classId ? [genRate.get(topicStatKey(t)) ?? null] : [])])}
             />
@@ -77,7 +90,7 @@ export default function TopicsTab({ exam, report, rows, base, fileBase, classes,
           )}
           {linked.length > 0 && <TopicTable stats={linked} genRate={classId ? genRate : undefined} questionNumbers={questionNumbers} />}
           {unlinkedCount > 0 && (
-            <details className="card mt-3" open={linked.length === 0 && hasLegacyTopics}>
+            <details className="card mt-3" open>
               <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Kazanım bağı olmayan {unlinkedCount} soru</summary>
               <TopicTable stats={unlinked} genRate={classId ? genRate : undefined} questionNumbers={questionNumbers} />
             </details>

@@ -85,7 +85,7 @@ export async function createExam(ownerId: string, input: unknown) {
       type,
       date: b.date ?? new Date(),
       sections: JSON.stringify(sections),
-      ...bookletFields(bookletCountOf(b, 2)),
+      ...bookletFields(bookletCountOf(b, 1)),
       wrongPer: t.wrongPer,
       readerFormat,
       courseId,

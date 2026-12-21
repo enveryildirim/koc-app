@@ -10,6 +10,7 @@ import { classAssessmentSummary, fmtPercent } from "@/modules/assessment/server"
 import ClassMentor from "@/modules/enrollment/ui/ClassMentor";
 import ClassMembers from "@/modules/enrollment/ui/ClassMembers";
 import { COURSE_KINDS, staffLabel, type CourseRow } from "@/modules/schedule";
+import { experienceFor } from "../../_turler/sunucu";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const day = year ? [year.startsOn, today, year.endsOn].sort()[1] : today;
   const yearSuffix = year ? `&year=${year.id}` : "";
   await syncCourses(ownerId); // programdan gelen ama derse bağlanmamış satırlar (eski veri)
-  const [courses, teachers, inClass, all, summary] = await Promise.all([
+  const [courses, teachers, inClass, all, summary, experience] = await Promise.all([
     listCourses(ownerId, { classroomId: cls.id }),
     listTeachers(ownerId),
     readOnly ? classRosterOn(ownerId, [cls.id], day) : listStudents(ownerId, { inClass: cls.id }, "name"),
     readOnly ? [] : listStudents(ownerId, { external: false }, "name"),
     classAssessmentSummary(ownerId, cls.id),
+    experienceFor(ownerId),
   ]);
 
   const classOn = readOnly ? await mainClassroomsByDate(ownerId, inClass.map((s) => s.id), [day]) : null;
@@ -85,7 +87,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             }),
           )}
         />
-        <ClassMembers classroomId={cls.id} own={own} members={members} candidates={candidates} readOnly={readOnly} />
+        <ClassMembers classroomId={cls.id} own={own} members={members} candidates={candidates} readOnly={readOnly} label={experience.labels.classroom} />
       </div>
     </div>
   );
