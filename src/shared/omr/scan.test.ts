@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildForm, computeLayout, PAGE_H, PAGE_W, type FormSpec, type FormVersion, type Layout, type Prim } from "./layout";
+import { buildForm, computeLayout, PAGE_H, PAGE_W, VERSION_3_MARK, VERSION_SIZE, type FormSpec, type FormVersion, type Layout, type Prim } from "./layout";
 import { FORM_CODE_QR, WRONG_FORM } from "./form-code";
+import { MOTION_BLUR } from "./photo-quality";
 import { readPhoto } from "./read-photo";
 import { examQr, qrMatrix } from "./qr";
-import { scanForm, type ImageLike } from "./scan";
+import { scanForm, VERSION_UNREADABLE, type ImageLike } from "./scan";
 
 /*
  * Optik taramanın uçtan uca testi, tarayıcı (canvas) olmadan: form çizim primitifleri test içinde gri piksellere çizilir,
@@ -66,6 +67,22 @@ function rotate180(img: ImageLike): ImageLike {
   const data = new Uint8ClampedArray(img.data.length);
   for (let k = 0; k < n; k++) data.set(img.data.subarray(k * 4, k * 4 + 4), (n - 1 - k) * 4);
   return { ...img, data };
+}
+
+/** Dikdörtgen bölgeyi (piksel) 3 dokunuşlu kutu süzgeciyle `passes` kez (dx, dy) yönünde bulanıklaştırır. */
+function blur(img: ImageLike, [x0, y0, x1, y1]: number[], passes: number, dx: number, dy: number): ImageLike {
+  const W = img.width;
+  const d = new Uint8ClampedArray(img.data);
+  for (let p = 0; p < passes; p++) {
+    const src = new Uint8ClampedArray(d);
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const v = (src[((y - dy) * W + x - dx) * 4] + src[(y * W + x) * 4] + src[((y + dy) * W + x + dx) * 4]) / 3;
+        const i = (y * W + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+  }
+  return { ...img, data: d };
 }
 
 const spec: FormSpec = {
@@ -208,6 +225,26 @@ describe("optik fotoğraf incelemesi", () => {
       expect(result.version).toBe(version);
       expect(result.paperCode).toBeUndefined();
     }
+  });
+
+  it("çözülemeyecek kadar bulanık QR'ı beklenen sınavın deseniyle doğrular, başka sınavı reddeder", () => {
+    const image = render(print(coded), fill(L, answers, "004217", "B"));
+    const box = [FORM_CODE_QR.x - 3, FORM_CODE_QR.y - 3, FORM_CODE_QR.x + FORM_CODE_QR.size + 3, FORM_CODE_QR.y + FORM_CODE_QR.size + 3].map((v) => Math.round(v * SCALE));
+    const blurred = blur(blur(image, box, 12, 1, 0), box, 12, 0, 1);
+    expect(readPhoto(blurred, coded)).toMatchObject({ paperCode: "DT1:aaaaaaaaaaaaaaaa:g", studentNo: "004217", booklet: "B" });
+    expect(() => readPhoto(blurred, { ...coded, examCode: "bbbbbbbbbbbbbbbb" })).toThrow("Sınav kodu okunamadı");
+  });
+
+  it("tek yönde sarsıntılı fotoğrafı okumadan yönlendirir", () => {
+    const image = render(print(coded), fill(L, answers, "004217", "B"));
+    const shaken = blur(image, [6, 0, image.width - 6, image.height], 2, 3, 0);
+    expect(() => readPhoto(shaken, coded)).toThrow(MOTION_BLUR);
+  });
+
+  it("sürüm işaretlerinden birden fazlası koyuysa soru düzenini tahmin etmez", () => {
+    const stain = { x: VERSION_3_MARK[0], y: VERSION_3_MARK[1], r: VERSION_SIZE / 2 };
+    const image = render(print(coded), [...fill(L, answers, "004217", "B"), stain]);
+    expect(() => readPhoto(image, coded)).toThrow(VERSION_UNREADABLE);
   });
 
   it("kişisel formu ve numara alanı kaldırılmış formu aynı sınavda ayırır", () => {
