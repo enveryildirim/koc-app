@@ -17,7 +17,7 @@ const scoreLabels = { add: "Eklenecek", update: "Güncellenecek", same: "Aynı" 
 const statusTone = { waiting: "text-lead", running: "text-sky-700", done: "text-emerald-700", failed: "text-red-700" } as const;
 const dateTime = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default function AolSync({ years, initial, roster }: { years: Year[]; initial: Job | null; roster: Roster }) {
+export default function AolSync({ years, initial, roster, graduationRequired }: { years: Year[]; initial: Job | null; roster: Roster; graduationRequired: number }) {
   const router = useRouter();
   const [job, setJob] = useState<Job | null>(initial);
   const running = job?.status === "running";
@@ -40,7 +40,7 @@ export default function AolSync({ years, initial, roster }: { years: Year[]; ini
   return (
     <div className="max-w-6xl space-y-4">
       {job && <Progress job={job} onCancelled={refresh} />}
-      {job && !running && job.done > 0 && <ImportPanel key={job.id} job={job} years={years} />}
+      {job && !running && job.done > 0 && <ImportPanel key={job.id} job={job} years={years} graduationRequired={graduationRequired} />}
       <StudentPicker roster={roster} running={running} onStarted={refresh} />
     </div>
   );
@@ -297,7 +297,7 @@ function Progress({ job, onCancelled }: { job: Job; onCancelled: () => Promise<v
       <div className="max-h-80 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-white text-left text-lead">
-            <tr><th className="py-1 pr-3 font-medium">No</th><th className="pr-3 font-medium">Ad Soyad</th><th className="pr-3 font-medium">AÖL okul no</th><th className="pr-3 font-medium">Durum</th><th className="pr-3 text-right font-medium">Ders</th><th className="text-right font-medium">Puan</th></tr>
+            <tr><th className="py-1 pr-3 font-medium">No</th><th className="pr-3 font-medium">Ad Soyad</th><th className="pr-3 font-medium">AÖL okul no</th><th className="pr-3 font-medium">Durum</th><th className="pr-3 text-right font-medium">Ders</th><th className="pr-3 text-right font-medium">Puan</th><th className="pr-3 text-right font-medium">Kredi</th><th className="text-right font-medium">Sınav oturumu</th></tr>
           </thead>
           <tbody className="divide-y divide-rule">
             {items.map((item) => (
@@ -305,9 +305,14 @@ function Progress({ job, onCancelled }: { job: Job; onCancelled: () => Promise<v
                 <td className="py-1 pr-3 tabular-nums">{item.studentNo}</td>
                 <td className="pr-3">{item.name}{item.nameMismatch && <span className="block text-amber-800">AÖL&apos;deki adı: {item.aolName}</span>}</td>
                 <td className="pr-3 tabular-nums">{item.schoolNo}</td>
-                <td className={`pr-3 ${statusTone[item.status]}`}>{!running && item.status === "waiting" ? "Çekilmedi" : AOL_ITEM_STATUS_LABELS[item.status]}{item.error && ` · ${item.error}`}</td>
+                <td className={`pr-3 ${statusTone[item.status]}`}>
+                  {!running && item.status === "waiting" ? "Çekilmedi" : AOL_ITEM_STATUS_LABELS[item.status]}{item.error && ` · ${item.error}`}
+                  {!!item.warnings?.length && <span className="block text-amber-800">{item.warnings.join(", ")}</span>}
+                </td>
                 <td className="pr-3 text-right tabular-nums">{item.status === "done" ? item.courseCount : ""}</td>
-                <td className="text-right tabular-nums">{item.status === "done" ? item.scoreCount : ""}</td>
+                <td className="pr-3 text-right tabular-nums">{item.status === "done" ? item.scoreCount : ""}</td>
+                <td className="pr-3 text-right tabular-nums">{item.status === "done" ? item.earnedCredit ?? "—" : ""}</td>
+                <td className="text-right tabular-nums">{item.status === "done" ? item.sessionCount || "—" : ""}</td>
               </tr>
             ))}
           </tbody>
@@ -317,13 +322,24 @@ function Progress({ job, onCancelled }: { job: Job; onCancelled: () => Promise<v
   );
 }
 
-function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
+function ImportPanel({ job, years, graduationRequired }: { job: Job; years: Year[]; graduationRequired: number }) {
   const router = useRouter();
   const suggested = job.suggestion;
   const [academicYearId, setYear] = useState(suggested?.academicYearId ?? years.find((y) => y.active)?.id ?? years[0]?.id ?? "");
   const [term, setTerm] = useState(String(suggested?.term ?? 1));
-  const hasScores = job.items.some((i) => i.scoreCount > 0);
+  const hasScores = job.resultTerms.length > 0;
   const [mode, setMode] = useState<"courses" | "scores">("courses");
+  const [updateCredits, setUpdateCredits] = useState(true);
+  /** Puan amacında dönem, AÖL'de sonucu olan en yeni dönemden önerilir. */
+  function chooseMode(value: "courses" | "scores") {
+    setMode(value);
+    const suggestion = value === "scores" ? job.resultTerms[0] : null;
+    const m = suggestion && /^(\d{4})-([1-3])$/.exec(suggestion);
+    const y = m && years.find((x) => x.year === Number(m[1]));
+    if (m && y) { setYear(y.id); setTerm(m[2]); }
+    else if (value === "courses" && suggested) { if (suggested.academicYearId) setYear(suggested.academicYearId); setTerm(String(suggested.term)); }
+    change();
+  }
   const [createMissingSubjects, setCreate] = useState(false);
   const [replace, setReplace] = useState(false);
   const [subjects, setSubjects] = useState<Record<number, string>>({});
@@ -337,7 +353,7 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
   async function submit(approval?: string) {
     setBusy(true);
     setError("");
-    const result = await send<Preview>("/api/org/aol-sync/import", "POST", { mode, academicYearId, term, subjects, createMissingSubjects, replace, approval });
+    const result = await send<Preview>("/api/org/aol-sync/import", "POST", { mode, academicYearId, term, subjects, createMissingSubjects, replace, updateCredits, approval });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setPreview(result.data);
@@ -354,7 +370,7 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
         <div role="group" aria-label="Ne kaydedilecek" className="inline-flex rounded-lg bg-mist p-1 text-sm">
           {([["courses", "Dönem dersleri"], ["scores", "Resmî puanlar"]] as const).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value} disabled={busy || (value === "scores" && !hasScores)}
-              onClick={() => { setMode(value); change(); }}
+              onClick={() => chooseMode(value)}
               className={`rounded-md px-3 py-1 disabled:opacity-50 ${mode === value ? "bg-surface font-medium text-graphite ring-1 ring-rule" : "text-lead hover:text-graphite"}`}>
               {label}
             </button>
@@ -363,7 +379,8 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
         <p className="text-xs text-lead">
           {mode === "courses" ? "Dönem başında: öğrencilerin dersleri yazılır, puanlara dokunulmaz."
             : "Resmî sınavdan sonra: yalnızca puanlar yazılır, dönem derslerine dokunulmaz."}
-          {!hasScores && " Bu aktarımda puan yok."}
+          {mode === "scores" && hasScores && ` Sonucu olan dönemler: ${job.resultTerms.join(", ")}.`}
+          {!hasScores && " Bu aktarımda açıklanmış puan yok."}
         </p>
       </div>
       {suggested && !suggested.academicYearId && (
@@ -382,16 +399,20 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
         </label>
         <button type="button" className="btn-primary" onClick={() => void submit()}>{preview ? "Önizlemeyi yenile" : "Önizle"}</button>
       </fieldset>
-      {mode === "courses" && <>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={createMissingSubjects} disabled={busy} onChange={(e) => { setCreate(e.target.checked); change(); }} />
         Katalogda olmayan dersleri oluştur
       </label>
+      {mode === "courses" && <>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={replace} disabled={busy} onChange={(e) => { setReplace(e.target.checked); change(); }} />
         AÖL&apos;de artık görünmeyen dönem derslerini kaldır (yalnızca bu aktarımda bilgisi alınan öğrenciler)
       </label>
       </>}
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={updateCredits} disabled={busy} onChange={(e) => { setUpdateCredits(e.target.checked); change(); }} />
+        Kazanılan krediyi AÖL&apos;deki toplamdan güncelle (önceki kredi, kredi ekranındaki toplam AÖL&apos;dekine eşit olacak şekilde hesaplanır)
+      </label>
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
 
       {preview && (
@@ -416,6 +437,12 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
             </div>
           </details>
 
+          {!!preview.warnings.length && (
+            <details>
+              <summary className="cursor-pointer text-sm text-amber-800">{preview.warnings.length} öğrencide bazı AÖL sayfaları okunamadı</summary>
+              <ul className="mt-1 max-h-40 overflow-auto text-sm text-amber-800">{preview.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+            </details>
+          )}
           {!!preview.issues.length && (
             <ul className="max-h-48 space-y-1 overflow-auto text-sm">
               {preview.issues.map((issue, i) => <li key={i} className={issue.blocking ? "text-red-700" : "text-amber-800"}>{issue.message}</li>)}
@@ -449,6 +476,14 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
               </details>
             </div>}
           </div>
+
+          <ul className="space-y-0.5 text-sm">
+            {updateCredits && <li>Kredi: {preview.credits.students} öğrencinin AÖL toplam kredisi alındı, <strong>{preview.credits.changes}</strong> öğrencide önceki kredi değişecek.</li>}
+            {preview.credits.aolRequired && preview.credits.aolRequired !== graduationRequired && (
+              <li className="text-amber-800">AÖL&apos;ye göre mezuniyet için {preview.credits.aolRequired} kredi gerekiyor; birim ayarı {graduationRequired}. Hazırlık &gt; Kredi sekmesinden düzeltebilirsiniz.</li>
+            )}
+            {preview.sessions.students > 0 && <li>Sınav giriş belgesi: {preview.sessions.students} öğrencinin oturumları alındı, <strong>{preview.sessions.changes}</strong> öğrencide güncellenecek.</li>}
+          </ul>
 
           {saved ? <p className="text-sm font-medium text-emerald-700">
             {preview.mode === "courses" ? "Kaydedildi. Dönem dersleri öğrenci profillerinde ve dönem denemesi hazırlığında görünür."

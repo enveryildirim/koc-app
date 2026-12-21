@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aolOfficialScore, readCredentialRows, rowsFromText } from "./aol-sync";
+import { aolAbsent, aolOfficialScore, readCredentialRows, rowsFromText, transcriptResults } from "./aol-sync";
 
 // Yapay okul numaraları ve şifreler
 describe("readCredentialRows", () => {
@@ -45,5 +45,35 @@ describe("puan kuralı", () => {
     expect(aolOfficialScore(0)).toBe(0);
     expect(aolOfficialScore(null)).toBeUndefined();
     expect(aolOfficialScore(140)).toBeUndefined();
+  });
+});
+
+describe("girmedi kuralı ve not dökümü", () => {
+  it("SINAV DURUMU 'GİRMEDİ' ise puan boş (girmedi) olur", () => {
+    expect(aolAbsent("GİRMEDİ")).toBe(true);
+    expect(aolAbsent("girmedi")).toBe(true);
+    expect(aolAbsent("GİRDİ")).toBe(false);
+    expect(aolAbsent(null)).toBe(false);
+    expect(aolOfficialScore(null, "GİRMEDİ")).toBeNull();
+    expect(aolOfficialScore(55, "GİRDİ")).toBe(55);
+  });
+
+  const row = (code: string, term: string, score: number | null, examStatus: string | null, passed: boolean) =>
+    ({ code, name: `DERS ${code}`, credit: 2, score, examStatus, term, passed });
+
+  it("yalnızca istenen dönemin sonucu olan satırlarını alır; başarılı satır önceliklidir", () => {
+    const rows = [
+      row("111", "2025-1", 80, "GİRDİ", true),
+      row("441", "2025-2", 40, "GİRDİ", false),
+      row("441", "2025-2", 60, "GİRDİ", true), // ek dönemde geçti
+      row("998", "2025-2", null, "GİRMEDİ", false),
+      row("163", "2026-1", null, null, false), // sınavı yapılmadı
+    ];
+    const r = transcriptResults(rows, "2025-2");
+    expect([...r.keys()].sort()).toEqual(["441", "998"]);
+    expect(r.get("441")?.score).toBe(60);
+    expect(r.get("998")?.score).toBeNull();
+    expect(transcriptResults(rows, "2026-1").size).toBe(0);
+    expect(transcriptResults([row("441", "2025-2", 60, "GİRDİ", true), row("441", "2025-2", 40, "GİRDİ", false)], "2025-2").get("441")?.score).toBe(60);
   });
 });

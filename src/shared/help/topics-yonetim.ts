@@ -26,7 +26,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
   {
     paths: ["/kurum/ogrenciler/aol-aktarimi"],
     title: "AÖL sisteminden aktarım",
-    purpose: "Seçtiğiniz öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini ve sınav puanlarını çeker, önizledikten sonra kaydeder.",
+    purpose: "Seçtiğiniz öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini, sınav puanlarını, kredisini ve sınav giriş belgesini çeker, önizledikten sonra kaydeder.",
     tasks: [
       {
         title: "AÖL bilgilerini girmek",
@@ -50,11 +50,17 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         title: "Çekilen bilgileri kaydetmek",
         steps: [
           "“Kayda aktar” bölümünde neyin kaydedileceğini seçin: dönem başında “Dönem dersleri”, resmî sınav sonuçları açıklandıktan sonra “Resmî puanlar”.",
-          "Dersler kaydedilirken puanlara, puanlar kaydedilirken derslere dokunulmaz.",
+          "Dersler kaydedilirken puanlara, puanlar kaydedilirken derslere dokunulmaz. Geçmiş dönemlerin puanları da not dökümünden alınır.",
           "Eğitim yılı ve kayıt dönemini kontrol edin. AÖL'nin bildirdiği döneme göre önerilir; farklı bir dönem seçerseniz önizlemede uyarı çıkar.",
           "“Önizle” düğmesine basın. Ders eşleştirmelerini ve eklenecek dersleri ya da puanları kontrol edin.",
           "Eşleştirme ya da seçenek değiştiyse “Önizlemeyi yenile” düğmesine basın, sonra “Kaydet” düğmesine basın.",
         ],
+      },
+    ],
+    faq: [
+      {
+        q: "Kredi ve sınav yeri de alınıyor mu?",
+        a: "Evet. Kredi kutusu işaretliyse önceki kredi, kredi ekranındaki toplam AÖL'deki toplama eşit olacak şekilde güncellenir. Sınav giriş belgesindeki oturum, yer, salon ve sıra öğrenci profilinde görünür.",
       },
     ],
     related: [{ href: "/kurum/hazirlik", label: "Hazırlık" }, { href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden deneme hazırla" }],

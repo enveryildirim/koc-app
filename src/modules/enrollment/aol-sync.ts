@@ -9,7 +9,8 @@ export const AOL_SYNC_MAX_STUDENTS = 300;
 /** Öğrenciler arasında rastgele bekleme (sn): siteye art arda, düzenli aralıkla istek gitmesin. */
 export const AOL_SYNC_DELAY_SECONDS = [1, 5] as const;
 /** Ekrandaki süre tahmini için öğrenci başına giriş + güvenlik kodu + sayfa süresi (sn). */
-export const AOL_SYNC_SECONDS_PER_STUDENT = 10;
+/** Tahmini süre: giriş + Dönem Dersleri + not dökümü + kredi + sınav giriş belgesi. */
+export const AOL_SYNC_SECONDS_PER_STUDENT = 15;
 
 /** AÖL okul numarası: yalnızca rakam. */
 export const AOL_SCHOOL_NO = /^\d{3,15}$/;
@@ -76,14 +77,40 @@ export function readCredentialRows(matrix: unknown[][]): { credentials: AolCrede
   return { credentials, issues };
 }
 
+/** SINAV DURUMU "GİRMEDİ" ise öğrenci sınava girmemiştir (gerçek sayfada görülen değerler: "GİRDİ", boş). */
+export function aolAbsent(status: string | null | undefined): boolean {
+  return !!status && /G[İI]RMED[İI]/i.test(status.toLocaleUpperCase("tr"));
+}
+
 /**
- * Dönem Dersleri'ndeki puan → resmî sonuç puanı. Sayıysa yuvarlanmış 0–100; boşsa yazılmaz (sınav henüz yapılmadı).
- * "Girmedi" (null) kuralı, SINAV DURUMU sütununun gerçek değerleri görülünce eklenecek (notes/aol-sistem-aktarimi.md).
+ * AÖL puanı → resmî sonuç puanı. Sınav durumu "girmedi" ise null (resmî sonuçta "G"); sayıysa yuvarlanmış 0–100;
+ * boşsa yazılmaz (undefined: sınav henüz yapılmadı ya da sonuç açıklanmadı).
  */
-export function aolOfficialScore(score: number | null): number | undefined {
+export function aolOfficialScore(score: number | null, status?: string | null): number | null | undefined {
+  if (aolAbsent(status)) return null;
   if (score === null || !Number.isFinite(score)) return undefined;
   const rounded = Math.round(score);
   return rounded >= 0 && rounded <= 100 ? rounded : undefined;
+}
+
+type TranscriptRow = { code: string; name: string; credit: number | null; score: number | null; examStatus: string | null; term: string; passed: boolean };
+
+/**
+ * Not dökümünden bir AÖL döneminin ("2026-1") resmî sonuçları: ders kodu → ad, kredi, puan (girmediyse null).
+ * Sonucu olmayan satır (sınavı yapılmamış) alınmaz. Aynı ders dönemde iki kez varsa (ek dönem) başarılı satır, yoksa
+ * son satır geçerlidir.
+ */
+export function transcriptResults(rows: TranscriptRow[], term: string) {
+  const out = new Map<string, { code: string; name: string; credit: number | null; score: number | null }>();
+  const passed = new Set<string>();
+  for (const row of rows) {
+    if (row.term !== term) continue;
+    const score = aolOfficialScore(row.score, row.examStatus);
+    if (score === undefined || (passed.has(row.code) && !row.passed)) continue;
+    out.set(row.code, { code: row.code, name: row.name, credit: row.credit, score });
+    if (row.passed) passed.add(row.code);
+  }
+  return out;
 }
 
 export type AolSyncItemStatus = "waiting" | "running" | "done" | "failed";

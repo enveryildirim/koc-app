@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ATTENDANCE } from "@/modules/schedule";
-import { classroomsOf, findStudent, studentOfficialResults, studentPeriodCourses } from "@/modules/enrollment/server";
+import { classroomsOf, findStudent, studentExamSessions, studentOfficialResults, studentPeriodCourses } from "@/modules/enrollment/server";
 import { statusesFor } from "@/modules/homework";
 import { institutionName, hasCapability, isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { EXAM_TYPES, fmtDate, fmtNet } from "@/modules/exams";
 import { individualExams, studentPeriodExamHistory } from "@/modules/exams/server";
 import { Kpi, PageHeader, th, td } from "@/shared/ui/kurum";
 import StudentPeriodCourses from "@/modules/enrollment/ui/StudentPeriodCourses";
+import StudentExamSessions from "@/modules/enrollment/ui/StudentExamSessions";
 import StudentPeriodExamHistory from "@/modules/exams/ui/StudentPeriodExamHistory";
 import StudentForm from "@/modules/enrollment/ui/StudentForm";
 import PrintButton from "@/shared/ui/PrintButton";
@@ -26,7 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ id }, { period: coursePeriod, subject: focusSubject, exam: focusExam }] = await Promise.all([params, searchParams]);
   const st = await findStudent(ownerId, id);
   if (!st) notFound();
-  const [{ results, examsByType, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager, credits] = await Promise.all([
+  const [{ results, examsByType, homework, attendance }, classes, institution, score, assessments, personal, periodCourses, periodExams, periodPreparation, officialResults, manager, credits, examSessions] = await Promise.all([
     studentOverview(ownerId, st.id),
     classroomsOf(ownerId),
     institutionName(ownerId),
@@ -39,6 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     studentOfficialResults(ownerId, id),
     isAccountOwner(),
     creditOverview(ownerId, [id]),
+    studentExamSessions(ownerId, id),
   ]);
   const credit = periodPreparation ? credits.students[0] : undefined;
   const period = defaultPeriod();
@@ -113,6 +115,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {!!periodCourses.length && <StudentPeriodCourses courses={periodCourses} period={coursePeriod}
         results={periodPreparation ? officialResults : undefined} editable={periodPreparation && manager} />}
+      {periodPreparation && <StudentExamSessions sessions={examSessions} />}
       {credit && <StudentCreditCard studentId={st.id} summary={credit.summary} settings={credits.settings} editable={manager} />}
       {!!periodExams.length && <StudentPeriodExamHistory studentId={st.id} courses={periodExams} focusSubject={focusSubject} focusExam={focusExam} />}
 
