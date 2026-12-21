@@ -3,6 +3,7 @@ name = "question-crop"
 version = "0.1.0"
 description = "PDF sınav belgelerinden soru kırpma"
 requires-python = ">=3.11"
+license = "AGPL-3.0-only"  # PyMuPDF AGPL-3.0 kullanıldığı için; metin: LICENSE
 dependencies = [
     "numpy==2.4.6",  # taranmış sayfada mürekkep ızgarası (bloklar)
     "pymupdf==2.3",  # PDF okuma, metin/çizim koordinatları ve PNG render (AGPL lisansı onaylandı)
