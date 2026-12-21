@@ -23,6 +23,40 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     }],
     related: [{ href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden deneme hazırla" }],
   },
+  {
+    paths: ["/kurum/ogrenciler/aol-aktarimi"],
+    title: "AÖL sisteminden aktarım",
+    purpose: "Seçtiğiniz öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini ve sınav puanlarını çeker, önizledikten sonra kaydeder.",
+    tasks: [
+      {
+        title: "AÖL bilgilerini girmek",
+        steps: [
+          "Toplu giriş için “AÖL bilgilerini toplu yükle” bölümünü açın. Her satıra Öğrenci No (kurum numarası), Okul No (AÖL okul numarası) ve şifre yazın ya da Excel/CSV dosyası seçin.",
+          "İzin kutusunu işaretleyip “Bilgileri kaydet” düğmesine basın. Öğrenci kurum numarasıyla bulunur; bulunamayan satırlar listelenir.",
+          "Tek öğrenci için satırdaki “Ekle” ya da “Değiştir” bağlantısına basın, AÖL okul numarasını ve şifreyi girip “Kaydet” düğmesine basın.",
+          "Şifre şifreli saklanır ve ekranda hiç görünmez. AÖL okul numarası kurum öğrenci numarasından ayrıdır.",
+        ],
+      },
+      {
+        title: "Öğrencileri AÖL'den çekmek",
+        steps: [
+          "Listeden öğrencileri işaretleyin. Başlıktaki kutu, görünen ve AÖL bilgisi olan öğrencilerin hepsini seçer.",
+          "“Seçilenleri AÖL'den aktar” düğmesine basın. Öğrenciler sırayla çekilir; sayfadan ayrılabilirsiniz.",
+          "Alınamayan öğrencinin satırında nedeni yazar. Şifre hatasında o öğrenci için tekrar denenmez; bilgisini düzeltip yeniden seçin.",
+          "Süren aktarımı “Durdur” ile kesebilirsiniz; o ana kadar alınanlar kalır.",
+        ],
+      },
+      {
+        title: "Çekilen bilgileri kaydetmek",
+        steps: [
+          "“Kayda aktar” bölümünde eğitim yılı ve kayıt dönemini kontrol edin. AÖL'nin bildirdiği döneme göre önerilir.",
+          "“Önizle” düğmesine basın. Ders eşleştirmelerini, eklenecek dersleri ve puanları kontrol edin.",
+          "Eşleştirme ya da seçenek değiştiyse “Önizlemeyi yenile” düğmesine basın, sonra “Kaydet” düğmesine basın.",
+        ],
+      },
+    ],
+    related: [{ href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" }],
+  },
 
   // ——— Planlama ———
   {

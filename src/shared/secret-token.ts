@@ -11,14 +11,17 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 
 const VERSION = "v1.";
 
-let cachedKey: { secret: string; key: Buffer } | null = null;
+/** Amaç → anahtar. Her amaç (bağlantı anahtarları, AÖL giriş bilgisi) AUTH_SECRET'tan ayrı bir anahtar türetir. */
+export type SealPurpose = "link-token-seal" | "aol-login-seal";
+const cachedKeys = new Map<SealPurpose, { secret: string; key: Buffer }>();
 
-function key() {
+function key(purpose: SealPurpose = "link-token-seal") {
   const secret = process.env.AUTH_SECRET || "dev-secret";
-  if (cachedKey?.secret !== secret) {
-    cachedKey = { secret, key: Buffer.from(hkdfSync("sha256", secret, "derstakip", "link-token-seal", 32)) };
-  }
-  return cachedKey.key;
+  const cached = cachedKeys.get(purpose);
+  if (cached?.secret === secret) return cached.key;
+  const derived = Buffer.from(hkdfSync("sha256", secret, "derstakip", purpose, 32));
+  cachedKeys.set(purpose, { secret, key: derived });
+  return derived;
 }
 
 /** Yeni rastgele anahtar (URL'de kullanılır). */
@@ -28,19 +31,19 @@ export const newSecretToken = (bytes = 18) => randomBytes(bytes).toString("base6
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("base64url");
 
 /** Panelde yeniden göstermek için şifreli kopya. */
-export function sealToken(token: string) {
+export function sealToken(token: string, purpose?: SealPurpose) {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  const cipher = createCipheriv("aes-256-gcm", key(purpose), iv);
   const body = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
   return VERSION + Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
 }
 
 /** Şifreli kopyayı açar; açılamıyorsa (anahtar değişmiş, bozuk değer) null. */
-export function openToken(sealed: string | null | undefined) {
+export function openToken(sealed: string | null | undefined, purpose?: SealPurpose) {
   if (!sealed?.startsWith(VERSION)) return null;
   try {
     const raw = Buffer.from(sealed.slice(VERSION.length), "base64url");
-    const decipher = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12));
+    const decipher = createDecipheriv("aes-256-gcm", key(purpose), raw.subarray(0, 12));
     decipher.setAuthTag(raw.subarray(12, 28));
     return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
   } catch {

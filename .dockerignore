@@ -27,6 +27,8 @@ data
 
 # notlar ve test materyali
 notes
+# AÖL güvenlik kodu modelinin eğitim örnekleri: çalışma anında gerekmez (model src/shared/aol-web içinde)
+scripts/aol-captcha
 
 Dockerfile
 .dockerignore

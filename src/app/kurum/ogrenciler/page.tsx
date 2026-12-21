@@ -35,13 +35,14 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
 
   const filter: StudentFilter =
     classId === "_external" ? { external: true } : classId === "_none" ? { classroomId: null, external: false } : classId ? { classroomId: classId } : {};
-  const [students, resultCounts, total, nextNo, periodPreparation, copyUnits] = await Promise.all([
+  const [students, resultCounts, total, nextNo, periodPreparation, copyUnits, aolSync] = await Promise.all([
     listStudents(ownerId, { ...filter, q }),
     resultCountsByStudent(ownerId),
     classId || q ? listStudents(ownerId).then((l) => l.length) : Promise.resolve(-1),
     nextStudentNo(ownerId),
     manager && hasCapability(ownerId, "periodCourses"),
     copySourceUnits(ownerId),
+    manager && hasCapability(ownerId, "aolSync"),
   ]);
   const isEmpty = (total === -1 ? students.length : total) === 0;
   const added = new Set(addedIds.split(",").filter(Boolean));
@@ -56,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         actions={
           <>
             {periodPreparation && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
+            {aolSync && <Link href="/kurum/ogrenciler/aol-aktarimi" className="btn-secondary">AÖL&apos;den aktar</Link>}
             {copyUnits.length > 0 && <Link href={link({ copy: "1" })} scroll={false} className="btn-secondary">Başka birimden ekle</Link>}
             <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>
             <Link href={link({ new: "1" })} scroll={false} className="btn-primary">+ Öğrenci ekle</Link>

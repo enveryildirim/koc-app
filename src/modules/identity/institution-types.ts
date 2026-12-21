@@ -29,7 +29,7 @@ export function toInstitutionType(value: string): InstitutionType {
 export const CAPABILITIES = [
   "commonExams", "periodCourses", "schedule", "attendance", "homework", "assessments", "yearPlan", "mentors",
   "externalCourses", "successScore", "parentReports",
-  "schoolRecords", "performanceTasks", "writtenItems", "readiness", "credits", "memorization", "levelPromotion",
+  "schoolRecords", "performanceTasks", "writtenItems", "readiness", "credits", "memorization", "levelPromotion", "aolSync",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -56,6 +56,7 @@ export const CAPABILITY_LABELS: Record<Capability, { name: string; description: 
   credits: { name: "Kredi takibi", description: "AÖL resmî sonuç, kredi ve mezuniyet takibi" },
   memorization: { name: "Ezber çizelgesi", description: "Ezber ve okuma çizelgesi" },
   levelPromotion: { name: "Seviye geçişi", description: "Devre karnesi, seviye geçiş listesi" },
+  aolSync: { name: "AÖL sisteminden aktarım", description: "Öğrencinin AÖL bilgileriyle dönem derslerini ve puanlarını AÖL öğrenci sisteminden çekme" },
 };
 
 /**
@@ -65,7 +66,7 @@ export const CAPABILITY_LABELS: Record<Capability, { name: string; description: 
  */
 export const ACTIVE_CAPABILITIES: readonly Capability[] = [
   "commonExams", "periodCourses", "schedule", "attendance", "homework", "assessments", "yearPlan", "successScore", "parentReports",
-  "readiness", "memorization", "levelPromotion", "schoolRecords", "performanceTasks",
+  "readiness", "memorization", "levelPromotion", "schoolRecords", "performanceTasks", "aolSync",
 ];
 
 /** on: açık · off: kapalı, platform yöneticisi açabilir · none: bu türde sunulmaz (açılamaz). */
@@ -77,22 +78,22 @@ export const TYPE_DEFAULTS: Record<InstitutionType, Defaults> = {
   MIDDLE_SCHOOL: {
     commonExams: "on", periodCourses: "none", schedule: "on", attendance: "on", homework: "on", assessments: "on", yearPlan: "on",
     mentors: "on", externalCourses: "on", successScore: "on", parentReports: "on",
-    schoolRecords: "on", performanceTasks: "on", writtenItems: "off", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none",
+    schoolRecords: "on", performanceTasks: "on", writtenItems: "off", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none", aolSync: "none",
   },
   HIGH_SCHOOL: {
     commonExams: "on", periodCourses: "none", schedule: "on", attendance: "on", homework: "on", assessments: "on", yearPlan: "on",
     mentors: "on", externalCourses: "on", successScore: "on", parentReports: "on",
-    schoolRecords: "on", performanceTasks: "on", writtenItems: "off", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none",
+    schoolRecords: "on", performanceTasks: "on", writtenItems: "off", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none", aolSync: "none",
   },
   OPEN_HIGH_SCHOOL: {
     commonExams: "off", periodCourses: "on", schedule: "off", attendance: "off", homework: "off", assessments: "none", yearPlan: "off",
     mentors: "off", externalCourses: "none", successScore: "none", parentReports: "on",
-    schoolRecords: "none", performanceTasks: "none", writtenItems: "none", readiness: "on", credits: "on", memorization: "none", levelPromotion: "none",
+    schoolRecords: "none", performanceTasks: "none", writtenItems: "none", readiness: "on", credits: "on", memorization: "none", levelPromotion: "none", aolSync: "off",
   },
   INTERNAL_COURSES: {
     commonExams: "on", periodCourses: "none", schedule: "on", attendance: "on", homework: "on", assessments: "on", yearPlan: "on",
     mentors: "on", externalCourses: "off", successScore: "on", parentReports: "on",
-    schoolRecords: "none", performanceTasks: "none", writtenItems: "on", readiness: "none", credits: "none", memorization: "on", levelPromotion: "on",
+    schoolRecords: "none", performanceTasks: "none", writtenItems: "on", readiness: "none", credits: "none", memorization: "on", levelPromotion: "on", aolSync: "none",
   },
 };
 

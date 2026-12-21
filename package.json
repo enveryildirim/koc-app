@@ -29,6 +29,7 @@
     "lucide-react": "^1.89.0",
     "motion": "^15.0.3",
     "next": "15.5.29",
+    "node-html-parser": "^7.1.0",
     "pdfjs-dist": "^4.10.38",
     "prisma": "^6.19.3",
     "qrcode": "^1.5.4",

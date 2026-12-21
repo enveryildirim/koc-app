@@ -482,6 +482,7 @@ model Student {
   examParticipants ExamParticipant[]
   termNotes      TermReportNote[]
   levelDecisions LevelDecision[]
+  aolLogin       StudentAolLogin?
   schoolGrades   SchoolGrade[]
   schoolAbsences SchoolAbsence[]
 
@@ -508,6 +509,22 @@ model StudentPeriodCourse {
   @@id([academicYearId, term, studentId, subjectId])
   @@index([studentId])
   @@index([subjectId])
+}
+
+/// AÖL öğrenci sistemi giriş bilgisi (enrollment; notes/aol-sistem-aktarimi.md). Kullanıcı adı AÖL okul numarasıdır
+/// (açık saklanır, ekranda gösterilir); şifre AES-256-GCM ile şifreli (shared/secret-token, AUTH_SECRET'tan ayrı
+/// türetilen anahtar) ve hiçbir yanıtta yoktur. Kurum taşıma paketine girmez.
+model StudentAolLogin {
+  studentId      String    @id
+  /// AÖL okul numarası (giriş kullanıcı adı)
+  schoolNo       String
+  passwordSealed String
+  updatedAt      DateTime  @updatedAt
+  /// Son aktarım: zamanı, sonucu ("" = başarılı, aksi hâlde hata iletisi) ve AÖL'deki ad
+  lastSyncAt     DateTime?
+  lastSyncError  String    @default("")
+  lastAolName    String    @default("")
+  student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 }
 
 /// Resmî dönem sınavı (AÖL) sonucu: öğrencinin o kayıt döneminde aldığı ders için (enrollment).
