@@ -110,6 +110,8 @@ export type Experience = {
    * planı, 3.2). Ortaokulda evet.
    */
   absenceNotice?: boolean;
+  /** Özet'in üstünde dönem akışı paneli (açık lise: dersler → soru setleri → denemeler → hazırlık → resmî sonuç). Dönem dersleri açıksa. */
+  periodFlow?: boolean;
   /** Veli raporunun varsayılan sıklığı; kurum yöneticisi Veli raporları sayfasında değiştirir. Verilmezse Haftalık. */
   reportPeriod?: ReportPeriod;
   /** Yönetim panelinde (kurum taşıma) bu türün birimine önerilen hazır şablon; diğer şablonlar da seçilebilir. */

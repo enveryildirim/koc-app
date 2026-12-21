@@ -31,9 +31,11 @@ export default {
     "soru-havuzu",
   ],
   labels: { classroom: "Öğretim grubu", exam: "Deneme", term: "Dönem" },
+  periodFlow: true,
   terms: ["1. dönem", "2. dönem", "3. dönem"],
   help: [
-    { path: "/kurum", text: "Açık lisede Özet hazırlık durumunu ve dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    { path: "/kurum", text: "Açık lisede Özet'in üstündeki “Dönem akışı” dönemin beş adımını sırayla gösterir: dersler, soru setleri, dönem denemeleri, hazırlık ve resmî sonuç. Sıradaki işin düğmesi koyu renktedir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    { path: "/kurum/hazirlik", text: "“Soru kapsamı” sekmesi bu dönem alınan her ders için soru havuzundaki kullanılabilir soru sayısını gösterir. Hiç sorusu olmayan dersten dönem denemesi kitapçığı hazırlanamaz." },
     {
       path: "/kurum/denemeler",
       text: "Açık lisede bu sayfa menüde “Dönem denemeleri” adıyla görünür. Her öğrenciye bu dönem aldığı derslerden kişisel kitapçık hazırlanır; öğrencilerin dersleri “Dönem dersleri” sayfasından gelir.",

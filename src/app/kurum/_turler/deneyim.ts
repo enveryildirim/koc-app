@@ -40,6 +40,8 @@ export type Profile = {
   schoolRisk: boolean;
   /** Yoklama ekranında gelmeyenlerin velisine aynı gün bildirim (yoklama ve veli raporları açıksa). */
   absenceNotice: boolean;
+  /** Özet'te dönem akışı paneli (dönem dersleri açıksa). */
+  periodFlow: boolean;
   /** Veli raporunun varsayılan sıklığı (birim ayarı yoksa). */
   reportPeriod: ReportPeriod;
 };
@@ -94,6 +96,7 @@ export function profileFor(type: InstitutionType, capabilities: CapabilitySet): 
     help: (experience.help ?? []).filter((note) => allowed(note.needs, capabilities)).map(({ path, text, video }) => (video ? { path, text, video } : { path, text })),
     schoolRisk: !!experience.schoolRisk && !!capabilities.schoolRecords,
     absenceNotice: !!experience.absenceNotice && !!capabilities.attendance && !!capabilities.parentReports,
+    periodFlow: !!experience.periodFlow && !!capabilities.periodCourses,
     reportPeriod: experience.reportPeriod ?? "WEEKLY",
   };
 }

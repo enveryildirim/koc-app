@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/modules/identity/server";
-import { institutionDashboard, readinessOverview, schoolWatchList, setupSteps, successScores } from "@/modules/reporting/server";
+import { institutionDashboard, periodFlow, readinessOverview, schoolWatchList, setupSteps, successScores } from "@/modules/reporting/server";
+import PeriodFlow from "@/modules/reporting/ui/PeriodFlow";
 import { READINESS_LABELS } from "@/modules/reporting";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
 import SetupGuide from "@/modules/reporting/ui/SetupGuide";
@@ -38,7 +39,7 @@ export default async function Page() {
   const year = academicYear?.year ?? schoolYearOf(today);
   const can = experience.capabilities;
   const exams_ = can.commonExams || can.periodCourses;
-  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts, schoolWatch, schoolExams, tasks] = await Promise.all([
+  const [d, week, holidays, plans, scores, setup, readiness, officialExam, debts, schoolWatch, schoolExams, tasks, flow] = await Promise.all([
     institutionDashboard(ownerId),
     calendarFeed(ownerId, { from: addDays(today, 1), to: addDays(today, 7) }),
     holidaysOn(ownerId, today),
@@ -51,6 +52,8 @@ export default async function Page() {
     can.schoolRecords ? schoolWatchList(ownerId, { includeRisk: experience.schoolRisk }) : null,
     can.schoolRecords ? upcomingSchoolExams(ownerId, today) : null,
     can.performanceTasks ? upcomingPerformanceTasks(ownerId, today) : null,
+    // Dönem akışının bağlantıları yönetici sayfalarına gider
+    experience.periodFlow && user.manager ? periodFlow(ownerId, { aolSync: can.aolSync }) : null,
   ]);
   // Açık lise: hazır olmayan dersi en çok olan öğrenciler (Hazırlık sayfasının ilk satırları)
   const readinessPairs = readiness ? readiness.students.reduce((sum, s) => sum + s.courses.length, 0) : 0;
@@ -96,6 +99,7 @@ export default async function Page() {
       />
 
       {setup && <SetupGuide steps={setup} />}
+      {flow && <PeriodFlow flow={flow} readiness={readiness?.scope ? readiness.totals : null} aolSync={can.aolSync} />}
 
       {/* Geri bildirim: destek talebi hesapla açılır; kişisel linkle giren personel görmez */}
       {user.email && (
