@@ -33,6 +33,15 @@ function render(prims: Prim[], marks: { x: number; y: number; r: number; shade?:
       for (let i = Math.floor(cx * SCALE - R); i <= Math.ceil(cx * SCALE + R); i++)
         if (i >= 0 && j >= 0 && i < W && j < H && (i - cx * SCALE) ** 2 + (j - cy * SCALE) ** 2 <= R * R) g[j * W + i] = v;
   };
+  const ring = (cx: number, cy: number, r: number, sw: number, v: number) => {
+    const Ro = (r + sw / 2) * SCALE;
+    const Ri = Math.max(0, (r - sw / 2) * SCALE);
+    for (let j = Math.floor(cy * SCALE - Ro); j <= Math.ceil(cy * SCALE + Ro); j++)
+      for (let i = Math.floor(cx * SCALE - Ro); i <= Math.ceil(cx * SCALE + Ro); i++) {
+        const d2 = (i - cx * SCALE) ** 2 + (j - cy * SCALE) ** 2;
+        if (i >= 0 && j >= 0 && i < W && j < H && d2 <= Ro * Ro && d2 >= Ri * Ri) g[j * W + i] = v;
+      }
+  };
   for (const p of prims) {
     if (p.kind === "rect") {
       const v = gray(p.fill);
@@ -40,6 +49,9 @@ function render(prims: Prim[], marks: { x: number; y: number; r: number; shade?:
     } else if (p.kind === "circle") {
       const v = gray(p.fill);
       if (v !== null) disc(p.x, p.y, p.r, v);
+      // Basılı baloncuk halkası (yeni motor satır hizalamasını bu halkaya göre yapar).
+      const s = gray(p.stroke);
+      if (s !== null && v === null) ring(p.x, p.y, p.r, p.sw ?? 0.3, s);
     }
   }
   for (const m of marks) disc(m.x, m.y, m.r, m.shade ?? 40); // kurşun kalem
