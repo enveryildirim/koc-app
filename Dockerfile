@@ -39,16 +39,27 @@ COPY package.json ./app-package.json
 RUN PRISMA_VERSION=$(node -p "require('./app-package.json').dependencies.prisma.replace(/^[^0-9]*/, '')") \
  && npm init -y >/dev/null && npm install --no-audit --no-fund "prisma@${PRISMA_VERSION}"
 
+# ---------- Soru bulucu (services/question-crop, Python) ----------
+# Kesme ekranına soru kutusu önerir; Node sunucusu ayrı süreç olarak çağırır (QUESTION_CROP_CMD).
+# Sanal ortam çalışma imajıyla aynı tabanda kurulur: /usr/bin/python3 yolu iki aşamada aynıdır.
+FROM ${NODE_IMAGE} AS question-crop
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv && rm -rf /var/lib/apt/lists/*
+COPY services/question-crop /src/question-crop
+RUN python3 -m venv /opt/question-crop && /opt/question-crop/bin/pip install --no-cache-dir /src/question-crop
+
 # ---------- Çalışma ----------
 FROM ${NODE_IMAGE} AS runner
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+# python3 + tesseract: soru bulucu (taranmış PDF için Türkçe ve Arapça OCR; osd tesseract-ocr ile gelir).
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+    python3 tesseract-ocr tesseract-ocr-tur tesseract-ocr-ara && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     DATABASE_URL=file:/app/data/app.db \
-    STORAGE_DIR=/app/data/storage
+    STORAGE_DIR=/app/data/storage \
+    QUESTION_CROP_CMD=/opt/question-crop/bin/question-crop
 
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
@@ -59,6 +70,7 @@ COPY --from=build --chown=node:node /app/scripts ./scripts
 # Yönetici kurulum betiği, Next.js paketinin dışından bcryptjs kullanır.
 COPY --from=build --chown=node:node /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --from=prisma-cli --chown=node:node /cli/node_modules ./prisma-cli/node_modules
+COPY --from=question-crop /opt/question-crop /opt/question-crop
 COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
 
 # Kalıcı veri: Dokploy'da adlandırılmış volume buraya bağlanır (derstakip-data → /app/data).
