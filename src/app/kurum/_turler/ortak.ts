@@ -12,7 +12,8 @@ import { MCP_SETTINGS_PATH } from "@/shared/mcp";
 
 /**
  * Kurum panelinin menüde yer alabilen sayfaları. `needs`: sayfanın menüde görünmesi için açık olması gereken
- * yeteneklerden biri (boşsa her zaman görünür). Menüde olmayan sayfa da kendi adresinden açılır.
+ * yeteneklerden biri (boşsa her zaman görünür). `hiddenBy`: bu yeteneklerden biri açıksa menüde görünmez (yerini başka
+ * sayfa alır). Menüde olmayan sayfa da kendi adresinden açılır.
  */
 export const PAGES = {
   ozet: { href: "/kurum", label: "Özet" },
@@ -34,7 +35,8 @@ export const PAGES = {
   program: { href: "/kurum/ders-programi", label: "Ders programı", needs: ["schedule"] },
   takvim: { href: "/kurum/takvim", label: "Takvim ve yıllık plan" },
   ogrenciler: { href: "/kurum/ogrenciler", label: "Öğrenciler" },
-  "donem-dersleri": { href: "/kurum/ogrenciler/donem-dersleri", label: "Dönem dersleri", needs: ["periodCourses"] },
+  "donem-dersleri": { href: "/kurum/ogrenciler/donem-dersleri", label: "Dönem dersleri", needs: ["periodCourses"], hiddenBy: ["aolSync"] },
+  "aol-aktarimi": { href: "/kurum/ogrenciler/aol-aktarimi", label: "AÖL aktarımı", needs: ["aolSync"] },
   siniflar: { href: "/kurum/siniflar", label: "Sınıflar" },
   personel: { href: "/kurum/personel", label: "Personel" },
   dersler: { href: "/kurum/dersler", label: "Dersler" },
@@ -42,7 +44,7 @@ export const PAGES = {
   "egitim-yillari": { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
   mufredat: { href: "/kurum/mufredat", label: "Müfredat" },
   "puan-cetvelleri": { href: "/kurum/puan-cetvelleri", label: "Puan cetvelleri", needs: ["assessments"] },
-} satisfies Record<string, { href: string; label: string; needs?: Capability[] }>;
+} satisfies Record<string, { href: string; label: string; needs?: Capability[]; hiddenBy?: Capability[] }>;
 export type PageKey = keyof typeof PAGES;
 
 /** Raporlar sayfasının sekmeleri. Devamsızlık raporları ayrı bir adreste, aynı sekme şeridinde. */
@@ -87,7 +89,8 @@ export type Experience = {
    * denemenin türü listede olmasa da düzenlemede korunur.
    */
   newExam: { title: string; options: Item<NewExamKey>[]; commonHeading?: string; types?: string[] };
-  setup: SetupSpec[];
+  /** Kurulum adımları; `needs` / `hiddenBy` ile yeteneğe göre seçilir (ör. AÖL aktarımı açıksa Excel adımı yerine AÖL adımı). */
+  setup: (SetupSpec | { spec: SetupSpec; needs?: Capability[]; hiddenBy?: Capability[] })[];
   /** Ekrandaki adlar (kurum türleri planı, 2.6). Kodda tek kavram kalır. */
   labels: { classroom: string; exam: string; term: string };
   /** Yeni eğitim yılında önerilen dönem adları (kurum türleri planı, 2.7); tarihleri birim düzeltir. */

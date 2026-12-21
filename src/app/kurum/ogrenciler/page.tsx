@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         sub="Öğrenci listesi. Tek tek ekleyin ya da Excel ile toplu yükleyin."
         actions={
           <>
-            {periodPreparation && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
+            {periodPreparation && !aolSync && <Link href="/kurum/ogrenciler/donem-dersleri" className="btn-secondary">Dönemlik ders aktar</Link>}
             {aolSync && <Link href="/kurum/ogrenciler/aol-aktarimi" className="btn-secondary">AÖL&apos;den aktar</Link>}
             {copyUnits.length > 0 && <Link href={link({ copy: "1" })} scroll={false} className="btn-secondary">Başka birimden ekle</Link>}
             <Link href={link({ upload: "1" })} scroll={false} className="btn-secondary">Excel&apos;den yükle</Link>

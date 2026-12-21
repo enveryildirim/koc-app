@@ -262,8 +262,7 @@ export async function aolSyncStatus(ownerId: string) {
   if (!job) return null;
   const terms = new Map<string, number>();
   for (const item of job.items) if (item.term) terms.set(item.term, (terms.get(item.term) ?? 0) + 1);
-  const common = [...terms].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const aolTerm = common ? parseAolTerm(common) : null;
+  const aolTerm = jobTerm(job)?.parsed ?? null;
   const year = aolTerm && await prisma.academicYear.findFirst({ where: { ownerId, year: aolTerm.year }, select: { id: true } });
   return {
     id: job.id,
@@ -318,64 +317,107 @@ function jobFile(job: Job): PeriodCourseFile & { scores: { studentRow: number; s
   return { students, subjects: [...subjects.values()], rows, scores };
 }
 
+const AolImportInput = ImportInput.extend({ mode: z.enum(["courses", "scores"], "Neyin kaydedileceğini seçin.").default("courses") });
+
+/** İşte en çok görülen AÖL dönemi ("2026-1"); seçilen kayıt dönemiyle karşılaştırmak için. */
+function jobTerm(job: Job) {
+  const terms = new Map<string, number>();
+  for (const item of job.items) if (item.term) terms.set(item.term, (terms.get(item.term) ?? 0) + 1);
+  const common = [...terms].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return common ? { label: common, parsed: parseAolTerm(common) } : null;
+}
+
 /**
  * Biten (ya da durdurulan) işin önizlemesi; `approval` ile çağrılırsa kaydeder. Öğrenci seçimle geldiği için eşleşme
- * kesindir (öğrenci eşleştirmesi istemciden alınmaz). Dönem dersleri mevcut dönem dersi aktarımının kurallarıyla,
- * puanlar resmî sonuç olarak yazılır. Kaldırma yalnızca bu işte çekilen öğrencilere uygulanır.
+ * kesindir (öğrenci eşleştirmesi istemciden alınmaz). İki amaç vardır:
+ * - `courses` (dönem başı): dönem dersleri mevcut dönem dersi aktarımının kurallarıyla yazılır; kaldırma yalnızca bu işte
+ *   çekilen öğrencilere uygulanır. Puan yazılmaz.
+ * - `scores` (resmî sınavdan sonra): yalnızca resmî sonuçlar yazılır; dönem derslerine ve kataloğa dokunulmaz. Katalogla
+ *   eşleşmeyen dersin puanı atlanıp bildirilir.
+ * AÖL'deki dönem seçilen kayıt dönemiyle uyuşmuyorsa uyarı verilir (engellemez).
  */
 export async function importAolSync(ownerId: string, raw: unknown) {
   const job = store.jobs.get(ownerId);
   if (!job) throw notFound("Aktarım bulunamadı. Öğrencileri seçip aktarımı yeniden başlatın.");
   if (job.status === "running") throw conflict("Aktarım sürüyor. Bitince kaydedebilirsiniz.");
-  const input = { ...parse(ImportInput, raw), students: Object.fromEntries(job.items.map((i) => [i.line, i.studentId])) };
+  const parsed = parse(AolImportInput, raw);
+  const { mode, academicYearId, term } = parsed;
+  const scoresOnly = mode === "scores";
+  const input = {
+    ...parsed,
+    students: Object.fromEntries(job.items.map((i) => [i.line, i.studentId])),
+    ...(scoresOnly ? { createMissingSubjects: false, replace: false } : {}),
+  };
   const file = jobFile(job);
   if (!file.rows.length) throw invalid("Bu aktarımda ders bilgisi alınan öğrenci yok.");
-  const { academicYearId, term } = input;
+  if (scoresOnly && !file.scores.length) throw invalid("Bu aktarımda puanı alınan ders yok. Resmî sonuçlar AÖL'de açıklandıktan sonra yeniden çekin.");
 
   return prisma.$transaction(async (tx) => {
     const built = await buildPeriodCoursePreview(ownerId, input, file, tx, true);
-    const { preview } = built;
-    const studentIds = new Map(preview.studentMatches.map((s) => [s.row, s.id]));
-    const subjectRefs = new Map(preview.subjectMatches.map((s) => [s.row, s.create ? `new:${s.row}` : s.id]));
-    const studentNames = new Map(preview.studentMatches.map((s) => [s.row, s.name]));
-    const subjectInfo = new Map(preview.subjectMatches.map((s) => [s.row, s]));
+    const year = await tx.academicYear.findFirst({ where: { id: academicYearId, ownerId }, select: { year: true } });
+    const aolTerm = jobTerm(job);
+    const termMismatch = aolTerm?.parsed && year && (aolTerm.parsed.year !== year.year || aolTerm.parsed.term !== term)
+      ? `AÖL'deki dönem ${aolTerm.parsed.year}–${aolTerm.parsed.year + 1} ${aolTerm.parsed.term}. dönem; siz ${year.year}–${year.year + 1} ${term}. dönemi seçtiniz.`
+      : null;
+    const studentIds = new Map(built.preview.studentMatches.map((s) => [s.row, s.id]));
+    const subjectRefs = new Map(built.preview.subjectMatches.map((s) => [s.row, s.create ? `new:${s.row}` : s.id]));
+    const studentNames = new Map(built.preview.studentMatches.map((s) => [s.row, s.name]));
+    const subjectInfo = new Map(built.preview.subjectMatches.map((s) => [s.row, s]));
 
-    const previous = await tx.officialExamResult.findMany({
+    const previous = scoresOnly ? await tx.officialExamResult.findMany({
       where: { academicYearId, term, student: { ownerId }, academicYear: { ownerId } },
       select: { studentId: true, subjectId: true, score: true },
       orderBy: [{ studentId: "asc" }, { subjectId: "asc" }],
-    });
+    }) : [];
     const before = new Map(previous.map((r) => [`${r.studentId}/${r.subjectId}`, r.score]));
     const scoreChanges: { student: string; code: string; subject: string; before: number | null | undefined; after: number; action: "add" | "update" | "same" }[] = [];
-    const pendingScores: { studentId: string; subjectRef: string; score: number }[] = [];
-    for (const s of file.scores) {
+    const pendingScores: { studentId: string; subjectId: string; score: number }[] = [];
+    const skipped = new Set<number>();
+    for (const s of scoresOnly ? file.scores : []) {
       const studentId = studentIds.get(s.studentRow);
-      const subjectRef = subjectRefs.get(s.subjectRow);
+      const subjectId = subjectRefs.get(s.subjectRow);
       const subject = subjectInfo.get(s.subjectRow);
-      if (!studentId || !subjectRef || !subject) continue; // eşleşmeyen ders: önizlemede zaten sorun olarak görünür
-      const old = before.has(`${studentId}/${subjectRef}`) ? before.get(`${studentId}/${subjectRef}`) : undefined;
+      if (!studentId || !subject) continue;
+      if (!subjectId) { skipped.add(s.subjectRow); continue; }
+      const old = before.has(`${studentId}/${subjectId}`) ? before.get(`${studentId}/${subjectId}`) : undefined;
       const action = old === undefined ? "add" : old === s.score ? "same" : "update";
       scoreChanges.push({ student: studentNames.get(s.studentRow) ?? "", code: subject.code, subject: subject.name, before: old, after: s.score, action });
-      if (action !== "same") pendingScores.push({ studentId, subjectRef, score: s.score });
+      if (action !== "same") pendingScores.push({ studentId, subjectId, score: s.score });
     }
     const scoreCounts = { add: 0, update: 0, same: 0 };
     for (const c of scoreChanges) scoreCounts[c.action]++;
-    const approval = preview.approval ? digest([preview.approval, previous, pendingScores]) : null;
-    const result = { ...preview, approval, scores: { counts: scoreCounts, changes: scoreChanges } };
 
-    if (!input.approval) return { ...result, saved: false };
-    if (input.approval !== approval) {
-      if (approval && !built.pending.length && !built.removals.length && !pendingScores.length) return { ...result, saved: true };
-      throw conflict("Dönem kayıtları ya da eşleştirmeler değişti. Önizlemeyi yenileyin.");
-    }
-    const createdIds = await applyPeriodCoursePreview(ownerId, input, built, tx);
-    for (const { studentId, subjectRef, score } of pendingScores) {
-      const subjectId = createdIds.get(subjectRef) ?? subjectRef;
-      await tx.officialExamResult.upsert({
-        where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
-        create: { academicYearId, term, studentId, subjectId, score },
-        update: { score },
+    let preview = built.preview;
+    let approval: string | null;
+    if (scoresOnly) {
+      // Puan amacında yalnızca ders eşleşmesi bildirilir ve engel değildir: eşleşmeyen dersin puanı atlanır
+      const issues = built.preview.issues.flatMap((issue) => {
+        if (!subjectInfo.has(issue.row)) return [];
+        return [skipped.has(issue.row) ? { ...issue, message: `${issue.message} Bu dersin puanı kaydedilmez.`, blocking: false } : { ...issue, blocking: false }];
       });
+      preview = { ...built.preview, issues, counts: { add: 0, update: 0, same: 0, remove: 0 }, changes: [] };
+      approval = pendingScores.length ? digest([ownerId, academicYearId, term, previous, pendingScores]) : null;
+    } else {
+      approval = built.preview.approval;
+    }
+    const result = { ...preview, mode, approval, termMismatch, scores: { counts: scoreCounts, changes: scoreChanges } };
+
+    if (!parsed.approval) return { ...result, saved: false };
+    if (parsed.approval !== approval) {
+      const nothing = scoresOnly ? !pendingScores.length : !!approval && !built.pending.length && !built.removals.length;
+      if (nothing) return { ...result, saved: true };
+      throw conflict(scoresOnly ? "Resmî sonuçlar ya da eşleştirmeler değişti. Önizlemeyi yenileyin." : "Dönem kayıtları ya da eşleştirmeler değişti. Önizlemeyi yenileyin.");
+    }
+    if (scoresOnly) {
+      for (const { studentId, subjectId, score } of pendingScores) {
+        await tx.officialExamResult.upsert({
+          where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
+          create: { academicYearId, term, studentId, subjectId, score },
+          update: { score },
+        });
+      }
+    } else {
+      await applyPeriodCoursePreview(ownerId, input, built, tx);
     }
     return { ...result, saved: true };
   }, { timeout: 30_000 });

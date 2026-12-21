@@ -13,7 +13,7 @@ export default {
     { title: "Planlama", items: ["program", ["takvim", "Takvim"]] },
     {
       title: "Yönetim",
-      items: ["ogrenciler", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
+      items: ["ogrenciler", "aol-aktarimi", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
     },
   ],
   analysisTabs: ["period", "distribution", "progress", "combined", "teachers", "plan", "attendance"],
@@ -21,7 +21,14 @@ export default {
   setup: [
     { key: "egitim-yili", label: "Eğitim yılını ve AÖL dönemini açın" },
     { key: "katalog", hint: "AÖL ders kodlarıyla kataloğu kurun; dönemlik ders aktarımı kodlarla eşleşir." },
-    "ogrenciler", "donem-dersleri", "soru-havuzu",
+    "ogrenciler",
+    { spec: "donem-dersleri", hiddenBy: ["aolSync"] },
+    { spec: "aol-bilgileri", needs: ["aolSync"] },
+    {
+      spec: { key: "donem-dersleri", label: "Dersleri AÖL'den çekin", hint: "Her öğrencinin bu dönem aldığı dersler AÖL öğrenci sisteminden alınır; dönem denemesi bunlardan hazırlanır.", action: "AÖL aktarımını aç" },
+      needs: ["aolSync"],
+    },
+    "soru-havuzu",
   ],
   labels: { classroom: "Öğretim grubu", exam: "Deneme", term: "Dönem" },
   terms: ["1. dönem", "2. dönem", "3. dönem"],

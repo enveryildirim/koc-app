@@ -91,7 +91,7 @@ export type SetupStep = {
 
 export const SETUP_KEYS = [
   "egitim-yili", "siniflar", "personel", "ogrenciler", "dersler", "program", "takvim", "ogretmen-girisi",
-  "katalog", "donem-dersleri", "soru-havuzu", "plan", "puan-cetvelleri",
+  "katalog", "donem-dersleri", "aol-bilgileri", "soru-havuzu", "plan", "puan-cetvelleri",
 ] as const;
 export type SetupKey = (typeof SETUP_KEYS)[number];
 /**
@@ -127,7 +127,7 @@ export async function setupSteps(ownerId: string, specs: SetupSpec[] = DEFAULT_S
   const wanted = new Set(specs.map((spec) => (typeof spec === "string" ? spec : spec.key)));
   // Yalnızca listedeki adımların sayısı okunur
   const count = <T,>(key: SetupKey, read: () => Promise<T>, empty: T) => (wanted.has(key) ? read() : Promise.resolve(empty));
-  const [classes, teachers, students, courses, slots, holidays, links, subjects, periodCourses, questions, plans, rubrics, skipped] = await Promise.all([
+  const [classes, teachers, students, courses, slots, holidays, links, subjects, periodCourses, aolLogins, questions, plans, rubrics, skipped] = await Promise.all([
     count("siniflar", () => prisma.classroom.count({ where: { ownerId, ...classroom } }), 0),
     count("personel", () => prisma.teacher.count({ where: { ownerId, archivedAt: null } }), 0),
     count("ogrenciler", () => prisma.student.count({ where: { ownerId, external: false } }), 0),
@@ -143,6 +143,7 @@ export async function setupSteps(ownerId: string, specs: SetupSpec[] = DEFAULT_S
     count("ogretmen-girisi", () => prisma.accessLink.groupBy({ by: ["ownerId"], where: { ownerId }, _count: { _all: true, lastUsedAt: true } }), []),
     count("katalog", () => prisma.subject.count({ where: { ownerId } }), 0),
     count("donem-dersleri", async () => year ? prisma.studentPeriodCourse.count({ where: { academicYearId: year.id } }) : 0, 0),
+    count("aol-bilgileri", () => prisma.studentAolLogin.count({ where: { student: { ownerId } } }), 0),
     count("soru-havuzu", () => prisma.questionItem.count({ where: { ownerId, archivedAt: null } }), 0),
     count("plan", async () => year ? prisma.lessonPlan.count({ where: { ownerId, year: year.year } }) : 0, 0),
     count("puan-cetvelleri", () => prisma.rubric.count({ where: { ownerId } }), 0),
@@ -191,6 +192,10 @@ export async function setupSteps(ownerId: string, specs: SetupSpec[] = DEFAULT_S
     "donem-dersleri": {
       label: "Dönemlik dersleri aktarın", hint: "Her öğrencinin bu dönem aldığı dersler Excel listesiyle yüklenir; kişisel deneme bunlardan hazırlanır.",
       count: periodCourses, summary: `${periodCourses} ders kaydı`, href: "/kurum/ogrenciler/donem-dersleri", action: "Dersleri aktar",
+    },
+    "aol-bilgileri": {
+      label: "Öğrencilerin AÖL bilgilerini girin", hint: "AÖL okul numarası ve şifre şifreli saklanır; dersler ve puanlar bu bilgilerle çekilir.",
+      count: aolLogins, summary: `${aolLogins} öğrenci`, href: "/kurum/ogrenciler/aol-aktarimi", action: "Bilgileri gir",
     },
     "soru-havuzu": {
       label: "Soru setlerini hazırlayın", hint: "Denemeler soru havuzundaki derslerin sorularından hazırlanır.",

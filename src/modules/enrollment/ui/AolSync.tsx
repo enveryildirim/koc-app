@@ -106,6 +106,11 @@ function StudentPicker({ roster, running, onStarted }: { roster: Roster; running
           <option value="failed">Son aktarımı başarısız</option>
         </select>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {withLogin > 0 && chosen.length < withLogin && (
+            <button type="button" className="btn-secondary" disabled={running} onClick={() => setSelected(new Set(roster.filter((s) => s.login).map((s) => s.id)))}>
+              AÖL bilgisi olan herkesi seç ({withLogin})
+            </button>
+          )}
           {chosen.length > 0 && <span className="text-sm text-lead">{chosen.length} seçili · yaklaşık {minutes} dk</span>}
           <button type="button" className="btn-primary" disabled={busy || running || !chosen.length || chosen.length > AOL_SYNC_MAX_STUDENTS} onClick={() => void start()}>
             {running ? "Aktarım sürüyor…" : busy ? "Başlatılıyor…" : "Seçilenleri AÖL'den aktar"}
@@ -317,6 +322,8 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
   const suggested = job.suggestion;
   const [academicYearId, setYear] = useState(suggested?.academicYearId ?? years.find((y) => y.active)?.id ?? years[0]?.id ?? "");
   const [term, setTerm] = useState(String(suggested?.term ?? 1));
+  const hasScores = job.items.some((i) => i.scoreCount > 0);
+  const [mode, setMode] = useState<"courses" | "scores">("courses");
   const [createMissingSubjects, setCreate] = useState(false);
   const [replace, setReplace] = useState(false);
   const [subjects, setSubjects] = useState<Record<number, string>>({});
@@ -330,7 +337,7 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
   async function submit(approval?: string) {
     setBusy(true);
     setError("");
-    const result = await send<Preview>("/api/org/aol-sync/import", "POST", { academicYearId, term, subjects, createMissingSubjects, replace, approval });
+    const result = await send<Preview>("/api/org/aol-sync/import", "POST", { mode, academicYearId, term, subjects, createMissingSubjects, replace, approval });
     setBusy(false);
     if (!result.ok) return setError(result.error);
     setPreview(result.data);
@@ -343,6 +350,22 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
   return (
     <section className="card space-y-4 p-4">
       <h2 className="font-semibold">Kayda aktar</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Ne kaydedilecek" className="inline-flex rounded-lg bg-mist p-1 text-sm">
+          {([["courses", "Dönem dersleri"], ["scores", "Resmî puanlar"]] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={mode === value} disabled={busy || (value === "scores" && !hasScores)}
+              onClick={() => { setMode(value); change(); }}
+              className={`rounded-md px-3 py-1 disabled:opacity-50 ${mode === value ? "bg-surface font-medium text-graphite ring-1 ring-rule" : "text-lead hover:text-graphite"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-lead">
+          {mode === "courses" ? "Dönem başında: öğrencilerin dersleri yazılır, puanlara dokunulmaz."
+            : "Resmî sınavdan sonra: yalnızca puanlar yazılır, dönem derslerine dokunulmaz."}
+          {!hasScores && " Bu aktarımda puan yok."}
+        </p>
+      </div>
       {suggested && !suggested.academicYearId && (
         <p className="text-sm text-amber-800">AÖL dönemine karşılık gelen eğitim yılı bulunamadı; eğitim yılını seçin.</p>
       )}
@@ -359,6 +382,7 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
         </label>
         <button type="button" className="btn-primary" onClick={() => void submit()}>{preview ? "Önizlemeyi yenile" : "Önizle"}</button>
       </fieldset>
+      {mode === "courses" && <>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={createMissingSubjects} disabled={busy} onChange={(e) => { setCreate(e.target.checked); change(); }} />
         Katalogda olmayan dersleri oluştur
@@ -367,10 +391,12 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
         <input type="checkbox" className="mt-1" checked={replace} disabled={busy} onChange={(e) => { setReplace(e.target.checked); change(); }} />
         AÖL&apos;de artık görünmeyen dönem derslerini kaldır (yalnızca bu aktarımda bilgisi alınan öğrenciler)
       </label>
+      </>}
       {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
 
       {preview && (
         <>
+          {preview.termMismatch && <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{preview.termMismatch} Doğru dönemi seçtiğinizden emin olun.</p>}
           <details open={unmatchedSubjects.length > 0}>
             <summary className="cursor-pointer text-sm font-semibold">Ders eşleştirmeleri{unmatchedSubjects.length > 0 && ` · ${unmatchedSubjects.length} ders eşleşmedi`}</summary>
             <div className="mt-3 grid max-h-96 gap-2 overflow-auto md:grid-cols-2">
@@ -396,8 +422,8 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
             </ul>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
+          <div>
+            {preview.mode === "courses" ? <div>
               <h3 className="text-sm font-semibold">Dönem dersleri</h3>
               <ul className="flex flex-wrap gap-x-4 text-sm">
                 {(Object.keys(courseLabels) as (keyof typeof courseLabels)[]).map((a) => <li key={a}>{courseLabels[a]} <strong>{preview.counts[a]}</strong></li>)}
@@ -408,8 +434,7 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
                   {preview.changes.filter((r) => r.action !== "same").map((r, i) => <li className="py-1" key={i}>{courseLabels[r.action]} · {r.student} · {r.code} {r.subject}</li>)}
                 </ul>
               </details>
-            </div>
-            <div>
+            </div> : <div>
               <h3 className="text-sm font-semibold">Resmî puanlar</h3>
               <ul className="flex flex-wrap gap-x-4 text-sm">
                 {(Object.keys(scoreLabels) as (keyof typeof scoreLabels)[]).map((a) => <li key={a}>{scoreLabels[a]} <strong>{preview.scores.counts[a]}</strong></li>)}
@@ -422,13 +447,17 @@ function ImportPanel({ job, years }: { job: Job; years: Year[] }) {
                   ))}
                 </ul>
               </details>
-            </div>
+            </div>}
           </div>
 
-          {saved ? <p className="text-sm font-medium text-emerald-700">Kaydedildi. Öğrenci profillerinde dönem dersleri ve puanlar görünür.</p> : (
+          {saved ? <p className="text-sm font-medium text-emerald-700">
+            {preview.mode === "courses" ? "Kaydedildi. Dönem dersleri öğrenci profillerinde ve dönem denemesi hazırlığında görünür."
+              : "Kaydedildi. Resmî puanlar Hazırlık sayfasında denemelerle karşılaştırılır."}
+          </p> : (
             <button type="button" className="btn-primary" disabled={busy || stale || !preview.approval} onClick={() => preview.approval && void submit(preview.approval)}>Kaydet</button>
           )}
           {stale && !saved && <p className="text-xs text-lead">Seçimler değişti; kaydetmeden önce önizlemeyi yenileyin.</p>}
+          {!stale && !saved && !preview.approval && !preview.issues.some((i) => i.blocking) && <p className="text-xs text-lead">Kaydedilecek değişiklik yok.</p>}
         </>
       )}
     </section>
