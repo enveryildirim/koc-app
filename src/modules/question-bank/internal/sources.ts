@@ -3,6 +3,7 @@ import { invalid, notFound } from "@/shared/errors";
 import { getFile, putFile, removeFiles, sniff } from "@/shared/storage";
 import { questionNumberFromSourceNote } from "../crop-numbering";
 import { LIMITS } from "../index";
+import { removeAutoDetect, startAutoDetect } from "./auto-detect-runner";
 
 export type UploadFile = { name: string; bytes: Uint8Array };
 
@@ -31,6 +32,8 @@ export async function createSource(ownerId: string, name: string, files: UploadF
     const src = await prisma.questionSource.create({
       data: { ownerId, name: title.slice(0, 120), kind: isPdf ? "PDF" : "IMAGE", files: JSON.stringify(keys) },
     });
+    // Soru bulucu arka planda başlar; kesme ekranı açılınca sonuç çoğu zaman hazırdır.
+    if (isPdf) startAutoDetect(ownerId, src.id, keys[0]);
     return { id: src.id };
   } catch (e) {
     await removeFiles(ownerId, keys);
@@ -111,4 +114,5 @@ export async function deleteSource(ownerId: string, id: string) {
   if (!s) throw notFound("Kaynak bulunamadı.");
   await prisma.questionSource.delete({ where: { id: s.id } });
   await removeFiles(ownerId, keysOf(s.files));
+  await removeAutoDetect(s.id);
 }

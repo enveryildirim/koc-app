@@ -109,6 +109,7 @@ Dokploy → uygulama → **Environment**.
 | `APP_TIME_ZONE` | `Europe/Istanbul` | Hayır | Varsayılan zaten bu |
 | `COOKIE_SECURE` | — | Hayır | Yalnızca yerelde HTTP üzerinden üretim derlemesi denerken `false`. Yayında boş bırakın |
 | `AOL_WEB_BASE_URL` | — | Hayır | Yalnızca yerel denemede sahte AÖL sunucusu için. **Yayında tanımlamayın**; boşsa gerçek site (`https://aolweb.meb.gov.tr/`) kullanılır |
+| `QUESTION_CROP_CMD` | `/opt/question-crop/bin/question-crop` | Hayır | Soru bulucu (kesme ekranının kutu önerileri). İmajda hazır gelir; boş bırakılırsa kesme ekranı yalnızca tarayıcıdaki basit bulmayı kullanır. **Lisans:** soru bulucunun kullandığı PyMuPDF AGPL-3.0 lisanslıdır; yayına almadan önce lisans kararı verilmeli (`services/question-crop/README.md`) |
 
 `AUTH_SECRET` ve diğer gizli değerleri **build argümanı olarak değil**, çalışma zamanı ortam değişkeni olarak girin; build argümanları imajın içinde kalabilir.
 

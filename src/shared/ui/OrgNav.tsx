@@ -12,6 +12,7 @@ import { AnswerRow } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import { LogoutAllButton } from "./LogoutAllButton";
 import { LinkPending } from "./LinkPending";
+import { sourceUrl } from "@/shared/source-code";
 
 /** Menü grubu: [adres, ad] çiftleri. Liste birimin türüne göre sunucuda hesaplanır (app/kurum/_turler) ve parametre olarak gelir. */
 export type NavGroup = { title: string; links: [string, string][] };
@@ -218,7 +219,7 @@ export function OrgMobileBar({ nav, org, email, version, add, switcher, support,
               </form>
             </div>
             {account && <LogoutAllButton className="px-2 pt-2" />}
-            <p className="mt-2 px-2 text-xs text-lead">v{version}</p>
+            <p className="mt-2 px-2 text-xs text-lead">v{version} · <a href={sourceUrl(version)} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-graphite hover:underline">Kaynak kodu</a></p>
           </div>
         </>
       )}

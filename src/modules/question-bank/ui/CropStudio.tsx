@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
 import { applyTopicDown, compareCrops, cropSourceNote, parseQuestionNumber, reorderAndRenumber, type CropReadingOrder } from "../crop-numbering";
+import { autoDetectSummary, suggestionsByPage, type AutoDetectStatus } from "../auto-detect";
 
-type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; difficulty?: number; number?: string };
+/** review / notes: soru bulucunun şüphesi (kırmızı kutu) ve sebepleri. */
+type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; difficulty?: number; number?: string; review?: boolean; notes?: string[] };
 type Saved = { id: string; page: number; crop: Crop; answer: string; number?: number };
 type Handle = "move" | "nw" | "ne" | "sw" | "se";
 type Drag = { kind: "draw" | Handle; id: string; start: { x: number; y: number }; orig: Crop };
@@ -15,6 +17,13 @@ const RENDER_W = 1700;
 const MIN = 0.012;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const overlaps = (a: Crop, b: Crop) => {
+  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return ix * iy > 0.5 * Math.min(a.w * a.h, b.w * b.h);
+};
+/** Basit bulmanın, kullanıcının dokunmadığı kutuları: soru bulucunun önerisiyle değiştirilebilir. */
+const onlyPlainAuto = (list: Box[]) => list.every((b) => b.origin === "AUTO" && !b.number && b.review === undefined);
 let seq = 0;
 const newId = () => `b${++seq}`;
 
@@ -65,6 +74,8 @@ export default function CropStudio(props: {
   const [addingPages, setAddingPages] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; confirm?: () => void } | null>(null);
+  const [auto, setAuto] = useState<AutoDetectStatus | null>(null);
+  const suggestions = useMemo(() => (auto?.state === "done" ? suggestionsByPage(auto.result) : null), [auto]);
 
   // Kutu sırası kullanıcının düzenlediği sırayı korur; otomatik bul / okuma sırası değişikliği / numaralandırmada koordinata göre dizilir.
   const pageBoxes = useMemo(() => boxes[page] ?? [], [boxes, page]);
@@ -182,11 +193,6 @@ export default function CropStudio(props: {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     const found = detectQuestions(ctx.getImageData(0, 0, canvas.width, canvas.height), { sensitivity });
-    const overlaps = (a: Crop, b: Crop) => {
-      const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
-      const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-      return ix * iy > 0.5 * Math.min(a.w * a.h, b.w * b.h);
-    };
     const fresh = found.filter((f) => !pageSaved.some((s) => overlaps(s.crop, f)));
     setPageBoxes((list) => {
       const kept = list.filter((b) => b.origin !== "AUTO" || b.number);
@@ -199,13 +205,64 @@ export default function CropStudio(props: {
     if (!fresh.length) setMsg({ ok: false, text: "Bu sayfada yeni soru bulunamadı. Hassasiyeti değiştirin ya da kutuları elle çizin." });
   }, [sensitivity, pageSaved, setPageBoxes, renderedPage, page, readingOrder]);
 
-  // Sayfa ilk kez açıldığında (kutu ve kayıt yoksa) otomatik bul.
+  // Soru bulucu (sunucu): PDF'te durumu yokla; çalışıyorsa sonuç gelene kadar tekrar sor.
+  useEffect(() => {
+    if (source.kind !== "PDF") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const r = await send<AutoDetectStatus>(`/api/org/question-bank/sources/${source.id}/auto-detect`, "GET");
+      if (cancelled) return;
+      if (!r.ok) return setAuto({ state: "failed", error: r.error });
+      setAuto(r.data);
+      if (r.data.state === "running") timer = setTimeout(poll, 5000);
+    };
+    poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [source.id, source.kind]);
+
+  /** Soru bulucunun bir sayfa için önerdiği kutular (önceden kaydedilmiş kesimlerle çakışanlar hariç). */
+  const suggestedBoxes = useCallback(
+    (pg: number): Box[] =>
+      (suggestions?.[pg] ?? [])
+        .filter((s) => !props.saved.some((saved) => saved.page === pg && overlaps(saved.crop, s.crop)))
+        .map((s) => ({ id: newId(), crop: s.crop, origin: "AUTO" as const, answer: s.answer, topic: "", number: s.number, review: s.review, notes: s.notes })),
+    [suggestions, props.saved],
+  );
+
+  // Sonuç geç gelirse: basit bulmanın dokunulmamış kutularını soru bulucunun önerisiyle değiştir.
+  useEffect(() => {
+    if (!suggestions) return;
+    setBoxes((all) => {
+      let changed = false;
+      const next = { ...all };
+      for (const [pg, list] of Object.entries(all)) {
+        const fresh = suggestedBoxes(Number(pg));
+        if (list.length && fresh.length && onlyPlainAuto(list)) {
+          next[Number(pg)] = fresh;
+          changed = true;
+        }
+      }
+      return changed ? next : all;
+    });
+  }, [suggestions, suggestedBoxes]);
+
+  // Sayfa ilk kez açıldığında (kutu ve kayıt yoksa): soru bulucunun önerisi, yoksa basit bulma.
+  // PDF'te önce soru bulucunun durumu beklenir. Belgede soru bulduysa önermediği sayfa (kapak, cevap anahtarı) boş kalır.
   const detectedPages = useRef(new Set<number>());
+  const autoFoundAny = !!suggestions && Object.keys(suggestions).length > 0;
   useEffect(() => {
     if (renderedPage !== page || rendering || !autoDetect || detectedPages.current.has(page)) return;
+    if (source.kind === "PDF" && auto === null) return;
     detectedPages.current.add(page);
-    if (!(boxes[page]?.length) && !pageSaved.length) detect();
-  }, [renderedPage, rendering, autoDetect, page, boxes, pageSaved.length, detect]);
+    if (boxes[page]?.length) return;
+    const fresh = suggestedBoxes(page);
+    if (fresh.length) setPageBoxes(() => fresh);
+    else if (!pageSaved.length && !autoFoundAny) detect();
+  }, [renderedPage, rendering, autoDetect, page, boxes, pageSaved.length, detect, suggestedBoxes, setPageBoxes, source.kind, auto, autoFoundAny]);
 
   // Klavye: Delete siler, A–E cevap, 1–3 zorluk, ↑/↓ kutu seç, Alt+↑/↓ kutu taşı, ←/→ sayfa.
   useEffect(() => {
@@ -472,11 +529,11 @@ export default function CropStudio(props: {
               <div
                 key={b.id}
                 data-box={b.id}
-                className={`absolute cursor-move border-2 ${sel ? "border-ink bg-ink/10" : b.origin === "AUTO" ? "border-dashed border-graphite/70 bg-graphite/5" : "border-graphite bg-graphite/5"}`}
+                className={`absolute cursor-move border-2 ${sel ? "border-ink bg-ink/10" : b.review ? "border-red-600 bg-red-500/10" : b.origin === "AUTO" ? "border-dashed border-graphite/70 bg-graphite/5" : "border-graphite bg-graphite/5"}`}
                 style={{ left: `${b.crop.x * 100}%`, top: `${b.crop.y * 100}%`, width: `${b.crop.w * 100}%`, height: `${b.crop.h * 100}%` }}
               >
                 {(number !== undefined || b.answer || (b.difficulty !== undefined && b.difficulty !== defaults.difficulty)) && (
-                  <span className={`num absolute bottom-full -left-0.5 rounded-t px-1.5 text-[12px] font-semibold text-surface ${sel ? "bg-ink" : "bg-graphite"}`}>
+                  <span className={`num absolute bottom-full -left-0.5 rounded-t px-1.5 text-[12px] font-semibold text-surface ${sel ? "bg-ink" : b.review ? "bg-red-700" : "bg-graphite"}`}>
                     {[
                       number !== undefined ? String(number) : "",
                       b.answer,
@@ -568,6 +625,15 @@ export default function CropStudio(props: {
             <span className="card-title">Otomatik bul <span className="text-xs font-normal text-lead">· Hassasiyet {sensitivity}</span></span>
             <span className="shrink-0 text-xs text-lead">{detectOpen ? "▴" : "▾"}</span>
           </button>
+          {auto && auto.state !== "off" && (
+            <p className={`mt-1.5 text-xs ${auto.state === "failed" ? "text-amber-700" : "text-lead"}`} role="status">
+              {auto.state === "running"
+                ? "Soru bulucu PDF'i inceliyor (taranmış PDF'te birkaç dakika sürebilir). Bu sırada basit bulma kullanılıyor."
+                : auto.state === "failed"
+                  ? `${auto.error} Basit bulma kullanılıyor.`
+                  : autoDetectSummary(auto.result)}
+            </p>
+          )}
           {detectOpen && (
             <div className="mt-2">
               <label className="mb-2 flex items-center gap-1.5 text-xs text-lead">
@@ -579,6 +645,18 @@ export default function CropStudio(props: {
                 <input type="range" min={1} max={5} value={sensitivity} onChange={(e) => setSensitivity(Number(e.target.value))} className="flex-1 accent-graphite" aria-label="Bölme hassasiyeti" />
                 Çok böl
               </label>
+              {suggestions?.[page]?.length ? (
+                <button
+                  className="btn-secondary mt-2 w-full"
+                  disabled={!pageReady || !!drag}
+                  onClick={() => {
+                    setPageBoxes(() => suggestedBoxes(page));
+                    setSelected(null);
+                  }}
+                >
+                  Soru bulucunun önerisini yükle
+                </button>
+              ) : null}
               <button className="btn-secondary mt-2 w-full" disabled={!pageReady || !!drag} onClick={detect}>Bu sayfada yeniden bul</button>
               <p className="mt-1.5 text-xs text-lead">Elle çizilen ve numara verilen kutular korunur.</p>
             </div>
@@ -744,6 +822,13 @@ export default function CropStudio(props: {
                         ✕
                       </button>
                     </div>
+
+                    {b.notes && b.notes.length > 0 && (
+                      <p className={`mt-1 pl-4 text-[11px] ${b.review ? "text-red-700" : "text-lead"}`}>
+                        {b.review ? "İnceleyin: " : ""}
+                        {b.notes.join(" · ")}
+                      </p>
+                    )}
 
                     {/* 2. satır: aktif satırda geniş Konu + Aşağıya uygula + 3'lü zorluk + konu çipleri */}
                     {isSel ? (
