@@ -26,7 +26,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
   {
     paths: ["/kurum/ogrenciler/aol-aktarimi"],
     title: "AÖL sisteminden aktarım",
-    purpose: "Seçtiğiniz öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini ve sınav puanlarını çeker, önizledikten sonra kaydeder.",
+    purpose: "Seçtiğiniz öğrencilerin AÖL bilgileriyle AÖL öğrenci sistemine girip dönem derslerini, sınav puanlarını, kredisini ve sınav giriş belgesini çeker, önizledikten sonra kaydeder.",
     tasks: [
       {
         title: "AÖL bilgilerini girmek",
@@ -40,7 +40,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "Öğrencileri AÖL'den çekmek",
         steps: [
-          "Listeden öğrencileri işaretleyin. Başlıktaki kutu, görünen ve AÖL bilgisi olan öğrencilerin hepsini seçer.",
+          "Listeden öğrencileri işaretleyin. Başlıktaki kutu görünen öğrencileri, “AÖL bilgisi olan herkesi seç” düğmesi bilgisi kayıtlı bütün öğrencileri seçer.",
           "“Seçilenleri AÖL'den aktar” düğmesine basın. Öğrenciler sırayla çekilir; sayfadan ayrılabilirsiniz.",
           "Alınamayan öğrencinin satırında nedeni yazar. Şifre hatasında o öğrenci için tekrar denenmez; bilgisini düzeltip yeniden seçin.",
           "Süren aktarımı “Durdur” ile kesebilirsiniz; o ana kadar alınanlar kalır.",
@@ -49,13 +49,21 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "Çekilen bilgileri kaydetmek",
         steps: [
-          "“Kayda aktar” bölümünde eğitim yılı ve kayıt dönemini kontrol edin. AÖL'nin bildirdiği döneme göre önerilir.",
-          "“Önizle” düğmesine basın. Ders eşleştirmelerini, eklenecek dersleri ve puanları kontrol edin.",
+          "“Kayda aktar” bölümünde neyin kaydedileceğini seçin: dönem başında “Dönem dersleri”, resmî sınav sonuçları açıklandıktan sonra “Resmî puanlar”.",
+          "Dersler kaydedilirken puanlara, puanlar kaydedilirken derslere dokunulmaz. Geçmiş dönemlerin puanları da not dökümünden alınır.",
+          "Eğitim yılı ve kayıt dönemini kontrol edin. AÖL'nin bildirdiği döneme göre önerilir; farklı bir dönem seçerseniz önizlemede uyarı çıkar.",
+          "“Önizle” düğmesine basın. Ders eşleştirmelerini ve eklenecek dersleri ya da puanları kontrol edin.",
           "Eşleştirme ya da seçenek değiştiyse “Önizlemeyi yenile” düğmesine basın, sonra “Kaydet” düğmesine basın.",
         ],
       },
     ],
-    related: [{ href: "/kurum/ogrenciler/donem-dersleri", label: "Dönemlik ders aktarımı" }],
+    faq: [
+      {
+        q: "Kredi ve sınav yeri de alınıyor mu?",
+        a: "Evet. Kredi kutusu işaretliyse önceki kredi, kredi ekranındaki toplam AÖL'deki toplama eşit olacak şekilde güncellenir. Sınav giriş belgesindeki oturum, yer, salon ve sıra öğrenci profilinde görünür.",
+      },
+    ],
+    related: [{ href: "/kurum/hazirlik", label: "Hazırlık" }, { href: "/kurum/denemeler/kisisel", label: "Dönem derslerinden deneme hazırla" }],
   },
 
   // ——— Planlama ———

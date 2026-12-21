@@ -41,6 +41,18 @@ describe("birim türlerinin deneyimi", () => {
     expect(opened.newExam.common).toEqual(["Hazır deneme kaydet", "Soru havuzundan oluştur"]);
   });
 
+  it("AÖL aktarımı açılınca Excel ile dönem dersi aktarımının yerini menüde ve kurulumda AÖL alır", () => {
+    const closed = snapshot("OPEN_HIGH_SCHOOL");
+    const opened = snapshot("OPEN_HIGH_SCHOOL", { aolSync: true });
+    expect(closed.nav.join()).toContain("Dönem dersleri (/kurum/ogrenciler/donem-dersleri)");
+    expect(closed.nav.join()).not.toContain("AÖL aktarımı");
+    expect(opened.nav.join()).toContain("AÖL aktarımı (/kurum/ogrenciler/aol-aktarimi)");
+    expect(opened.nav.join()).not.toContain("/kurum/ogrenciler/donem-dersleri");
+    expect(closed.setup).not.toContain("aol-bilgileri");
+    expect(opened.setup).toEqual(expect.arrayContaining(["aol-bilgileri", "donem-dersleri: Dersleri AÖL'den çekin"]));
+    expect(opened.setup).not.toContain("donem-dersleri");
+  });
+
   it("türe özgü yardım paragrafı bir yardım konusuna bağlı; yeteneği kapalıysa gösterilmez", () => {
     const topicPaths = new Set(HELP_TOPICS.flatMap((t) => t.paths));
     for (const type of INSTITUTION_TYPES) {

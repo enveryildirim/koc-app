@@ -4,7 +4,7 @@ import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound, tooLarge } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { fullName } from "../names";
-import { PRIOR_CREDIT_HEADERS, PRIOR_CREDIT_MAX, PRIOR_CREDIT_SHEET } from "../official-results";
+import { OFFICIAL_PASS_SCORE, PRIOR_CREDIT_HEADERS, PRIOR_CREDIT_MAX, PRIOR_CREDIT_SHEET } from "../official-results";
 import { normStudentNo } from "../studentInput";
 import { readWorkbookSheet } from "./workbook";
 
@@ -128,3 +128,27 @@ export async function creditRecords(ownerId: string, studentIds?: string[]) {
 }
 
 export type CreditRecord = Awaited<ReturnType<typeof creditRecords>>[number];
+
+/**
+ * Öğrencilerin bu sistemde kayıtlı resmî sonuçlarla kazandığı kredi (kredi özetindeki `earnedHere` kuralı: dönem dersi
+ * kaydı olan ve o dönemin resmî sonucu geçen ders bir kez sayılır; kredi o dönemin kaydından, yoksa dersin başka
+ * kaydından). AÖL toplam kredisinden önceki krediyi bulmak için (toplam = önceki + burada kazanılan).
+ */
+export async function earnedCreditsHere(db: Pick<typeof prisma, "studentPeriodCourse" | "officialExamResult">, ownerId: string, studentIds: string[]) {
+  const [courses, results] = await Promise.all([
+    db.studentPeriodCourse.findMany({ where: { studentId: { in: studentIds }, student: { ownerId } }, select: { studentId: true, academicYearId: true, term: true, subjectId: true, credit: true } }),
+    db.officialExamResult.findMany({ where: { studentId: { in: studentIds }, student: { ownerId }, score: { gte: OFFICIAL_PASS_SCORE } }, select: { studentId: true, academicYearId: true, term: true, subjectId: true } }),
+  ]);
+  const passed = new Set(results.map((r) => `${r.studentId}:${r.academicYearId}:${r.term}:${r.subjectId}`));
+  const known = new Map<string, number>();
+  for (const c of courses) if (c.credit !== null && !known.has(`${c.studentId}:${c.subjectId}`)) known.set(`${c.studentId}:${c.subjectId}`, c.credit);
+  const counted = new Set<string>();
+  const earned = new Map(studentIds.map((id) => [id, 0]));
+  for (const c of courses) {
+    const subject = `${c.studentId}:${c.subjectId}`;
+    if (counted.has(subject) || !passed.has(`${c.studentId}:${c.academicYearId}:${c.term}:${c.subjectId}`)) continue;
+    counted.add(subject);
+    earned.set(c.studentId, (earned.get(c.studentId) ?? 0) + (c.credit ?? known.get(subject) ?? 0));
+  }
+  return earned;
+}

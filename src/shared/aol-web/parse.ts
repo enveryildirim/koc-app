@@ -88,6 +88,97 @@ export function parseTermCourses(html: string): { term: string; studentName: str
   };
 }
 
+/** Not dökümü satırı (Ders Bilgileri (Alınan) > Başarılı / Başarısız Dersler: AOL01003, AOL01004). */
+export type AolTranscriptRow = {
+  code: string;
+  name: string;
+  credit: number | null;
+  score: number | null;
+  grade: number | null;
+  /** "GİRDİ", "GİRMEDİ"…; sınavı henüz yapılmamış derste boş */
+  examStatus: string | null;
+  /** AÖL dönemi, ör. "2025-2" */
+  term: string;
+  passed: boolean;
+};
+
+const TRANSCRIPT_COLUMNS: Record<string, "code" | "name" | "score" | "grade" | "credit" | "examStatus" | "term"> = {
+  "DERS KODU": "code",
+  "DERS ADI": "name",
+  "SINAV PUANI": "score",
+  "NOTU": "grade",
+  "KREDİ": "credit",
+  "SINAV DURUMU": "examStatus",
+  "DÖNEM": "term",
+};
+
+const tableRows = (table: ReturnType<ReturnType<typeof parseHtml>["querySelector"]>) =>
+  (table?.querySelectorAll("tr") ?? []).map((tr) => tr.querySelectorAll("th, td").map((cell) => text(cell.text)));
+
+/** Başarılı (`#grdBasarili`) ya da başarısız (`#grdBasarisiz`) dersler. Tablo yoksa (hiç ders yok) boş liste. */
+export function parseTranscript(html: string, passed: boolean): AolTranscriptRow[] {
+  const root = parseHtml(html);
+  const table = root.querySelector(passed ? "#grdBasarili" : "#grdBasarisiz");
+  if (!table) {
+    if (/Ba(ş|s)ar(ı|i)l(ı|i) Dersler|Ba(ş|s)ar(ı|i)s(ı|i)z Dersler/i.test(html)) return [];
+    throw new AolLayoutError("Not dökümü tablosu bulunamadı.");
+  }
+  const rows = tableRows(table);
+  const header = rows[0] ?? [];
+  const fields = header.map((h) => TRANSCRIPT_COLUMNS[h.toLocaleUpperCase("tr")]);
+  if (!fields.includes("code") || !fields.includes("term") || !fields.includes("score")) throw new AolLayoutError("Not dökümü tablosunun sütunları beklenenden farklı.");
+  return rows.slice(1).filter((cells) => cells.length === header.length).flatMap((cells) => {
+    const value = (field: string) => cells[fields.indexOf(field as never)] ?? "";
+    const num = (field: string) => { const n = numeric(value(field)); return typeof n === "number" ? n : null; };
+    const row: AolTranscriptRow = {
+      code: value("code"), name: value("name"), credit: num("credit"), score: num("score"), grade: num("grade"),
+      examStatus: value("examStatus") || null, term: value("term"), passed,
+    };
+    return row.code && row.term ? [row] : [];
+  });
+}
+
+/** Kredi Bilgileri (AOL01002): kazanılan toplam kredi, mezuniyet için gereken kredi, kalan zorunlu ders sayısı. */
+export function parseCredits(html: string): { earned: number; required: number | null; remainingRequiredCourses: number | null } {
+  const root = parseHtml(html);
+  const read = (id: string) => { const n = numeric(text(root.querySelector(`#${id}`)?.text ?? "")); return typeof n === "number" ? n : null; };
+  const earned = read("lblToplamKredi");
+  if (earned === null) throw new AolLayoutError("Kredi bilgisi bulunamadı.");
+  return { earned, required: read("lblToplamKrediMzn"), remainingRequiredCourses: read("lblZorunluDers") };
+}
+
+/** Sınav giriş belgesinin bir oturumu. Kişisel alanlar (baba adı, doğum yeri, adres) okunmaz. */
+export type AolExamSession = { session: number; startsAt: string; place: string; district: string; room: string; seat: string; courses: { code: string; name: string }[] };
+
+/**
+ * Sınav Giriş Belgesi (AOL01012): oturumlar (`lbl1_1` tarih, `lbl1_2` salon/sıra, `lblOkul` yer, `grdDersler1` dersler;
+ * 2. oturumda alanların sonuna 2 eklenir). Belge yayımlanmadıysa boş liste. `startsAt`: Türkiye saatiyle "YYYY-MM-DDTHH:MM".
+ */
+export function parseExamEntry(html: string): AolExamSession[] {
+  const root = parseHtml(html);
+  const sessions: AolExamSession[] = [];
+  for (let n = 1; n <= 4; n++) {
+    const when = /(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/.exec(text(root.querySelector(`#lbl${n}_1`)?.text ?? ""));
+    if (!when) continue;
+    const suffix = n === 1 ? "" : String(n);
+    const seat = text(root.querySelector(`#lbl${n}_2`)?.text ?? "");
+    const room = /Salon No:\s*([^-]+?)\s*(?:-|$)/i.exec(seat)?.[1] ?? "";
+    const courses = tableRows(root.querySelector(`#grdDersler${n}`)).slice(1)
+      .filter((cells) => cells.length >= 2 && cells[0])
+      .map(([code, name]) => ({ code, name }));
+    sessions.push({
+      session: n,
+      startsAt: `${when[3]}-${when[2]}-${when[1]}T${when[4]}:${when[5]}`,
+      place: text(root.querySelector(`#lblOkul${suffix}`)?.text ?? ""),
+      district: text(root.querySelector(`#lblIl_Ilce${suffix}`)?.text ?? ""),
+      room,
+      seat: /Sıra No:\s*(\S+)/i.exec(seat)?.[1] ?? "",
+      courses,
+    });
+  }
+  return sessions;
+}
+
 /** AÖL dönem adı "2026-1" → { year: 2026, term: 1 }. Tanınmazsa null. */
 export function parseAolTerm(value: string): { year: number; term: number } | null {
   const m = /^(\d{4})\s*[-/]\s*([1-3])$/.exec(value.trim());

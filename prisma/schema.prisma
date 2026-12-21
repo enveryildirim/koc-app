@@ -75,6 +75,7 @@ model AcademicYear {
   transferExclusions AcademicYearExclusion[]
   periodCourses StudentPeriodCourse[]
   officialResults OfficialExamResult[]
+  examSessions  StudentExamSession[]
   terms      AcademicTerm[]
   levelDecisions LevelDecision[]
 
@@ -483,6 +484,7 @@ model Student {
   termNotes      TermReportNote[]
   levelDecisions LevelDecision[]
   aolLogin       StudentAolLogin?
+  examSessions   StudentExamSession[]
   schoolGrades   SchoolGrade[]
   schoolAbsences SchoolAbsence[]
 
@@ -525,6 +527,31 @@ model StudentAolLogin {
   lastSyncError  String    @default("")
   lastAolName    String    @default("")
   student        Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+/// Resmî dönem sınavının oturumu: AÖL sınav giriş belgesinden (enrollment; notes/aol-donem-akisi-plani.md).
+/// Kişisel alanlar (baba adı, doğum yeri, adres) alınmaz; yalnız sınav yeri, salon, sıra ve dersler.
+model StudentExamSession {
+  studentId      String
+  academicYearId String
+  term           Int
+  /// Oturum sırası (1, 2…)
+  session        Int
+  /// Türkiye saatiyle "YYYY-MM-DDTHH:MM"
+  startsAt       String
+  /// Sınav yapılan okul ve il/ilçe
+  place          String
+  district       String
+  room           String
+  seat           String
+  /// Oturumdaki dersler JSON: [{ code, name }]
+  courses        String
+  updatedAt      DateTime     @updatedAt
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, academicYearId, term, session])
+  @@index([academicYearId, term])
 }
 
 /// Resmî dönem sınavı (AÖL) sonucu: öğrencinin o kayıt döneminde aldığı ders için (enrollment).

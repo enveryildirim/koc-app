@@ -5,7 +5,7 @@ import { nextOfficialExam } from "@/modules/planning/server";
 import { fmtDay, ymd } from "@/shared/date";
 import { filterReadinessStudents, isReadinessStatus, officialComparison, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
 import { OFFICIAL_OUTCOME_LABELS, OFFICIAL_OUTCOMES, OFFICIAL_PASS_SCORE } from "@/modules/enrollment";
-import { creditOverview, readinessOverview } from "@/modules/reporting/server";
+import { creditOverview, questionCoverage, readinessOverview } from "@/modules/reporting/server";
 import GraduationSettingsForm from "@/modules/reporting/ui/credits/GraduationSettingsForm";
 import ExportButton from "@/shared/ui/ExportButton";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
@@ -39,8 +39,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
   const { scope, thresholds, totals } = data;
-  const view = sp.view === "dersler" || sp.view === "sonuclar" || sp.view === "kredi" ? sp.view : "ogrenciler";
-  const credits = view === "kredi" ? await creditOverview(ownerId) : null;
+  const view = sp.view === "dersler" || sp.view === "sorular" || sp.view === "sonuclar" || sp.view === "kredi" ? sp.view : "ogrenciler";
+  const [credits, coverage] = await Promise.all([
+    view === "kredi" ? creditOverview(ownerId) : null,
+    view === "sorular" ? questionCoverage(ownerId, scope) : null,
+  ]);
   const subjectId = data.subjects.some((s) => s.id === sp.ders) ? sp.ders : undefined;
   const status = isReadinessStatus(sp.durum) ? sp.durum : undefined;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
@@ -117,6 +120,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <Tabs active={view} tabs={[
         { key: "ogrenciler", label: "Öğrenciler", href: href({ ders: subjectId, durum: status, q }) },
         { key: "dersler", label: "Dersler", href: href({ view: "dersler" }) },
+        { key: "sorular", label: "Soru kapsamı", href: href({ view: "sorular" }) },
         { key: "sonuclar", label: "Resmî sonuçlar", href: href({ view: "sonuclar" }) },
         { key: "kredi", label: "Kredi", href: href({ view: "kredi" }) },
       ]} />
@@ -203,6 +207,35 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : coverage ? (
+        <div className="space-y-2">
+          <p className="text-sm text-lead">
+            Bu dönem alınan her ders için soru havuzunda sınavda kullanılabilir soru sayısı. Hiç sorusu olmayan dersten dönem denemesi kitapçığı hazırlanamaz.
+          </p>
+          <div className="overflow-x-auto rounded-lg ring-1 ring-rule">
+            <table className="w-full text-sm">
+              <thead className="bg-mist">
+                <tr>
+                  <th className={th}>Ders</th><th className={`${th} text-right`}>Öğrenci</th>
+                  <th className={`${th} text-right`}>Kullanılabilir soru</th><th className={`${th} text-right`}>Onay bekleyen</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule">
+                {coverage.map((c) => (
+                  <tr key={c.id}>
+                    <td className={td}>
+                      <Link href={`/kurum/soru-havuzu?subject=${encodeURIComponent(c.name)}`} className="font-medium hover:underline">{c.name}</Link>
+                      {c.code && <span className="ml-2 text-xs text-lead">{c.code}</span>}
+                    </td>
+                    <td className={`${td} num text-right`}>{c.students}</td>
+                    <td className={`${td} num text-right ${c.usable ? "" : "font-semibold text-red-700"}`}>{c.usable || "Soru yok"}</td>
+                    <td className={`${td} num text-right`}>{c.pending || <span className="text-lead">0</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : credits ? (
         <div className="space-y-4">

@@ -1,7 +1,10 @@
 import "server-only";
 import { voteCode } from "./captcha-features";
 import { readCaptchaImage } from "./captcha";
-import { AolLayoutError, alertMessages, decodeCp1254, encodeFormCp1254, hiddenFields, parseTermCourses, type AolCourse } from "./parse";
+import {
+  AolLayoutError, alertMessages, decodeCp1254, encodeFormCp1254, hiddenFields, parseCredits, parseExamEntry, parseTermCourses, parseTranscript,
+  type AolCourse, type AolExamSession, type AolTranscriptRow,
+} from "./parse";
 
 /**
  * AÖL öğrenci sistemi istemcisi: öğrencinin bilgileriyle giriş, Dönem Dersleri sayfası, çıkış.
@@ -13,6 +16,12 @@ const BASE_URL = (process.env.AOL_WEB_BASE_URL || "https://aolweb.meb.gov.tr/").
 const LOGIN_PAGE = "ogrenci_giris.aspx";
 const CAPTCHA_PAGE = "randomImage.aspx";
 const TERM_COURSES_PAGE = "AOL01029.aspx";
+/** Ders Bilgileri (Alınan): başarılı ve başarısız ders sayfaları bu sayfanın çerçevesinde açılır (Referer bu sayfa olmalı). */
+const TAKEN_COURSES_PAGE = "AOL01025.aspx";
+const PASSED_PAGE = "AOL01003.aspx";
+const FAILED_PAGE = "AOL01004.aspx";
+const CREDITS_PAGE = "AOL01002.aspx";
+const EXAM_ENTRY_PAGE = "AOL01012.aspx";
 const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36";
 const TIMEOUT_MS = 30_000;
 /** Bir oturumda okunan güvenlik kodu resmi: kod aynı kalır, rakam başına oylanır. */
@@ -126,15 +135,51 @@ async function logout(session: Session, page: Page) {
   }
 }
 
-export type AolStudent = { studentName: string; term: string; courses: AolCourse[] };
+export type AolStudent = {
+  studentName: string;
+  term: string;
+  courses: AolCourse[];
+  /** Not dökümü (başarılı + başarısız dersler, bütün dönemler); okunamadıysa null */
+  transcript: AolTranscriptRow[] | null;
+  credits: { earned: number; required: number | null; remainingRequiredCourses: number | null } | null;
+  /** Sınav giriş belgesi oturumları; belge yayımlanmadıysa boş, okunamadıysa null */
+  examSessions: AolExamSession[] | null;
+  /** Okunamayan ek sayfalar (Dönem Dersleri alındıysa öğrenci yine "alındı" sayılır) */
+  warnings: string[];
+};
 
-/** Tek öğrenci: giriş, Dönem Dersleri, çıkış. */
+const breath = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
+
+/**
+ * Tek öğrenci: giriş, Dönem Dersleri, not dökümü, kredi, sınav giriş belgesi, çıkış. Dönem Dersleri zorunludur;
+ * ek sayfalar okunamazsa uyarı olarak bildirilir. Kimlik, adres ve ücret sayfalarına girilmez.
+ */
 export async function fetchAolStudent(username: string, password: string): Promise<AolStudent> {
   const session = await login(username, password);
-  const page = await session.page(TERM_COURSES_PAGE);
+  let page = await session.page(TERM_COURSES_PAGE);
   if (onLoginPage(page)) throw new AolError("session", "AÖL oturumu düştü.");
+  const warnings: string[] = [];
+  async function extra<T>(label: string, path: string, referer: string, read: (html: string) => T): Promise<T | null> {
+    try {
+      await breath();
+      const next = await session.page(path, { referer });
+      if (onLoginPage(next) || !new URL(next.url).pathname.toLowerCase().endsWith(`/${path.toLowerCase()}`)) throw new AolLayoutError("açılmadı");
+      page = next;
+      return read(next.html);
+    } catch (e) {
+      if (e instanceof AolError && e.kind === "network") throw e;
+      warnings.push(`${label} okunamadı`);
+      return null;
+    }
+  }
   try {
-    return parseTermCourses(page.html);
+    const main = parseTermCourses(page.html);
+    await extra("Ders bilgileri", TAKEN_COURSES_PAGE, TERM_COURSES_PAGE, () => true);
+    const passed = await extra("Başarılı dersler", PASSED_PAGE, TAKEN_COURSES_PAGE, (html) => parseTranscript(html, true));
+    const failed = await extra("Başarısız dersler", FAILED_PAGE, TAKEN_COURSES_PAGE, (html) => parseTranscript(html, false));
+    const credits = await extra("Kredi bilgileri", CREDITS_PAGE, TERM_COURSES_PAGE, parseCredits);
+    const examSessions = await extra("Sınav giriş belgesi", EXAM_ENTRY_PAGE, TERM_COURSES_PAGE, parseExamEntry);
+    return { ...main, transcript: passed && failed ? [...passed, ...failed] : null, credits, examSessions, warnings };
   } catch (e) {
     throw e instanceof AolLayoutError ? new AolError("layout", e.message) : e;
   } finally {

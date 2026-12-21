@@ -13,7 +13,7 @@ export default {
     { title: "Planlama", items: ["program", ["takvim", "Takvim"]] },
     {
       title: "Yönetim",
-      items: ["ogrenciler", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
+      items: ["ogrenciler", "aol-aktarimi", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
     },
   ],
   analysisTabs: ["period", "distribution", "progress", "combined", "teachers", "plan", "attendance"],
@@ -21,12 +21,21 @@ export default {
   setup: [
     { key: "egitim-yili", label: "Eğitim yılını ve AÖL dönemini açın" },
     { key: "katalog", hint: "AÖL ders kodlarıyla kataloğu kurun; dönemlik ders aktarımı kodlarla eşleşir." },
-    "ogrenciler", "donem-dersleri", "soru-havuzu",
+    "ogrenciler",
+    { spec: "donem-dersleri", hiddenBy: ["aolSync"] },
+    { spec: "aol-bilgileri", needs: ["aolSync"] },
+    {
+      spec: { key: "donem-dersleri", label: "Dersleri AÖL'den çekin", hint: "Her öğrencinin bu dönem aldığı dersler AÖL öğrenci sisteminden alınır; dönem denemesi bunlardan hazırlanır.", action: "AÖL aktarımını aç" },
+      needs: ["aolSync"],
+    },
+    "soru-havuzu",
   ],
   labels: { classroom: "Öğretim grubu", exam: "Deneme", term: "Dönem" },
+  periodFlow: true,
   terms: ["1. dönem", "2. dönem", "3. dönem"],
   help: [
-    { path: "/kurum", text: "Açık lisede Özet hazırlık durumunu ve dönem denemelerini gösterir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    { path: "/kurum", text: "Açık lisede Özet'in üstündeki “Dönem akışı” dönemin beş adımını sırayla gösterir: dersler, soru setleri, dönem denemeleri, hazırlık ve resmî sonuç. Sıradaki işin düğmesi koyu renktedir. Yoklama, ödev ve ders programı bölümleri birimde bu özellikler açıldığında görünür." },
+    { path: "/kurum/hazirlik", text: "“Soru kapsamı” sekmesi bu dönem alınan her ders için soru havuzundaki kullanılabilir soru sayısını gösterir. Hiç sorusu olmayan dersten dönem denemesi kitapçığı hazırlanamaz." },
     {
       path: "/kurum/denemeler",
       text: "Açık lisede bu sayfa menüde “Dönem denemeleri” adıyla görünür. Her öğrenciye bu dönem aldığı derslerden kişisel kitapçık hazırlanır; öğrencilerin dersleri “Dönem dersleri” sayfasından gelir.",

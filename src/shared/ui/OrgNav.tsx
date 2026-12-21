@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BookOpen, BookOpenCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, DoorOpen, FileCheck2, GraduationCap,
-  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, ClipboardList, Ruler, Circle, ListChecks, Target, ScrollText, TrendingUp, School, CalendarX,
+  IdCard, LayoutDashboard, Library, ListTree, MessageSquareText, NotebookPen, Activity, PlugZap, UserCheck, ClipboardList, CloudDownload, Ruler, Circle, ListChecks, Target, ScrollText, TrendingUp, School, CalendarX,
   type LucideIcon,
 } from "lucide-react";
 import { MCP_SETTINGS_PATH } from "@/shared/mcp";
@@ -17,7 +17,7 @@ import { LinkPending } from "./LinkPending";
 export type NavGroup = { title: string; links: [string, string][] };
 
 /** Yalnız kurum yöneticisinin gördüğü sayfalar (etüt mesulü menüde ve aramada görmez; sayfalar da yönlendirir). */
-export const MANAGER_ONLY = new Set(["/kurum/personel", "/kurum/egitim-yillari", "/kurum/mufredat", "/kurum/ogrenciler/donem-dersleri"]);
+export const MANAGER_ONLY = new Set(["/kurum/personel", "/kurum/egitim-yillari", "/kurum/mufredat", "/kurum/ogrenciler/donem-dersleri", "/kurum/ogrenciler/aol-aktarimi"]);
 
 /** Kullanıcının göreceği menü grupları. */
 export function navGroups(groups: NavGroup[], manager: boolean) {
@@ -53,6 +53,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/kurum/egitim-yillari": CalendarRange,
   "/kurum/mufredat": ListTree,
   "/kurum/ogrenciler/donem-dersleri": ClipboardList,
+  "/kurum/ogrenciler/aol-aktarimi": CloudDownload,
   "/kurum/dersler?view=catalog": BookOpen,
   "/kurum/puan-cetvelleri": Ruler,
 };

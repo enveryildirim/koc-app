@@ -3,14 +3,16 @@ import { foldName } from "@/modules/catalog";
 import { prisma } from "@/shared/db";
 import { conflict, invalid, notFound, tooLarge } from "@/shared/errors";
 import { AolError, fetchAolStudent } from "@/shared/aol-web/client";
-import { parseAolTerm, type AolCourse } from "@/shared/aol-web/parse";
+import { parseAolTerm, type AolCourse, type AolExamSession, type AolTranscriptRow } from "@/shared/aol-web/parse";
 import { openToken, sealToken } from "@/shared/secret-token";
 import { field, parse, z } from "@/shared/validation";
 import {
-  AOL_SCHOOL_NO, AOL_SCHOOL_NO_MESSAGE, AOL_SYNC_DELAY_SECONDS, AOL_SYNC_MAX_STUDENTS, aolOfficialScore, readCredentialRows, rowsFromText,
+  AOL_SCHOOL_NO, AOL_SCHOOL_NO_MESSAGE, AOL_SYNC_DELAY_SECONDS, AOL_SYNC_MAX_STUDENTS, aolOfficialScore, readCredentialRows, rowsFromText, transcriptResults,
   type AolCredentialIssue, type AolSyncItemStatus, type AolSyncStatus,
 } from "../aol-sync";
 import { fullName } from "../names";
+import { PRIOR_CREDIT_MAX } from "../official-results";
+import { earnedCreditsHere } from "./credits";
 import { normStudentNo } from "../studentInput";
 import { ImportInput, applyPeriodCoursePreview, buildPeriodCoursePreview, type PeriodCourseFile } from "./period-course-import";
 import { readWorkbookSheet } from "./workbook";
@@ -146,6 +148,10 @@ type Item = {
   aolName?: string;
   term?: string;
   courses?: AolCourse[];
+  transcript?: AolTranscriptRow[] | null;
+  credits?: { earned: number; required: number | null; remainingRequiredCourses: number | null } | null;
+  examSessions?: AolExamSession[] | null;
+  warnings?: string[];
 };
 type Job = {
   id: string;
@@ -222,7 +228,10 @@ async function run(job: Job) {
       item.status = "running";
       try {
         const student = await fetchAolStudent(login.schoolNo, login.password);
-        Object.assign(item, { status: "done", aolName: student.studentName, term: student.term, courses: student.courses });
+        Object.assign(item, {
+          status: "done", aolName: student.studentName, term: student.term, courses: student.courses,
+          transcript: student.transcript, credits: student.credits, examSessions: student.examSessions, warnings: student.warnings,
+        });
       } catch (e) {
         item.status = "failed";
         if (e instanceof AolError) item.error = e.message;
@@ -262,8 +271,7 @@ export async function aolSyncStatus(ownerId: string) {
   if (!job) return null;
   const terms = new Map<string, number>();
   for (const item of job.items) if (item.term) terms.set(item.term, (terms.get(item.term) ?? 0) + 1);
-  const common = [...terms].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const aolTerm = common ? parseAolTerm(common) : null;
+  const aolTerm = jobTerm(job)?.parsed ?? null;
   const year = aolTerm && await prisma.academicYear.findFirst({ where: { ownerId, year: aolTerm.year }, select: { id: true } });
   return {
     id: job.id,
@@ -276,12 +284,20 @@ export async function aolSyncStatus(ownerId: string) {
     issues: job.issues,
     terms: [...terms].map(([term, count]) => ({ term, count })),
     suggestion: aolTerm ? { academicYearId: year?.id ?? null, term: aolTerm.term } : null,
-    items: job.items.map(({ courses, ...item }) => ({
+    /** Sonucu olan AÖL dönemleri (not dökümünden ya da Dönem Dersleri'nden), yeniden eskiye */
+    resultTerms: resultTerms(job),
+    items: job.items.map((full) => {
+      const { courses, transcript, credits, examSessions, ...item } = full;
+      return {
       ...item,
+      hasTranscript: !!transcript,
       nameMismatch: !!item.aolName && foldName(item.aolName) !== foldName(item.name),
       courseCount: courses?.length ?? 0,
-      scoreCount: courses?.filter((c) => aolOfficialScore(c.score) !== undefined).length ?? 0,
-    })),
+      scoreCount: full.term ? itemResults(full, full.term).size : 0,
+      earnedCredit: credits?.earned ?? null,
+      sessionCount: examSessions?.length ?? 0,
+      };
+    }),
   };
 }
 
@@ -291,91 +307,231 @@ const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(va
 const wholeOrNull = (n: number | null) => (n !== null && Number.isInteger(n) && n >= 0 && n < 1000 ? n : null);
 const SUBJECT_ROW_BASE = 10_000;
 
-/** Biten işin öğrenci ve derslerini dönem dersi aktarımının dosya biçimine çevirir; satır numaraları sentetiktir. */
-function jobFile(job: Job): PeriodCourseFile & { scores: { studentRow: number; subjectRow: number; score: number }[] } {
+/** Öğrencinin bir AÖL dönemindeki resmî sonuçları: not dökümünden; döküm yoksa (ya da eksikse) Dönem Dersleri'nden. */
+function itemResults(item: Item, term: string) {
+  const results = item.transcript ? transcriptResults(item.transcript, term) : new Map<string, { code: string; name: string; credit: number | null; score: number | null }>();
+  if (item.term === term) {
+    for (const c of item.courses ?? []) {
+      const score = aolOfficialScore(c.score, c.examStatus);
+      if (score !== undefined && !results.has(c.code)) results.set(c.code, { code: c.code, name: c.name, credit: c.credit, score });
+    }
+  }
+  return results;
+}
+
+function resultTerms(job: Job) {
+  const terms = new Set<string>();
+  for (const item of job.items) {
+    for (const row of item.transcript ?? []) if (aolOfficialScore(row.score, row.examStatus) !== undefined) terms.add(row.term);
+    if (item.term && (item.courses ?? []).some((c) => aolOfficialScore(c.score, c.examStatus) !== undefined)) terms.add(item.term);
+  }
+  return [...terms].sort().reverse();
+}
+
+type JobFile = PeriodCourseFile & { scores: { studentRow: number; subjectRow: number; score: number | null }[] };
+
+/**
+ * Biten işi dönem dersi aktarımının dosya biçimine çevirir; satır numaraları sentetiktir. `scoresOf` verilirse dosya
+ * o dönemin sonuç alınan dersleridir (puan amacı: ders eşleştirmesi bunlarla yapılır), verilmezse Dönem Dersleri.
+ */
+function jobFile(job: Job, scoresOf?: string): JobFile {
   const students: PeriodCourseFile["students"] = [];
   const subjects = new Map<string, PeriodCourseFile["subjects"][number]>();
   const rows: PeriodCourseFile["rows"] = [];
-  const scores: { studentRow: number; subjectRow: number; score: number }[] = [];
+  const scores: JobFile["scores"] = [];
   let line = 0;
+  const subjectRow = (code: string, name: string) => {
+    const key = JSON.stringify([code, foldName(name)]);
+    const subject = subjects.get(key) ?? { row: SUBJECT_ROW_BASE + subjects.size, code, name };
+    subjects.set(key, subject);
+    return subject.row;
+  };
   for (const item of job.items) {
-    if (item.status !== "done" || !item.courses?.length) continue;
+    if (item.status !== "done") continue;
+    if (scoresOf) {
+      const results = [...itemResults(item, scoresOf).values()];
+      if (!results.length) continue;
+      students.push({ row: item.line, name: item.name, no: item.studentNo });
+      for (const r of results) {
+        const row = subjectRow(r.code, r.name);
+        rows.push({ row: ++line, studentRow: item.line, subjectRow: row, sourceCode: r.code.slice(0, 200), sourceName: r.name.slice(0, 200), credit: wholeOrNull(r.credit), coursePeriod: null, category: "", session: "" });
+        scores.push({ studentRow: item.line, subjectRow: row, score: r.score });
+      }
+      continue;
+    }
+    if (!item.courses?.length) continue;
     students.push({ row: item.line, name: item.name, no: item.studentNo });
     for (const course of item.courses) {
-      const key = JSON.stringify([course.code, foldName(course.name)]);
-      const subject = subjects.get(key) ?? { row: SUBJECT_ROW_BASE + subjects.size, code: course.code, name: course.name };
-      subjects.set(key, subject);
       rows.push({
-        row: ++line, studentRow: item.line, subjectRow: subject.row,
+        row: ++line, studentRow: item.line, subjectRow: subjectRow(course.code, course.name),
         sourceCode: course.code.slice(0, 200), sourceName: course.name.slice(0, 200),
         credit: wholeOrNull(course.credit), coursePeriod: wholeOrNull(course.coursePeriod),
         category: (course.category ?? "").slice(0, 200), session: course.session === null ? "" : String(course.session),
       });
-      const score = aolOfficialScore(course.score);
-      if (score !== undefined) scores.push({ studentRow: item.line, subjectRow: subject.row, score });
     }
   }
   return { students, subjects: [...subjects.values()], rows, scores };
 }
 
+const AolImportInput = ImportInput.extend({
+  mode: z.enum(["courses", "scores"], "Neyin kaydedileceğini seçin.").default("courses"),
+  updateCredits: z.boolean().default(true),
+});
+
+/** İşte en çok görülen AÖL dönemi ("2026-1"); seçilen kayıt dönemiyle karşılaştırmak için. */
+function jobTerm(job: Job) {
+  const terms = new Map<string, number>();
+  for (const item of job.items) if (item.term) terms.set(item.term, (terms.get(item.term) ?? 0) + 1);
+  const common = [...terms].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return common ? { label: common, parsed: parseAolTerm(common) } : null;
+}
+
+const sessionKey = (s: { session: number; startsAt: string; place: string; district: string; room: string; seat: string; courses: string }) =>
+  JSON.stringify([s.session, s.startsAt, s.place, s.district, s.room, s.seat, s.courses]);
+
 /**
  * Biten (ya da durdurulan) işin önizlemesi; `approval` ile çağrılırsa kaydeder. Öğrenci seçimle geldiği için eşleşme
- * kesindir (öğrenci eşleştirmesi istemciden alınmaz). Dönem dersleri mevcut dönem dersi aktarımının kurallarıyla,
- * puanlar resmî sonuç olarak yazılır. Kaldırma yalnızca bu işte çekilen öğrencilere uygulanır.
+ * kesindir (öğrenci eşleştirmesi istemciden alınmaz). İki amaç vardır:
+ * - `courses` (dönem başı): dönem dersleri mevcut dönem dersi aktarımının kurallarıyla yazılır; kaldırma yalnızca bu işte
+ *   çekilen öğrencilere uygulanır. Puan yazılmaz. AÖL'deki dönem seçilen kayıt dönemiyle uyuşmazsa uyarı verilir.
+ * - `scores` (resmî sınavdan sonra): seçilen kayıt döneminin AÖL sonuçları (not dökümünden; geçmiş dönemler de) resmî
+ *   sonuç olarak yazılır; "girmedi" boş puan olur. Dönem derslerine dokunulmaz; katalogda olmayan ders yalnızca
+ *   "oluştur" seçilirse kataloğa eklenir, yoksa eşleşmeyen dersin puanı atlanır.
+ * İki amaçta da, seçilirse, AÖL toplam kredisi önceki krediye çevrilir (önceki = AÖL toplamı − bu sistemde kazanılan; böylece
+ * kredi ekranındaki toplam AÖL'dekine eşit kalır) ve AÖL dönemi seçilen dönemse sınav giriş belgesi oturumları yazılır.
  */
 export async function importAolSync(ownerId: string, raw: unknown) {
   const job = store.jobs.get(ownerId);
   if (!job) throw notFound("Aktarım bulunamadı. Öğrencileri seçip aktarımı yeniden başlatın.");
   if (job.status === "running") throw conflict("Aktarım sürüyor. Bitince kaydedebilirsiniz.");
-  const input = { ...parse(ImportInput, raw), students: Object.fromEntries(job.items.map((i) => [i.line, i.studentId])) };
-  const file = jobFile(job);
-  if (!file.rows.length) throw invalid("Bu aktarımda ders bilgisi alınan öğrenci yok.");
-  const { academicYearId, term } = input;
+  const parsed = parse(AolImportInput, raw);
+  const { mode, academicYearId, term, updateCredits } = parsed;
+  const scoresOnly = mode === "scores";
+  const year = await prisma.academicYear.findFirst({ where: { id: academicYearId, ownerId }, select: { year: true } });
+  if (!year) throw notFound("Eğitim yılı bulunamadı.");
+  const label = `${year.year}-${term}`;
+  const input = {
+    ...parsed,
+    students: Object.fromEntries(job.items.map((i) => [i.line, i.studentId])),
+    ...(scoresOnly ? { replace: false } : {}),
+  };
+  const file = jobFile(job, scoresOnly ? label : undefined);
+  if (!file.rows.length) {
+    throw invalid(scoresOnly ? `Bu aktarımda ${year.year}–${year.year + 1} ${term}. dönem için AÖL'de açıklanmış puan yok.` : "Bu aktarımda ders bilgisi alınan öğrenci yok.");
+  }
+  const done = job.items.filter((i) => i.status === "done");
+  const aolTerm = jobTerm(job);
+  const termMismatch = !scoresOnly && aolTerm?.parsed && (aolTerm.parsed.year !== year.year || aolTerm.parsed.term !== term)
+    ? `AÖL'deki dönem ${aolTerm.parsed.year}–${aolTerm.parsed.year + 1} ${aolTerm.parsed.term}. dönem; siz ${year.year}–${year.year + 1} ${term}. dönemi seçtiniz.`
+    : null;
+  const requiredCounts = new Map<number, number>();
+  for (const i of done) if (i.credits?.required) requiredCounts.set(i.credits.required, (requiredCounts.get(i.credits.required) ?? 0) + 1);
+  const aolRequiredCredit = [...requiredCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   return prisma.$transaction(async (tx) => {
     const built = await buildPeriodCoursePreview(ownerId, input, file, tx, true);
-    const { preview } = built;
-    const studentIds = new Map(preview.studentMatches.map((s) => [s.row, s.id]));
-    const subjectRefs = new Map(preview.subjectMatches.map((s) => [s.row, s.create ? `new:${s.row}` : s.id]));
-    const studentNames = new Map(preview.studentMatches.map((s) => [s.row, s.name]));
-    const subjectInfo = new Map(preview.subjectMatches.map((s) => [s.row, s]));
+    const studentIds = new Map(built.preview.studentMatches.map((s) => [s.row, s.id]));
+    const subjectRefs = new Map(built.preview.subjectMatches.map((s) => [s.row, s.create ? `new:${s.row}` : s.id]));
+    const studentNames = new Map(built.preview.studentMatches.map((s) => [s.row, s.name]));
+    const subjectInfo = new Map(built.preview.subjectMatches.map((s) => [s.row, s]));
 
-    const previous = await tx.officialExamResult.findMany({
+    // Resmî puanlar
+    const previous = scoresOnly ? await tx.officialExamResult.findMany({
       where: { academicYearId, term, student: { ownerId }, academicYear: { ownerId } },
       select: { studentId: true, subjectId: true, score: true },
       orderBy: [{ studentId: "asc" }, { subjectId: "asc" }],
-    });
+    }) : [];
     const before = new Map(previous.map((r) => [`${r.studentId}/${r.subjectId}`, r.score]));
-    const scoreChanges: { student: string; code: string; subject: string; before: number | null | undefined; after: number; action: "add" | "update" | "same" }[] = [];
-    const pendingScores: { studentId: string; subjectRef: string; score: number }[] = [];
+    const scoreChanges: { student: string; code: string; subject: string; before: number | null | undefined; after: number | null; action: "add" | "update" | "same" }[] = [];
+    const pendingScores: { studentId: string; subjectId: string; score: number | null }[] = [];
+    const skipped = new Set<number>();
     for (const s of file.scores) {
       const studentId = studentIds.get(s.studentRow);
-      const subjectRef = subjectRefs.get(s.subjectRow);
+      const subjectId = subjectRefs.get(s.subjectRow);
       const subject = subjectInfo.get(s.subjectRow);
-      if (!studentId || !subjectRef || !subject) continue; // eşleşmeyen ders: önizlemede zaten sorun olarak görünür
-      const old = before.has(`${studentId}/${subjectRef}`) ? before.get(`${studentId}/${subjectRef}`) : undefined;
+      if (!studentId || !subject) continue;
+      if (!subjectId) { skipped.add(s.subjectRow); continue; }
+      const old = before.has(`${studentId}/${subjectId}`) ? before.get(`${studentId}/${subjectId}`) : undefined;
       const action = old === undefined ? "add" : old === s.score ? "same" : "update";
       scoreChanges.push({ student: studentNames.get(s.studentRow) ?? "", code: subject.code, subject: subject.name, before: old, after: s.score, action });
-      if (action !== "same") pendingScores.push({ studentId, subjectRef, score: s.score });
+      if (action !== "same") pendingScores.push({ studentId, subjectId, score: s.score });
     }
     const scoreCounts = { add: 0, update: 0, same: 0 };
     for (const c of scoreChanges) scoreCounts[c.action]++;
-    const approval = preview.approval ? digest([preview.approval, previous, pendingScores]) : null;
-    const result = { ...preview, approval, scores: { counts: scoreCounts, changes: scoreChanges } };
 
-    if (!input.approval) return { ...result, saved: false };
-    if (input.approval !== approval) {
-      if (approval && !built.pending.length && !built.removals.length && !pendingScores.length) return { ...result, saved: true };
-      throw conflict("Dönem kayıtları ya da eşleştirmeler değişti. Önizlemeyi yenileyin.");
-    }
-    const createdIds = await applyPeriodCoursePreview(ownerId, input, built, tx);
-    for (const { studentId, subjectRef, score } of pendingScores) {
-      const subjectId = createdIds.get(subjectRef) ?? subjectRef;
-      await tx.officialExamResult.upsert({
-        where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
-        create: { academicYearId, term, studentId, subjectId, score },
-        update: { score },
+    // Kredi: AÖL toplamı (önizlemede bugünkü kayıtlarla; kayıtta yazılanlardan sonra yeniden hesaplanır)
+    const creditItems = updateCredits ? done.filter((i): i is Item & { credits: NonNullable<Item["credits"]> } => !!i.credits) : [];
+    const priorNow = new Map((await tx.student.findMany({ where: { ownerId, id: { in: creditItems.map((i) => i.studentId) } }, select: { id: true, priorCredit: true } })).map((s) => [s.id, s.priorCredit]));
+    const earnedNow = await earnedCreditsHere(tx, ownerId, creditItems.map((i) => i.studentId));
+    const priorFor = (i: (typeof creditItems)[number], earned: Map<string, number>) => Math.min(PRIOR_CREDIT_MAX, Math.max(0, i.credits.earned - (earned.get(i.studentId) ?? 0)));
+    const creditChanges = creditItems.filter((i) => priorNow.has(i.studentId) && priorNow.get(i.studentId) !== priorFor(i, earnedNow));
+
+    // Sınav giriş belgesi: yalnızca AÖL dönemi seçilen dönemse
+    // Belge yayımlanmadıysa (oturum yok) kayıtlı oturumlara dokunulmaz
+    const sessionItems = done.filter((i): i is Item & { examSessions: AolExamSession[] } => i.term === label && !!i.examSessions?.length);
+    const storedSessions = await tx.studentExamSession.findMany({
+      where: { academicYearId, term, studentId: { in: sessionItems.map((i) => i.studentId) }, student: { ownerId } },
+      orderBy: [{ studentId: "asc" }, { session: "asc" }],
+    });
+    const rowsOf = (i: (typeof sessionItems)[number]) => i.examSessions.map((x) => ({
+      session: x.session, startsAt: x.startsAt, place: x.place.slice(0, 300), district: x.district.slice(0, 200), room: x.room.slice(0, 50), seat: x.seat.slice(0, 50),
+      courses: JSON.stringify(x.courses.slice(0, 50)),
+    }));
+    const sessionChanges = sessionItems.filter((i) => {
+      const old = storedSessions.filter((r) => r.studentId === i.studentId).map(sessionKey).join("|");
+      return old !== rowsOf(i).map(sessionKey).join("|");
+    });
+
+    let preview = built.preview;
+    let approval: string | null;
+    const extras = [creditChanges.map((i) => [i.studentId, i.credits.earned]), sessionChanges.map((i) => [i.studentId, rowsOf(i).map(sessionKey)])];
+    if (scoresOnly) {
+      // Puan amacında yalnızca ders eşleşmesi bildirilir ve engel değildir: eşleşmeyen dersin puanı atlanır
+      const issues = built.preview.issues.flatMap((issue) => {
+        if (!subjectInfo.has(issue.row)) return [];
+        return [skipped.has(issue.row) ? { ...issue, message: `${issue.message} Bu dersin puanı kaydedilmez.`, blocking: false } : { ...issue, blocking: false }];
       });
+      preview = { ...built.preview, issues, counts: { add: 0, update: 0, same: 0, remove: 0 }, changes: [] };
+      approval = pendingScores.length || creditChanges.length || sessionChanges.length ? digest([ownerId, academicYearId, term, previous, pendingScores, [...built.newSubjects], extras]) : null;
+    } else {
+      approval = built.preview.approval ? digest([built.preview.approval, extras]) : null;
+    }
+    const result = {
+      ...preview, mode, approval, termMismatch, label,
+      scores: { counts: scoreCounts, changes: scoreChanges },
+      credits: { students: creditItems.length, changes: creditChanges.length, aolRequired: aolRequiredCredit },
+      sessions: { students: sessionItems.length, changes: sessionChanges.length },
+      warnings: done.flatMap((i) => (i.warnings ?? []).map((w) => `${i.name}: ${w}`)),
+    };
+
+    if (!parsed.approval) return { ...result, saved: false };
+    if (parsed.approval !== approval) {
+      const nothing = !pendingScores.length && !creditChanges.length && !sessionChanges.length && (scoresOnly || (!!approval && !built.pending.length && !built.removals.length));
+      if (nothing) return { ...result, saved: true };
+      throw conflict(scoresOnly ? "Resmî sonuçlar ya da eşleştirmeler değişti. Önizlemeyi yenileyin." : "Dönem kayıtları ya da eşleştirmeler değişti. Önizlemeyi yenileyin.");
+    }
+    if (scoresOnly) {
+      // Katalogda olmayan (ör. geçmiş dönem) dersler seçilirse oluşturulur; dönem dersi kaydı yazılmaz
+      const created = await applyPeriodCoursePreview(ownerId, input, { pending: [], removals: [], newSubjects: built.newSubjects }, tx);
+      for (const pending of pendingScores) {
+        const { studentId, score } = pending;
+        const subjectId = created.get(pending.subjectId) ?? pending.subjectId;
+        await tx.officialExamResult.upsert({
+          where: { academicYearId_term_studentId_subjectId: { academicYearId, term, studentId, subjectId } },
+          create: { academicYearId, term, studentId, subjectId, score },
+          update: { score },
+        });
+      }
+    } else {
+      await applyPeriodCoursePreview(ownerId, input, built, tx);
+    }
+    if (creditItems.length) {
+      const earned = await earnedCreditsHere(tx, ownerId, creditItems.map((i) => i.studentId));
+      for (const i of creditItems) await tx.student.updateMany({ where: { id: i.studentId, ownerId }, data: { priorCredit: priorFor(i, earned) } });
+    }
+    for (const i of sessionChanges) {
+      await tx.studentExamSession.deleteMany({ where: { studentId: i.studentId, academicYearId, term } });
+      for (const row of rowsOf(i)) await tx.studentExamSession.create({ data: { studentId: i.studentId, academicYearId, term, ...row } });
     }
     return { ...result, saved: true };
   }, { timeout: 30_000 });
