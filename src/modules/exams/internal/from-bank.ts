@@ -22,7 +22,7 @@ async function metaOf(ownerId: string, b: BankExam): Promise<BankExamMeta> {
     if (!c) throw invalid("Ders bulunamadı.");
     courseId = c.id;
   }
-  return { name: b.name, type: b.type, purpose: b.purpose, courseId, booklets: bookletCountOf(b, 2), date: b.date ?? new Date() };
+  return { name: b.name, type: b.type, purpose: b.purpose, courseId, booklets: bookletCountOf(b, 1), date: b.date ?? new Date() };
 }
 
 /**

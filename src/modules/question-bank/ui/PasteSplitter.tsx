@@ -10,7 +10,8 @@ import { API_NEW, blocking, tagsOf, type Common } from "./writerShared";
 
 /* ------------------------------------------------------------------ Yapıştır ve böl */
 
-type Override = { type?: QuestionType; answer?: string; removed?: boolean };
+/** duplicate: kaydetmeden önceki kontrolde havuzda (ya da listede önce) aynısı çıktı; soru listeden çıkarılır. */
+type Override = { type?: QuestionType; answer?: string; removed?: boolean; duplicate?: string };
 /** Düzeltmeler soru köküne bağlanır; metnin başka yeri değişince kaybolmaz. */
 const keyOf = (q: DraftQuestion, i: number) => `${i}:${q.stem.slice(0, 120)}`;
 
@@ -27,7 +28,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
     const type = o.type ?? q.type;
     const answer = o.answer ?? (o.type && o.type !== q.type ? "" : q.answer);
     const missing = type === "FILL" ? !answer || splitFill(answer).length !== countBlanks(q.stem) : type !== "OPEN" && !answer;
-    return { ...q, key: k, type, answer, missing, removed: !!o.removed, problem: blocking({ type, stem: q.stem, options: q.options }) };
+    return { ...q, key: k, type, answer, missing, removed: !!o.removed, duplicate: o.duplicate, problem: blocking({ type, stem: q.stem, options: q.options }) };
   });
   const active = drafts.filter((d) => !d.removed);
   const bad = active.filter((d) => d.problem);
@@ -47,6 +48,32 @@ export default function PasteSplitter({ common }: { common: Common }) {
       const fillOk = d.type === "FILL" && splitFill(d.answer).length === blanks;
       return { type: d.type, stem: d.stem, options: d.type === "MC" ? d.options : undefined, answer: d.type === "FILL" && !fillOk ? "" : d.answer, explanation: d.explanation, ...tagsOf(common) };
     });
+    // Önce kontrol: aynı sorular listeden çıkarılır, kayıt yapılmaz; kullanıcı kalanları görüp yeniden kaydeder
+    if (!confirmed && from === 0) {
+      const found: { key: string; text: string }[] = [];
+      for (let i = 0; i < metas.length; i += LIMITS.batch) {
+        const fd = new FormData();
+        fd.set("meta", JSON.stringify(metas.slice(i, i + LIMITS.batch)));
+        fd.set("check", "1");
+        const r = await send<{ duplicates?: { index: number; text: string }[] }>(API_NEW, "POST", fd);
+        if (!r.ok) {
+          setBusy(false);
+          return setMsg({ ok: false, text: r.error.replace(/(\d+)\. soru/g, (_, n) => `${Number(n) + i}. soru`) });
+        }
+        // Kullanıcının "Geri al" ile bilerek eklediği soru yeniden çıkarılmaz (kayıtta "Yine de kaydet" onayı sorulur)
+        for (const d of (r.data.duplicates ?? []).filter((d) => !active[i + d.index].duplicate))
+          found.push({ key: active[i + d.index].key, text: d.text.replace(/^(\d+)\. soru/, (_, n) => `${active[i + Number(n) - 1].no ?? i + Number(n)}. soru`) });
+      }
+      if (found.length) {
+        setBusy(false);
+        setOver((m) => ({ ...m, ...Object.fromEntries(found.map((f) => [f.key, { ...m[f.key], removed: true, duplicate: f.text }])) }));
+        const left = active.length - found.length;
+        return setMsg({
+          ok: false,
+          text: `${found.length} soru havuzda zaten var; eklenmemesi için listeden çıkarıldı.${left ? ` Kalan ${left} soru için kaydet düğmesine yeniden basın.` : " Kaydedilecek yeni soru kalmadı."}`,
+        });
+      }
+    }
     let done = doneBefore;
     for (let i = from; i < metas.length; i += LIMITS.batch) {
       const fd = new FormData();
@@ -115,8 +142,10 @@ export default function PasteSplitter({ common }: { common: Common }) {
                     {TYPE_ORDER.map((t) => <option key={t} value={t}>{QUESTION_TYPES[t].label}</option>)}
                   </select>
                   {d.removed ? null : d.problem ? <span className="text-red-700">{d.problem}</span> : d.missing && <span className="text-amber-700">{d.type === "FILL" && d.answer ? "Her boşluğa bir cevap" : "Cevap eksik"}</span>}
+                  {d.removed && d.duplicate && <span className="font-semibold text-amber-800">Aynı soru havuzda var</span>}
                   <button type="button" className="ml-auto text-xs text-lead hover:text-graphite" onClick={() => setO(d.key, { removed: !d.removed })}>{d.removed ? "Geri al" : "Çıkar"}</button>
                 </div>
+                {d.removed && d.duplicate && <p dir="auto" className="text-xs text-lead">{d.no ?? i + 1}. soru: {d.stem.slice(0, 80)}{d.stem.length > 80 ? "…" : ""} · {d.duplicate}</p>}
                 {!d.removed && (
                   <>
                     <QuestionView type={d.type} content={{ stem: d.stem, options: d.type === "MC" ? d.options : undefined }} answer={d.answer} />

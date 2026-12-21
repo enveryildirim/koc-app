@@ -41,7 +41,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
           name: preset?.name ?? "",
           type: "SERBEST",
           date: ymd(),
-          booklets: preset?.worksheet || studentSetup ? 1 : 2,
+          booklets: 1,
           purpose: preset?.worksheet ? "WORKSHEET" : "EXAM",
           courseId: initialCourse,
         },

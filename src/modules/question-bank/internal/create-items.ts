@@ -75,7 +75,10 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
  * allowSimilar: elle yazmada havuzdaki bir soruyla "Aynı soru" çıkarsa kayıt onay ister (409 + confirm); kullanıcı onaylarsa true gelir.
  */
 /** `aiBy`: yapay zekâ sorusunu ekleyen bağlantı ("onaylayan · istemci"); soruda kalır, onay ekranında görünür. */
-export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean; aiBy?: string };
+export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean; aiBy?: string; checkOnly?: boolean };
+
+/** checkOnly yanıtı: havuzda ya da gönderimin önceki sorularında "Aynı soru" çıkanlar; index gönderimdeki sıra (0'dan). */
+export type WrittenDuplicate = { index: number; text: string };
 
 const short = (s: string, n = 70) => {
   const t = stripEmphasis(s).replace(/\s+/g, " ").trim();
@@ -123,14 +126,18 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
   // Tekrar kontrolü: elle yazmada "Aynı soru" kaydı durdurur (kullanıcı onaylarsa geçer); yapay zekâda kaydedilir, sonuçta bildirilir
   const sim = await similarForDrafts(ownerId, rows.map((r) => ({ subject: r.subject, content: parseContent(r.content) ?? { stem: "" }, type: r.type, answer: r.answer })));
   const nth = (i: number) => (many ? `${i + 1}. soru` : "Bu soru");
-  if (!ai && !by.allowSimilar) {
-    const same = sim.flatMap((x, i) => {
-      const b = x.bank.find((h) => h.kind === "same");
-      const d = x.drafts.find((h) => h.kind === "same" && h.index < i);
-      const where = (h: { pending: boolean; archived: boolean }) => (h.archived ? " (arşivde)" : h.pending ? " (onay bekliyor)" : "");
-      return b ? [`${nth(i)} havuzdaki “${short(b.stem)}”${where(b)} sorusuyla aynı görünüyor.`] : d ? [`${nth(i)}, ${d.index + 1}. soruyla aynı görünüyor.`] : [];
-    });
-    if (same.length) throw needsConfirm([...same.slice(0, 3), same.length > 3 ? `ve ${same.length - 3} soru daha.` : ""].filter(Boolean).join(" "));
+  const duplicates: WrittenDuplicate[] = sim.flatMap((x, i) => {
+    const b = x.bank.find((h) => h.kind === "same");
+    const d = x.drafts.find((h) => h.kind === "same" && h.index < i);
+    const where = (h: { pending: boolean; archived: boolean }) => (h.archived ? " (arşivde)" : h.pending ? " (onay bekliyor)" : "");
+    return b ? [{ index: i, text: `havuzdaki “${short(b.stem)}”${where(b)} sorusuyla aynı görünüyor` }]
+      : d ? [{ index: i, text: `${d.index + 1}. soruyla aynı görünüyor` }] : [];
+  });
+  // Yalnız kontrol (yapıştırma ekranı kaydetmeden önce aynı soruları ayıklar): hiçbir şey yazılmaz
+  if (by.checkOnly) return { created: 0, pendingReview: ai, ids: [] as string[], similar: [], duplicates };
+  if (!ai && !by.allowSimilar && duplicates.length) {
+    const same = duplicates.map((d) => `${nth(d.index)}${d.text.startsWith("havuz") ? " " : ", "}${d.text}.`);
+    throw needsConfirm([...same.slice(0, 3), same.length > 3 ? `ve ${same.length - 3} soru daha.` : ""].filter(Boolean).join(" "));
   }
   await canon.flush();
   const keys = await storeImages(ownerId, rows.map((_, i) => images[i] ?? null));
@@ -149,5 +156,5 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
     ];
     return list.length ? [{ question: i + 1, id: ids[i], similar: list.map((h) => ({ ...h, label: SIMILAR_KINDS[h.kind].label })) }] : [];
   });
-  return { created: rows.length, pendingReview: ai, ids, similar };
+  return { created: rows.length, pendingReview: ai, ids, similar, duplicates };
 }

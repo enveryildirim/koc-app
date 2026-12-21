@@ -62,7 +62,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       analysis={sp.tab === "analysis"} subjectId={sp.subject} status={sp.status} sort={sp.sort} view={sp.view} />;
   }
   const worksheet = exam.purpose === "WORKSHEET";
-  const canViewSimilarity = manager && !worksheet && !exam.targetStudentId;
+  // Etüt mesulü de görür: sonuçları zaten görüyor, benzerlik aynı sonuçlardan hesaplanır
+  const canViewSimilarity = !worksheet && !exam.targetStudentId;
   if (sp.tab === "similarity" && !canViewSimilarity) notFound();
   // Havuzda cevabı sonradan değişen sorular (anahtar kurulurken kopyalanır)
   const drift = exam.secs.some((s) => s.items?.length) ? await examKeyDrift(ownerId, id) : [];
@@ -217,7 +218,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : tab === "plan" ? (
         <PlanTab ownerId={ownerId} id={id} base={base} classes={classes} classId={classId} />
       ) : tab === "topics" ? (
-        <TopicsTab exam={exam} report={report} rows={rows} base={base} fileBase={fileBase} classes={classes} classId={classId} />
+        <TopicsTab exam={exam} report={report} rows={rows} base={base} fileBase={fileBase} classes={classes} classId={classId} uc={uc} />
       ) : tab === "items" ? (
         <ItemsTab exam={exam} report={report} rows={rows} base={base} fileBase={fileBase} classes={classes} classId={classId} uc={uc} multi={multi} />
       ) : tab === "classes" ? (

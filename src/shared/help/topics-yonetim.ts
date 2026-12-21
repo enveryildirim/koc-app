@@ -418,11 +418,12 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         ],
       },
       {
-        title: "Başka sınıftan öğrenci eklemek",
+        title: "Başka sınıftan öğrenci eklemek (ek üye)",
         steps: [
-          "“Öğrenciler” bölümünde “+ Başka sınıftan ekle” düğmesine basın.",
-          "Öğrencinin adını ya da numarasını yazın ve listeden seçin.",
+          "“Öğrenciler” bölümünde “+ Ek üye ekle” düğmesine basın.",
+          "Listeyi ad, numara ya da ana sınıfa göre daraltın; öğrencileri işaretleyin ve “Seçilen … öğrenciyi ekle”ye basın.",
           "Öğrenci ana sınıfında kalır; bu sınıfın derslerine, yoklamasına ve değerlendirmelerine de girer.",
+          "Ana sınıfı değiştirmek için öğrenci sayfasında “Öğrenci bilgilerini düzenle” bölümünü kullanın.",
         ],
       },
       {
