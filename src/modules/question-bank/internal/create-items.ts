@@ -2,7 +2,7 @@ import { prisma } from "@/shared/db";
 import { invalid, needsConfirm, notFound } from "@/shared/errors";
 import { removeFiles } from "@/shared/storage";
 import { parse } from "@/shared/validation";
-import { needsAnswer, OPTION_LETTERS, parseContent, SIMILAR_KINDS, stripEmphasis, type Crop } from "../index";
+import { needsAnswer, OPTION_LETTERS, parseContent, SIMILAR_KINDS, stripEmphasis, type BankScope, type Crop } from "../index";
 import { similarForDrafts } from "./similar";
 import { hashDistance, IMAGE_SAME, imageHash } from "./image-hash";
 import { canonizer } from "./canonizer";
@@ -75,7 +75,8 @@ export async function createItems(ownerId: string, sourceId: string | null, meta
  * allowSimilar: elle yazmada havuzdaki bir soruyla "Aynı soru" çıkarsa kayıt onay ister (409 + confirm); kullanıcı onaylarsa true gelir.
  */
 /** `aiBy`: yapay zekâ sorusunu ekleyen bağlantı ("onaylayan · istemci"); soruda kalır, onay ekranında görünür. */
-export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean; aiBy?: string; checkOnly?: boolean };
+/** `scope`: bağlantının kapsamı; benzer sorular yalnız bu kapsamdan bildirilir. */
+export type WrittenBy = { origin?: "MANUAL" | "AI"; allowSimilar?: boolean; aiBy?: string; checkOnly?: boolean; scope?: BankScope };
 
 /** checkOnly yanıtı: havuzda ya da gönderimin önceki sorularında "Aynı soru" çıkanlar; index gönderimdeki sıra (0'dan). */
 export type WrittenDuplicate = { index: number; text: string };
@@ -124,7 +125,7 @@ export async function createWrittenItems(ownerId: string, metas: unknown, images
     }
   });
   // Tekrar kontrolü: elle yazmada "Aynı soru" kaydı durdurur (kullanıcı onaylarsa geçer); yapay zekâda kaydedilir, sonuçta bildirilir
-  const sim = await similarForDrafts(ownerId, rows.map((r) => ({ subject: r.subject, content: parseContent(r.content) ?? { stem: "" }, type: r.type, answer: r.answer })));
+  const sim = await similarForDrafts(ownerId, rows.map((r) => ({ subject: r.subject, content: parseContent(r.content) ?? { stem: "" }, type: r.type, answer: r.answer })), { scope: by.scope });
   const nth = (i: number) => (many ? `${i + 1}. soru` : "Bu soru");
   const duplicates: WrittenDuplicate[] = sim.flatMap((x, i) => {
     const b = x.bank.find((h) => h.kind === "same");

@@ -214,6 +214,22 @@ describe("MCP yetki kapsamı", () => {
     expect(outside.isError).toBe(true);
     expect(await prisma.questionItem.count({ where: { ownerId: ids.unit, subject: "Fizik" } })).toBe(1);
   });
+
+  it("eklenen sorunun benzerleri yalnız kapsamdan bildirilir", async () => {
+    const stem = "Bir dik üçgenin dik kenarları verildiğinde hipotenüs uzunluğu nasıl bulunur açıklayınız";
+    const add = async (levelIds: string[] | null) => {
+      const client = await tools(await connect({ access: "write", subjectIds: null, levelIds }));
+      const r = await client.callTool({ name: "add_questions", arguments: { questions: [{ type: "OPEN", stem, subject: "Matematik", grade: "9", basis: "original", explanation: "x" }] } });
+      expect(r.isError).toBeFalsy();
+      return JSON.parse((r.content as { text: string }[])[0].text);
+    };
+    const hidden = await prisma.questionItem.create({
+      data: { ownerId: ids.unit, subject: "Matematik", subjectId: ids.math, grade: "10", levelId: ids.grade10, type: "OPEN", content: JSON.stringify({ stem }), text: stem },
+    });
+    const limited = await add([ids.grade9]);
+    expect(limited).toMatchObject({ created: 1, similar: [], duplicates: [] });
+    expect(JSON.stringify((await add(null)).similar)).toContain(hidden.id);
+  });
 });
 
 describe("CSRF denetimi", () => {
