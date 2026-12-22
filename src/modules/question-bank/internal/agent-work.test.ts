@@ -10,7 +10,7 @@ vi.mock("./items", () => ({ canonizer: vi.fn(), cleanExplanation: vi.fn(), NO_AN
 const beforeTeacherEdit = {
   id: "question", type: "TF", content: "", transcript: "", imageKey: "", answer: "", explanation: "",
   topic: "", level: "", subject: "Matematik", grade: "5", text: "", sourceNote: "", agentNote: "",
-  curriculumTopicId: null, transcriptBy: "",
+  curriculumTopicId: null, transcriptBy: "", agentFilled: "",
 };
 
 describe("MCP question maintenance", () => {
@@ -30,7 +30,7 @@ describe("MCP question maintenance", () => {
     await expect(agentUpdate("school", [{ id: "question", answer: "D" }])).rejects.toMatchObject({ kind: "conflict" });
     expect(db.questionItem.updateMany).toHaveBeenCalledWith({
       where: { ...beforeTeacherEdit, ownerId: "school", archivedAt: null, withdrawnByAuthorAt: null },
-      data: { answer: "D", answerBy: "agent", needsReview: true },
+      data: { answer: "D", answerBy: "agent", needsReview: true, agentFilled: "answer" },
     });
   });
 });

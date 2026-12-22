@@ -12,6 +12,12 @@ model User {
   name           String
   email          String                  @unique
   passwordHash   String
+  /// Şifreyi davetiyle belirleten birim (Institution.id; ilişki kurulmaz, birim silinse de kalır). O birimin yöneticisi şifreyi
+  /// biliyor olabilir: hesap başka birime ancak kişi platform yöneticisinin bağlantısıyla yeni şifre belirleyince bağlanır. Boş = birim belirlemedi
+  passwordUnitId String?
+  /// Platform yöneticisinin verdiği tek kullanımlık şifre bağlantısı (SHA-256 özeti)
+  passwordLinkHash      String?          @unique
+  passwordLinkExpiresAt DateTime?
   /// Artınca bu kullanıcının önceki bütün oturumları geçersiz olur ("Tüm cihazlardan çık").
   sessionVersion Int                     @default(0)
   createdAt      DateTime                @default(now())
@@ -996,6 +1002,9 @@ model QuestionItem {
   /// Cevabın kaynağı (yalnızca yapay zekâ sorusunda): key (kaynağın cevap anahtarından) | agent (agent çözdü). Elle girilende boş.
   /// Aktarılan soruda "agent" ise kaynakta anahtar yoktu; öğretmen cevabı onaylarken kontrol eder
   answerBy            String               @default("")
+  /// Havuzdaki soruda yapay zekânın doldurduğu, öğretmenin henüz onaylamadığı alanlar: "answer", "explanation" (boşlukla ayrılır).
+  /// Onaya kadar kitapçıkta ve çözüm sayfasında gösterilmez; onaylanınca boşalır
+  agentFilled         String               @default("")
   /// Kesilmiş (yalnızca görsel) sorunun yazıya geçirilmiş hâli: JSON { stem, options? }. Kitapçıkta soru yine görsel basılır;
   /// metin arama ve benzerlik içindir. Yazılan soruda boş (içerik content'tedir)
   transcript          String               @default("")

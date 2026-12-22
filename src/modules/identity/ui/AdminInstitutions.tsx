@@ -8,7 +8,8 @@ import {
   resolveCapabilities, type Capability, type Features, type InstitutionType,
 } from "@/modules/identity";
 
-type Member = { role: string; user: { id: string; name: string; email: string } };
+/** passwordElsewhere: şifreyi başka birimin daveti belirledi; o birimin yöneticisi şifreyi biliyor olabilir */
+type Member = { role: string; passwordElsewhere: boolean; user: { id: string; name: string; email: string } };
 type Group = { id: string; name: string };
 type Institution = { id: string; name: string; groupId: string; type: InstitutionType; features: Features; memberships: Member[] };
 type Selection = { kind: "group" | "institution"; id: string };
@@ -29,6 +30,8 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
   const [selection, setSelection] = useState<Selection | null>(first);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [passwordLink, setPasswordLink] = useState<{ email: string; url: string }>();
+  const [copied, setCopied] = useState(false);
   const unitsOf = (groupId: string) => institutions.filter((i) => i.groupId === groupId);
   const activeGroup = selection?.kind === "group" ? groups.find((g) => g.id === selection.id) : undefined;
   const activeInstitution = selection?.kind === "institution" ? institutions.find((i) => i.id === selection.id) : undefined;
@@ -36,12 +39,14 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
   function select(next: Selection) {
     setSelection(next);
     setMessage(undefined);
+    setPasswordLink(undefined);
   }
 
   async function send(path: string, body: Record<string, unknown> | undefined, result: string, method: "POST" | "PATCH" | "DELETE" = "POST") {
     setBusy(true);
     setMessage(undefined);
-    const r = await request<{ id?: string; owners?: number }>(path, method, body);
+    setPasswordLink(undefined);
+    const r = await request<{ id?: string; owners?: number; token?: string }>(path, method, body);
     setBusy(false);
     if (!r.ok) {
       setMessage({ text: r.error, error: true });
@@ -50,6 +55,23 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
     setMessage({ text: result });
     router.refresh();
     return r.data;
+  }
+
+  async function issuePasswordLink(email: string) {
+    const r = await send("/api/admin/accounts/password-link", { email }, "Şifre bağlantısı hazır.");
+    if (!r?.token) return false;
+    setCopied(false);
+    setPasswordLink({ email, url: `${window.location.origin}/davet/${r.token}` });
+    return true;
+  }
+
+  async function copyPasswordLink(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      prompt("Bağlantıyı kopyalayın:", url);
+    }
   }
 
   const navButton = (target: Selection, label: ReactNode, count: number, nested = false) => {
@@ -86,6 +108,17 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
         <form className="card space-y-2 p-4" onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
+          if (await issuePasswordLink(String(new FormData(form).get("email") ?? ""))) form.reset();
+        }}>
+          <h2 className="card-title">Şifre bağlantısı</h2>
+          <label className="label" htmlFor="admin-password-email">Hesabın e-postası</label>
+          <input className="input w-full" id="admin-password-email" name="email" type="email" maxLength={254} required />
+          <p className="text-xs text-lead">Kişi bu bağlantıyla yeni şifresini kendisi belirler.</p>
+          <button className="btn-primary w-full" disabled={busy}>Bağlantı oluştur</button>
+        </form>
+        <form className="card space-y-2 p-4" onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
           const result = await send("/api/admin/institution-groups", { name: new FormData(form).get("name") }, "Kurum açıldı. Şimdi birimlerini ekleyin.");
           if (result?.id) {
             setSelection({ kind: "group", id: result.id });
@@ -109,13 +142,20 @@ export default function AdminInstitutions({ groups, institutions, renderDetail }
       </aside>
       <section className="card self-start p-4 sm:p-6">
         {message && <p role={message.error ? "alert" : "status"} className={`mb-4 text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>{message.text}</p>}
+        {passwordLink && (
+          <div className="mb-4 space-y-2 rounded-lg bg-mist p-3 text-sm">
+            <p><b className="break-all">{passwordLink.email}</b> için tek kullanımlık bağlantı, 7 gün geçerli. Yalnızca hesabın sahibine gönderin; bir daha gösterilmez.</p>
+            <p className="break-all text-lead">{passwordLink.url}</p>
+            <button type="button" className="btn-secondary" onClick={() => void copyPasswordLink(passwordLink.url)}>{copied ? "Kopyalandı" : "Kopyala"}</button>
+          </div>
+        )}
         {activeGroup ? (
           <GroupDetail key={activeGroup.id} group={activeGroup} units={unitsOf(activeGroup.id)} busy={busy} send={send} select={select} />
         ) : activeInstitution ? (
           // Birim değişince bölüm baştan kurulur: açık düzenleme kutusu ve yarım kalan form sıfırlanır.
           <Fragment key={activeInstitution.id}>
             <InstitutionDetail institution={activeInstitution} group={groups.find((g) => g.id === activeInstitution.groupId)}
-              busy={busy} send={send} select={select} />
+              busy={busy} send={send} select={select} issuePasswordLink={issuePasswordLink} />
             {renderDetail?.(activeInstitution)}
           </Fragment>
         ) : <p className="text-sm text-lead">Başlamak için bir kurum açın.</p>}
@@ -187,8 +227,8 @@ function GroupDetail({ group, units, busy, send, select }: {
   );
 }
 
-function InstitutionDetail({ institution, group, busy, send, select }: {
-  institution: Institution; group?: Group; busy: boolean; send: Send; select: (s: Selection) => void;
+function InstitutionDetail({ institution, group, busy, send, select, issuePasswordLink }: {
+  institution: Institution; group?: Group; busy: boolean; send: Send; select: (s: Selection) => void; issuePasswordLink: (email: string) => Promise<boolean>;
 }) {
   const base = `/api/admin/institutions/${institution.id}`;
   const [nextType, setNextType] = useState<InstitutionType>(institution.type);
@@ -277,10 +317,13 @@ function InstitutionDetail({ institution, group, busy, send, select }: {
         <button className="btn-primary" disabled={busy}>Üyeliği kaydet</button>
       </form>
       <ul className="mt-4 divide-y divide-rule border-t border-rule">
-        {institution.memberships.map(({ role, user }) => (
+        {institution.memberships.map(({ role, passwordElsewhere, user }) => (
           <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm" key={user.id}>
-            <div><p className="font-medium">{user.name}</p><p className="break-all text-lead">{user.email}</p></div>
+            <div><p className="font-medium">{user.name}</p><p className="break-all text-lead">{user.email}</p>
+              {passwordElsewhere && <p className="text-amber-700">Şifresi başka bir birimde belirlenmiş; şifre bağlantısı gönderin.</p>}
+            </div>
             <span className="ml-auto text-lead">{role === "OWNER" ? "Kurum yöneticisi" : role === "MENTOR" ? "Etüt mesulü" : "Üye"}</span>
+            <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => void issuePasswordLink(user.email)}>Şifre bağlantısı</button>
             <button type="button" className="btn-secondary shrink-0" disabled={busy} onClick={() => {
               if (confirm(`${user.name} bu birimden çıkarılsın mı?`)) void send(`${base}/members`, { action: "remove", userId: user.id }, "Üyelik kaldırıldı.");
             }}>Üyeliği kaldır</button>

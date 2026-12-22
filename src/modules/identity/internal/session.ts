@@ -2,6 +2,7 @@ import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { authSecret, secureCookies } from "../config";
 import { accessLinkActive } from "./access-policy";
@@ -28,6 +29,8 @@ type AccountSession = {
   active: InstitutionChoice | null;
   institutions: InstitutionChoice[];
   admin: boolean;
+  /** Çerezde doğrulanan oturum sürümü; yenilenen çerez bu sürümle imzalanır (createSession) */
+  version: number;
 };
 export type Session = AccountSession | { account: null; ownerId: string; staff: Staff; active: null; institutions: []; admin: false };
 
@@ -36,10 +39,12 @@ async function sign(payload: Record<string, string | number>, sub: string) {
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 }
 
-/** Hesap oturumu. Token kullanıcının güncel oturum sürümünü (`sv`) taşır; sürüm artınca oturum geçersiz olur. */
-export async function createSession(userId: string, institutionId?: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { sessionVersion: true } });
-  await sign({ sv: user?.sessionVersion ?? 0, ...(institutionId ? { institutionId } : {}) }, userId);
+/**
+ * Hesap oturumu. Token kullanıcının oturum sürümünü (`sv`) taşır; sürüm artınca oturum geçersiz olur. `version` kimliğin
+ * doğrulandığı andaki sürümdür, burada yeniden okunmaz: o sırada "Tüm cihazlardan çık" denirse çerez geçersiz doğar.
+ */
+export async function createSession(userId: string, version: number, institutionId?: string) {
+  await sign({ sv: version, ...(institutionId ? { institutionId } : {}) }, userId);
 }
 
 export async function createStaffSession(ownerId: string, linkId: string) {
@@ -52,14 +57,17 @@ export async function destroySession() {
 
 /**
  * Hesabın daha önce verdiği bütün erişimleri kapatır: oturum sürümü artar (eski oturum token'ları bir sonraki
- * istekte reddedilir) ve hesabın onayladığı yapay zekâ (MCP) bağlantıları silinir. `passwordHash` verilirse şifre de
- * aynı işlemde değişir. Çalınan bir oturumla onaylanmış bağlantı, oturum kapatılınca ya da şifre sıfırlanınca kalmasın.
+ * istekte reddedilir) ve hesabın onayladığı yapay zekâ (MCP) bağlantıları silinir. `data` verilirse (şifre) aynı işlemde
+ * yazılır. Yeni oturum sürümünü döndürür. Çalınan bir oturumla onaylanmış bağlantı, oturum kapatılınca ya da şifre sıfırlanınca kalmasın.
  */
-export async function endAccountAccess(userId: string, passwordHash?: string) {
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 }, ...(passwordHash ? { passwordHash } : {}) } }),
-    prisma.mcpOAuthGrant.deleteMany({ where: { userId } }),
-  ]);
+export async function closeAccountAccess(tx: Prisma.TransactionClient, userId: string, data: Prisma.UserUpdateInput = {}) {
+  const user = await tx.user.update({ where: { id: userId }, data: { ...data, sessionVersion: { increment: 1 } }, select: { sessionVersion: true } });
+  await tx.mcpOAuthGrant.deleteMany({ where: { userId } });
+  return user.sessionVersion;
+}
+
+export async function endAccountAccess(userId: string) {
+  return prisma.$transaction((tx) => closeAccountAccess(tx, userId));
 }
 
 /**
@@ -109,7 +117,7 @@ async function accountSession(userId: string, requested: unknown, version: unkno
   });
   const active = typeof requested === "string" ? institutions.find((institution) => institution.id === requested) ?? null : institutions[0] ?? null;
   if (active) await markSeen(user.id, active.id, memberships.find((m) => m.institution.id === active.id)?.lastSeenAt ?? null);
-  return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1 };
+  return { account, ownerId: active?.id ?? null, staff: null, active, institutions, admin: platformAdmin?.id === 1, version: user.sessionVersion };
 }
 
 /**

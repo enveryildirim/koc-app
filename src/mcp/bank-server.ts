@@ -381,7 +381,7 @@ export async function createBankServer(opts: BankServerOptions) {
           id,
           questions.map((q) => ({ ...tidy({ ...q, image: undefined, confirmedNew: undefined, answerSource: undefined }), answerBy: q.answerSource === "key" ? "key" : q.answerSource === "solved" ? "agent" : undefined })),
           images,
-          { origin: "AI", aiBy: by },
+          { origin: "AI", aiBy: by, scope: bankScope },
         );
         const byBasis = questions.reduce<Record<string, number>>((a, q) => ({ ...a, [q.basis]: (a[q.basis] ?? 0) + 1 }), {});
         return {

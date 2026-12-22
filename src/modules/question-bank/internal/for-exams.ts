@@ -41,15 +41,16 @@ export async function bankPickerItems(ownerId: string, limit = 5000, include: st
 /**
  * Verilen kimliklerden kurumun olan sorular (tür, cevap, konu ve içerikle). Başka kurumun ya da silinmiş sorular dönmez.
  * Arşivdekiler döner (eski kitapçıklar basılabilsin); yeni sınavda kullanılıp kullanılamayacağına `archived` ile karar verilir.
+ * `unreviewed`: yapay zekânın doldurduğu, öğretmenin onaylamadığı alanlar ("answer", "explanation"); öğrenciye gösterilmez.
  * Onay bekleyen soru (yapay zekâ ile eklenmiş, öğretmen onaylamamış) yeni sınavda kullanılamaz: `pending`.
  */
 export async function bankItemsByIds(ownerId: string, ids: string[], db: Pick<Prisma.TransactionClient, "questionItem"> = prisma) {
   if (!ids.length) return [];
   const rows = await db.questionItem.findMany({
     where: { ownerId, id: { in: ids } },
-    select: { id: true, subjectId: true, subject: true, topic: true, curriculumTopicId: true, level: true, answer: true, explanation: true, crop: true, type: true, content: true, imageKey: true, archivedAt: true, needsReview: true },
+    select: { id: true, subjectId: true, subject: true, topic: true, curriculumTopicId: true, level: true, answer: true, explanation: true, crop: true, type: true, content: true, imageKey: true, archivedAt: true, needsReview: true, agentFilled: true },
   });
-  return rows.map(({ content, archivedAt, needsReview, ...r }) => ({ ...r, content: parseContent(content), hasImage: !!r.imageKey, archived: !!archivedAt, pending: needsReview }));
+  return rows.map(({ content, archivedAt, needsReview, agentFilled, ...r }) => ({ ...r, unreviewed: agentFilled.split(" ").filter(Boolean), content: parseContent(content), hasImage: !!r.imageKey, archived: !!archivedAt, pending: needsReview }));
 }
 
 /** Görseli, soru okunurken alınan depo sürümünden getirir. */

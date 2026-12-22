@@ -8,7 +8,7 @@ import { canonizer } from "./canonizer";
 import { checkImages, storeImages } from "./item-images";
 import { cleanExplanation, cleanSourceNote, cleanWritten, DIFFICULTY_MSG, searchOf, str, WrittenExtraInput } from "./item-fields";
 
-type Patch = Omit<QuestionPatch, "answer" | "archived" | "approved"> & { archivedAt?: Date | null; needsReview?: false };
+type Patch = Omit<QuestionPatch, "answer" | "archived" | "approved"> & { archivedAt?: Date | null; needsReview?: false; agentFilled?: "" };
 
 /** Toplu düzenleme: { ids, set }. set'te yalnızca gönderilen alanlar değişir; null alanı boşaltır. */
 const optString = z.string().nullish();
@@ -34,7 +34,7 @@ const DeleteItemsInput = z.object({ ids: field.ids("Soru seçin.") });
 function cleanPatch(p: z.output<typeof PatchInput>): Patch {
   const out: Patch = {};
   if (p.archived !== undefined) out.archivedAt = p.archived ? new Date() : null;
-  if (p.approved === true) out.needsReview = false;
+  if (p.approved === true) Object.assign(out, { needsReview: false, agentFilled: "" });
   if (p.subject !== undefined) {
     out.subject = str(p.subject, 60);
     if (!out.subject) throw invalid("Ders boş olamaz.");

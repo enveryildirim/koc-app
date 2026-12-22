@@ -161,7 +161,7 @@ Dokploy → uygulama → **Environment**.
    unset PLATFORM_ADMIN_PASSWORD
    ```
 
-   Mevcut bir hesabı platform yöneticisi olarak atamak için betiğe yalnızca hesabın e-posta adresini verin.
+   Mevcut bir hesabı platform yöneticisi olarak atamak için betiğe yalnızca hesabın e-posta adresini verin. Hesabın şifresi bir birimin davetiyle belirlendiyse betik durur; yeni şifreyi yukarıdaki gibi `PLATFORM_ADMIN_PASSWORD` ile verin.
 4. `/giris` üzerinden platform yöneticisi olarak giriş yapın. `/admin` panelinde kurum ve kullanıcı hesabı açın, ardından kullanıcıya kurumda **Kurum yöneticisi** veya **Üye** rolü verin.
 
 **5.7 Sağlık kontrolü** ([Going Production](https://docs.dokploy.com/docs/core/applications/going-production))
