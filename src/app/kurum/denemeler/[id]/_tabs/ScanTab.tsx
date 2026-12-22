@@ -4,7 +4,7 @@ import { examScanCode, scanResultVersions } from "@/modules/exams/server";
 import OmrScanner from "@/shared/omr/OmrScanner";
 import FormStudentNo from "@/modules/exams/ui/FormStudentNo";
 import FormSvg from "@/shared/omr/FormSvg";
-import { studentsForReading } from "./studentMap";
+import { classesForReading, studentsForReading } from "./studentMap";
 import type { Exam } from "./types";
 
 export default async function ScanTab({ ownerId, id, exam, base }: { ownerId: string; id: string; exam: Exam; base: string }) {
@@ -18,6 +18,7 @@ export default async function ScanTab({ ownerId, id, exam, base }: { ownerId: st
     if (seen.has(no)) delete map[no];
     seen.add(no);
   }
+  const classes = exam.targetStudentId ? [] : await classesForReading(ownerId, exam.courseId, students.filter((s) => map[normNo(s.studentNo)]));
   const spec = examFormSpec(exam.name, exam.type, exam.secs, exam.letters, { studentNumber: exam.omrStudentNo, personal: exam.targetStudent ?? undefined, examCode: examScanCode(exam) });
   return (
     <div className="space-y-4">
@@ -63,6 +64,7 @@ export default async function ScanTab({ ownerId, id, exam, base }: { ownerId: st
         students={map}
         existing={existing}
         wrongPer={exam.wrongPer}
+        classes={classes}
       />
     </div>
   );

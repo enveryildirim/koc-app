@@ -10,6 +10,8 @@ export type Sheet = {
   fileName: string;
   status: "queued" | "reading" | "done" | "retry" | "saved" | "kept";
   image?: { url: string; width: number; height: number };
+  /** Kâğıttaki ad satırının küçük kesiti (data URL): öğrencisi belirsiz form listede elle yazılan adla tanınır. */
+  nameStrip?: string;
   scan?: ScanResult;
   studentNo: string;
   studentConfirmed?: boolean;

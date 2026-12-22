@@ -579,7 +579,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         steps: [
           "“Sonuç gir” bölümünde “Optik form tara” ya da “Okuyucu dosyası yükle” sekmesini açın.",
           "“Kamerayla okut”u açın ve dört siyah kareyi kadraja alın. Köşeler yeşil olunca telefonu sabit tutun; fotoğraf kendiliğinden çekilir. Öğrencinin adını görünce sıradaki kâğıda geçin.",
-          "Kamera oturumunun sonunda “Bitir ve incele” ile form listesine dönün. Fotoğrafınız hazırsa “Dosya yükle”yi de kullanabilirsiniz.",
+          "Kamera oturumunun sonunda “Bitir ve incele” ile listeye dönün. Formu okunmayan öğrenciler “Eksik” altında yazar. Fotoğrafınız hazırsa “Dosya yükle”yi de kullanabilirsiniz.",
           "Kontrol gereken formu açın. Fotoğrafta vurgulanan silik şıkkın gerçekten işaretlenip işaretlenmediğini doğrulayın. Gerekirse öğrenci numarasını düzeltin.",
           "Kayda hazır formları kaydedin. Kaydetmeden sayfadan çıkarsanız okutulan formlar silinir. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
         ],

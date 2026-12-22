@@ -7,6 +7,7 @@ import { WRONG_FORM } from "./form-code";
 import { MARKERS } from "./layout";
 import { locatePage } from "./page-geometry";
 import { MAX_PHOTO_DIM, photoQualityHint } from "./photo-quality";
+import type { ClassProgress } from "./roster";
 import type { ScanState } from "./session";
 import styles from "./ScanCamera.module.css";
 
@@ -30,6 +31,8 @@ type Props = {
   reading?: CameraReading;
   retry?: number;
   totals: Pick<Record<ScanState, number>, "ready" | "review" | "retry">;
+  /** Seçili sınıfların durumu; sınıf yoksa boş */
+  progress: ClassProgress[];
   hasSheets: boolean;
   /** Form net ve sabit durunca kendiliğinden çekilsin mi */
   auto: boolean;
@@ -54,7 +57,7 @@ const RESULT_TEXT: Partial<Record<ScanState | "repeat", string>> = {
 
 const WAITING_FRAME: Frame = { message: FRAME_HINT, clear: false };
 
-export default function ScanCamera({ reading, retry, totals, hasSheets, auto, onAuto, onCapture, onFiles, onSkipRetry, onClose }: Props) {
+export default function ScanCamera({ reading, retry, totals, progress, hasSheets, auto, onAuto, onCapture, onFiles, onSkipRetry, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -76,8 +79,10 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, auto, on
   const automatic = auto && retry === undefined;
   const outcome = !reading || processing ? undefined : reading.repeat ? "repeat" : reading.state;
   const wrongForm = reading?.detail === WRONG_FORM;
+  const total = progress.reduce((sum, c) => sum + c.total, 0);
+  const missing = progress.flatMap((c) => c.missing);
   const counts = [
-    totals.ready ? `${totals.ready} kayda hazır` : "",
+    total ? `${total - missing.length} / ${total} okutuldu` : totals.ready ? `${totals.ready} kayda hazır` : "",
     totals.review ? `${totals.review} kontrol gerekli` : "",
     totals.retry ? `${totals.retry} tekrar çekilecek` : "",
   ].filter(Boolean).join(" · ");
@@ -251,6 +256,8 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, auto, on
     dialog.current?.close();
   }
 
+  const next = !total || missing.length > 3 ? "Sıradaki formu yerleştirin."
+    : missing.length ? `Kalan: ${missing.map(({ name }) => name).join(", ")}` : "Bütün formlar okutuldu, eksik yok.";
   const inReview = outcome === "review" || outcome === "retry";
   const ReadingIcon = inReview ? CircleAlert : outcome === "repeat" ? Copy : outcome ? Check : ScanLine;
   const readingColor = inReview ? "text-amber-800 dark:text-amber-300" : outcome === "repeat" ? "text-sky-800 dark:text-sky-300" : outcome ? "text-emerald-800 dark:text-emerald-300" : "text-lead";
@@ -319,7 +326,7 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, auto, on
               </p>
               {reading?.student && <p className="break-words text-graphite">{reading.student}</p>}
               {reading?.detail && <p className="text-xs leading-snug text-lead">{reading.detail}</p>}
-              {outcome && outcome !== "retry" && <p className="text-xs text-lead">Sıradaki formu yerleştirin.</p>}
+              {outcome && outcome !== "retry" && <p className="text-xs text-lead">{next}</p>}
             </div>
           </div>
           {captureError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{captureError}</p>}
