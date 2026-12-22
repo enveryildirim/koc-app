@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
+import { crossSiteWrite } from "./cross-site";
 import { AppError, invalid, tooLarge, type AppErrorKind } from "./errors";
 
 const STATUS: Record<AppErrorKind, number> = { unauthorized: 401, forbidden: 403, invalid: 400, not_found: 404, conflict: 409, too_many: 429, too_large: 413 };
@@ -29,9 +30,11 @@ function clientError(e: unknown): { status: number; error: string } | null {
 /**
  * Route handler sarmalayıcı: handler'ın döndürdüğü değeri JSON'a, fırlattığı AppError'ı
  * { error } gövdeli uygun durum koduna çevirir. Response döndürülürse olduğu gibi geçer.
+ * Başka siteden gelen değiştiren isteği handler'a (ve gövdeye) geçmeden reddeder; bkz. ./cross-site.
  */
 export function api<Ctx = unknown>(handler: (req: Request, ctx: Ctx) => Promise<unknown>) {
   return async (req: Request, ctx: Ctx) => {
+    if (crossSiteWrite(req)) return NextResponse.json({ error: "Bu istek başka bir siteden gönderilemez." }, { status: 403 });
     try {
       const out = await handler(req, ctx);
       return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });

@@ -175,7 +175,7 @@ src/app/                 # sayfa + route dosyaları (ince katman)
   - WhatsApp düğmesi `wa.me/<905…>?text=` adresini mesaj hazır olarak açar; numara `shared/phone.ts > waPhone` ile dönüştürülür. Gönderimi kullanıcı onaylar.
   - Toplu "bağlantı listesini kopyala" seçeneği var.
   - Yazdırma: `/kurum/veli-karnesi/yazdir?class=` (sınıf) veya `?student=` (tek öğrenci).
-- **Layout:** `src/middleware.ts`, `x-pathname` header'ını ekler. Root layout bu header'a bakarak `/veli/*` sayfalarında site menüsünü ve footer'ı gizler.
+- **Middleware yok:** CSRF denetimi `shared/cross-site.ts` içinde, `api()` sarmalayıcısından çalışır. Middleware eklenirse Next.js eşleşen isteklerin gövdesini 10 MB'ta keser ve büyük yüklemeler bozulur.
 - **Kurum adı:** Kurum adı olarak kullanıcının `name` alanı kullanılır; kayıt formundaki etiket "Kurum adı". Demo hesap: "Örnek Eğitim Kurumu".
 - **Kapsam dışı:** SMS ve e-posta ile otomatik gönderim yok; veli için giriş yapılan bir veli portalı da yok.
 

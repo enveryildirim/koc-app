@@ -12,7 +12,7 @@ const WINDOW = 15 * 60_000;
  * Gövde 16 KB ile sınırlı; adres sınırı aşılınca e-posta sayaçları hiç açılmaz ve e-posta sayaç anahtarına özeti
  * olarak girer: kimliği doğrulanmamış istekler sayaç belleğine istedikleri boyutta metin bırakamasın.
  * Gövde yalnız `application/json` kabul edilir: başka bir sitedeki form (text/plain) giriş isteği gönderemez
- * (giriş CSRF'i; ayrıca middleware başka siteden gelen isteği reddeder).
+ * (giriş CSRF'i; ayrıca `api` başka siteden gelen isteği reddeder).
  */
 export const POST = api(async (req) => {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) throw invalid("İstek biçimi geçersiz.");
