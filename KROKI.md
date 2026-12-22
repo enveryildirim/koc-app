@@ -4,7 +4,7 @@ Bu dosya ürünü anlatır: hangi kayıt nerede oluşur, nerede kullanılır, ha
 
 **Kural:** Bir ekran ya da kayıt akışı değişince bu dosya da aynı commit'te güncellenir. ⚠ işareti bilinen tutarsızlıktır; koddaki karşılığı [notes/yonetim-duzenleme-plani.md](notes/yonetim-duzenleme-plani.md) dosyasındadır (U1… numaraları).
 
-Son güncelleme: 16 Aralık 2026.
+Son güncelleme: 22 Aralık 2026.
 
 ---
 
@@ -214,6 +214,7 @@ Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Ku
 | Kayıt | Oluşur | Kod |
 |---|---|---|
 | Soru havuzu (`QuestionSource`, `QuestionItem`) | Araçlar → Soru havuzu → **+ Soru yaz** (tek tek ya da yapıştır ve böl) veya **Kaynaktan soru kes** | `modules/question-bank/` |
+| Soru bulucu önerisi (tablo değil, `STORAGE_ROOT/question-crop` altında dosya) | PDF kaynak yüklenince sunucuda arka planda. Kesme ekranı kutuları, soru numarasını ve varsa cevabı hazır getirir; şüpheli kutu kırmızıdır ve sebebi yazar. Havuza yalnızca öğretmenin "Havuza ekle" dediği kutular girer. İşlenemeyen PDF'te "Yeniden dene"; bu sırada ve soru bulucu kapalıyken basit bulma çalışır | `modules/question-bank/` · `services/question-crop` |
 | Veli linki (`Student.parentToken`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
 | Haftalık veli raporu (`ParentDispatch`) | Takibat → Haftalık veli raporu | `modules/reporting/` |
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
@@ -231,6 +232,8 @@ Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Ku
 | Notu düşen öğrenciler (`gradeDrops`, eşik 15 puan) | Özet → Dikkat isteyenler → "Notu düşen öğrenciler" (okul kayıtları açık birimde) | `modules/enrollment/` (kural), `modules/reporting/` |
 | Hazırlık eşikleri (`Setting > readiness`) | Hazırlık → Eşikleri değiştir (kurum yöneticisi; varsayılan hazır 60, geçme 50) | `modules/reporting/` |
 | Resmî sınav sonucu (`OfficialExamResult`: dönem + öğrenci + ders, puan ya da girmedi) | Hazırlık → Resmî sonuçlar → Excel ile sonuç aktar, ya da öğrenci kartı → Dönemlik dersler → "Resmî sınav" kutusu (kurum yöneticisi). Geçme 50 sabittir. Dönem dersleri yeniden aktarılınca silinmez | `modules/enrollment/` |
+| AÖL giriş bilgisi (`StudentAolLogin`: AÖL okul no ve şifreli saklanan şifre) | AÖL aktarımı → "AÖL bilgilerini toplu yükle" ya da satırda Ekle / Değiştir (kurum yöneticisi; birimde "AÖL sisteminden aktarım" yeteneği açıksa). Şifre ekranda görünmez | `modules/enrollment/` |
+| AÖL sınav oturumu (`StudentExamSession`: sınav giriş belgesindeki oturum, yer, salon, sıra) | AÖL aktarımı → "Kayda aktar". Öğrenci profilinde görünür | `modules/enrollment/` |
 | Önceki kredi (`Student.priorCredit`) ve mezuniyet ayarları (`Setting > graduation`, varsayılan 170 kredi, dönemde 35) | Hazırlık → Kredi → Önceki kredileri aktar ya da öğrenci kartı → Kredi ve mezuniyet; ayarlar Kredi sekmesinde (kurum yöneticisi) | `modules/enrollment/`, `modules/reporting/` |
 
 ---
@@ -257,8 +260,10 @@ Takibat
 Araçlar
   Soru havuzu             /kurum/soru-havuzu     Sorular (tür ve kullanım süzgeçleri, "sınıf görmedi", kartta cevap ve kullanım özeti → yan panelde geçmiş; yazılanda Düzenle) · Kaynaklar ve kesme
     └ Soru yaz            /kurum/soru-havuzu/yaz Tek tek yaz (önizlemeli) · Yapıştır ve böl (?mode=paste) · düzenleme (?id=)
+    └ Kaynaktan kes       /kurum/soru-havuzu/kes/[id]  Sayfada kutula, numara ve cevabı düzelt → Havuza ekle; PDF'te kutular soru bulucudan hazır gelir
 Yönetim
   Öğrenciler              /kurum/ogrenciler      Liste; + Öğrenci ekle → yan panel; Excel'den yükle → listenin üstünde; Başka birimden ekle → yan panel
+    └ AÖL aktarımı        /kurum/ogrenciler/aol-aktarimi  Açık lise, yetenek açıksa, kurum yöneticisi: öğrencileri seç → AÖL'den çek → "Dönem dersleri" ya da "Resmî puanlar" için önizle → kaydet; kredi ve sınav giriş belgesi de alınır. Bu yetenek açıkken Excel'le dönem dersleri sayfası buraya yönlenir
   Personel                /kurum/personel        Sekmeler: Öğretmenler · Etüt mesulleri · Yönetici; + ekle / Düzenle → yan panel; giriş linki
   Sınıflar                /kurum/siniflar        Tablo (telefonda liste); + Yeni sınıf → yan panel
     └ Sınıf sayfası       /kurum/siniflar/[id]   Etüt mesulü, Dersler (salt okunur → Dersler), Öğrenciler

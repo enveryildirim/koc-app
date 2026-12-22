@@ -75,6 +75,8 @@ export default function CropStudio(props: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; confirm?: () => void } | null>(null);
   const [auto, setAuto] = useState<AutoDetectStatus | null>(null);
+  // Artınca soru bulucu yeniden denenir ve durumu baştan yoklanır.
+  const [autoAttempt, setAutoAttempt] = useState(0);
   const suggestions = useMemo(() => (auto?.state === "done" ? suggestionsByPage(auto.result) : null), [auto]);
 
   // Kutu sırası kullanıcının düzenlediği sırayı korur; otomatik bul / okuma sırası değişikliği / numaralandırmada koordinata göre dizilir.
@@ -210,19 +212,20 @@ export default function CropStudio(props: {
     if (source.kind !== "PDF") return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      const r = await send<AutoDetectStatus>(`/api/org/question-bank/sources/${source.id}/auto-detect`, "GET");
+    const url = `/api/org/question-bank/sources/${source.id}/auto-detect`;
+    const poll = async (retry = false) => {
+      const r = await (retry ? send<AutoDetectStatus>(`${url}/retry`, "POST") : send<AutoDetectStatus>(url, "GET"));
       if (cancelled) return;
       if (!r.ok) return setAuto({ state: "failed", error: r.error });
       setAuto(r.data);
-      if (r.data.state === "running") timer = setTimeout(poll, 5000);
+      if (r.data.state === "running") timer = setTimeout(() => poll(), 5000);
     };
-    poll();
+    poll(autoAttempt > 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [source.id, source.kind]);
+  }, [source.id, source.kind, autoAttempt]);
 
   /** Soru bulucunun bir sayfa için önerdiği kutular (önceden kaydedilmiş kesimlerle çakışanlar hariç). */
   const suggestedBoxes = useCallback(
@@ -632,6 +635,18 @@ export default function CropStudio(props: {
                 : auto.state === "failed"
                   ? `${auto.error} Basit bulma kullanılıyor.`
                   : autoDetectSummary(auto.result)}
+              {auto.state === "failed" && (
+                <button
+                  type="button"
+                  className="ml-1 font-medium underline"
+                  onClick={() => {
+                    setAuto({ state: "running" });
+                    setAutoAttempt((n) => n + 1);
+                  }}
+                >
+                  Yeniden dene
+                </button>
+              )}
             </p>
           )}
           {detectOpen && (

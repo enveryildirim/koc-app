@@ -1,7 +1,7 @@
 import "server-only";
 /** question-bank — soru havuzu. QuestionSource ve QuestionItem tablolarının sahibi. */
 export * from "./internal/sources";
-export { autoDetectStatus } from "./internal/auto-detect-runner";
+export { autoDetectStatus, retryAutoDetect } from "./internal/auto-detect-runner";
 export * from "./internal/items";
 export * from "./internal/for-exams";
 export * from "./internal/similar";

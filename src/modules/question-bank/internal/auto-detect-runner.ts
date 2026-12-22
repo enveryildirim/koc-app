@@ -13,6 +13,7 @@ import { parseAutoDetect, type AutoDetectStatus } from "../auto-detect";
  * - Komut `QUESTION_CROP_CMD` ortam değişkenidir; yoksa özellik kapalıdır ve kesme ekranı tarayıcıdaki basit bulmayı kullanır.
  * - İşler sırayla çalışır (taranmış PDF dakikalar sürer, işlemciyi yorar); süre aşımı vardır.
  * - Sonuç STORAGE_ROOT/question-crop/<kaynak>.json dosyasındadır; sunucu yeniden başlarsa iş ilk sorguda yeniden başlar.
+ * - Başarısız sonuç da saklanır (her sorguda yeniden denenmesin); öğretmen kesme ekranından yeniden denetir.
  */
 const TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_OUTPUT = 20 * 1024 * 1024;
@@ -41,15 +42,18 @@ async function readStored(sourceId: string): Promise<Stored | null> {
 function runCommand(pdf: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(command(), ["--json", pdf], { stdio: ["ignore", "pipe", "pipe"] });
+    // Parça sınırında bölünen çok baytlı harfler (ş, ğ, Arapça) bozulmasın
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     let out = "";
     let err = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT_MS);
-    child.stdout.on("data", (d: Buffer) => {
-      out += d.toString("utf8");
+    child.stdout.on("data", (d: string) => {
+      out += d;
       if (out.length > MAX_OUTPUT) child.kill("SIGKILL");
     });
-    child.stderr.on("data", (d: Buffer) => {
-      err = (err + d.toString("utf8")).slice(-2000);
+    child.stderr.on("data", (d: string) => {
+      err = (err + d).slice(-2000);
     });
     child.on("error", (e) => {
       clearTimeout(timer);
@@ -107,6 +111,14 @@ export async function autoDetectStatus(ownerId: string, sourceId: string): Promi
   } else if (stored) return { state: "failed", error: stored.error };
   if (!pending.has(sourceId)) startAutoDetect(ownerId, sourceId, (JSON.parse(s.files) as string[])[0]);
   return { state: "running" };
+}
+
+/** Başarısız sonucu silip işi yeniden kuyruğa alır. Süren iş ve bulunmuş sonuç olduğu gibi kalır. */
+export async function retryAutoDetect(ownerId: string, sourceId: string): Promise<AutoDetectStatus> {
+  const status = await autoDetectStatus(ownerId, sourceId);
+  if (status.state !== "failed") return status;
+  await removeAutoDetect(sourceId);
+  return autoDetectStatus(ownerId, sourceId);
 }
 
 /** Kaynak silinince sonucunu da siler. */

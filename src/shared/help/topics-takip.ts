@@ -121,6 +121,10 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         a: "“Otomatik bul” bölümündeki “Az böl / Çok böl” ayarını değiştirip “Bu sayfada yeniden bul” düğmesine basın. Elle çizdiğiniz ve numara verdiğiniz kutular korunur.",
       },
       {
+        q: "“Soru bulucu bu PDF'i işleyemedi” yazıyorsa ne yapmalıyım?",
+        a: "Yanındaki “Yeniden dene” bağlantısına basın. Bu sırada basit bulma ile ya da kutuları elle çizerek kesmeye devam edebilirsiniz.",
+      },
+      {
         q: "Kaynağı silersem kesilen sorular da silinir mi?",
         a: "Hayır. Kaynak silinir ama kesilmiş sorular havuzda kalır.",
       },

@@ -50,6 +50,10 @@ prisma/test.db*
 !.env.example
 /.next-*/
 
+# Python (services/question-crop)
+__pycache__/
+*.pyc
+
 # Açıkça listelenen belgeler dışındaki notlar yerelde kalır.
 /notes/*
 !/notes/URUN_DEGERLENDIRME_RAPORU.md
