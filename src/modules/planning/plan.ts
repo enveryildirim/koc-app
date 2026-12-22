@@ -28,7 +28,8 @@ export function parsePlan(source: string): { lines: PlanLine[]; errors: string[]
     }
     const sameWeek = text.startsWith("+");
     if (sameWeek) text = text.slice(1).trim();
-    const [topicPart, weeksPart] = text.split(/\s*[|\t]\s*/);
+    // Ayırıcıdan önceki boşluk yalnız dizinin başından aranır (uzun boşlukta karesel zaman almasın)
+    const [topicPart, weeksPart] = text.split(/(?:(?<!\s)\s+)?[|\t]\s*/);
     const topic = (topicPart ?? "").trim();
     let weeks = 1;
     if (weeksPart !== undefined && weeksPart.trim() !== "") {
