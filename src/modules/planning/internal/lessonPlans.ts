@@ -44,6 +44,9 @@ async function startInYear(ownerId: string, startDate: string, year: number, db:
   return startDate >= from && startDate <= to;
 }
 
+/** Plan metni: 300 satırlık plan bunun çok altında kalır. */
+const planSource = z.string().max(100_000, "Plan metni çok uzun.");
+
 const PlanCreateInput = z
   .object({
     subject: field.text(200, "Ders adı gerekli."),
@@ -51,14 +54,14 @@ const PlanCreateInput = z
     classroomId: field.id("Sınıf bulunamadı."),
     curriculumLevelId: field.optId(),
     startDate: startDateField,
-    source: z.string().default(""),
+    source: planSource.default(""),
   });
 
 /** Düzenleme: gönderilmeyen alan planın kayıtlı değerinde kalır. */
 const PlanUpdateInput = z.object({
   curriculumLevelId: field.optId().optional(),
   startDate: startDateField.nullish(),
-  source: z.string().nullish(),
+  source: planSource.nullish(),
 });
 
 const PlanCopyInput = z.object({ classroomIds: field.ids("En az bir sınıf seçin.") });

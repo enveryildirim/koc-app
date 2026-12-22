@@ -232,7 +232,7 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[], by: { scop
       }
     }
     if (x.note?.trim()) {
-      data.agentNote = [r.agentNote, `${MAINTENANCE_NOTE} ${x.note.trim().replace(/\s*\n\s*/g, " ")}`].filter(Boolean).join("\n").slice(-TEXT_LIMITS.agentNote);
+      data.agentNote = [r.agentNote, `${MAINTENANCE_NOTE} ${x.note.split("\n").map((s) => s.trim()).filter(Boolean).join(" ")}`].filter(Boolean).join("\n").slice(-TEXT_LIMITS.agentNote);
     }
     // Cevap, çözüm, konu ya da düzey değiştiyse öğretmen yeniden bakar; yalnızca metin ya da not yazıldıysa onay durumu değişmez
     if (filled.some((k) => k !== "text")) data.needsReview = true;

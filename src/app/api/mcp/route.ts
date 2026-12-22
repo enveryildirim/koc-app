@@ -5,6 +5,7 @@ import { createBankServer } from "@/mcp/bank-server";
 import { acceptsMcpOrigin, mcpAddress, MCP_RESOURCE_METADATA, mcpUnavailable } from "@/mcp/endpoint";
 import { clientIp, hit } from "@/shared/rateLimit";
 import { MCP_ID } from "@/shared/mcp";
+import { hasLongText, MAX_TOOL_TEXT } from "@/mcp/limits";
 
 /**
  * Uzaktan MCP (Streamable HTTP, durumsuz): soru havuzu araçları (src/mcp/bank-server.ts).
@@ -67,6 +68,7 @@ async function handle(req: Request) {
         return requestError(400, -32700, "Geçersiz JSON gövdesi.");
       }
       if (Array.isArray(parsedBody)) return requestError(400, -32600, "Her HTTP isteğinde bir MCP mesajı gönderin.");
+      if (hasLongText(parsedBody)) return requestError(413, -32000, `Bir metin alanı ${MAX_TOOL_TEXT} karakter sınırını aşıyor.`);
     }
     const server = await createBankServer({ ownerId: async () => owner.id, appUrl: issuer, localFiles: false, scope: owner.scope, by: owner.by });
     const transport = new WebStandardStreamableHTTPServerTransport({

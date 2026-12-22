@@ -95,7 +95,7 @@ export function cleanWritten(input: unknown, hasImage: boolean, label = "") {
     throw e instanceof Error ? fail(e.message) : e;
   }
   const type = m.type;
-  const stem = joinMarks(m.stem.replace(/\r\n?/g, "\n").replace(/\s+$/, "").replace(/^\n+/, ""));
+  const stem = joinMarks(m.stem.replace(/\r\n?/g, "\n").trimEnd().replace(/^\n+/, ""));
   if (stem.length > TEXT_LIMITS.stem) throw fail(`Soru metni en fazla ${TEXT_LIMITS.stem} karakter olabilir.`);
   if (!stem.trim() && !hasImage) throw fail("Soru metnini yazın ya da bir görsel ekleyin.");
   const content: QuestionContent = { stem };

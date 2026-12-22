@@ -55,7 +55,8 @@ const EXAM_GRADES = ["LGS", "TYT", "AYT"];
 /** Düzey yazılışını birleştirir: "9. sınıf" = "9", "tyt" = "TYT"; diğerleri olduğu gibi (kırpılmış). */
 export function normGrade(v: string) {
   const s = String(v ?? "").trim();
-  const num = s.match(/^(\d{1,2})\s*\.?\s*(sınıf|sinif)?$/i);
+  // İsteğe bağlı nokta boşlukla birlikte tek parça: iki bitişik \s* çok uzun boşlukta karesel zaman alırdı
+  const num = s.match(/^(\d{1,2})\s*(?:\.\s*)?(sınıf|sinif)?$/i);
   if (num) return String(Number(num[1]));
   const up = s.toLocaleUpperCase("tr-TR");
   return EXAM_GRADES.includes(up) ? up : s;
