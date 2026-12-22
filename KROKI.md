@@ -192,7 +192,7 @@ Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekr
 | | |
 |---|---|
 | Oluşur | Giriş → **Denemeler ve optik** → Yeni deneme · Havuzdan sınav (çalışma kâğıdı dahil) |
-| Sonuç | Optik form tarama · okuyucu TXT · elle |
+| Sonuç | Optik form tarama · okuyucu TXT · elle. Kamerada form net ve sabit durunca kendiliğinden çekilir ("Otomatik çek" kapatılabilir). Aynı öğrencinin aynı cevaplı ikinci okuması eklenmez; cevaplar farklıysa tek satırda "Hangisi doğru?" sorulur. Kaydedilmemiş form varken sayfadan çıkmadan önce uyarılır |
 | Anahtar düzeltme | Sonuç kaydedilince bölüm, soru sırası ve kitapçık eşlemesi sabit kalır. Anahtar değişince mevcut sonuçlar yeniden puanlanır. |
 | Derse bağlama | Deneme başlığındaki ders listesi (kimlik ile) |
 | Kim | Yönetici, etüt mesulü |

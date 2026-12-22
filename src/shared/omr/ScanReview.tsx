@@ -129,7 +129,7 @@ export default function ScanReview({ sheet, spec, keyItems, students, version, d
                 </fieldset>
               )}
               {sheet.scan && !sheet.scan.oriented && !sheet.orientationConfirmed && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>Yön işareti okunamadı. Fotoğrafın düz olduğunu kontrol edin.</span><button type="button" className="btn-secondary" onClick={() => onEdit({ orientationConfirmed: true })}>Yönü doğrula</button></div>}
-              {duplicate && <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">Bu öğrenciye ait birden fazla form var. Kullanacağınız formu listede bırakın.</p>}
+              {duplicate && <p className="mt-3 text-sm text-amber-800 dark:text-amber-300">Bu öğrenciye ait birden fazla form var. Doğru okumayı listede “Bunu kullan” ile seçin; form başka öğrencininse öğrenciyi burada düzeltin.</p>}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-2">
                 <button type="button" aria-pressed={all} className="text-xs font-medium underline decoration-rule underline-offset-4" onClick={() => setAll(!all)}>{all ? "Sorunlu sorulara dön" : "Tüm cevapları gör"}</button>
                 {all ? <label className="flex items-center gap-1.5 text-xs text-lead"><input type="checkbox" checked={showKey} onChange={(e) => setShowKey(e.target.checked)} /> Cevap anahtarı</label> : (
