@@ -4,6 +4,7 @@ import { prisma } from "@/shared/db";
 import { conflict, invalid, unauthorized } from "@/shared/errors";
 import { parse, z } from "@/shared/validation";
 import { adminOrThrow } from "./institutions";
+import { landingOf } from "./access-policy";
 import { createSession } from "./session";
 
 /** Kullanıcı yokken de bir karşılaştırma yapılır: yanıt süresi e-postanın kayıtlı olup olmadığını ele vermesin. */
@@ -35,9 +36,9 @@ export async function login(input: unknown) {
     throw unauthorized("E-posta veya şifre hatalı.");
   }
   const first = user.memberships[0];
-  await createSession(user.id, first?.institutionId);
-  if (user.platformAdmin?.id === 1) return { redirectTo: "/admin" };
-  return { redirectTo: first?.role === "OWNER" || first?.role === "MENTOR" ? "/kurum" : "/sorular" };
+  // Şifreyle aynı okumadaki sürüm: şifre bu sırada değiştiyse eski şifreyle açılan oturum geçersizdir
+  await createSession(user.id, user.sessionVersion, first?.institutionId);
+  return { redirectTo: landingOf(user.platformAdmin?.id === 1, first?.role) };
 }
 
 const NAME_MSG = "1–120 karakterlik bir ad soyad girin.";

@@ -3,6 +3,7 @@ import { prisma } from "@/shared/db";
 import { conflict, forbidden, invalid, notFound, unauthorized } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
 import { featureOverrides, INSTITUTION_TYPES, isCapability, parseFeatures, toInstitutionType, type Features } from "../institution-types";
+import { passwordSetElsewhere, PASSWORD_ELSEWHERE } from "./access-policy";
 import { createSession, getSession } from "./session";
 
 export async function switchInstitution(institutionId: string) {
@@ -10,7 +11,7 @@ export async function switchInstitution(institutionId: string) {
   if (!session?.account) throw unauthorized();
   const institution = session.institutions.find((choice) => choice.id === institutionId);
   if (!institution) throw forbidden("Bu kuruma üyeliğiniz yok.");
-  await createSession(session.account.id, institution.id);
+  await createSession(session.account.id, session.version, institution.id);
   return institution;
 }
 
@@ -34,13 +35,16 @@ export async function listInstitutionsForAdmin() {
     prisma.institutionGroup.findMany({ orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     prisma.institution.findMany({
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      include: { memberships: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true } } } } },
+      include: { memberships: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true, passwordUnitId: true } } } } },
     }),
   ]);
   return {
     groups,
-    institutions: institutions.map(({ features, type, ...institution }) => ({
+    institutions: institutions.map(({ features, type, memberships, ...institution }) => ({
       ...institution,
+      memberships: memberships.map(({ role, user: { passwordUnitId, ...user } }) => ({
+        role, user, passwordElsewhere: passwordSetElsewhere({ passwordUnitId }, institution.id),
+      })),
       type: toInstitutionType(type),
       features: parseFeatures(features),
     })),
@@ -161,9 +165,17 @@ export async function changeMembership(institutionId: string, input: unknown) {
   const membership = { userId: user.id, institutionId };
   // Etüt mesulü üyeliği personel kaydına bağlıdır ve kurum yöneticisinin Personel ekranından açılır; burada
   // OWNER / MEMBER verilince mesul bağı ve birimin şifre yönetimi (mentors.ts > managesPassword) kalkar
-  await prisma.institutionMembership.upsert({
-    where: { userId_institutionId: membership },
-    create: { ...membership, role },
-    update: { role, teacherId: null, managesPassword: false },
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.institutionMembership.findUnique({ where: { userId_institutionId: membership }, select: { role: true } });
+    await tx.institutionMembership.upsert({
+      where: { userId_institutionId: membership },
+      create: { ...membership, role },
+      update: { role, teacherId: null, managesPassword: false },
+    });
+    // Yeni yetki veriliyorsa (yetki düşürülürken değil) şifreyi başka birim belirlemiş olmamalı. Yazdıktan sonra okunur:
+    // o birim aynı anda şifre belirletiyorsa ikisinden biri geri alınır (mentors.ts > acceptInvite)
+    if (current && (role === "MEMBER" || current.role === "OWNER")) return;
+    const account = await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordUnitId: true } });
+    if (passwordSetElsewhere(account, institutionId)) throw conflict(PASSWORD_ELSEWHERE);
   });
 }

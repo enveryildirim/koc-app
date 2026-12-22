@@ -148,7 +148,7 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[], by: { scop
     where: { ownerId, id: { in: ids }, archivedAt: null, withdrawnByAuthorAt: null, ...scopeWhere(by.scope) },
     select: {
       id: true, type: true, content: true, transcript: true, imageKey: true, answer: true, explanation: true, topic: true, level: true,
-      subject: true, grade: true, text: true, sourceNote: true, agentNote: true, curriculumTopicId: true, transcriptBy: true,
+      subject: true, grade: true, text: true, sourceNote: true, agentNote: true, curriculumTopicId: true, transcriptBy: true, agentFilled: true,
     },
   });
   const outcomes = list.some((x) => x.outcome?.trim()) ? await curriculumOutcomes(ownerId) : [];
@@ -236,6 +236,9 @@ export async function agentUpdate(ownerId: string, list: AgentEdit[], by: { scop
     }
     // Cevap, çözüm, konu ya da düzey değiştiyse öğretmen yeniden bakar; yalnızca metin ya da not yazıldıysa onay durumu değişmez
     if (filled.some((k) => k !== "text")) data.needsReview = true;
+    // Soru bir sınavda olabilir: doldurulan cevap ve çözüm onaya kadar kitapçıkta ve çözüm sayfasında görünmez
+    const unreviewed = filled.filter((k) => k === "answer" || k === "explanation");
+    if (unreviewed.length) data.agentFilled = [...new Set([...r.agentFilled.split(" ").filter(Boolean), ...unreviewed])].join(" ");
     if (outcome && !r.topic && !topic) {
       topic = outcome.topic;
       filled.push("topic");

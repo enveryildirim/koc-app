@@ -16,7 +16,7 @@ import { searchOf } from "./item-fields";
 const ITEM_FIELDS = {
   sourceId: true, page: true, crop: true, curriculumTopicId: true, archivedAt: true, imageKey: true, type: true, content: true,
   subject: true, topic: true, grade: true, difficulty: true, level: true, answer: true, text: true, explanation: true, sourceNote: true,
-  origin: true, needsReview: true, agentNote: true, basis: true, answerBy: true, transcript: true, transcriptBy: true, imageHash: true,
+  origin: true, needsReview: true, agentNote: true, basis: true, answerBy: true, agentFilled: true, transcript: true, transcriptBy: true, imageHash: true,
   createdAt: true,
 } as const;
 
@@ -79,6 +79,7 @@ const QuestionPackage = z.object({
     agentNote: text(5_000),
     basis: text(20),
     answerBy: text(20),
+    agentFilled: text(40),
     transcript: text(100_000),
     transcriptBy: text(20),
     imageHash: text(64),
@@ -155,7 +156,7 @@ export async function importQuestionPackage(
       ...c, ownerId, sourceId, page: sourceId ? it.page : null, crop: sourceId ? it.crop : "", archivedAt: it.archivedAt, imageKey,
       type: it.type, content: it.content, difficulty: it.difficulty, level: it.level, answer: it.answer, text: it.text,
       explanation: it.explanation, sourceNote: it.sourceNote, searchText: searchOf(c, it.text, it.sourceNote), origin: it.origin,
-      needsReview: it.needsReview, agentNote: it.agentNote, basis: it.basis, answerBy: it.answerBy, transcript: it.transcript,
+      needsReview: it.needsReview, agentNote: it.agentNote, basis: it.basis, answerBy: it.answerBy, agentFilled: it.agentFilled, transcript: it.transcript,
       transcriptBy: it.transcriptBy, imageHash: it.imageHash, ...(it.createdAt ? { createdAt: it.createdAt } : {}),
     });
   }

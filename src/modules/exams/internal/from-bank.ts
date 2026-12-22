@@ -243,6 +243,7 @@ const PAGE_MM = 210;
 /**
  * Kitapçık sırasıyla bölümlerin soruları. X kitapçığında j. soru = A'daki orderFor(X)[j].
  * widthMm: kesilmiş sorunun kaynaktaki genişliği (biliniyorsa); yazılan soruda content dolu gelir.
+ * Yapay zekânın doldurduğu cevap ve çözüm öğretmen onaylayana kadar boş gelir.
  * Havuzdan silinmiş sorular null döner.
  */
 export async function bookletOf(ownerId: string, secs: ExamSection[], booklet: string) {
@@ -263,7 +264,8 @@ export async function bookletOf(ownerId: string, secs: ExamSection[], booklet: s
       name: s.name,
       questions: order.map((i) => {
         const q = found.get(items[i]);
-        return q ? { id: q.id, widthMm: widthOf(q.crop), type: q.type, content: q.content, hasImage: q.hasImage, answer: q.answer, explanation: q.explanation } : null;
+        const shown = (field: "answer" | "explanation") => (q && !q.unreviewed.includes(field) ? q[field] : "");
+        return q ? { id: q.id, widthMm: widthOf(q.crop), type: q.type, content: q.content, hasImage: q.hasImage, answer: shown("answer"), explanation: shown("explanation") } : null;
       }),
     };
   });

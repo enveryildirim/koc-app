@@ -101,7 +101,7 @@ Metin yazılmasa da aynı görselin ikinci kez kesilmesi yakalanır: kesme ekran
 Agent havuzdaki soruların eksiğini doldurabilir: cevap, çözüm, konu (müfredata bağlanır), bilişsel düzey, kesilmiş sorunun metni. Örnek: "Kâfiye Seviye-5'te cevabı olmayan soruları çöz", ya da `maintain_questions` tarifi.
 
 - Agent yalnızca **boş** alanı doldurur. Dolu bir alanı (öğretmenin ya da kaynağın yazdığını) değiştirmez; yanlış bulursa notuna yazar.
-- Cevap, çözüm, konu ya da bilişsel düzey dolduran soru **yeniden onaya düşer**; agent'ın verdiği cevap "Anahtarsız, agent çözdü" grubunda görünür. Onaylanana kadar soru havuzda ve sınavda görünmez.
+- Cevap, çözüm, konu ya da bilişsel düzey dolduran soru **yeniden onaya düşer**; agent'ın verdiği cevap "Anahtarsız, agent çözdü" grubunda görünür. Onaylanana kadar soru havuzda ve sınavda görünmez. Soru daha önce bir sınava girdiyse sınavda kalır; agent'ın yazdığı cevap ve çözüm onaya kadar kitapçıkta ve çözüm sayfasında gösterilmez (`QuestionItem.agentFilled`).
 - Emin olmadığı soruyu boş bırakır ve **Bakım notu: …** diye not düşer. Not alan soru bir sonraki turda agent'ın önüne gelmez.
 - Kesilmiş sorunun yalnızca metni yazıldıysa soru onaya düşmez (bkz. 4).
 

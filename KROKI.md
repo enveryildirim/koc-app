@@ -204,6 +204,7 @@ Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Ku
 | | |
 |---|---|
 | Oluşur | `/admin` (platform yöneticisi): **Kurum aç** → kurumu seç → **Birim aç** (ad + tür). Kurumun diğer birimlerindeki yöneticiler yeni birime de yönetici olarak eklenir. |
+| Hesap şifresi | Şifreyi ilk kez bir birimin daveti belirlediyse hesap başka birime bağlanamaz (o birimin yöneticisi şifreyi biliyor olabilir). `/admin` → **Şifre bağlantısı**: kişi yeni şifresini kendisi belirler, sonra hesap her birime bağlanır. |
 | Düzenlenir | `/admin` → birim: ad, tür (açılıp kapanacak özelliklerin önizlemesiyle; veri silinmez), yetenekler, üyelikler. Birim başka kuruma taşınmaz. |
 | Kişi aktarılır | Öğrenciler ve Personel → **Başka birimden ekle** (`?copy=1`, yan panel): aynı kurumun, yöneticisi olunan diğer biriminden kişiler seçilip bu birime kopyalanır. Öğrencide numara, ad, veli ve telefon (hedef sınıf seçilebilir), personelde ad, branş ve rol gelir; aynı numaralı öğrenci ya da aynı adlı kişi atlanır. İki kayıt birbirine bağlı değildir; sınav, yoklama, giriş linki kopyalanmaz. Düğme yalnızca böyle bir birim varken görünür. |
 | Kullanılır | Kenar çubuğundaki birim menüsü birimleri kurum adı altında, türüyle gruplar. Şimdilik yalnızca **Dönem dersleri** yeteneği ekranları açıp kapatır (dönemlik ders aktarımı, kişisel deneme); diğer yetenekler türe özel ekranlar geldikçe etkili olur. |
