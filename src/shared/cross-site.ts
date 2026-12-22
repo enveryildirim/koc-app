@@ -1,15 +1,15 @@
-import { NextResponse, type NextRequest } from "next/server";
-
 /**
- * Başka siteden gönderilen değiştiren istekleri (CSRF) reddeder: giriş, çıkış, kurum API'si, giriş bağlantısı onayı.
+ * Başka siteden gönderilen değiştiren istekleri (CSRF) ayırır: giriş, çıkış, kurum API'si, giriş bağlantısı onayı.
  * Oturum çerezi SameSite=Lax olsa da giriş (çerez yokken) ve çıkış gibi istekler başka siteden tetiklenebilir; burada
  * tarayıcının bildirdiği kaynağa bakılır.
  * - `Sec-Fetch-Site` varsa yalnızca `same-origin` ve `none` (adres çubuğu, yer imi) kabul edilir.
  * - Yoksa (eski tarayıcı) `Origin` varsa isteğin adresiyle aynı olmalı; `Origin: null` reddedilir.
  * - İkisi de yoksa istek tarayıcıdan gelmiyordur (betik, sunucu); çerezle kimlik taşımaz, geçer.
- * MCP uç noktası ve OAuth rotaları kapsam dışıdır: başka uygulamalar tarafından çağrılmak üzere yapılmıştır ve kendi
- * kaynak denetimleri vardır (src/mcp/endpoint.ts > acceptsMcpOrigin).
- * Sunucu eylemlerinin (server action) kaynak denetimini Next.js kendisi yapar.
+ *
+ * Denetim `shared/http > api` içinde ve `/o/[token]` rotasında yapılır. **Middleware'e taşınmamalı:** Next.js,
+ * middleware'in eşleştiği isteklerin gövdesini kopyalar ve 10 MB'tan sonrasını atar; büyük yüklemeler (kaynak PDF'i,
+ * kurum paketi) bozulur. MCP uç noktası ve OAuth rotaları kapsam dışıdır: başka uygulamalar çağırsın diye yapılmıştır,
+ * kendi kaynak denetimleri vardır (src/mcp/endpoint.ts > acceptsMcpOrigin). Sunucu eylemlerini Next.js kendisi denetler.
  */
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -26,10 +26,5 @@ export function crossSite(req: Request) {
   }
 }
 
-export function middleware(req: NextRequest) {
-  if (SAFE.has(req.method) || req.nextUrl.pathname.startsWith("/api/mcp")) return NextResponse.next();
-  if (crossSite(req)) return NextResponse.json({ error: "Bu istek başka bir siteden gönderilemez." }, { status: 403 });
-  return NextResponse.next();
-}
-
-export const config = { matcher: ["/api/:path*", "/o/:path*"] };
+/** Reddedilmesi gereken istek: veri değiştiren yöntem ve başka site. */
+export const crossSiteWrite = (req: Request) => !SAFE.has(req.method) && crossSite(req);

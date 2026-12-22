@@ -1,14 +1,13 @@
-import { api, type Params } from "@/shared/http";
+import { api, readForm, type Params } from "@/shared/http";
 import { invalid } from "@/shared/errors";
 import { ownerOrThrow } from "@/modules/identity/server";
 import { updateWrittenItem } from "@/modules/question-bank/server";
+import { LIMITS } from "@/modules/question-bank";
 
 /** Yazılan soruyu güncelle (multipart): meta = JSON (WrittenMeta), image = yeni görsel, removeImage = "1" görseli kaldırır. */
 export const PUT = api<Params<{ id: string }>>(async (req, ctx) => {
   const ownerId = await ownerOrThrow();
-  const form = await req.formData().catch(() => {
-    throw invalid("Geçersiz istek.");
-  });
+  const form = await readForm(req, LIMITS.requestMB);
   let meta: unknown;
   try {
     meta = JSON.parse(String(form.get("meta") ?? "{}"));

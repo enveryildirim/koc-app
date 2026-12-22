@@ -1,7 +1,7 @@
 import { destroySession } from "@/modules/identity/server";
-import { seeOther } from "@/shared/http";
+import { api, seeOther } from "@/shared/http";
 
-export async function POST() {
+export const POST = api(async () => {
   await destroySession();
   return seeOther("/");
-}
+});

@@ -14,7 +14,7 @@ import {
 import { manageParentLinks, parentLinkToken, parentReportByToken } from "@/modules/reporting/server";
 import { createHomework } from "@/modules/homework/server";
 import { createBankServer } from "@/mcp/bank-server";
-import { crossSite } from "@/middleware";
+import { crossSite } from "@/shared/cross-site";
 import { openToken, sealToken, tokenHash } from "@/shared/secret-token";
 import { prisma } from "@/shared/db";
 

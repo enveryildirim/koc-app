@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, signInWithAccessLink } from "@/modules/identity/server";
+import { crossSiteWrite } from "@/shared/cross-site";
 import { seeOther } from "@/shared/http";
 
 type Ctx = { params: Promise<{ token: string }> };
@@ -31,8 +32,6 @@ export async function GET(req: Request, ctx: Ctx) {
 
 /** Onaylanan giriş. Yalnızca aynı siteden gönderilen form kabul edilir. */
 export async function POST(req: Request, ctx: Ctx) {
-  const origin = req.headers.get("origin");
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if (origin && (!host || new URL(origin).host !== host)) return new NextResponse("Geçersiz istek.", { status: 403 });
+  if (crossSiteWrite(req)) return new NextResponse("Geçersiz istek.", { status: 403 });
   return signIn((await ctx.params).token);
 }
