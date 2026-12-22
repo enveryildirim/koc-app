@@ -578,10 +578,10 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Sonuçları girmek",
         steps: [
           "“Sonuç gir” bölümünde “Optik form tara” ya da “Okuyucu dosyası yükle” sekmesini açın.",
-          "“Kamerayla okut”u açın. Dört siyah kareyi kadraja alın ve her kâğıt için “Formu okut”a basın. Son formun durumunu çekim düğmesinin üstünde görebilirsiniz.",
+          "“Kamerayla okut”u açın ve dört siyah kareyi kadraja alın. Köşeler yeşil olunca telefonu sabit tutun; fotoğraf kendiliğinden çekilir. Öğrencinin adını görünce sıradaki kâğıda geçin.",
           "Kamera oturumunun sonunda “Bitir ve incele” ile form listesine dönün. Fotoğrafınız hazırsa “Dosya yükle”yi de kullanabilirsiniz.",
           "Kontrol gereken formu açın. Fotoğrafta vurgulanan silik şıkkın gerçekten işaretlenip işaretlenmediğini doğrulayın. Gerekirse öğrenci numarasını düzeltin.",
-          "Kayda hazır formları kaydedin. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
+          "Kayda hazır formları kaydedin. Kaydetmeden sayfadan çıkarsanız okutulan formlar silinir. Okuyucu dosyalarını “TXT / DAT dosyası seç” üzerinden yükleyip kaydedebilirsiniz.",
         ],
       },
       {
@@ -604,7 +604,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       },
       {
         q: "Aynı öğrencinin formu iki kez okutulursa ne olur?",
-        a: "Öğrencinin kayıtlı sonucu varsa optik incelemesinde hangi sonucu kullanacağınızı seçersiniz.",
+        a: "Cevaplar aynıysa form listeye ikinci kez eklenmez, “Zaten okutuldu” yazar. Cevaplar farklıysa iki okuma tek satırda durur; doğru olanın yanındaki “Bunu kullan”a basın. Öğrencinin kayıtlı sonucu varsa optik incelemesinde hangi sonucu kullanacağınızı seçersiniz.",
       },
     ],
     related: [

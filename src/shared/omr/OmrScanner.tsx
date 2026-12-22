@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { archiveScan, labelArchivedScans } from "./archive-client";
 import { WRONG_FORM } from "./form-code";
 import type { FormSpec } from "./layout";
@@ -11,7 +12,7 @@ import { readPhoto, type PhotoReaderReply } from "./read-photo";
 import ScanCamera, { type CameraReading } from "./ScanCamera";
 import ScanReview, { type KeyItem } from "./ScanReview";
 import type { ScanResult } from "./scan";
-import { reviewIssues, scanNumber, type ScanOutcome, type ScanState, type Sheet } from "./session";
+import { DUPLICATE_STUDENT, differentAnswers, lookalikeOf, repeatOf, reviewIssues, scanNumber, type ScanOutcome, type ScanState, type Sheet } from "./session";
 
 export type { KeyItem } from "./ScanReview";
 
@@ -43,7 +44,10 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const [versions, setVersions] = useState(existing);
   const [retry, setRetry] = useState<number>();
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [lastCameraNumber, setLastCameraNumber] = useState<number>();
+  const [autoCapture, setAutoCapture] = useState(true);
+  const [lastShot, setLastShot] = useState<{ number: number; repeat?: boolean }>();
+  /** Son yüklemede, daha önce okutulduğu için listeye eklenmeyen formların öğrencileri. */
+  const [repeated, setRepeated] = useState<string[]>([]);
   const [lastReadNumber, setLastReadNumber] = useState<number>();
   const [selected, setSelected] = useState<number>();
   const [filter, setFilter] = useState<"all" | ScanState>("all");
@@ -53,6 +57,8 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const fileInput = useRef<HTMLInputElement>(null);
   const sheetList = useRef<HTMLElement>(null);
   const nextNumber = useRef(1);
+  /** `sheets` ile aynı liste; sıradaki okuma, bir önceki okumanın sonucunu yeniden çizimi beklemeden görür. */
+  const latest = useRef<Sheet[]>([]);
   const pending = useRef<Job[]>([]);
   const processing = useRef(false);
   const mounted = useRef(false);
@@ -86,8 +92,16 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
     const state: ScanState = sheet.status === "done" ? (issues.length ? "review" : "ready") : sheet.status;
     return { sheet, issues, state };
   });
+  // Aynı öğrencinin farklı okunan formları tek satırdır: hangisinin doğru olduğu orada seçilir.
+  const studentOf = ({ sheet }: (typeof queue)[number]) => sheet.status === "done" ? scanNumber(sheet.studentNo) : "";
+  const rows = queue.flatMap((entry) => {
+    const no = studentOf(entry);
+    if ((counts.get(no) ?? 0) < 2 || !Object.hasOwn(students, no)) return [{ state: entry.state, entries: [entry] }];
+    const entries = queue.filter((other) => studentOf(other) === no);
+    return entries[0] === entry ? [{ state: "review" as const, entries }] : [];
+  });
   const ready = queue.filter((entry) => entry.state === "ready");
-  const totals = queue.reduce((total, entry) => ({ ...total, [entry.state]: total[entry.state] + 1 }), {
+  const totals = rows.reduce((total, entry) => ({ ...total, [entry.state]: total[entry.state] + 1 }), {
     queued: 0, reading: 0, ready: 0, review: 0, retry: 0, saved: 0, kept: 0,
   });
   const current = queue.find(({ sheet }) => sheet.number === selected);
@@ -95,18 +109,28 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   const nextReview = toReview.find(({ sheet }) => selected !== undefined && sheet.number > selected) ?? toReview.find(({ sheet }) => sheet.number !== selected);
   const open = current?.sheet;
   const lastRead = queue.find(({ sheet }) => sheet.number === lastReadNumber);
-  const status = saveStatus || (lastRead ? `${lastRead.sheet.number}. form · ${labels[lastRead.state]}` : "");
-  const lastCamera = queue.find(({ sheet }) => sheet.number === lastCameraNumber);
+  const status = saveStatus || (repeated.length ? `Zaten okutulmuştu, yeniden eklenmedi: ${repeated.join(", ")}`
+    : lastRead ? `${lastRead.sheet.number}. form · ${labels[lastRead.state]}` : "");
+  const lastCamera = queue.find(({ sheet }) => sheet.number === lastShot?.number);
   const cameraReading: CameraReading | undefined = lastCamera && {
     number: lastCamera.sheet.number,
     state: lastCamera.state,
-    label: lastCamera.state === "retry" ? "Okunamadı" : labels[lastCamera.state],
+    label: lastShot?.repeat ? "Zaten okutuldu" : lastCamera.state === "retry" ? "Okunamadı" : labels[lastCamera.state],
+    repeat: lastShot?.repeat,
     student: students[scanNumber(lastCamera.sheet.studentNo)],
     detail: lastCamera.issues[0] ?? lastCamera.sheet.error,
   };
 
+  useLeaveWarning(sheets.some(({ status }) => status !== "saved" && status !== "kept"),
+    "Okutulan formlar henüz kaydedilmedi. Sayfadan çıkarsanız silinir. Çıkılsın mı?");
+
+  function update(change: (previous: Sheet[]) => Sheet[]) {
+    latest.current = change(latest.current);
+    setSheets(latest.current);
+  }
+
   function patch(number: number, value: Partial<Sheet>) {
-    setSheets((previous) => previous.map((sheet) => sheet.number === number ? { ...sheet, ...value } : sheet));
+    update((previous) => previous.map((sheet) => sheet.number === number ? { ...sheet, ...value } : sheet));
   }
 
   function releasePreview(number: number) {
@@ -145,14 +169,27 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
         const scan = await readInWorker(image);
         archive({ scan });
         if (!mounted.current) break;
-        patch(job.number, {
+        const sheet: Sheet = {
+          ...latest.current.find(({ number }) => number === job.number),
+          number: job.number,
+          fileName: job.fileName,
           status: "done",
           scan,
           studentNo: scan.studentNo,
           booklet: booklets.length === 1 ? booklets[0] : scan.booklet,
           answers: scan.questions.map((question) => question.marked),
           reviewed: [],
-        });
+        };
+        const repeat = repeatOf(sheet, latest.current, students);
+        if (repeat) {
+          remove(job.number);
+          if (job.number === nextNumber.current - 1) nextNumber.current--; // form numaraları atlamasın
+          setLastReadNumber(repeat.number);
+          setLastShot((shot) => shot?.number === job.number ? { number: repeat.number, repeat: true } : shot);
+          setRepeated((names) => [...names, `${students[scanNumber(repeat.studentNo)]} (${repeat.number}. form)`]);
+          continue;
+        }
+        patch(job.number, { ...sheet, sameAs: lookalikeOf(sheet, latest.current, students)?.number });
       } catch (failure) {
         const error = failure instanceof Error ? failure.message : "Form okunamadı.";
         archive({ error });
@@ -185,6 +222,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   function enqueue(images: { fileName: string; image: Blob }[], replace?: number) {
     if (!images.length) return;
     setSaveStatus("");
+    if (!processing.current) setRepeated([]);
     const added = images.map(({ fileName, image }, index) => ({
       image, sheet: { number: index === 0 && replace ? replace : nextNumber.current++, fileName, status: "queued", studentNo: "", booklet: "", answers: [], reviewed: [] } satisfies Sheet,
     }));
@@ -193,7 +231,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       setRetry(undefined);
       setSelected(undefined);
     }
-    setSheets((previous) => {
+    update((previous) => {
       const changed = new Map(added.map(({ sheet }) => [sheet.number, sheet]));
       const previousNumbers = new Set(previous.map((sheet) => sheet.number));
       return [...previous.map((sheet) => changed.get(sheet.number) ?? sheet), ...added.filter(({ sheet }) => !previousNumbers.has(sheet.number)).map(({ sheet }) => sheet)];
@@ -210,7 +248,8 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
   function remove(number: number) {
     releasePreview(number);
     if (retry === number) setRetry(undefined);
-    setSheets((previous) => previous.filter((sheet) => sheet.number !== number));
+    update((previous) => previous.filter((sheet) => sheet.number !== number)
+      .map((sheet) => sheet.sameAs === number ? { ...sheet, sameAs: undefined } : sheet));
   }
 
   async function saveReady() {
@@ -237,7 +276,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       if (outcome.status === "saved") releasePreview(number);
     }
     void labelSaved(ready.filter(({ sheet }) => byId.get(sheet.number)?.status === "saved").map(({ sheet }) => sheet));
-    setSheets((previous) => previous.map((sheet) => {
+    update((previous) => previous.map((sheet) => {
       const outcome = byId.get(sheet.number);
       if (!outcome) return sheet;
       if (outcome.status === "saved") return { ...sheet, status: "saved", image: undefined, scan: undefined };
@@ -260,7 +299,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
 
   function openCamera(number?: number) {
     setRetry(number);
-    setLastCameraNumber(undefined);
+    setLastShot(undefined);
     setCameraOpen(true);
   }
 
@@ -273,7 +312,7 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
     }
   }
 
-  const visible = queue.filter((entry) => filter === "all" || filter === entry.state);
+  const visible = rows.filter((entry) => filter === "all" || filter === entry.state);
   const filters = ["ready", "review", "retry", "saved", "kept"] as const;
 
   return (
@@ -291,23 +330,30 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
       </section>
       {cameraOpen && <ScanCamera
         reading={cameraReading} retry={retry} totals={totals} hasSheets={sheets.length > 0}
-        onCapture={(image, replace) => setLastCameraNumber(enqueue([{ fileName: "Kamera görüntüsü", image }], replace))}
+        auto={autoCapture} onAuto={setAutoCapture}
+        onCapture={(image, replace) => {
+          const number = enqueue([{ fileName: "Kamera görüntüsü", image }], replace);
+          if (number) setLastShot({ number });
+        }}
         onFiles={upload}
-        onSkipRetry={() => { setRetry(undefined); setLastCameraNumber(undefined); }}
+        onSkipRetry={() => { setRetry(undefined); setLastShot(undefined); }}
         onClose={closeCamera}
       />}
       {sheets.length > 0 && (
         <section ref={sheetList} tabIndex={-1} className="card scroll-mt-16" aria-label="Okutulan formlar">
           <div className="flex flex-wrap items-center gap-1 border-b border-rule px-3 py-2">
-            {([{ key: "all", title: "Tümü", count: sheets.length }, ...filters.filter((key) => totals[key] || filter === key).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
+            {([{ key: "all", title: "Tümü", count: rows.length }, ...filters.filter((key) => totals[key] || filter === key).map((key) => ({ key, title: labels[key], count: totals[key] }))] as const).map(({ key, title, count }) => (
               <button type="button" key={key} aria-pressed={filter === key} className={`btn min-h-8 px-2.5 py-1 text-xs ${filter === key ? "bg-mist text-graphite" : "text-lead hover:bg-paper"}`} onClick={() => setFilter(key)}>{title} <span className="num">{count}</span></button>
             ))}
             {totals.queued + totals.reading > 0 && <span className="px-1 text-sm text-lead">{totals.queued + totals.reading} form işleniyor</span>}
           </div>
           {visible.length === 0 && <p className="px-4 py-5 text-sm text-lead">Bu durumda form yok.</p>}
           <ol className="divide-y divide-rule">
-            {visible.map(({ sheet, state, issues }) => (
-              <li key={sheet.number} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+            {visible.map(({ state, entries }) => {
+              if (entries.length > 1) return <Conflict key={entries[0].sheet.number} entries={entries} student={students[scanNumber(entries[0].sheet.studentNo)]} disabled={saving}
+                onOpen={setSelected} onUse={(number) => entries.forEach(({ sheet }) => { if (sheet.number !== number) remove(sheet.number); })} />;
+              const { sheet, issues } = entries[0];
+              return <li key={sheet.number} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-4 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
                 <span className="num min-w-7 pt-1 text-sm font-semibold text-lead">{sheet.number}.</span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold" title={sheet.fileName}>{students[scanNumber(sheet.studentNo)] ?? sheet.fileName}</p>
@@ -319,8 +365,8 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
                   {state === "kept" && <button type="button" className="btn-secondary" disabled={saving} onClick={() => patch(sheet.number, { status: "done" })}>Geri al<span className="sr-only"> · {sheet.number}. form</span></button>}
                   {state !== "saved" && state !== "queued" && state !== "reading" && <button type="button" className="link-danger" disabled={saving} onClick={() => remove(sheet.number)}>Kaldır<span className="sr-only"> · {sheet.number}. form</span></button>}
                 </div>
-              </li>
-            ))}
+              </li>;
+            })}
           </ol>
           <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-lg border-t border-rule bg-surface px-4 py-3">
             {totals.saved > 0 ? <Link href={resultsHref} className="text-sm font-semibold underline">Sonuçları görüntüle</Link> : <span className="text-sm text-lead">{ready.length} form kayda hazır</span>}
@@ -339,6 +385,33 @@ export default function OmrScanner({ spec, keys, saveUrl, resultsHref, students,
         onEdit={(update) => patch(open.number, { error: undefined, ...update })} onClose={() => setSelected(undefined)}
         onRetry={() => { setSelected(undefined); openCamera(open.number); }} />}
     </div>
+  );
+}
+
+/** Aynı öğrenciye ait, cevapları farklı okunan formlar: doğru olan burada seçilir, ötekiler listeden çıkar. */
+function Conflict({ entries, student, disabled, onOpen, onUse }: {
+  entries: { sheet: Sheet; issues: string[] }[]; student: string; disabled: boolean; onOpen: (number: number) => void; onUse: (number: number) => void;
+}) {
+  const [first, ...others] = entries.map(({ sheet }) => sheet);
+  const different = Math.max(...others.map((sheet) => differentAnswers(first, sheet)));
+  return (
+    <li className="space-y-2 px-4 py-2">
+      <div>
+        <p className="text-sm font-semibold">{student}</p>
+        <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">{entries.length} okuma var{different ? `, ${different} soruda farklı` : ""}. Hangisi doğru?</p>
+      </div>
+      <ul className="space-y-1.5">
+        {entries.map(({ sheet, issues }) => (
+          <li key={sheet.number} className="flex flex-wrap items-center gap-2">
+            <span className="num min-w-16 text-sm">{sheet.number}. form</span>
+            <span className="min-w-0 flex-1 text-xs text-lead">{issues.filter((issue) => issue !== DUPLICATE_STUDENT).join(" · ")}</span>
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => onOpen(sheet.number)}>İncele<span className="sr-only"> · {sheet.number}. form</span></button>
+            <button type="button" className="btn-secondary" disabled={disabled} onClick={() => onUse(sheet.number)}>Bunu kullan<span className="sr-only"> · {sheet.number}. form</span></button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-lead">Formlar iki ayrı öğrencininse “İncele” ile yanlış formun öğrencisini düzeltin.</p>
+    </li>
   );
 }
 

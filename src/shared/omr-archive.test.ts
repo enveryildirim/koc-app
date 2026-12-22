@@ -16,7 +16,7 @@ beforeAll(async () => {
   archive = await import("./omr-archive");
 });
 
-function form(meta: object, image: Uint8Array = JPG) {
+function form(meta: object, image: Uint8Array<ArrayBuffer> = JPG) {
   const f = new FormData();
   f.append("image", new Blob([image]));
   f.append("meta", JSON.stringify(meta));

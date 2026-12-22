@@ -1,7 +1,9 @@
 "use client";
 
-import { Camera, Check, CircleAlert, ScanLine } from "lucide-react";
+import { Camera, Check, CircleAlert, Copy, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ARMED, HELD, MAX_AUTO_TRIES, nextAuto, PREVIEW_INTERVAL_MS } from "./auto-capture";
+import { WRONG_FORM } from "./form-code";
 import { MARKERS } from "./layout";
 import { locatePage } from "./page-geometry";
 import { MAX_PHOTO_DIM, photoQualityHint } from "./photo-quality";
@@ -20,6 +22,8 @@ export type CameraReading = {
   label: string;
   student?: string;
   detail?: string;
+  /** Bu form daha önce okutulmuş; yeni çekim listeye eklenmedi. */
+  repeat?: boolean;
 };
 
 type Props = {
@@ -27,6 +31,9 @@ type Props = {
   retry?: number;
   totals: Pick<Record<ScanState, number>, "ready" | "review" | "retry">;
   hasSheets: boolean;
+  /** Form net ve sabit durunca kendiliğinden çekilsin mi */
+  auto: boolean;
+  onAuto: (on: boolean) => void;
   onCapture: (image: Blob, replace?: number) => void;
   onFiles: (files: File[], replace?: number) => void;
   onSkipRetry: () => void;
@@ -37,11 +44,17 @@ type Frame = {
   message: string;
   clear: boolean;
   corners?: number[][];
+  /** Form çekildi, kâğıdın değişmesi bekleniyor */
+  held?: boolean;
+};
+
+const RESULT_TEXT: Partial<Record<ScanState | "repeat", string>> = {
+  ready: "Okundu", review: "Okundu, sonra kontrol edilecek", retry: "Aynı kâğıdı tutun", repeat: "Zaten okutuldu",
 };
 
 const WAITING_FRAME: Frame = { message: FRAME_HINT, clear: false };
 
-export default function ScanCamera({ reading, retry, totals, hasSheets, onCapture, onFiles, onSkipRetry, onClose }: Props) {
+export default function ScanCamera({ reading, retry, totals, hasSheets, auto, onAuto, onCapture, onFiles, onSkipRetry, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -53,10 +66,16 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
   const [cameraError, setCameraError] = useState("");
   const [captureError, setCaptureError] = useState("");
   const [frame, setFrame] = useState(WAITING_FRAME);
+  const capture = useRef(ARMED);
+  const failures = useRef(0);
 
   const processing = reading?.state === "queued" || reading?.state === "reading";
   const busy = taking || processing;
   const replacement = retry ?? (reading?.state === "retry" ? reading.number : undefined);
+  // Listeden seçilen formu yeniden çekerken kadrajda başka kâğıt olabilir; o yüzden düğme beklenir.
+  const automatic = auto && retry === undefined;
+  const outcome = !reading || processing ? undefined : reading.repeat ? "repeat" : reading.state;
+  const wrongForm = reading?.detail === WRONG_FORM;
   const counts = [
     totals.ready ? `${totals.ready} kayda hazır` : "",
     totals.review ? `${totals.review} kontrol gerekli` : "",
@@ -131,10 +150,11 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return;
     let previousMessage = "";
+    capture.current = ARMED;
 
     function inspectFrame() {
       if (!source || !context || source.readyState < 2 || capturing.current) return;
-      let next = WAITING_FRAME;
+      let next: Frame = WAITING_FRAME;
       try {
         context.drawImage(source, 0, 0, width, height);
         const image = context.getImageData(0, 0, width, height);
@@ -148,14 +168,33 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
       } catch {
         // Canlı görüntüde dört köşe bir sonraki karede tekrar görünebilir.
       }
+      const { automatic, ready, takePhoto } = live.current;
+      if (automatic) {
+        const wasHeld = capture.current.phase === "held";
+        const step = nextAuto(capture.current, next, ready);
+        capture.current = step.state;
+        const held = step.state.phase === "held";
+        if (wasHeld && !held) failures.current = 0; // kâğıt değişti
+        if (held && next.corners) next = { ...next, held, message: "Sıradaki formu yerleştirin." };
+        else if (next.clear) next = { ...next, message: "Sabit tutun, kendiliğinden çekilecek." };
+        if (step.capture) takePhoto();
+      }
       if (!next.clear || next.message === previousMessage) setFrame(next);
       previousMessage = next.message;
     }
 
     inspectFrame();
-    const interval = window.setInterval(inspectFrame, 400);
+    const interval = window.setInterval(inspectFrame, PREVIEW_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [size, cameraError]);
+
+  // Okuma bitince titret (destekleyen telefonda). Okunamayan kâğıdı yerinden oynatmadan birkaç kez daha dene.
+  useEffect(() => {
+    if (!outcome) return;
+    navigator.vibrate?.(outcome === "ready" ? 80 : [60, 60, 60]);
+    if (outcome !== "retry") failures.current = 0;
+    else if (++failures.current < MAX_AUTO_TRIES && !wrongForm) capture.current = ARMED;
+  }, [outcome, reading?.number, wrongForm]);
 
   function retryCamera() {
     setCameraError("");
@@ -183,6 +222,7 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
 
     setCaptureError("");
     capturing.current = true;
+    capture.current = HELD; // düğmeyle çekilen kâğıt da kendiliğinden ikinci kez çekilmesin
     setTaking(true);
     function receive(image: Blob | null) {
       capturing.current = false;
@@ -200,14 +240,20 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
     }
   }
 
+  // Önizleme döngüsü her karede güncel durumu görsün diye.
+  const live = useRef({ automatic, ready: !busy, takePhoto });
+  useEffect(() => {
+    live.current = { automatic, ready: !busy, takePhoto };
+  });
+
   function close(review: boolean) {
     finish.current = review;
     dialog.current?.close();
   }
 
-  const inReview = reading?.state === "review" || reading?.state === "retry";
-  const ReadingIcon = inReview ? CircleAlert : reading?.state === "ready" ? Check : ScanLine;
-  const readingColor = inReview ? "text-amber-800 dark:text-amber-300" : reading?.state === "ready" ? "text-emerald-800 dark:text-emerald-300" : "text-lead";
+  const inReview = outcome === "review" || outcome === "retry";
+  const ReadingIcon = inReview ? CircleAlert : outcome === "repeat" ? Copy : outcome ? Check : ScanLine;
+  const readingColor = inReview ? "text-amber-800 dark:text-amber-300" : outcome === "repeat" ? "text-sky-800 dark:text-sky-300" : outcome ? "text-emerald-800 dark:text-emerald-300" : "text-lead";
   const videoRatio = size ? size.width / size.height : 1;
   const guideWidth = 0.42 * Math.min(1, MARKER_RATIO / videoRatio);
   const guideHeight = 0.42 * Math.min(1, videoRatio / MARKER_RATIO);
@@ -215,7 +261,7 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
     [0.5 - guideWidth, 0.5 - guideHeight], [0.5 + guideWidth, 0.5 - guideHeight],
     [0.5 + guideWidth, 0.5 + guideHeight], [0.5 - guideWidth, 0.5 + guideHeight],
   ];
-  const frameColor = frame.clear ? "border-emerald-300" : frame.corners ? "border-amber-200" : "border-white";
+  const frameColor = frame.held ? "border-white" : frame.clear ? "border-emerald-300" : frame.corners ? "border-amber-200" : "border-white";
 
   return (
     <dialog ref={dialog} aria-labelledby="optik-kamera-baslik" onClose={() => onClose(finish.current)} className={styles.dialog}>
@@ -245,6 +291,15 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
                 </div>
               )}
             </div>
+            {reading && outcome && !cameraError && (
+              <div key={`${reading.number}:${outcome}`} aria-hidden="true" className={`${styles.result} ${inReview ? "bg-amber-100 text-amber-950" : outcome === "repeat" ? "bg-sky-100 text-sky-950" : "bg-emerald-100 text-emerald-950"}`}>
+                <ReadingIcon size={28} className="shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-lg leading-tight font-semibold">{outcome === "retry" ? "Okunamadı" : reading.student ?? "Öğrenci bulunamadı"}</p>
+                  <p className="text-sm leading-tight">{reading.number}. form · {RESULT_TEXT[outcome] ?? reading.label}</p>
+                </div>
+              </div>
+            )}
             {(!size || cameraError) && (
               <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 px-6 text-center text-sm text-white">
                 <Camera aria-hidden="true" size={24} />
@@ -260,15 +315,20 @@ export default function ScanCamera({ reading, retry, totals, hasSheets, onCaptur
             <ReadingIcon aria-hidden="true" size={19} className={`mt-0.5 shrink-0 ${readingColor}`} />
             <div className="min-w-0 text-sm">
               <p className={`font-semibold ${readingColor}`}>
-                {reading ? `${reading.number}. form · ${reading.label}` : retry ? `${retry}. form yeniden çekilecek` : "İlk formu yerleştirin"}
+                {reading ? `${reading.number}. form · ${reading.label}` : retry ? `${retry}. form yeniden çekilecek` : hasSheets ? "Sıradaki formu yerleştirin" : "İlk formu yerleştirin"}
               </p>
               {reading?.student && <p className="break-words text-graphite">{reading.student}</p>}
               {reading?.detail && <p className="text-xs leading-snug text-lead">{reading.detail}</p>}
-              {reading?.state === "ready" && <p className="text-xs text-lead">Sıradaki formu yerleştirin.</p>}
+              {outcome && outcome !== "retry" && <p className="text-xs text-lead">Sıradaki formu yerleştirin.</p>}
             </div>
           </div>
           {captureError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{captureError}</p>}
-          {replacement && <button type="button" className="w-fit min-h-8 px-1 text-sm font-semibold underline underline-offset-4" onClick={onSkipRetry}>Sıradaki forma geç</button>}
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <label className="flex min-h-8 items-center gap-2 text-sm">
+              <input type="checkbox" checked={auto} onChange={(event) => onAuto(event.target.checked)} /> Otomatik çek
+            </label>
+            {replacement && <button type="button" className="min-h-8 px-1 text-sm font-semibold underline underline-offset-4" onClick={onSkipRetry}>Sıradaki forma geç</button>}
+          </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             {cameraError ? (
               <button type="button" className="btn-primary min-h-12" onClick={retryCamera}>Kamerayı yeniden aç</button>

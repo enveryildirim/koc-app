@@ -57,6 +57,23 @@
   filter: drop-shadow(0 0 2px #101114) drop-shadow(0 0 1px #101114);
 }
 
+.result {
+  position: absolute;
+  inset: 0.75rem 0.75rem auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  pointer-events: none;
+  animation: result 2.6s ease-out forwards;
+}
+
+@keyframes result {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
 .hint {
   padding: 0.375rem 0.875rem 0.5rem;
   text-align: center;
