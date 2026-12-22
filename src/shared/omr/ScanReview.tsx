@@ -11,6 +11,8 @@ type Props = {
   spec: FormSpec;
   keyItems: KeyItem[];
   students: [string, string][];
+  /** Formu henüz okunmamış öğrencilerin numaraları; seçim listesinde önce gelirler. */
+  missing: ReadonlySet<string>;
   version?: string;
   duplicate: boolean;
   wrongPer: number;
@@ -23,7 +25,7 @@ type Props = {
   onKeep: () => void;
 };
 
-export default function ScanReview({ sheet, spec, keyItems, students, version, duplicate, wrongPer, ready, nextNumber, onEdit, onClose, onRetry, onNext, onKeep }: Props) {
+export default function ScanReview({ sheet, spec, keyItems, students, missing, version, duplicate, wrongPer, ready, nextNumber, onEdit, onClose, onRetry, onNext, onKeep }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [all, setAll] = useState(false);
   const flagged = pendingQuestions(sheet);
@@ -49,6 +51,7 @@ export default function ScanReview({ sheet, spec, keyItems, students, version, d
     else if (picked.length === 1 && key.correct.includes(picked[0])) stats.right++;
     else stats.wrong++;
   });
+  const options = (list: [string, string][]) => list.map(([no, label]) => <option key={no} value={no}>{label} · {no}</option>);
   const nameOf = (index: number) => [keyItems[index]?.section, keyItems[index]?.number ?? index + 1].filter(Boolean).join(" ");
 
   useEffect(() => {
@@ -101,12 +104,17 @@ export default function ScanReview({ sheet, spec, keyItems, students, version, d
                 </div>
                 {!printedIdentity && <button type="button" aria-expanded={editIdentity} className="font-medium underline decoration-rule underline-offset-4" onClick={() => setEditIdentity(!editIdentity)}>{editIdentity ? "Öğrenciyi gizle" : "Öğrenciyi düzenle"}</button>}
               </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {editIdentity && sheet.nameStrip && <img src={sheet.nameStrip} alt="Formdaki ad satırı" className="mt-2 block w-full max-w-md rounded border border-rule" />}
               {editIdentity && !printedIdentity && <div className="grid gap-2 pt-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <label className="min-w-0">
                   <span className="label">Öğrenci</span>
                   <select value={resolved ? number : ""} className="input" disabled={printedIdentity} onChange={(e) => onEdit({ studentNo: e.target.value, studentConfirmed: true, replace: undefined })}>
                     <option value="">Öğrenci seçin</option>
-                    {students.map(([no, label]) => <option key={no} value={no}>{label} · {no}</option>)}
+                    {missing.size ? <>
+                      <optgroup label="Formu eksik olanlar">{options(students.filter(([no]) => missing.has(no)))}</optgroup>
+                      <optgroup label="Diğer öğrenciler">{options(students.filter(([no]) => !missing.has(no)))}</optgroup>
+                    </> : options(students)}
                   </select>
                 </label>
                 <label>
