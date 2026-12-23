@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { classRosterOn, findClassroom, listStudents, mainClassroomsByDate } from "@/modules/enrollment/server";
-import { requireOwner } from "@/modules/identity/server";
+import { isAccountOwner, requireOwner } from "@/modules/identity/server";
 import { listCourses, listTeachers, syncCourses } from "@/modules/schedule/server";
 import { ymd } from "@/shared/date";
 import { academicYearLabel } from "@/modules/enrollment/academicYear";
@@ -19,6 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const ownerId = await requireOwner();
+  const manager = await isAccountOwner();
   const { id } = await params;
   const cls = await findClassroom(ownerId, id);
   if (!cls) notFound();
@@ -64,11 +65,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         actions={<Link href={`/kurum/ders-programi?class=${cls.id}${yearSuffix}`} className="btn-secondary">Ders programı</Link>}
       />
       <div className="card max-w-md p-3.5">
-        <ClassMentor
-          classroomId={cls.id}
-          mentorId={cls.mentorId}
-          mentors={teachers.filter((t) => t.role === "MENTOR").map((t) => ({ id: t.id, name: t.name }))}
-        />
+        {manager ? (
+          <ClassMentor
+            classroomId={cls.id}
+            mentorId={cls.mentorId}
+            mentors={teachers.filter((t) => t.role === "MENTOR").map((t) => ({ id: t.id, name: t.name }))}
+          />
+        ) : (
+          <p className="text-sm"><span className="text-lead">Etüt mesulü:</span> {teachers.find((t) => t.id === cls.mentorId)?.name ?? "Atanmadı"}</p>
+        )}
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <CourseList

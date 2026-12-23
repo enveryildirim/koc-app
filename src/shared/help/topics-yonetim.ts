@@ -414,7 +414,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "Etüt mesulü atamak",
         steps: [
-          "Üstteki “Etüt mesulü” listesinden kişiyi seçin; seçim hemen kaydedilir.",
+          "Üstteki “Etüt mesulü” listesinden kişiyi seçin; seçim hemen kaydedilir. Bu listeyi yalnız kurum yöneticisi değiştirebilir.",
           "Listede kimse yoksa önce Personel sayfasında etüt mesulü ekleyin.",
         ],
       },

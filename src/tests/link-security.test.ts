@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
-  accessLinksOf, approveMcpAuthorization, sealLegacyAccessLinks, exchangeMcpToken, issueAccessLink, ownerFromMcpToken, readMcpAuthorization,
+  accessLinksOf, approveMcpAuthorization, exchangeMcpToken, issueAccessLink, ownerFromMcpToken, readMcpAuthorization,
   registerMcpClient, signInWithAccessLink, type McpScope,
 } from "@/modules/identity/server";
 import { manageParentLinks, parentLinkToken, parentReportByToken } from "@/modules/reporting/server";
@@ -93,20 +93,9 @@ describe("öğretmen giriş bağlantısı", () => {
     const teacher = await prisma.teacher.create({ data: { ownerId: ids.unit, name: "Ali Örnek", branch: "", role: "TEACHER" } });
     const token = await issueAccessLink(ids.unit, { id: teacher.id, name: teacher.name, role: "TEACHER" });
     const row = await prisma.accessLink.findUniqueOrThrow({ where: { teacherId: teacher.id } });
-    expect(row.token).toBeNull();
     expect(row.tokenHash).toBe(tokenHash(token));
     expect(JSON.stringify(row)).not.toContain(token);
     expect((await accessLinksOf(ids.unit)).get(teacher.id)).toMatchObject({ token, expired: false });
-    await expect(signInWithAccessLink(token)).resolves.toBe("TEACHER");
-  });
-
-  it("eski düz metin bağlantı açılışta taşınır ve çalışmaya devam eder", async () => {
-    const teacher = await prisma.teacher.create({ data: { ownerId: ids.unit, name: "Eski Örnek", branch: "", role: "TEACHER" } });
-    const token = randomBytes(18).toString("base64url");
-    await prisma.accessLink.create({ data: { ownerId: ids.unit, teacherId: teacher.id, name: teacher.name, role: "TEACHER", token } });
-    expect(await sealLegacyAccessLinks()).toBe(1);
-    expect((await prisma.accessLink.findUniqueOrThrow({ where: { teacherId: teacher.id } })).token).toBeNull();
-    expect((await accessLinksOf(ids.unit)).get(teacher.id)?.token).toBe(token);
     await expect(signInWithAccessLink(token)).resolves.toBe("TEACHER");
   });
 
@@ -124,7 +113,6 @@ describe("veli bağlantısı", () => {
     const student = await prisma.student.create({ data: { ownerId: ids.unit, studentNo: "101", firstName: "Ayşe", lastName: "Örnek" } });
     const first = String((await manageParentLinks(ids.unit, { action: "share", studentIds: [student.id] }))[student.id].token);
     const row = await prisma.student.findUniqueOrThrow({ where: { id: student.id } });
-    expect(row.parentToken).toBeNull();
     expect(row.parentTokenHash).toBe(tokenHash(first));
     expect(parentLinkToken(row)).toBe(first);
     // Geçerli bağlantı yeniden paylaşılınca aynı kalır

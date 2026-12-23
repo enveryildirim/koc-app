@@ -172,6 +172,8 @@ export async function changeMembership(institutionId: string, input: unknown) {
       create: { ...membership, role },
       update: { role, teacherId: null, managesPassword: false },
     });
+    // Yönetici olmayanın onayladığı yapay zekâ bağlantıları silinir: kişi yeniden yönetici olursa kendiliğinden canlanmasın
+    if (role !== "OWNER") await tx.mcpOAuthGrant.deleteMany({ where: { userId: user.id, ownerId: institutionId } });
     // Yeni yetki veriliyorsa (yetki düşürülürken değil) şifreyi başka birim belirlemiş olmamalı. Yazdıktan sonra okunur:
     // o birim aynı anda şifre belirletiyorsa ikisinden biri geri alınır (mentors.ts > acceptInvite)
     if (current && (role === "MEMBER" || current.role === "OWNER")) return;

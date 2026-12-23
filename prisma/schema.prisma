@@ -280,6 +280,8 @@ model McpOAuthGrant {
   redirectUri     String
   challenge       String
   codeHash        String?               @unique
+  /// Kullanılmış izin kodunun özeti: kod yeniden sunulursa bağlantı kapatılır
+  usedCodeHash    String?               @unique
   accessHash      String?               @unique
   accessExpiresAt DateTime?
   refreshVersion  Int                   @default(0)
@@ -324,8 +326,7 @@ model AccessLink {
   name       String
   /// TEACHER | MENTOR (Teacher.role ile aynı)
   role       String
-  /// Eski düz metin anahtar: açılışta özet + şifreli kopyaya taşınır ve boşaltılır (instrumentation-node > sealLegacyTokens)
-  token      String?   @unique
+  /// Giriş anahtarının özeti ve şifreli kopyası (shared/secret-token); düz metin saklanmaz
   tokenHash  String?   @unique
   tokenSealed String   @default("")
   createdAt  DateTime  @default(now())
@@ -463,8 +464,6 @@ model Student {
   parentPhone    String            @default("")
   /// Kurum dışı öğrenci (STS: dışarıdan sınava katılan)
   external       Boolean           @default(false)
-  /// Eski düz metin veli anahtarı: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
-  parentToken    String?           @unique
   /// Veli karnesi paylaşım anahtarının özeti ve şifreli kopyası (giriş gerektirmeyen link). null = paylaşılmadı / iptal edildi.
   /// 180 gün açılmazsa (paylaşımdan ya da son görülmeden bu yana) geçersiz olur
   parentTokenHash   String?        @unique
@@ -613,8 +612,6 @@ model Exam {
   /// Öğrenciye özel denemede tek katılımcı.
   targetStudentId String?
   targetStudent   Student?     @relation("IndividualExamStudent", fields: [targetStudentId], references: [id], onDelete: Cascade)
-  /// Eski düz metin çözüm anahtarı: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
-  solutionToken String?      @unique
   /// Çözüm sayfası (/cozum/<token>, girişsiz): kitapçığa basılan QR'ın anahtarının özeti ve şifreli kopyası; ilk gerektiğinde üretilir
   solutionTokenHash   String? @unique
   solutionTokenSealed String?
@@ -695,8 +692,6 @@ model ExamResult {
   score         Float    @default(0)
   /// OMR | TXT | MANUAL
   source        String   @default("MANUAL")
-  /// Eski düz metin anahtar: açılışta özet + şifreli kopyaya taşınır ve boşaltılır
-  solutionToken String?  @unique
   /// Karnedeki kişisel çözüm QR'ının anahtarının özeti ve şifreli kopyası (yalnızca bu öğrencinin yanlış ve boşları); ilk gerektiğinde üretilir
   solutionTokenHash   String? @unique
   solutionTokenSealed String?

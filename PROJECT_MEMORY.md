@@ -164,7 +164,7 @@ src/app/                 # sayfa + route dosyaları (ince katman)
   - Veri: `modules/reporting/internal/parentReport.ts` (`parentReports`, `parentReportByToken`)
   - Görünüm: `modules/reporting/ui/parent/ParentReport.tsx`
 - **Paylaşım:**
-  - `Student.parentToken` alanında 18 rastgele bayt (base64url) tutulur. Link biçimi: `/veli/<token>?from=YYYY-MM-DD&to=YYYY-MM-DD` (eski `?bas=&bit=` bağlantıları da çalışır`.
+  - Anahtar 18 rastgele bayttır (base64url); `Student.parentTokenHash` özetini, `parentTokenSealed` şifreli kopyasını tutar. Link biçimi: `/veli/<token>?from=YYYY-MM-DD&to=YYYY-MM-DD` (eski `?bas=&bit=` bağlantıları da çalışır`.
   - Giriş gerekmez, sayfa `noindex`; yalnızca o öğrencinin verisi gösterilir.
   - `POST /api/org/parent-links` ile `share` (varsa aynı token korunur), `renew` (eski link geçersiz olur) ve `revoke` (iptal) yapılır.
 - **Takip:**

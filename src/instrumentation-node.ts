@@ -46,20 +46,3 @@ export async function completeCatalog() {
     console.error("[başlangıç] Ders kataloğu doldurulamadı:", e);
   }
 }
-
-/**
- * Açılışta eski düz metin bağlantı anahtarlarını (giriş linki, veli bağlantısı, çözüm QR'ı) özet + şifreli kopyaya taşır
- * ve düz metni boşaltır (shared/secret-token). Her tabloyu sahibi olan modül yazar. Bağlantılar ve basılı QR'lar aynen
- * çalışmaya devam eder; taşınacak kayıt yoksa yalnızca birkaç sorgu yapar. Hata sunucuyu durdurmaz.
- */
-export async function sealLegacyTokens() {
-  try {
-    const [{ sealLegacyAccessLinks }, { sealLegacyParentLinks }, { sealLegacySolutionTokens }] = await Promise.all([
-      import("@/modules/identity/server"), import("@/modules/reporting/server"), import("@/modules/exams/server"),
-    ]);
-    const count = (await sealLegacyAccessLinks()) + (await sealLegacyParentLinks()) + (await sealLegacySolutionTokens());
-    if (count) console.log(`[başlangıç] ${count} bağlantı anahtarı şifreli saklamaya taşındı.`);
-  } catch (e) {
-    console.error("[başlangıç] Bağlantı anahtarları taşınamadı:", e);
-  }
-}

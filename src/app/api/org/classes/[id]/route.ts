@@ -1,17 +1,18 @@
 import { api, type Params } from "@/shared/http";
 import { invalid } from "@/shared/errors";
-import { ownerOrThrow } from "@/modules/identity/server";
+import { accountOwnerOrThrow, ownerOrThrow } from "@/modules/identity/server";
 import { parseMentorInput, setClassroomMentor, updateClassroom } from "@/modules/enrollment/server";
 import { findTeacher } from "@/modules/schedule/server";
 import { removeClassroom } from "@/modules/school-administration/server";
 
-/** Gövde: { name?, level?, mentorId? } — mentorId: etüt mesulü rolündeki öğretmen ya da null. */
+/** Gövde: { name?, level?, mentorId? } — mentorId: etüt mesulü rolündeki öğretmen ya da null; yalnız kurum yöneticisi değiştirir. */
 export const PATCH = api<Params<{ id: string }>>(async (req, ctx) => {
   const ownerId = await ownerOrThrow();
   const { id } = await ctx.params;
   const body = (await req.json()) as Record<string, unknown>;
-  if (body.name !== undefined || body.level !== undefined) await updateClassroom(ownerId, id, body);
   const mentorId = parseMentorInput(body);
+  if (mentorId !== undefined) await accountOwnerOrThrow(); // Personel'deki toplu atamayla (teachers/[id]/classes) aynı yetki
+  if (body.name !== undefined || body.level !== undefined) await updateClassroom(ownerId, id, body);
   if (mentorId !== undefined) {
     if (mentorId) {
       const t = await findTeacher(ownerId, mentorId);

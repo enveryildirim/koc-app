@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { authSecret } from "../config";
 import { prisma } from "@/shared/db";
 import { z } from "@/shared/validation";
@@ -8,6 +9,8 @@ export const OAUTH_METHODS = ["none", "client_secret_basic", "client_secret_post
 const ACCESS_SECONDS = 60 * 60;
 const GRANT_MS = 90 * 24 * 60 * 60_000;
 const CODE_MS = 5 * 60_000;
+/** Bir hesabın bir birimdeki en çok bağlantısı; aşılınca en uzun süredir kullanılmayan kapanır. */
+export const MAX_GRANTS = 20;
 const REGISTRATION_MS = 24 * 60 * 60_000;
 const hash = (value: string) => createHash("sha256").update(value).digest("base64url");
 const randomToken = (prefix: string) => prefix + randomBytes(32).toString("base64url");
@@ -168,6 +171,22 @@ function refreshToken(id: string, version: number, clientId: string) {
   return `${value}.${signature}`;
 }
 
+/** Kullanılmış bir kod yeniden sunuldu: kod ele geçmiş olabilir, o kodla açılan bağlantı kapatılır (RFC 6749 4.1.2). */
+async function revokeReplayedCode(clientId: string, code: string) {
+  await prisma.mcpOAuthGrant.deleteMany({ where: { clientId, usedCodeHash: hash(code) } });
+}
+
+/** Yeni bağlantı kurulunca: aynı istemcinin bu birimdeki eski bağlantısı yenisiyle değişir, toplam sayı sınırlanır. */
+async function retireOldGrants(tx: Prisma.TransactionClient, grant: { id: string; clientId: string; userId: string; ownerId: string }) {
+  const { userId, ownerId, clientId } = grant;
+  const others = { userId, ownerId, codeHash: null, id: { not: grant.id } };
+  await tx.mcpOAuthGrant.deleteMany({ where: { ...others, clientId } });
+  const rest = await tx.mcpOAuthGrant.findMany({ where: others, select: { id: true, createdAt: true, lastUsedAt: true } });
+  const used = (g: (typeof rest)[number]) => (g.lastUsedAt ?? g.createdAt).getTime();
+  const extra = rest.sort((a, b) => used(b) - used(a)).slice(MAX_GRANTS - 1);
+  if (extra.length) await tx.mcpOAuthGrant.deleteMany({ where: { id: { in: extra.map((g) => g.id) } } });
+}
+
 export async function exchangeMcpToken(params: URLSearchParams, authorization: string | null, resource: string) {
   const credentials = clientCredentials(params, authorization);
   const client = credentials?.id ? await prisma.mcpOAuthClient.findUnique({ where: { id: credentials.id } }) : null;
@@ -188,6 +207,7 @@ export async function exchangeMcpToken(params: URLSearchParams, authorization: s
     grant = await prisma.mcpOAuthGrant.findFirst({
       where: { ...eligible, codeHash: hash(code), redirectUri, challenge: hash(verifier) },
     });
+    if (!grant) await revokeReplayedCode(client.id, code);
   } else if (grantType === "refresh_token") {
     const token = params.get("refresh_token");
     const match = /^dt_refresh_([a-z0-9]+)\.([1-9][0-9]{0,8})\.[\w-]{43}$/.exec(token ?? "");
@@ -206,15 +226,25 @@ export async function exchangeMcpToken(params: URLSearchParams, authorization: s
   if (!grant) return { error: "invalid_grant" } as const;
   const accessToken = randomToken("dt_access_");
   const version = grant.refreshVersion + 1;
-  const updated = await prisma.mcpOAuthGrant.updateMany({
-    where: { ...eligible, id: grant.id, codeHash: grant.codeHash, refreshVersion: grant.refreshVersion },
-    data: {
-      codeHash: null, accessHash: hash(accessToken), refreshVersion: version,
-      accessExpiresAt: new Date(now.getTime() + ACCESS_SECONDS * 1000),
-      expiresAt: grantType === "authorization_code" ? new Date(now.getTime() + GRANT_MS) : grant.expiresAt,
-    },
+  const { id, codeHash, refreshVersion } = grant;
+  const connecting = grantType === "authorization_code";
+  const current = grant;
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.mcpOAuthGrant.updateMany({
+      where: { ...eligible, id, codeHash, refreshVersion },
+      data: {
+        codeHash: null, accessHash: hash(accessToken), refreshVersion: version,
+        accessExpiresAt: new Date(now.getTime() + ACCESS_SECONDS * 1000),
+        expiresAt: connecting ? new Date(now.getTime() + GRANT_MS) : current.expiresAt,
+        ...(connecting ? { usedCodeHash: codeHash } : {}),
+      },
+    });
+    if (result.count && connecting) await retireOldGrants(tx, current);
+    return result;
   });
   if (!updated.count) {
+    // Aynı kod aynı anda iki kez sunuldu: kazananın bağlantısı da kapanır
+    if (connecting) await revokeReplayedCode(client.id, params.get("code") ?? "");
     // Two exchanges may read the same version. The losing exchange must also revoke the winner's token.
     if (grantType === "refresh_token") await prisma.mcpOAuthGrant.deleteMany({
       where: { ...eligible, id: grant.id, refreshVersion: { gt: grant.refreshVersion } },

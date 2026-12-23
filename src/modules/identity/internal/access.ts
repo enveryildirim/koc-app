@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/db";
-import { issueSecretToken, openToken, sealToken, tokenHash } from "@/shared/secret-token";
+import { issueSecretToken, openToken, tokenHash } from "@/shared/secret-token";
 import { accessLinkActive } from "./access-policy";
 import { createStaffSession } from "./session";
 
@@ -38,21 +38,25 @@ export async function accessLinksOf(ownerId: string) {
   return new Map(list.map(({ tokenSealed, ...l }) => [l.teacherId, { ...l, token: openToken(tokenSealed), expired: !accessLinkActive(l, now) }]));
 }
 
-/** Herkese açık: linkle giriş. Geçerliyse oturum açar ve rolü döndürür; değilse (yok, süresi dolmuş) null. */
-export async function signInWithAccessLink(token: string) {
+async function activeLink(token: string) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
   const link = await prisma.accessLink.findUnique({ where: { tokenHash: tokenHash(token) } });
-  if (!link || !accessLinkActive(link)) return null;
+  return link && accessLinkActive(link) ? link : null;
+}
+
+/** Herkese açık: linkin sahibi ve birimi (giriş onayında gösterilir). Oturum açmaz; link geçerli değilse null. */
+export async function accessLinkTarget(token: string) {
+  const link = await activeLink(token);
+  if (!link) return null;
+  const unit = await prisma.institution.findUnique({ where: { id: link.ownerId }, select: { name: true } });
+  return unit && { linkId: link.id, name: link.name, unit: unit.name };
+}
+
+/** Herkese açık: linkle giriş. Geçerliyse oturum açar ve rolü döndürür; değilse (yok, süresi dolmuş) null. */
+export async function signInWithAccessLink(token: string) {
+  const link = await activeLink(token);
+  if (!link) return null;
   await prisma.accessLink.update({ where: { id: link.id }, data: { lastUsedAt: new Date() } });
   await createStaffSession(link.ownerId, link.id);
   return link.role;
-}
-
-/** Açılışta: eski düz metin anahtarları özet + şifreli kopyaya taşır (instrumentation-node). Taşınan sayısını döndürür. */
-export async function sealLegacyAccessLinks() {
-  const rows = await prisma.accessLink.findMany({ where: { token: { not: null } }, select: { id: true, token: true } });
-  for (const { id, token } of rows) {
-    if (token) await prisma.accessLink.update({ where: { id }, data: { token: null, tokenHash: tokenHash(token), tokenSealed: sealToken(token) } });
-  }
-  return rows.length;
 }

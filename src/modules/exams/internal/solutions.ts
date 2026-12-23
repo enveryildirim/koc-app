@@ -1,5 +1,5 @@
 import { prisma } from "@/shared/db";
-import { issueSecretToken, openToken, sealToken, tokenHash } from "@/shared/secret-token";
+import { issueSecretToken, openToken, tokenHash } from "@/shared/secret-token";
 import { notFound } from "@/shared/errors";
 import { bankItemsByIds, itemImage } from "@/modules/question-bank/server";
 import { answerLabel, isOptical, opticalLetter } from "@/modules/question-bank";
@@ -11,8 +11,8 @@ import { SolutionsInput } from "./schemas";
 /**
  * Çözüm sayfası (girişsiz, `/cozum/<token>`): kitapçığa ve karneye basılan QR'ın açtığı sayfa.
  *
- * - Denemenin anahtarı (`Exam.solutionToken`) bütün soruları açar; kitapçık `k` ile seçilir (numaralar kitapçığa göre).
- * - Sonucun anahtarı (`ExamResult.solutionToken`) yalnızca o öğrencinin yanlış ve boş bıraktığı soruları, kendi kitapçığının
+ * - Denemenin anahtarı (`Exam.solutionTokenHash`) bütün soruları açar; kitapçık `k` ile seçilir (numaralar kitapçığa göre).
+ * - Sonucun anahtarı (`ExamResult.solutionTokenHash`) yalnızca o öğrencinin yanlış ve boş bıraktığı soruları, kendi kitapçığının
  *   numaralarıyla ve verdiği cevapla açar.
  * - Öğretmen yayınlayana kadar (`solutionsOpen`) sayfa kapalıdır: QR deneme sırasında kitapçığın üstündedir.
  * - Anahtarlar ilk gerektiğinde (kitapçık / karne basılırken) üretilir; tahmin edilemez (144 bit). Basılı QR'da durdukları için
@@ -161,17 +161,4 @@ export async function solutionImage(token: string, itemId: string) {
   });
   if (!inExam) throw notFound("Görsel bulunamadı.");
   return itemImage(found.exam.ownerId, itemId);
-}
-
-/** Açılışta: eski düz metin çözüm anahtarlarını özet + şifreli kopyaya taşır (instrumentation-node). Taşınan sayısını döndürür. */
-export async function sealLegacySolutionTokens() {
-  const exams = await prisma.exam.findMany({ where: { solutionToken: { not: null } }, select: { id: true, solutionToken: true } });
-  for (const { id, solutionToken: t } of exams) {
-    if (t) await prisma.exam.update({ where: { id }, data: { solutionToken: null, solutionTokenHash: tokenHash(t), solutionTokenSealed: sealToken(t) } });
-  }
-  const results = await prisma.examResult.findMany({ where: { solutionToken: { not: null } }, select: { id: true, solutionToken: true } });
-  for (const { id, solutionToken: t } of results) {
-    if (t) await prisma.examResult.update({ where: { id }, data: { solutionToken: null, solutionTokenHash: tokenHash(t), solutionTokenSealed: sealToken(t) } });
-  }
-  return exams.length + results.length;
 }

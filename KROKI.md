@@ -217,7 +217,7 @@ Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Ku
 |---|---|---|
 | Soru havuzu (`QuestionSource`, `QuestionItem`) | Araçlar → Soru havuzu → **+ Soru yaz** (tek tek ya da yapıştır ve böl) veya **Kaynaktan soru kes** | `modules/question-bank/` |
 | Soru bulucu önerisi (tablo değil, `STORAGE_ROOT/question-crop` altında dosya) | PDF kaynak yüklenince sunucuda arka planda. Kesme ekranı kutuları, soru numarasını ve varsa cevabı hazır getirir; şüpheli kutu kırmızıdır ve sebebi yazar. Havuza yalnızca öğretmenin "Havuza ekle" dediği kutular girer. İşlenemeyen PDF'te "Yeniden dene"; bu sırada ve soru bulucu kapalıyken basit bulma çalışır | `modules/question-bank/` · `services/question-crop` |
-| Veli linki (`Student.parentToken`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
+| Veli linki (`Student.parentTokenHash`) | Takibat → Veli karnesi → "Yeni bağlantı üret" | `modules/reporting/` |
 | Haftalık veli raporu (`ParentDispatch`) | Takibat → Haftalık veli raporu | `modules/reporting/` |
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
 | Dönem / devre (`AcademicTerm`: eğitim yılının içinde, ad + başlangıç + bitiş, çakışmaz) | Eğitim yılları → seçili yıl → Dönemler / Devreler (kurum hesabı; türün önerdiği adlarla "Önerilenleri doldur"). Özet başlığı dönemin ders haftasını gösterir | `modules/enrollment/` |
@@ -313,7 +313,7 @@ Takip (yalnızca etüt mesulü) → /kurum/takip
 | İşlem | Yönetici | Etüt mesulü | Öğretmen |
 |---|:-:|:-:|:-:|
 | Sınıf, öğrenci, ders, program, takvim, müfredat, cetvel | ✓ | ✓ | — |
-| Personel: öğretmen / etüt mesulü ekleme, rol, mesulün sınıfları, giriş linki | ✓ | ✓ | — |
+| Personel: öğretmen / etüt mesulü ekleme, rol, mesulün sınıfları, giriş linki | ✓ | — | — |
 | Yoklama | ✓ | ✓ | kendi dersi |
 | İşlenen konu | ✓ | ✓ | kendi dersi |
 | Sözlü / yazılı başlatma ve puan | ✓ | sınıfının bütün dersleri | kendi dersi |

@@ -333,6 +333,21 @@ npx prisma migrate resolve --rolled-back 20261217100000_institution_group_and_ty
 npx prisma migrate deploy
 ```
 
+## 12. Eski düz metin bağlantı anahtarları (v0.29.0 ve sonrası)
+
+v0.29.0, giriş, veli ve çözüm bağlantılarının eski düz metin sütunlarını siler (`20270103100000_drop_plain_link_tokens`). Anahtarlar v0.13.0'dan beri şifreli saklanıyor; eski kayıtları v0.13.0–v0.28.2 arası bir sürüm açılışta taşır.
+
+**Açılış denetimi.** Migration'lardan önce `scripts/check-plain-link-tokens.mjs` çalışır. Taşınmamış anahtar varsa konteyner açılmaz, veritabanı değişmez ve günlükte `Şifreli saklamaya taşınmamış bağlantı anahtarı var` satırı görünür. Bu durumda v0.28.2'yi bir kez açın (günlükte `bağlantı anahtarı şifreli saklamaya taşındı` yazar), sonra bu sürümü yeniden dağıtın.
+
+**Geri dönüş.** Migration uygulandıktan sonra v0.28.2 ve öncesi bu veritabanıyla çalışmaz. Dağıtımdan önce yedek alın (`docker exec <container> npm run db:backup`); eski sürüme dönmek gerekirse yedek de geri yüklenir (bölüm 7).
+
+**Elle migration.** Taşınmamış anahtar varken migration `CHECK constraint failed: tasinmamis_duz_metin_anahtar_var` hatasıyla, hiçbir şeyi değiştirmeden durur. Anahtarlar taşındıktan sonra:
+
+```
+npx prisma migrate resolve --rolled-back 20270103100000_drop_plain_link_tokens
+npx prisma migrate deploy
+```
+
 ---
 
 Kaynaklar:

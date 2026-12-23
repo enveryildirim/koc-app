@@ -3,7 +3,7 @@
  * paylaşım linkleri (parentTokenHash/parentTokenSealed/parentSharedAt/parentViewedAt) ve öğretmen görüşü (parentNote).
  * Student tablosunun yalnızca bu veli alanlarını reporting yazar. Bağlantı anahtarı düz metin saklanmaz (shared/secret-token).
  */
-import { issueSecretToken, openToken, sealToken, tokenHash, usedWithin } from "@/shared/secret-token";
+import { issueSecretToken, openToken, tokenHash, usedWithin } from "@/shared/secret-token";
 import type { Student, Classroom } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { notFound } from "@/shared/errors";
@@ -353,14 +353,14 @@ export async function manageParentLinks(ownerId: string, input: unknown) {
       continue;
     }
     if (action === "revoke") {
-      await prisma.student.update({ where: { id: s.id }, data: { parentToken: null, parentTokenHash: null, parentTokenSealed: null, parentSharedAt: null, parentViewedAt: null } });
+      await prisma.student.update({ where: { id: s.id }, data: { parentTokenHash: null, parentTokenSealed: null, parentSharedAt: null, parentViewedAt: null } });
       out[s.id] = { token: null, sharedAt: null };
       continue;
     }
     // renew ya da geçerli bağlantısı olmayan (hiç yok, süresi dolmuş, gösterilemiyor) öğrenciye yeni bağlantı
     const { token, hash, sealed } = issueSecretToken();
     const sharedAt = new Date();
-    await prisma.student.update({ where: { id: s.id }, data: { parentToken: null, parentTokenHash: hash, parentTokenSealed: sealed, parentSharedAt: sharedAt, parentViewedAt: null } });
+    await prisma.student.update({ where: { id: s.id }, data: { parentTokenHash: hash, parentTokenSealed: sealed, parentSharedAt: sharedAt, parentViewedAt: null } });
     out[s.id] = { token, sharedAt: sharedAt.toISOString() };
   }
   return out;
@@ -372,15 +372,4 @@ export async function saveParentNote(ownerId: string, input: unknown) {
   const st = await prisma.student.findFirst({ where: { id: studentId, ownerId }, select: { id: true } });
   if (!st) throw notFound("Bulunamadı.");
   await prisma.student.update({ where: { id: st.id }, data: { parentNote: note } });
-}
-
-/** Açılışta: eski düz metin veli anahtarlarını özet + şifreli kopyaya taşır (instrumentation-node). Taşınan sayısını döndürür. */
-export async function sealLegacyParentLinks() {
-  const rows = await prisma.student.findMany({ where: { parentToken: { not: null } }, select: { id: true, parentToken: true } });
-  for (const { id, parentToken } of rows) {
-    if (parentToken) {
-      await prisma.student.update({ where: { id }, data: { parentToken: null, parentTokenHash: tokenHash(parentToken), parentTokenSealed: sealToken(parentToken) } });
-    }
-  }
-  return rows.length;
 }

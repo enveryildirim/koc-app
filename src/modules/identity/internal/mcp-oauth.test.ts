@@ -3,12 +3,14 @@ import { exchangeMcpToken } from "./mcp-oauth";
 
 const db = vi.hoisted(() => ({
   mcpOAuthClient: { findUnique: vi.fn() },
-  mcpOAuthGrant: { findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+  mcpOAuthGrant: { findFirst: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []) },
+  $transaction: vi.fn(),
 }));
 vi.mock("@/shared/db", () => ({ prisma: db }));
 
 describe("MCP OAuth refresh", () => {
   it("invalidates the connection when a parallel refresh already rotated the token", async () => {
+    db.$transaction.mockImplementation((run: (tx: typeof db) => unknown) => run(db));
     const resource = "https://ders.example/api/mcp";
     const callback = "https://istemci.example/callback";
     const clientId = "client";
