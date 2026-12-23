@@ -28,7 +28,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     return <Empty>Hazırlık matrisi bu birimde kapalı. <Link href="/kurum" className="underline">Özete dön</Link></Empty>;
   }
   const sp = await searchParams;
-  const [data, officialExam] = await Promise.all([readinessOverview(ownerId, sp.donem), nextOfficialExam(ownerId, ymd())]);
+  const [data, officialExam, aolSync] = await Promise.all([
+    readinessOverview(ownerId, sp.donem), nextOfficialExam(ownerId, ymd()), hasCapability(ownerId, "aolSync"),
+  ]);
   const header = <PageHeader title="Hazırlık" sub="Öğrencilerin bu dönemki derslerinde son dönem denemesi puanı" />;
   if (!data.scope) {
     return (
@@ -60,7 +62,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const untestedAll = totals.untested === pairs;
   const comparison = officialComparison(data.students);
   const passRate = (c: { passed: number; failed: number }) => (c.passed + c.failed ? `%${Math.round((c.passed * 100) / (c.passed + c.failed))}` : "—");
-  const importHref = `/kurum/hazirlik/resmi-sonuclar?donem=${encodeURIComponent(`${scope.academicYearId}:${scope.term}`)}`;
+  // AÖL aktarımı açık birimde puanlar tek yerden, AÖL'den alınır; Excel yolu gösterilmez
+  const importHref = aolSync ? "/kurum/ogrenciler/aol-aktarimi" : `/kurum/hazirlik/resmi-sonuclar?donem=${encodeURIComponent(`${scope.academicYearId}:${scope.term}`)}`;
   const summary = [
     subjectId ? data.subjects.find((s) => s.id === subjectId)?.name : "Tüm dersler",
     status ? READINESS_LABELS[status] : "Tüm durumlar",
@@ -292,7 +295,9 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       ) : comparison.entered === 0 ? (
         <Empty>
           Bu dönem için resmî sınav sonucu girilmedi.{" "}
-          {user.manager && <><Link href={importHref} className="underline">Excel ile sonuç aktarın</Link> ya da öğrenci kartındaki “Dönemlik dersler” tablosundan tek tek girin.</>}
+          {user.manager && (aolSync
+            ? <>Sonuçlar açıklanınca <Link href={importHref} className="underline">puanları AÖL&apos;den çekin</Link>.</>
+            : <><Link href={importHref} className="underline">Excel ile sonuç aktarın</Link> ya da öğrenci kartındaki “Dönemlik dersler” tablosundan tek tek girin.</>)}
         </Empty>
       ) : (
         <div className="space-y-6">
@@ -300,7 +305,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             <p className="text-sm text-lead">
               {comparison.entered} / {pairs} öğrenci–ders için sonuç girildi. Geçme puanı {OFFICIAL_PASS_SCORE}; geçme oranı sınava girenler üzerinden.
             </p>
-            {user.manager && <Link href={importHref} className="btn-secondary">Excel ile sonuç aktar</Link>}
+            {user.manager && <Link href={importHref} className="btn-secondary">{aolSync ? "Puanları AÖL'den çek" : "Excel ile sonuç aktar"}</Link>}
           </div>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Kpi label="Geçme oranı" value={passRate(comparison.totals)} hint={`${comparison.totals.passed} geçti, ${comparison.totals.failed} kaldı`} />
