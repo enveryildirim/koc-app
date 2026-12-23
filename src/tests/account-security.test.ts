@@ -92,7 +92,7 @@ describe("yapay zekâ bağlantıları", () => {
   const resource = "https://ders.example/api/mcp";
   const callback = "http://127.0.0.1:4000/callback";
 
-  async function connect(userId: string) {
+  async function request() {
     const client = await registerMcpClient({ redirect_uris: [callback], token_endpoint_auth_method: "none" });
     if (!client) throw new Error("İstemci kaydedilemedi.");
     const verifier = randomBytes(32).toString("base64url");
@@ -101,7 +101,15 @@ describe("yapay zekâ bağlantıları", () => {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }), resource);
     if (!auth) throw new Error("Yetki isteği okunamadı.");
-    const code = await approveMcpAuthorization(auth, userId, ids.unit, { access: "write", subjectIds: null, levelIds: null });
+    return { client, verifier, auth };
+  }
+  const versionOf = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })).sessionVersion;
+  const approve = (auth: Awaited<ReturnType<typeof request>>["auth"], version: number) =>
+    approveMcpAuthorization(auth, { id: ids.owner, version }, ids.unit, { access: "write", subjectIds: null, levelIds: null });
+
+  async function connect() {
+    const { client, verifier, auth } = await request();
+    const code = await approve(auth, await versionOf(ids.owner));
     if (!code) throw new Error("Yetki onaylanamadı.");
     const tokens = await exchangeMcpToken(new URLSearchParams({
       client_id: client.client_id, grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: callback,
@@ -111,7 +119,7 @@ describe("yapay zekâ bağlantıları", () => {
   }
 
   it("hesabın bütün erişimi kapanınca bağlantı da kapanır", async () => {
-    const { clientId, access_token, refresh_token } = await connect(ids.owner);
+    const { clientId, access_token, refresh_token } = await connect();
     await expect(ownerFromMcpToken(access_token, resource)).resolves.toMatchObject({ id: ids.unit, by: "Yönetici · MCP istemcisi" });
 
     await endAccountAccess(ids.owner);
@@ -120,5 +128,23 @@ describe("yapay zekâ bağlantıları", () => {
     await expect(exchangeMcpToken(new URLSearchParams({ client_id: clientId, grant_type: "refresh_token", refresh_token }), null, resource))
       .resolves.toEqual({ error: "invalid_grant" });
     expect(await prisma.mcpOAuthGrant.count({ where: { userId: ids.owner } })).toBe(0);
+  });
+
+  it("izin onaylanırken oturum kapatılırsa bağlantı açılmaz", async () => {
+    const { auth } = await request();
+    const version = await versionOf(ids.owner);
+    await endAccountAccess(ids.owner);
+    await expect(approve(auth, version)).resolves.toBeNull();
+    expect(await prisma.mcpOAuthGrant.count({ where: { userId: ids.owner } })).toBe(0);
+    await expect(approve(auth, version + 1)).resolves.toEqual(expect.any(String));
+  });
+
+  it("aynı anda gelen onay ve oturum kapatma geride bağlantı bırakmaz", async () => {
+    for (let i = 0; i < 10; i++) {
+      const { auth } = await request();
+      const version = await versionOf(ids.owner);
+      await Promise.all(i % 2 ? [approve(auth, version), endAccountAccess(ids.owner)] : [endAccountAccess(ids.owner), approve(auth, version)]);
+      expect(await prisma.mcpOAuthGrant.count({ where: { userId: ids.owner } })).toBe(0);
+    }
   });
 });

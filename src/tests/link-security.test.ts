@@ -162,7 +162,7 @@ describe("MCP yetki kapsamı", () => {
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }), resource);
     if (!auth) throw new Error("Yetki isteği okunamadı.");
-    const code = await approveMcpAuthorization(auth, ids.owner, ids.unit, scope);
+    const code = await approveMcpAuthorization(auth, { id: ids.owner, version: 0 }, ids.unit, scope);
     if (!code) throw new Error("Yetki onaylanamadı.");
     const tokens = await exchangeMcpToken(new URLSearchParams({
       client_id: client.client_id, grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: callback,

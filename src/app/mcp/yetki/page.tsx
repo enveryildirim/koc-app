@@ -98,13 +98,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const unitId = form.get("unit");
     // Seçim formdan gelir: güncel oturumda o birimin yöneticisi olunduğu yeniden doğrulanır (approve da üyeliği denetler).
     const unit = typeof unitId === "string" ? current?.institutions.find((u) => u.id === unitId && u.role === "OWNER") : undefined;
-    if (form.get("decision") !== "allow" || Date.now() > consentExpiresAt || current?.account?.id !== userId ||
+    if (form.get("decision") !== "allow" || Date.now() > consentExpiresAt || !current?.account || current.account.id !== userId ||
       !unit || endpoint?.resource !== request.resource) {
       target.searchParams.set("error", "access_denied");
     } else {
       // Kapsam yalnızca seçilen birimin kataloğundan alınır; başka birimin kimliği formdan gelse de yok sayılır
       const c = await catalogOf(unit.id);
-      const code = await approveMcpAuthorization(request, userId, unit.id, {
+      const code = await approveMcpAuthorization(request, { id: userId, version: current.version }, unit.id, {
         access: form.get("access") === "read" ? "read" : "write",
         subjectIds: picked(form, "subject", unit.id, c.subjects),
         levelIds: picked(form, "level", unit.id, c.levels),
