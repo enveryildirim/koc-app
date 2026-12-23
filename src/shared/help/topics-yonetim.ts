@@ -848,7 +848,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
       {
         title: "Ödev vermek",
         steps: [
-          "“Başlık” yazın; isterseniz “Açıklama” ekleyin.",
+          "“Başlık” yazın; isterseniz “Açıklama” ve “Yapılacaklar” ekleyin (her satır bir madde).",
           "“Teslim tarihi” seçin.",
           "“Ödevi ver” düğmesine dokunun.",
         ],
@@ -867,6 +867,13 @@ export const TOPICS_YONETIM: HelpTopic[] = [
           "Her öğrenci için “Yaptı”, “Eksik” ya da “Yapmadı” düğmesine dokunun.",
           "Çoğu yaptıysa önce “✓ Tümünü “Yaptı” işaretle” ile hepsini işaretleyin, sonra yapmayanları değiştirin.",
           "Gerekirse “Not ekle…” alanına kısa not yazın.",
+        ],
+      },
+      {
+        title: "İşi sonraki haftaya devam ettirmek",
+        steps: [
+          "Yapılacaklar listesi varsa bitirilen maddeleri işaretleyin.",
+          "“Tarih ver”e dokunup yeni tarihi seçin, sonra “Devam ettir” düğmesine dokunun.",
         ],
       },
     ],

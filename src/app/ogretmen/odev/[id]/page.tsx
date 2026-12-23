@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { fullName } from "@/modules/enrollment";
 import { requireStaff } from "@/modules/identity/server";
 import { findHomeworkFor } from "@/modules/homework/server";
-import StatusEditor from "@/modules/homework/ui/StatusEditor";
+import HomeworkCheck from "@/modules/homework/ui/HomeworkCheck";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +17,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div>
         <Link href="/ogretmen" className="text-[13px] text-lead">‹ Bugün</Link>
         <h1 className="font-display text-xl font-bold leading-tight">{hw.title}</h1>
-        <p className="text-[13px] text-lead">{hw.subject && `${hw.subject} · `}{hw.assignee} · teslim {due}</p>
+        <p className="text-[13px] text-lead">{hw.subject && `${hw.subject} · `}{hw.assignee} · teslim {due}{hw.rounds.length > 1 && ` · ${hw.round}. kontrol`}</p>
         {hw.description && <p className="mt-1 text-sm">{hw.description}</p>}
       </div>
-      <StatusEditor
-        homeworkId={hw.id}
-        kind={hw.kind}
-        rows={hw.roster.map(({ student: s, status, note }) => ({ studentId: s.id, studentNo: s.studentNo, name: fullName(s), status, note }))}
-      />
+      <HomeworkCheck key={hw.id} hw={hw} hrefBase="/ogretmen/odev" />
     </div>
   );
 }

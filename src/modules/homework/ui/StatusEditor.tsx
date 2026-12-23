@@ -1,18 +1,23 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STATUS_ORDER, statusesFor } from "@/modules/homework";
 import { send as request } from "@/shared/ui/request";
+import HomeworkItems, { type Item } from "./HomeworkItems";
 
-type Row = { studentId: string; studentNo: string; name: string; status: string; note: string };
+type Row = { studentId: string; studentNo: string; name: string; status: string; note: string; /** Bitirdiği maddeler */ done: string[] };
 type Patch = { status?: string; note?: string };
-type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "error" | "checkError";
 
-/** Öğrenci durumları: her değişiklik anında kaydedilir; satır yanında kayıt durumu görünür. */
-export default function StatusEditor({ homeworkId, rows: initial, kind }: { homeworkId: string; rows: Row[]; kind?: string }) {
+/**
+ * Öğrenci durumları: her değişiklik anında kaydedilir; satır yanında kayıt durumu görünür. `items`: yapılacaklar listesi, her
+ * öğrencinin altında işaretlenir (verilmezse ödev liste taşımaz: ezber).
+ */
+export default function StatusEditor({ homeworkId, rows: initial, kind, items: initialItems }: { homeworkId: string; rows: Row[]; kind?: string; items?: Item[] }) {
   const STATUS = statusesFor(kind);
   const router = useRouter();
   const [rows, setRows] = useState(initial);
+  const [items, setItems] = useState(initialItems ?? []);
   const [state, setState] = useState<Record<string, SaveState>>({});
   const [bulk, setBulk] = useState<SaveState>("idle");
 
@@ -49,6 +54,18 @@ export default function StatusEditor({ homeworkId, rows: initial, kind }: { home
     } else {
       setFailed((current) => ({ ...current, [studentId]: patch }));
     }
+  }
+
+  async function check(studentId: string, itemId: string, done: boolean) {
+    if (bulkSaving.current || saving.current.has(studentId)) return;
+    saving.current.add(studentId);
+    setState((s) => ({ ...s, [studentId]: "saving" }));
+    const r = await request(`/api/org/homework/${homeworkId}/checks`, "PATCH", { itemId, studentId, done });
+    saving.current.delete(studentId);
+    setState((s) => ({ ...s, [studentId]: r.ok ? "saved" : "checkError" }));
+    if (!r.ok) return;
+    setRows((rs) => rs.map((row) => row.studentId === studentId ? { ...row, done: done ? [...row.done, itemId] : row.done.filter((id) => id !== itemId) } : row));
+    router.refresh();
   }
 
   async function markAll(status: string, targets = rows) {
@@ -98,6 +115,11 @@ export default function StatusEditor({ homeworkId, rows: initial, kind }: { home
         {selectedRows.length > 0 && <button className="btn-secondary" disabled={locked}
           onClick={() => markAll("DONE", selectedRows)}>Seçili {selectedRows.length} öğrenciyi “{STATUS.DONE.label}” işaretle</button>}
       </div>
+      {initialItems && <HomeworkItems homeworkId={homeworkId} items={items} onChange={(next) => {
+        setItems(next);
+        setRows((rs) => rs.map((r) => ({ ...r, done: r.done.filter((id) => next.some((i) => i.id === id)) })));
+        router.refresh();
+      }} />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-paper">
@@ -111,7 +133,8 @@ export default function StatusEditor({ homeworkId, rows: initial, kind }: { home
           </thead>
           <tbody className="divide-y divide-rule/70">
             {visible.map((r) => (
-              <tr key={r.studentId}>
+              <Fragment key={r.studentId}>
+              <tr className={items.length ? "border-b-0" : ""}>
                 <td className="px-3 py-2 num text-xs text-lead">
                   <input type="checkbox" className="mr-2" aria-label={`${r.name} seç`}
                     checked={selected.includes(r.studentId)} onChange={(event) => {
@@ -145,8 +168,36 @@ export default function StatusEditor({ homeworkId, rows: initial, kind }: { home
                     Kaydedilemedi
                     <button className="ml-2 underline" disabled={locked} onClick={() => update(r.studentId, failed[r.studentId])}>Tekrar dene</button>
                   </div>}
+                  {state[r.studentId] === "checkError" && <span className="text-red-700" role="status">Madde kaydedilemedi, yeniden işaretleyin</span>}
                 </td>
               </tr>
+              {items.length > 0 && (
+                <tr className="!border-t-0">
+                  <td colSpan={5} className="px-3 pb-3">
+                    <div className="max-sm:sticky max-sm:left-3 max-sm:w-[calc(100vw-4rem)]">
+                      <ul className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {items.map((i) => {
+                          const done = r.done.includes(i.id);
+                          return (
+                            <li key={i.id}>
+                              <label className="flex cursor-pointer items-start gap-2 py-1">
+                                <input type="checkbox" className="mt-0.5" checked={done} disabled={bulk === "saving" || state[r.studentId] === "saving"}
+                                  onChange={(e) => check(r.studentId, i.id, e.target.checked)} />
+                                <span className={`min-w-0 break-words ${done ? "text-lead line-through" : ""}`}>{i.text}</span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-0.5 text-xs text-lead">
+                        {r.done.length}/{items.length} madde bitti
+                        {r.done.length === items.length && r.status !== "DONE" && ` · Hepsi bitti, “${STATUS.DONE.label}” işaretleyebilirsiniz.`}
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

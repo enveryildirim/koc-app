@@ -178,12 +178,14 @@ Plan editörü hafta çizelgesidir (satır = konu + ders haftası + tarih; süre
 | Kim | Öğretmen (kendi dersi), etüt mesulü (sınıfının bütün dersleri, dışarıda alınanlar dahil), yönetici |
 | Kod | `modules/assessment/` |
 
-### Ödev (`Homework`, `HomeworkStatus`)
+### Ödev (`Homework`, `HomeworkStatus`, `HomeworkItem`, `HomeworkItemCheck`)
 | | |
 |---|---|
 | Oluşur | Giriş → **Ödevler** → Yeni ödev · Öğretmen ders ekranı → "+ Ödev ver" |
 | Kime | Bütün sınıf ya da seçilen öğrenciler (`Homework.individual`); öğrenciler sonradan değişmez, yaklaşan teslimi yalnızca onların velisi görür |
 | Durum | Yaptı / Eksik / Yapmadı: ödev sayfası, öğretmen ekranı |
+| Yapılacaklar | İsteğe bağlı madde listesi; ödev sayfasında öğrenci başına işaretlenir. Durumu değiştirmez, onu hoca verir. Ezberde yok |
+| Devam | "Sonraki kontrole devam": seçilen öğrenciler için yeni tarihli, öncekine bağlı ödev (`seriesId`, `round`). Maddeler işaretleriyle geçer, önceki hafta kendi durumuyla kalır ve raporlarda ayrı sayılır. Listede iş güncel kontrolüyle görünür; kendiliğinden devam yoktur |
 | Kim | Öğretmen (kendi dersi), etüt mesulü, yönetici |
 | Kod | `modules/homework/` |
 

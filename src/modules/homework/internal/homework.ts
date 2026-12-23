@@ -7,12 +7,12 @@ import { getClassroom, listStudents } from "@/modules/enrollment/server";
 import { teachesSubject } from "@/modules/schedule/server";
 import { resolveSubject } from "@/modules/catalog/server";
 import { requireCapability } from "@/modules/identity/server";
-import { HOMEWORK, HOMEWORK_KINDS, assigneeLabel, emptyCounts, isMemorizationDebt, tally, type StatusCounts } from "../labels";
+import { HOMEWORK, HOMEWORK_KINDS, ITEMS_PER_ENTRY, assigneeLabel, currentRounds, emptyCounts, isMemorizationDebt, tally, type StatusCounts } from "../labels";
 
 /** `teacherId`: öğretmen oturumu; yalnızca girdiği sınıf + dersin ödevleri. */
-type Opts = { teacherId?: string };
+export type Opts = { teacherId?: string };
 
-async function assertTeaches(ownerId: string, opts: Opts, classroomId: string, subject: string, creating = false) {
+export async function assertTeaches(ownerId: string, opts: Opts, classroomId: string, subject: string, creating = false) {
   if (!opts.teacherId || (await teachesSubject(ownerId, opts.teacherId, classroomId, subject))) return;
   throw creating ? invalid("Yalnızca girdiğiniz derslere ödev verebilirsiniz.") : notFound("Ödev bulunamadı.");
 }
@@ -20,13 +20,20 @@ async function assertTeaches(ownerId: string, opts: Opts, classroomId: string, s
 /** Ezber parçası ve performans görevi, birimin o yeteneği açıksa verilir (yalnız arayüzde değil, burada da). Tür sonradan değişmez. */
 const KIND_CAPABILITY = { MEMORIZATION: "memorization", PERFORMANCE_TASK: "performanceTasks" } as const;
 
-async function assertKindAllowed(ownerId: string, kind: string) {
+export async function assertKindAllowed(ownerId: string, kind: string) {
   const capability = KIND_CAPABILITY[kind as keyof typeof KIND_CAPABILITY];
   if (capability) await requireCapability(ownerId, capability);
 }
 
 const REQUIRED = "Başlık ve teslim tarihi zorunludur.";
+const LONG_ITEM = "Yapılacaklar maddesi en fazla 200 karakter olabilir.";
+export const itemText = z.string("Madde boş olamaz.").trim().min(1, "Madde boş olamaz.").max(200, LONG_ITEM);
+/** Bir seferde eklenen maddeler. */
+export const itemTexts = z.array(itemText).max(ITEMS_PER_ENTRY, `Bir seferde en fazla ${ITEMS_PER_ENTRY} madde eklenebilir.`).nullish().transform((v) => v ?? []);
 const requiredText = z.string(REQUIRED).trim().min(1, REQUIRED);
+
+/** Teslim günü: günün sonu. */
+export const dueDay = field.ymd(REQUIRED).transform((d) => new Date(`${d}T23:59:00`));
 
 /** Ödev formu (oluşturma/güncelleme). Teslim tarihi günün sonu (23:59) kabul edilir. */
 const HomeworkInput = z.object({
@@ -37,7 +44,7 @@ const HomeworkInput = z.object({
     .string()
     .nullish()
     .transform((v) => v ?? ""),
-  dueDate: field.ymd(REQUIRED).transform((d) => new Date(`${d}T23:59:00`)),
+  dueDate: dueDay,
 });
 
 const HomeworkCreateInput = HomeworkInput.extend({
@@ -51,9 +58,11 @@ const HomeworkCreateInput = HomeworkInput.extend({
   planTopic: z.string().max(300).nullish().transform((v) => v ?? ""),
   /** Verilirse ödev yalnızca bu öğrencilere; yoksa bütün sınıfa. */
   studentIds: field.ids("Ödevin verileceği en az bir öğrenci seçin.").nullish(),
+  /** Yapılacaklar listesi (isteğe bağlı; ezberde yok) */
+  items: itemTexts,
 });
 
-const WITH_STUDENTS = { select: { status: true, student: { select: { firstName: true, lastName: true } } } } as const;
+const WITH_STUDENTS = { select: { studentId: true, status: true, student: { select: { firstName: true, lastName: true } } } } as const;
 
 const StatusesInput = z.object({
   updates: z.array(
@@ -81,7 +90,7 @@ async function withSubject<T extends { subject: string }>(ownerId: string, data:
 }
 
 /** Kurumun ödevi; yoksa / başka kurumunsa notFound("Ödev bulunamadı."). */
-async function ownHomework(ownerId: string, id: string) {
+export async function ownHomework(ownerId: string, id: string) {
   const hw = await prisma.homework.findFirst({ where: { id, ownerId } });
   if (!hw) throw notFound("Ödev bulunamadı.");
   return hw;
@@ -109,31 +118,46 @@ export async function homeworkCandidates(ownerId: string, classroomId: string, s
  * Ödev ayrıntısı: sınıfı ve öğrenci listesi (roster). Roster = sınıfın güncel öğrencileri +
  * sınıftan ayrılmış olsa da durum kaydı olan öğrenciler (ada göre); kaydı olmayan PENDING sayılır.
  * Öğrenciye özel ödevde yalnızca durum kaydı olanlar.
+ * `items`: yapılacaklar, maddeyi bitiren öğrencilerle. `rounds`: iş haftalara yayıldıysa bütün kontrolleri (sırayla).
+ * `continued`: bu kontrolden sonra devam eden öğrencinin son kontrolü.
  * Yoksa / başka kurumunsa null.
  */
 export async function findHomework(ownerId: string, id: string) {
-  const hw = await prisma.homework.findFirst({ where: { id, ownerId }, include: { classroom: true, statuses: true } });
+  const hw = await prisma.homework.findFirst({ where: { id, ownerId }, include: {
+    classroom: true, statuses: true,
+    items: { orderBy: { order: "asc" }, select: { id: true, text: true, checks: { select: { studentId: true, doneAt: true } } } },
+  } });
   if (!hw) return null;
   const inClass = hw.individual ? [] : await listStudents(ownerId, { inClass: hw.classroomId });
   const ids = [...new Set([...inClass.map((s) => s.id), ...hw.statuses.map((s) => s.studentId)])];
   const students = await listStudents(ownerId, { ids }, "name");
   const byStudent = new Map(hw.statuses.map((s) => [s.studentId, s]));
+  const rounds = hw.seriesId
+    ? await prisma.homework.findMany({
+        where: { ownerId, seriesId: hw.seriesId },
+        orderBy: [{ round: "asc" }, { dueDate: "asc" }],
+        select: { id: true, round: true, dueDate: true, statuses: { select: { studentId: true, status: true } }, items: { select: { checks: { select: { studentId: true } } } } },
+      })
+    : [];
+  const continued = new Map<string, { id: string; dueDate: Date }>();
+  for (const r of rounds) if (r.round > hw.round) for (const s of r.statuses) continued.set(s.studentId, { id: r.id, dueDate: r.dueDate });
   const roster = students.map((student) => ({
     student,
     status: byStudent.get(student.id)?.status ?? "PENDING",
     note: byStudent.get(student.id)?.note ?? "",
   }));
-  return { ...hw, roster, assignee: assigneeLabel(hw.classroom.name, hw.individual, students) };
+  return { ...hw, roster, rounds, continued, assignee: assigneeLabel(hw.classroom.name, hw.individual, students) };
 }
 
 /** Yeni ödev: sınıfın tüm öğrencileri (ek üyeler dahil) ya da yalnızca `studentIds` için PENDING durum kaydı oluşturur. */
 export async function createHomework(ownerId: string, input: unknown, opts: Opts = {}) {
-  const { classroomId, studentIds, ...data } = parse(HomeworkCreateInput, input);
+  const { classroomId, studentIds, items, ...data } = parse(HomeworkCreateInput, input);
   await assertKindAllowed(ownerId, data.kind);
   const classroom = await getClassroom(ownerId, classroomId);
   await assertTeaches(ownerId, opts, classroom.id, data.subject, true);
   // Ezber çizelgesi grubun bütün öğrencilerini gösterir; parça tek öğrenciye verilmez
   if (studentIds && data.kind === "MEMORIZATION") throw invalid("Ezber parçası gruba verilir, öğrenci seçilmez.");
+  if (items.length && data.kind === "MEMORIZATION") throw invalid("Ezber parçasına yapılacaklar listesi eklenmez.");
   const students = await listStudents(ownerId, { inClass: classroom.id, ...(studentIds ? { ids: studentIds } : {}) });
   if (studentIds && students.length !== studentIds.length) throw invalid("Seçilen öğrencilerden biri bu sınıfta değil. Sayfayı yenileyip yeniden seçin.");
   const hw = await prisma.homework.create({
@@ -143,6 +167,7 @@ export async function createHomework(ownerId: string, input: unknown, opts: Opts
       ...(await withSubject(ownerId, data, data.kind)),
       individual: !!studentIds,
       statuses: { create: students.map((s) => ({ studentId: s.id, status: "PENDING" })) },
+      items: { create: items.map((text, order) => ({ text, order })) },
     },
   });
   return { id: hw.id, students: students.length };
@@ -161,6 +186,14 @@ export async function deleteHomework(ownerId: string, id: string) {
   await prisma.homework.delete({ where: { id: hw.id } });
 }
 
+/** Verilenlerden ödevin öğrencileri: öğrenciye özelse ödevin verildikleri, değilse sınıftakiler (ek üyeler dahil). */
+export async function homeworkStudentIds(ownerId: string, hw: { id: string; individual: boolean; classroomId: string }, ids: string[]) {
+  const rows = hw.individual
+    ? (await prisma.homeworkStatus.findMany({ where: { homeworkId: hw.id, studentId: { in: ids } }, select: { studentId: true } })).map((s) => s.studentId)
+    : (await listStudents(ownerId, { ids, inClass: hw.classroomId })).map((s) => s.id);
+  return new Set(rows);
+}
+
 /**
  * Öğrenci durumlarını günceller (tek ya da toplu). Ödevin sınıfında olmayan (öğrenciye özelse ödevin verilmediği) öğrenciler ve
  * bilinmeyen durumlar sessizce atlanır; not 500 karakterle sınırlanır.
@@ -170,9 +203,7 @@ export async function setHomeworkStatuses(ownerId: string, id: string, input: un
   const hw = await ownHomework(ownerId, id);
   await assertTeaches(ownerId, opts, hw.classroomId, hw.subject);
   // Yalnızca ödevin sınıfındaki öğrenciler (ek üyeler dahil); başka sınıfın öğrencisine durum yazılmaz
-  const valid = new Set(hw.individual
-    ? (await prisma.homeworkStatus.findMany({ where: { homeworkId: hw.id }, select: { studentId: true } })).map((s) => s.studentId)
-    : (await listStudents(ownerId, { ids: list.map((u) => u.studentId), inClass: hw.classroomId })).map((s) => s.id));
+  const valid = await homeworkStudentIds(ownerId, hw, list.map((u) => u.studentId));
 
   await prisma.$transaction(
     list
@@ -227,8 +258,8 @@ export async function homeworkForLesson(ownerId: string, classroomId: string, su
     include: { classroom: { select: { name: true } }, statuses: WITH_STUDENTS },
     orderBy: { dueDate: "desc" },
   });
-  return list.map((h) => ({
-    id: h.id, title: h.title, dueDate: h.dueDate,
+  return currentRounds(list).map((h) => ({
+    id: h.id, title: h.title, dueDate: h.dueDate, round: h.round,
     /** Öğrenciye özelse kime verildiği; bütün sınıfa verildiyse null */
     assignee: h.individual ? assigneeLabel(h.classroom.name, true, h.statuses.map((s) => s.student)) : null,
     total: h.statuses.length, pending: h.statuses.filter((s) => s.status === "PENDING").length,

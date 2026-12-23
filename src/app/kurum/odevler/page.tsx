@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { classroomsOf } from "@/modules/enrollment/server";
 import { hasCapability, requireOwner } from "@/modules/identity/server";
-import { countStatuses, doneRate, HOMEWORK_KIND_LABELS, type HomeworkKind } from "@/modules/homework";
+import { countStatuses, currentRounds, doneRate, HOMEWORK_KIND_LABELS, type HomeworkKind } from "@/modules/homework";
 import { listHomework } from "@/modules/homework/server";
 import { listCourses } from "@/modules/schedule/server";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
@@ -23,6 +23,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const all = await listHomework(ownerId);
   const subjects = [...new Set(all.flatMap((h) => h.subject || []))].sort((a, b) => a.localeCompare(b, "tr"));
   const list = all.filter((h) => (!classId || h.classroomId === classId) && (!subject || h.subject === subject));
+
+  // Haftalara yayılan iş listede tek satır: güncel kontrolü (öncekiler ödevin sayfasında). Oranlar bütün kontrolleri sayar.
+  const shown = currentRounds(list);
 
   const today = ymd();
   const startToday = startOfDay(today);
@@ -72,7 +75,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
 
       {all.length > 0 && (<>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="card-title">Ödevler <span className="font-normal text-lead">({list.length})</span></h2>
+        <h2 className="card-title">Ödevler <span className="font-normal text-lead">({shown.length})</span></h2>
         <FilterBar
           filters={[
             { name: "class", label: "Sınıf", options: [{ value: "", label: "Tüm sınıflar" }, ...classrooms.map((c) => ({ value: c.id, label: c.name }))] },
@@ -81,13 +84,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         />
       </div>
 
-      {list.length === 0 ? (
+      {shown.length === 0 ? (
         <Empty>Bu filtreye uygun ödev yok.</Empty>
       ) : (
         <>
         {/* Telefonda kart listesi: başlık önde, tarih ve durum altında. */}
         <ul className="card divide-y divide-rule/70 sm:hidden">
-          {list.map((h) => {
+          {shown.map((h) => {
             const c = countStatuses(h.statuses);
             const overdue = h.dueDate < startToday;
             return (
@@ -98,7 +101,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                     <span className={`badge shrink-0 bg-mist ${overdue ? "text-lead" : "text-graphite"}`}>{overdue ? "Süresi doldu" : "Aktif"}</span>
                   </div>
                   <div className="mt-0.5 text-[13px] text-lead">
-                    <b className="font-semibold text-graphite">{h.assignee}</b> {h.subject && `${h.subject}, `}teslim {fmt(h.dueDate)}
+                    <b className="font-semibold text-graphite">{h.assignee}</b> {h.subject && `${h.subject}, `}teslim {fmt(h.dueDate)}{h.round > 1 && ` · ${h.round}. kontrol`}
                   </div>
                   <div className="mt-2">
                     <StatusBar c={c} total={c.total || 1} />
@@ -121,7 +124,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               </tr>
             </thead>
             <tbody className="divide-y divide-rule/70">
-              {list.map((h) => {
+              {shown.map((h) => {
                 const c = countStatuses(h.statuses);
                 const total = c.total || 1;
                 const overdue = h.dueDate < startToday;
@@ -132,6 +135,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                     <td className={td}>
                       <Link href={`/kurum/odevler/${h.id}`} className="font-medium hover:text-brand-600">{h.title}</Link>
                       {h.kind !== "HOMEWORK" && <span className="badge ml-1.5 bg-mist text-graphite">{HOMEWORK_KIND_LABELS[h.kind as HomeworkKind]}</span>}
+                      {h.round > 1 && <span className="badge ml-1.5 bg-mist text-graphite">{h.round}. kontrol</span>}
                     </td>
                     <td className={`${td} whitespace-nowrap text-lead`}>{fmt(h.assignedAt)}</td>
                     <td className={`${td} whitespace-nowrap`}>

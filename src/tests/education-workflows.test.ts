@@ -18,7 +18,7 @@ import {
 } from "@/modules/exams/server";
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
-import { createHomework, findHomework, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
+import { addHomeworkItem, continueHomework, createHomework, deleteHomework, deleteHomeworkItem, findHomework, homeworkForLesson, setHomeworkCheck, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
@@ -928,6 +928,70 @@ describe("Eğitim akışları", () => {
     await updateHomework(ownerId, free.id, { subject: "Bilişim", title: "Konu araştırması", dueDate: base.dueDate });
     expect((await findHomework(ownerId, free.id))?.subjectId).toBeTruthy();
     await expect(createHomework(ownerId, { ...base, subject: "", title: "Derssiz" }, { teacherId: teacher.id })).rejects.toMatchObject({ kind: "invalid" });
+  });
+
+  it("Haftalara yayılan ödev: maddeler işaretlenir, seçilenler yeni tarihe geçer, önceki hafta olduğu gibi kalır", async () => {
+    const { ownerId } = await institution("Süren Ödev");
+    const other = await institution("Başka Süren Ödev");
+    const cls = await createClassroom(ownerId, { name: "9-A" });
+    const a = await student(ownerId, "621", "Ali", cls.id);
+    const b = await student(ownerId, "622", "Bekir", cls.id);
+    const c = await student(ownerId, "623", "Cem", cls.id);
+    await createCourse(ownerId, { classroomId: cls.id, name: "Bilişim", kind: "SCHOOL" });
+    const stranger = { teacherId: (await createTeacher(ownerId, { name: "Başka Öğretmen" })).id };
+    const today = ymd();
+    const due = addDays(today, 1);
+    const { id } = await createHomework(ownerId, { classroomId: cls.id, subject: "Bilişim", title: "Afiş", dueDate: due, items: ["Araştırma", " Taslak "] });
+    const first = await findHomework(ownerId, id);
+    expect(first?.items.map((i) => i.text)).toEqual(["Araştırma", "Taslak"]);
+    expect(first?.rounds).toEqual([]);
+    const [research, draft] = first?.items ?? [];
+
+    await setHomeworkCheck(ownerId, id, { itemId: research.id, studentId: a.id, done: true });
+    await setHomeworkCheck(ownerId, id, { itemId: research.id, studentId: a.id, done: true });
+    for (const item of [research, draft]) await setHomeworkCheck(ownerId, id, { itemId: item.id, studentId: c.id, done: true });
+    await setHomeworkStatuses(ownerId, id, { updates: [{ studentId: a.id, status: "DONE" }, { studentId: b.id, status: "PARTIAL" }, { studentId: c.id, status: "DONE" }] });
+
+    // Başka kurum, dersi olmayan öğretmen, geçmiş tarih ve ödevde olmayan öğrenci
+    const next = { dueDate: addDays(due, 7), studentIds: [a.id] };
+    await expect(continueHomework(other.ownerId, id, next)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(continueHomework(ownerId, id, next, stranger)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(setHomeworkCheck(ownerId, id, { itemId: draft.id, studentId: a.id, done: true }, stranger)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(addHomeworkItem(ownerId, id, { text: "Sızma" }, stranger)).rejects.toMatchObject({ kind: "not_found" });
+    await expect(continueHomework(ownerId, id, { ...next, dueDate: due })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(continueHomework(ownerId, id, { ...next, studentIds: ["yok"] })).rejects.toMatchObject({ kind: "invalid" });
+
+    const second = await continueHomework(ownerId, id, { ...next, items: ["Sunum"] });
+    const later = await continueHomework(ownerId, id, { dueDate: addDays(due, 14), studentIds: [b.id] });
+    await expect(continueHomework(ownerId, id, next)).rejects.toMatchObject({ kind: "conflict" });
+
+    const now = await findHomework(ownerId, second.id);
+    expect(now).toMatchObject({ round: 2, individual: true, title: "Afiş", assignee: "9-A · Ali Test" });
+    expect(now?.items.map((i) => [i.text, i.checks.length])).toEqual([["Araştırma", 1], ["Taslak", 0], ["Sunum", 0]]);
+    expect(now?.roster.map((r) => r.status)).toEqual(["PENDING"]);
+    // Yeni haftadaki işaret öncekini değiştirmez
+    for (const item of now?.items ?? []) await setHomeworkCheck(ownerId, second.id, { itemId: item.id, studentId: a.id, done: true });
+    const before = await findHomework(ownerId, id);
+    expect(before?.items.map((i) => i.checks.length)).toEqual([2, 1]);
+    expect(before?.roster.map((r) => r.status)).toEqual(["DONE", "PARTIAL", "DONE"]);
+    expect([...(before?.continued ?? [])].map(([s, r]) => [s, r.id])).toEqual([[a.id, second.id], [b.id, later.id]]);
+    expect(before?.rounds.map((r) => r.id)).toEqual([id, second.id, later.id]);
+    // Öğretmen ekranında güncel kontroller görünür
+    expect((await homeworkForLesson(ownerId, cls.id, "Bilişim", today)).map((h) => [h.id, h.round])).toEqual([[later.id, 2], [second.id, 2]]);
+
+    // Madde yalnızca kendi ödevinden silinir; kontrol silinince öğrenci yeniden devam ettirilebilir
+    await expect(deleteHomeworkItem(ownerId, second.id, draft.id)).rejects.toMatchObject({ kind: "not_found" });
+    await deleteHomeworkItem(ownerId, id, draft.id);
+    await deleteHomework(ownerId, second.id);
+    const again = await continueHomework(ownerId, id, next);
+    expect((await findHomework(ownerId, again.id))?.items.map((i) => i.text)).toEqual(["Araştırma"]);
+
+    // Bütün sınıf devam ederse ödev sınıfın ödevi olarak kalır; ezber parçası devam ettirilmez
+    const all = await createHomework(ownerId, { classroomId: cls.id, subject: "Bilişim", title: "Test", dueDate: due });
+    const allNext = await continueHomework(ownerId, all.id, { dueDate: addDays(due, 7), studentIds: [a.id, b.id, c.id] });
+    expect(await findHomework(ownerId, allNext.id)).toMatchObject({ individual: false, assignee: "9-A" });
+    await prisma.homework.update({ where: { id: allNext.id }, data: { kind: "MEMORIZATION" } });
+    await expect(continueHomework(ownerId, allNext.id, { ...next, dueDate: addDays(due, 21) })).rejects.toMatchObject({ kind: "invalid" });
   });
 
   it("Ortaokul: gelmeyenin velisine aynı gün bildirim kaydı; notu düşen öğrenci Özet listesinde", async () => {

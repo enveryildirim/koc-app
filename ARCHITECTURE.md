@@ -28,7 +28,7 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 | `catalog` | Subject (ders kataloğu), Level (düzey listesi) | identity | `/kurum/dersler?view=catalog`, `/api/org/catalog/*` |
 | `enrollment` | AcademicYear, Classroom, StudentPlacement, AcademicYearExclusion, Student (veli alanları hariç), ClassMember, StudentPeriodCourse, StudentAolLogin (AÖL okul no ve şifreli parola), StudentExamSession (AÖL sınav giriş belgesi oturumları) | identity, catalog | `/kurum/ogrenciler`, `/kurum/ogrenciler/aol-aktarimi`, `/kurum/siniflar/[id]`, `/api/org/{classes,students,aol-sync}` |
 | `exams` | Exam, ExamResult, ExamPersonalization, ExamParticipant, ExamQuestionImage | identity, catalog, enrollment, question-bank, schedule | `/kurum/denemeler/*`, `/api/org/exams/*` |
-| `homework` | Homework, HomeworkStatus | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
+| `homework` | Homework, HomeworkStatus, HomeworkItem (yapılacaklar), HomeworkItemCheck | identity, catalog, enrollment, schedule | `/kurum/odevler/*`, `/api/org/homework/*` |
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
 | `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
 | `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/org/curriculum/*` |

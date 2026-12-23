@@ -303,6 +303,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
           "“+ Ödev ver” düğmesine basın.",
           "“Sınıf” ve “Ders” seçin, “Başlık” ve “Teslim tarihi” girin; isterseniz “Açıklama” yazın. Derse bağlı olmayan işte “Ders yok”u seçin.",
           "Afiş tasarımı ya da konu araştırması gibi öğrenciye özel bir iş için “Kime”den “Seçtiğim öğrenciler”i seçip öğrencileri işaretleyin.",
+          "Birkaç adımlı işte “Yapılacaklar”a her satıra bir madde yazın.",
           "“Ödevi ver” düğmesine basın; ödev seçilenlere “Bekliyor” durumuyla atanır.",
         ],
       },
@@ -380,6 +381,15 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         ],
       },
       {
+        title: "İşi sonraki haftaya devam ettirmek",
+        steps: [
+          "Yapılacaklar listesi varsa her öğrencinin bitirdiği maddeleri işaretleyin ve bu haftanın durumunu verin.",
+          "“Tarih ver” düğmesine basıp “Haftaya”, “2 hafta sonra” ya da “Tarih seç”i seçin.",
+          "Devam edecek öğrencileri gözden geçirin; isterseniz yeni madde yazıp “Devam ettir” düğmesine basın.",
+          "Önceki haftalar “Kontroller” bölümünde durur; ödev listesinde iş son tarihiyle tek satır görünür.",
+        ],
+      },
+      {
         title: "Ödevi düzenlemek ya da silmek",
         steps: [
           "“Düzenle” düğmesine basın, bilgileri değiştirip “Değişiklikleri kaydet” düğmesine basın.",
@@ -391,6 +401,10 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         q: "İşaretlemeden sonra kaydetmem gerekiyor mu?",
         a: "Hayır. Her değişiklik anında kaydedilir; satırın yanında “Kaydedildi ✓” yazar.",
+      },
+      {
+        q: "İş bitmedi ama bu haftanın payı yapıldı; ne işaretlemeliyim?",
+        a: "“Yaptı” işaretleyip devam ettirin. Her hafta kendi durumuyla sayılır; yapma oranı düşmez.",
       },
     ],
     related: [{ href: "/kurum/odevler", label: "Ödevler" }],

@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
-import { fullName } from "@/modules/enrollment";
 import { requireOwner } from "@/modules/identity/server";
 import { findHomework } from "@/modules/homework/server";
 import { listCourses } from "@/modules/schedule/server";
 import { PageHeader } from "@/shared/ui/kurum";
-import StatusEditor from "@/modules/homework/ui/StatusEditor";
+import HomeworkCheck from "@/modules/homework/ui/HomeworkCheck";
 import HomeworkActions from "@/modules/homework/ui/HomeworkActions";
 import { ymd } from "@/shared/date";
 
@@ -28,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         title={hw.title}
         sub={
           <>
-            {hw.assignee} · {hw.subject && `${hw.subject} · `} Veriliş: {fmt(hw.assignedAt)} · Teslim: <b className={overdue ? "text-red-700" : ""}>{fmt(hw.dueDate)}</b>
+            {hw.rounds.length > 1 && `${hw.round}. kontrol · `}{hw.assignee} · {hw.subject && `${hw.subject} · `} Veriliş: {fmt(hw.assignedAt)} · Teslim: <b className={overdue ? "text-red-700" : ""}>{fmt(hw.dueDate)}</b>
             {overdue && " (süresi doldu)"}
           </>
         }
@@ -41,17 +40,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         }
       />
       {hw.description && <p className="card mb-6 whitespace-pre-line p-4 text-sm text-graphite/90">{hw.description}</p>}
-      <StatusEditor
-        homeworkId={hw.id}
-        kind={hw.kind}
-        rows={hw.roster.map(({ student: s, status, note }) => ({
-          studentId: s.id,
-          studentNo: s.studentNo,
-          name: fullName(s),
-          status,
-          note,
-        }))}
-      />
+      <HomeworkCheck key={hw.id} hw={hw} hrefBase="/kurum/odevler" />
     </div>
   );
 }

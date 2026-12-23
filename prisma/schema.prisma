@@ -494,6 +494,7 @@ model Student {
   examSessions   StudentExamSession[]
   schoolGrades   SchoolGrade[]
   schoolAbsences SchoolAbsence[]
+  homeworkChecks HomeworkItemCheck[]
 
   @@unique([ownerId, studentNo])
   @@index([classroomId])
@@ -722,10 +723,40 @@ model Homework {
   planTopic   String           @default("")
   /// Yalnızca seçilen öğrencilere verildi: ödevin öğrencileri durum kayıtlarıdır, sınıfın kalanı dahil değildir
   individual  Boolean          @default(false)
+  /// Haftadan haftaya süren iş: aynı işin kontrolleri aynı kimliği taşır (ilk ödevin kimliği). Hiç devam ettirilmediyse boş
+  seriesId    String?
+  /// İşin kaçıncı kontrolü (devam ettirilen ödevde öncekinin bir fazlası)
+  round       Int              @default(1)
   statuses    HomeworkStatus[]
+  items       HomeworkItem[]
 
+  @@index([seriesId])
   @@index([ownerId, dueDate])
   @@index([classroomId])
+}
+
+/// Ödevin yapılacaklar maddesi. İş devam ettirilince maddeler işaretleriyle yeni kontrole kopyalanır
+model HomeworkItem {
+  id         String              @id @default(cuid())
+  homeworkId String
+  homework   Homework            @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  text       String
+  order      Int
+  checks     HomeworkItemCheck[]
+
+  @@index([homeworkId])
+}
+
+/// Maddeyi bitiren öğrenci (kayıt varsa bitti)
+model HomeworkItemCheck {
+  itemId    String
+  item      HomeworkItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  doneAt    DateTime     @default(now())
+
+  @@id([itemId, studentId])
+  @@index([studentId])
 }
 
 model HomeworkStatus {

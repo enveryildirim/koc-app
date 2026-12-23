@@ -59,6 +59,28 @@ export const MEMORIZATION_STATUS: Record<string, { label: string; cls: string; o
 export const assigneeLabel = (classroom: string, individual: boolean, students: { firstName: string; lastName: string }[]) =>
   !individual ? classroom : `${classroom} · ${students.length === 1 ? `${students[0].firstName} ${students[0].lastName}` : `${students.length} öğrenci`}`;
 
+/** Ödev başına en çok madde: formda / devam ettirirken bir seferde eklenebilen ve ödevde toplam. */
+export const ITEMS_PER_ENTRY = 20;
+export const ITEMS_MAX = 50;
+
+/** Her satırı bir madde olan metni maddelere ayırır (boş satırlar ve satır başındaki tire / nokta atılır). */
+export const itemLines = (text: string) => text.split("\n").map((l) => l.replace(/^\s*[-•*]\s+/, "").trim()).filter(Boolean);
+
+type Round = { seriesId: string | null; round: number; statuses: { studentId: string }[] };
+
+/**
+ * Listede işin yalnızca güncel kontrolleri: öğrencilerinden biri sonraki bir kontrole geçmiş ödev gizlenir. Aynı iş farklı
+ * öğrencilere farklı tarihle devam ediyorsa her tarih ayrı satır kalır.
+ */
+export function currentRounds<T extends Round>(list: T[]): T[] {
+  const last = new Map<string, number>();
+  for (const h of list) if (h.seriesId) for (const s of h.statuses) {
+    const key = `${h.seriesId}/${s.studentId}`;
+    last.set(key, Math.max(last.get(key) ?? 0, h.round));
+  }
+  return list.filter((h) => !h.seriesId || h.statuses.every((s) => (last.get(`${h.seriesId}/${s.studentId}`) ?? 0) <= h.round));
+}
+
 /** Türün durum etiketleri (ödev, ezber ya da performans görevi). */
 export const statusesFor = (kind: string | null | undefined) =>
   (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : kind === "PERFORMANCE_TASK" ? PERFORMANCE_STATUS : STATUS);

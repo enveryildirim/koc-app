@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addDays, ymd } from "@/shared/date";
 import { send } from "@/shared/ui/request";
-import { HOMEWORK_KIND_LABELS, type HomeworkKind } from "../labels";
+import { HOMEWORK_KIND_LABELS, itemLines, type HomeworkKind } from "../labels";
 
 type Values = { classroomId: string; subject: string; title: string; description: string; dueDate: string; kind: HomeworkKind };
 
@@ -47,6 +47,8 @@ export default function HomeworkForm({
     dueDate: initial?.dueDate ?? addDays(ymd(), 7),
     kind: initial?.kind ?? "HOMEWORK",
   });
+  /** Yapılacaklar: her satır bir madde (yalnızca yeni ödevde; sonra ödevin sayfasında düzenlenir) */
+  const [items, setItems] = useState("");
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -75,7 +77,7 @@ export default function HomeworkForm({
     const r = await send<{ students?: number }>(
       homeworkId ? `/api/org/homework/${homeworkId}` : "/api/org/homework",
       homeworkId ? "PUT" : "POST",
-      homeworkId ? { classroomId: v.classroomId, subject: v.subject, title: v.title, description: v.description, dueDate: v.dueDate } : { ...v, ...(picking ? { studentIds: picked } : {}) },
+      homeworkId ? { classroomId: v.classroomId, subject: v.subject, title: v.title, description: v.description, dueDate: v.dueDate } : { ...v, items: itemLines(items), ...(picking ? { studentIds: picked } : {}) },
     );
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
@@ -86,6 +88,7 @@ export default function HomeworkForm({
     } else {
       setMsg({ ok: true, text: `${HOMEWORK_KIND_LABELS[v.kind]} oluşturuldu ve ${r.data.students} öğrenciye atandı.` });
       setV({ ...v, title: "", description: "" });
+      setItems("");
       setPicked([]);
       router.refresh();
     }
@@ -192,6 +195,13 @@ export default function HomeworkForm({
         <label className="label">Açıklama</label>
         <textarea className="input" rows={2} value={v.description} onChange={set("description")} />
       </div>
+      {!homeworkId && (
+        <div className="md:col-span-2">
+          <label className="label" htmlFor="homework-items">Yapılacaklar (isteğe bağlı)</label>
+          <textarea id="homework-items" className="input" rows={4} value={items} onChange={(e) => setItems(e.target.value)} placeholder={"Her satıra bir madde, ör.\nKonu araştırması\nTaslak çizim"} />
+          <p className="mt-1 text-[12.5px] text-lead">Kontrol günü her öğrenci için madde madde işaretlenir; bitmeyen iş sonraki haftaya devam ettirilebilir.</p>
+        </div>
+      )}
       <div>
         <label className="label">Teslim tarihi</label>
         <input type="date" className="input" value={v.dueDate} onChange={set("dueDate")} required />
