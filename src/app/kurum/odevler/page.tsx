@@ -5,6 +5,7 @@ import { countStatuses, currentRounds, doneRate, HOMEWORK_KIND_LABELS, type Home
 import { listHomework } from "@/modules/homework/server";
 import { listCourses } from "@/modules/schedule/server";
 import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
+import { LinkRow } from "@/shared/ui/LinkRow";
 import FirstUse from "@/shared/ui/FirstUse";
 import FilterBar from "@/modules/homework/ui/FilterBar";
 import NewHomework from "@/modules/homework/ui/NewHomework";
@@ -129,7 +130,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                 const total = c.total || 1;
                 const overdue = h.dueDate < startToday;
                 return (
-                  <tr key={h.id} className="hover:bg-paper">
+                  <LinkRow key={h.id}>
                     <td className={`${td} font-semibold`}>{h.assignee}</td>
                     <td className={td}>{h.subject || <span className="text-lead">—</span>}</td>
                     <td className={td}>
@@ -147,7 +148,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                     <td className={`${td} min-w-56`}>
                       <StatusBar c={c} total={total} />
                     </td>
-                  </tr>
+                  </LinkRow>
                 );
               })}
             </tbody>
