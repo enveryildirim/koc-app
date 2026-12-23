@@ -182,11 +182,12 @@ Plan editörü hafta çizelgesidir (satır = konu + ders haftası + tarih; süre
 | | |
 |---|---|
 | Oluşur | Giriş → **Ödevler** → Yeni ödev · Öğretmen ders ekranı → "+ Ödev ver" |
+| Kime | Bütün sınıf ya da seçilen öğrenciler (`Homework.individual`); öğrenciler sonradan değişmez, yaklaşan teslimi yalnızca onların velisi görür |
 | Durum | Yaptı / Eksik / Yapmadı: ödev sayfası, öğretmen ekranı |
 | Kim | Öğretmen (kendi dersi), etüt mesulü, yönetici |
 | Kod | `modules/homework/` |
 
-Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekranında dersin kendisi).
+Derse ad ile bağlı; formda ad sınıfın derslerinden seçilir (öğretmen ekranında dersin kendisi). Yönetici dersi boş bırakabilir.
 
 ### Deneme / sınav (`Exam`, `ExamResult`)
 | | |

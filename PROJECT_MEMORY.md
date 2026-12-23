@@ -666,6 +666,12 @@ Tek sınav yapısı `Exam` olsun diye `online-test` modülü ve Test/Question/Op
 - Kalan işler `notes/sonraki-isler.md`'de: (1) tahriri imtihanları aktarma ile gerçek veri denemesi (önerilen), (2) yazma ekranına vurgu ipucu, (3) uzaktan MCP: rate limit, öğretmen başına anahtar / yetki, (4) sunucuda yapay zekâ (4 karar bekliyor), (5) benzerlik önbelleği.
 - dev.db'de "Kaynakta cevap anahtarı yok; cevap agent tarafından çözüldü." cümlesi 69 aktarılmış sorunun notundan silindi, `answerBy = agent` yapıldı (SQL ile; yedek scratchpad'de). Onay bekleyenlerde 28 gerçek şüphe notu kaldı. `basis` öncesi 14 soruya dokunulmadı.
 
+### Öğrenciye özel ödev (2026-12-23)
+- **Karar (kullanıcı onayladı):** afiş tasarımı, konu araştırması gibi iş tek öğrenciye verilir. Ayrı "Bireysel işler" bölümü, adım ve ilerleme çubuğu istenmedi: ödev formuna "Kime: bütün sınıf / seçtiğim öğrenciler" eklendi. Tasarım: `notes/ogrenciye-ozel-odev.md`.
+- **Ders isteğe bağlı** (kullanıcı kararı; AÖL'de öğretim grubunun dersi olmayabilir): yönetici "Ders yok" seçebilir, `subject` boş ve `subjectId` null kalır. Öğretmen yalnızca kendi dersine verir; ezber parçasında ders zorunlu.
+- **Kayıt:** `Homework.individual`; ödevin öğrencileri `HomeworkStatus` satırlarıdır (sınıfın kalanı `findHomework` listesine girmez, durum yazılamaz). Ezber parçasında kullanılmaz (çizelge bütün grubu gösterir).
+- **Tuzak:** takvim ödevleri sınıfa göre okunur. Veliye giden yaklaşanlar `upcomingForClass` + `upcomingOf(items, studentId)` ile süzülür; yoksa öğrencinin işi sınıftaki öbür velilere de görünür.
+
 ### Plan dışı işlenen konu (2026-12-23)
 - **Kararlar (kullanıcı onayladı):** yoklama / öğretmen ders ekranında "+ Başka konu işlendi": ileriki plan konusu aranıp seçilir ya da planda olmayan konu yazılır. Veli raporunda etiketsiz, işlenen konular arasında. Müfredata bağlama, süre, açıklama yok (ihtiyaç doğunca).
 - **Kayıt:** `ExtraTopic` (planning; `internal/extraTopics.ts`), plan satırı değil: `updatePlan` metinde olmayan satırları siler, ek satır ilerleme / gecikmeyi bozar. Yazılan ad işlenmemiş bir plan konusuyla aynıysa o konu işlendi olur. Planı olmayan derste de yazılır (`topicsForLesson` → `planId: null`).

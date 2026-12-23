@@ -18,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <div>
         <Link href="/ogretmen" className="text-[13px] text-lead">‹ Bugün</Link>
         <h1 className="font-display text-xl font-bold leading-tight">{hw.title}</h1>
-        <p className="text-[13px] text-lead">{hw.subject} · {hw.classroom.name} · teslim {due}</p>
+        <p className="text-[13px] text-lead">{hw.subject && `${hw.subject} · `}{hw.assignee} · teslim {due}</p>
         {hw.description && <p className="mt-1 text-sm">{hw.description}</p>}
       </div>
       <StatusEditor

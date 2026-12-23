@@ -5,7 +5,7 @@ import { createHomework } from "@/modules/homework/server";
 import { findPlanItem } from "@/modules/planning/server";
 
 /**
- * Yeni ödev, ezber parçası ya da performans görevi (yeteneği açıksa; homework modülü denetler): sınıfın tüm öğrencileri (ek üyeler dahil) için PENDING durum kaydı. Öğretmen yalnızca
+ * Yeni ödev, ezber parçası ya da performans görevi (yeteneği açıksa; homework modülü denetler): sınıfın tüm öğrencileri (ek üyeler dahil) ya da seçilen öğrenciler (`studentIds`) için PENDING durum kaydı. Öğretmen yalnızca
  * kendi dersine. Plan satırı verildiyse aynı sınıfın planından olmalı; konu adı plandan alınır.
  */
 export const POST = api(async (req) => {

@@ -24,7 +24,7 @@ export default async function Page() {
             fileName="odev-sinif-ders"
             sheet="Sınıf ve ders"
             headers={["Sınıf", "Ders", "Ödev", "Yaptı", "Eksik", "Yapmadı", "İşaretlenmedi", "Yapma oranı (%)"]}
-            rows={rows.map((r) => [r.classroom, r.subject, r.count, r.counts.DONE, r.counts.PARTIAL, r.counts.NOT_DONE, r.counts.PENDING, r.rate ?? ""])}
+            rows={rows.map((r) => [r.classroom, r.subject || "Derssiz", r.count, r.counts.DONE, r.counts.PARTIAL, r.counts.NOT_DONE, r.counts.PENDING, r.rate ?? ""])}
           />
         }
       />
@@ -50,7 +50,7 @@ export default async function Page() {
               {rows.map((r) => (
                 <tr key={`${r.classroomId}-${r.subject}`}>
                   <td className={td}><Link href={`/kurum/odevler?class=${r.classroomId}`} className="font-medium hover:underline">{r.classroom}</Link></td>
-                  <td className={td}>{r.subject}</td>
+                  <td className={td}>{r.subject || <span className="text-lead">Derssiz</span>}</td>
                   <td className={`${td} num text-right`}>{r.count}</td>
                   <td className={`${td} num text-right text-emerald-700`}>{r.counts.DONE}</td>
                   <td className={`${td} num text-right text-amber-700`}>{r.counts.PARTIAL}</td>

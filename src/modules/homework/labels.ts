@@ -53,6 +53,12 @@ export const MEMORIZATION_STATUS: Record<string, { label: string; cls: string; o
   PENDING: { ...STATUS.PENDING, label: "Dinlenmedi" },
 };
 
+/**
+ * Ödevin kime verildiği: bütün sınıfa verildiyse sınıf adı; öğrenciye özelse "9-A · Ad Soyad", birden fazlaysa "9-A · 3 öğrenci".
+ */
+export const assigneeLabel = (classroom: string, individual: boolean, students: { firstName: string; lastName: string }[]) =>
+  !individual ? classroom : `${classroom} · ${students.length === 1 ? `${students[0].firstName} ${students[0].lastName}` : `${students.length} öğrenci`}`;
+
 /** Türün durum etiketleri (ödev, ezber ya da performans görevi). */
 export const statusesFor = (kind: string | null | undefined) =>
   (kind === "MEMORIZATION" ? MEMORIZATION_STATUS : kind === "PERFORMANCE_TASK" ? PERFORMANCE_STATUS : STATUS);

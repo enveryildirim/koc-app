@@ -329,7 +329,7 @@ export default async function Page() {
                         <Link href={`/kurum/odevler/${t.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
                           <span>
                             <span className="badge mr-1.5 bg-orange-50 text-orange-800">Görev</span>
-                            {t.subject}: {t.title} <span className="text-lead">{t.classroom}</span>
+                            {t.subject && `${t.subject}: `}{t.title} <span className="text-lead">{t.classroom}</span>
                             {t.pending > 0 && <span className="block text-[13px] text-lead">{t.pending}/{t.total} öğrenci henüz teslim etmedi</span>}
                           </span>
                           <span className={`num whitespace-nowrap ${t.days <= 2 ? "font-semibold text-orange-700" : "text-lead"}`}>{t.days === 0 ? "bugün" : `teslime ${t.days} gün`}</span>
@@ -469,7 +469,7 @@ export default async function Page() {
                       <li key={h.id}>
                         <Link href={`/kurum/odevler/${h.id}`} className="flex justify-between gap-3 py-2 hover:text-ink">
                           <span className="min-w-0 truncate">
-                            <b>{h.classroom.name}</b> {h.title}
+                            <b>{h.assignee}</b> {h.title}
                           </span>
                           <span className="whitespace-nowrap text-lead">{dayMonth(h.dueDate, { day: "numeric", month: "short" })}</span>
                         </Link>

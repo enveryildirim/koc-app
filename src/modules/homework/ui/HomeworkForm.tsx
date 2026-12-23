@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addDays, ymd } from "@/shared/date";
@@ -17,6 +17,7 @@ export default function HomeworkForm({
   homeworkId,
   onDone,
   kinds,
+  subjectOptional = false,
 }: {
   classrooms: { id: string; name: string }[];
   /** Ders seçenekleri; `subjectsByClass` verilmişse kullanılmaz */
@@ -28,6 +29,8 @@ export default function HomeworkForm({
   onDone?: () => void;
   /** Yeni kayıtta seçilebilen türler (ör. ödev ve performans görevi); tek tür ya da düzenlemede seçim gösterilmez. */
   kinds?: HomeworkKind[];
+  /** Ders boş bırakılabilir (yönetici); öğretmen yalnızca kendi dersine ödev verir. */
+  subjectOptional?: boolean;
 }) {
   const router = useRouter();
   /** Sınıfın dersleri; düzenlenen eski ödevin dersi listede yoksa o da seçenek olur. */
@@ -44,10 +47,26 @@ export default function HomeworkForm({
     dueDate: initial?.dueDate ?? addDays(ymd(), 7),
     kind: initial?.kind ?? "HOMEWORK",
   });
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV({ ...v, [k]: e.target.value });
+
+  /** Öğrenci seçimi sınıfa aittir: sınıf değişince liste yeniden okunur, seçim boşalır. */
+  const [students, setStudents] = useState<{ id: string; name: string; studentNo: string }[] | null>(null);
+  const [listError, setListError] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => {
+    if (!picking || !v.classroomId || (!v.subject && !subjectOptional)) return;
+    let stale = false;
+    send<{ students: { id: string; name: string; studentNo: string }[] }>(`/api/org/homework/students?${new URLSearchParams({ class: v.classroomId, subject: v.subject })}`, "GET").then((r) => {
+      if (stale) return;
+      setStudents(r.ok ? r.data.students : null);
+      setListError(r.ok ? "" : r.error);
+    });
+    return () => { stale = true; };
+  }, [picking, v.classroomId, v.subject, subjectOptional]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +75,7 @@ export default function HomeworkForm({
     const r = await send<{ students?: number }>(
       homeworkId ? `/api/org/homework/${homeworkId}` : "/api/org/homework",
       homeworkId ? "PUT" : "POST",
-      homeworkId ? { classroomId: v.classroomId, subject: v.subject, title: v.title, description: v.description, dueDate: v.dueDate } : v,
+      homeworkId ? { classroomId: v.classroomId, subject: v.subject, title: v.title, description: v.description, dueDate: v.dueDate } : { ...v, ...(picking ? { studentIds: picked } : {}) },
     );
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
@@ -67,6 +86,7 @@ export default function HomeworkForm({
     } else {
       setMsg({ ok: true, text: `${HOMEWORK_KIND_LABELS[v.kind]} oluşturuldu ve ${r.data.students} öğrenciye atandı.` });
       setV({ ...v, title: "", description: "" });
+      setPicked([]);
       router.refresh();
     }
   }
@@ -94,7 +114,9 @@ export default function HomeworkForm({
             value={v.classroomId}
             onChange={(e) => {
               const opts = optionsFor(e.target.value);
-              setV({ ...v, classroomId: e.target.value, subject: opts.includes(v.subject) ? v.subject : opts[0] ?? "" });
+              setPicked([]);
+              setStudents(null);
+              setV({ ...v, classroomId: e.target.value, subject: opts.includes(v.subject) || (!v.subject && subjectOptional && optionsFor(v.classroomId).length) ? v.subject : opts[0] ?? "" });
             }}
             required
           >
@@ -106,8 +128,9 @@ export default function HomeworkForm({
       )}
       <div>
         <label className="label">Ders</label>
-        {optionsFor(v.classroomId).length ? (
-          <select className="input" value={v.subject} onChange={set("subject")} required>
+        {subjectOptional || optionsFor(v.classroomId).length ? (
+          <select className="input" value={v.subject} onChange={set("subject")} required={!subjectOptional}>
+            {subjectOptional && <option value="">Ders yok</option>}
             {optionsFor(v.classroomId).map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -119,6 +142,43 @@ export default function HomeworkForm({
           </p>
         )}
       </div>
+      {!homeworkId && (
+        <fieldset className="md:col-span-2">
+          <legend className="label">Kime</legend>
+          <div className="mt-1 flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-1.5">
+              <input type="radio" name="assignee" checked={!picking} onChange={() => setPicking(false)} />
+              Bütün sınıf
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="radio" name="assignee" checked={picking} onChange={() => setPicking(true)} />
+              Seçtiğim öğrenciler{picking && picked.length > 0 && ` (${picked.length})`}
+            </label>
+          </div>
+          {picking && (listError ? (
+            <p className="mt-2 text-sm text-red-700">{listError}</p>
+          ) : !students ? (
+            <p className="mt-2 text-sm text-lead">Öğrenciler yükleniyor…</p>
+          ) : !students.length ? (
+            <p className="mt-2 text-sm text-amber-700">Bu sınıfta öğrenci yok.</p>
+          ) : (
+            <ul className="mt-2 grid max-h-64 gap-x-4 overflow-y-auto rounded-lg px-3 py-1.5 ring-1 ring-rule sm:grid-cols-2 lg:grid-cols-3">
+              {students.map((s) => (
+                <li key={s.id}>
+                  <label className="flex items-center gap-2 py-1.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(s.id)}
+                      onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((id) => id !== s.id))}
+                    />
+                    <span className="min-w-0 truncate">{s.name} <span className="num text-xs text-lead">{s.studentNo}</span></span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </fieldset>
+      )}
       <div className={homeworkId ? "" : "md:col-span-2"}>
         <label className="label">Başlık</label>
         <input className="input" value={v.title} onChange={set("title")} placeholder="Ör. Üslü ifadeler – 40 soru" required />
@@ -132,7 +192,7 @@ export default function HomeworkForm({
         <input type="date" className="input" value={v.dueDate} onChange={set("dueDate")} required />
       </div>
       <div className="flex items-end gap-3">
-        <button className="btn-primary" disabled={busy || (!homeworkId && !classrooms.length) || !v.subject}>
+        <button className="btn-primary" disabled={busy || (!homeworkId && !classrooms.length) || (!v.subject && !subjectOptional) || (picking && !picked.length)}>
           {busy ? "Kaydediliyor…" : homeworkId ? "Değişiklikleri kaydet" : v.kind === "PERFORMANCE_TASK" ? "Görevi kaydet" : "Ödevi ver"}
         </button>
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}

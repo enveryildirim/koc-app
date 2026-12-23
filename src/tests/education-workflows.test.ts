@@ -18,14 +18,14 @@ import {
 } from "@/modules/exams/server";
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
-import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks } from "@/modules/homework/server";
+import { createHomework, findHomework, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
-import { addDays } from "@/shared/date";
+import { addDays, ymd } from "@/shared/date";
 import { encodeFormCode } from "@/shared/omr/form-code";
 
 const database = vi.hoisted(() => ({ directory: "", url: "" }));
@@ -849,6 +849,46 @@ describe("Eğitim akışları", () => {
     expect(await upcomingSchoolExams(ownerId, today)).toEqual([expect.objectContaining({ title: "Tarih 1. yazılı", days: 4, classroom: "11-A" })]);
     const feed = await calendarFeed(ownerId, { from: today, to: addDays(today, 7) });
     expect(feed.map((i) => i.kind)).toEqual(expect.arrayContaining(["PERFORMANS", "ODEV", "SCHOOL_EXAM"]));
+  });
+
+  it("Öğrenciye özel ödev: yalnızca seçilene atanır ve işaretlenir; yaklaşanlarda yalnızca onun velisine görünür", async () => {
+    const { ownerId } = await institution("Özel Ödev");
+    const classA = await createClassroom(ownerId, { name: "9-A" });
+    const classB = await createClassroom(ownerId, { name: "9-B" });
+    const a = await student(ownerId, "611", "Ali", classA.id);
+    const b = await student(ownerId, "612", "Bekir", classA.id);
+    const c = await student(ownerId, "613", "Cem", classB.id);
+    await createCourse(ownerId, { classroomId: classA.id, name: "Bilişim", kind: "SCHOOL" });
+    const teacher = await createTeacher(ownerId, { name: "Başka Öğretmen" });
+    const today = ymd();
+    const base = { classroomId: classA.id, subject: "Bilişim", dueDate: addDays(today, 5) };
+    expect((await homeworkCandidates(ownerId, classA.id, "Bilişim")).map((s) => s.id)).toEqual([a.id, b.id]);
+    await expect(homeworkCandidates(ownerId, classA.id, "Bilişim", { teacherId: teacher.id })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(createHomework(ownerId, { ...base, title: "Boş", studentIds: [] })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(createHomework(ownerId, { ...base, title: "Yanlış sınıf", studentIds: [a.id, c.id] })).rejects.toMatchObject({ kind: "invalid" });
+
+    const poster = await createHomework(ownerId, { ...base, title: "Afiş tasarımı", studentIds: [a.id] });
+    await createHomework(ownerId, { ...base, title: "Sınıf ödevi" });
+    expect(poster.students).toBe(1);
+    // Ödevin verilmediği öğrenciye durum yazılmaz
+    await setHomeworkStatuses(ownerId, poster.id, { updates: [{ studentId: a.id, status: "DONE", note: "Taslağı getirdi" }, { studentId: b.id, status: "NOT_DONE" }] });
+    const found = await findHomework(ownerId, poster.id);
+    expect(found?.assignee).toBe("9-A · Ali Test");
+    expect(found?.roster.map((r) => [r.student.id, r.status, r.note])).toEqual([[a.id, "DONE", "Taslağı getirdi"]]);
+    expect(Object.fromEntries((await listHomework(ownerId)).map((h) => [h.title, [h.assignee, h.statuses.length]]))).toEqual({ "Afiş tasarımı": ["9-A · Ali Test", 1], "Sınıf ödevi": ["9-A", 2] });
+
+    const reports = await parentReports(ownerId, { ids: [a.id, b.id] }, addDays(today, -7), today);
+    const titles = Object.fromEntries(reports.map((r) => [r.student.id, r.upcoming.map((u) => u.title).sort()]));
+    expect(titles).toEqual({ [a.id]: ["Bilişim: Afiş tasarımı", "Bilişim: Sınıf ödevi"], [b.id]: ["Bilişim: Sınıf ödevi"] });
+    expect(JSON.stringify(reports.map((r) => r.upcoming))).not.toContain("studentIds");
+
+    // Ders isteğe bağlı: dersi olmayan iş katalogda ders açmaz; öğretmen ve ezber parçası derssiz olamaz
+    const free = await createHomework(ownerId, { ...base, subject: "", title: "Konu araştırması", studentIds: [b.id] });
+    expect(await findHomework(ownerId, free.id)).toMatchObject({ subject: "", subjectId: null });
+    expect((await calendarFeed(ownerId, { from: today, to: addDays(today, 7) })).find((i) => i.key === `h:${free.id}`)).toMatchObject({ title: "Konu araştırması", subject: null });
+    await updateHomework(ownerId, free.id, { subject: "Bilişim", title: "Konu araştırması", dueDate: base.dueDate });
+    expect((await findHomework(ownerId, free.id))?.subjectId).toBeTruthy();
+    await expect(createHomework(ownerId, { ...base, subject: "", title: "Derssiz" }, { teacherId: teacher.id })).rejects.toMatchObject({ kind: "invalid" });
   });
 
   it("Ortaokul: gelmeyenin velisine aynı gün bildirim kaydı; notu düşen öğrenci Özet listesinde", async () => {

@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         title={hw.title}
         sub={
           <>
-            {hw.classroom.name} · {hw.subject} · Veriliş: {fmt(hw.assignedAt)} · Teslim: <b className={overdue ? "text-red-700" : ""}>{fmt(hw.dueDate)}</b>
+            {hw.assignee} · {hw.subject && `${hw.subject} · `} Veriliş: {fmt(hw.assignedAt)} · Teslim: <b className={overdue ? "text-red-700" : ""}>{fmt(hw.dueDate)}</b>
             {overdue && " (süresi doldu)"}
           </>
         }
@@ -36,6 +36,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <HomeworkActions
             homework={{ id: hw.id, subject: hw.subject, title: hw.title, description: hw.description, dueDate: ymd(hw.dueDate) }}
             subjects={subjects}
+            subjectOptional={hw.kind !== "MEMORIZATION"}
           />
         }
       />

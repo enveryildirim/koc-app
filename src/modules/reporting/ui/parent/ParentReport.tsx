@@ -254,7 +254,7 @@ export default function ParentReport({ r }: { r: ParentReport }) {
                 <li key={h.id} className="flex items-start justify-between gap-2 py-1.5">
                   <span>
                     <b className="font-medium">{h.title}</b>
-                    <span className="block text-lead">{h.kind === "MEMORIZATION" && "Ezber · "}{h.kind === "PERFORMANCE_TASK" && "Performans görevi · "}{h.subject} · teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
+                    <span className="block text-lead">{h.kind === "MEMORIZATION" && "Ezber · "}{h.kind === "PERFORMANCE_TASK" && "Performans görevi · "}{h.subject && `${h.subject} · `}teslim {fmtDate(h.due)}{h.note && ` · ${h.note}`}</span>
                   </span>
                   <span className={`badge shrink-0 ${statusesFor(h.kind)[h.status]?.cls}`}>{statusesFor(h.kind)[h.status]?.label}</span>
                 </li>

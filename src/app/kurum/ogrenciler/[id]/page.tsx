@@ -228,7 +228,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <tr key={h.id}>
                   <td className={td}>
                     <Link href={`/kurum/odevler/${h.homeworkId}`} className="hover:text-brand-600">{h.homework.title}</Link>
-                    <div className="text-xs text-lead">{h.homework.subject} · teslim {fmtDate(h.homework.dueDate)}</div>
+                    <div className="text-xs text-lead">{h.homework.subject && `${h.homework.subject} · `}teslim {fmtDate(h.homework.dueDate)}</div>
                   </td>
                   <td className={`${td} text-right`}>
                     <span className={`badge ${statusesFor(h.homework.kind)[h.status]?.cls}`}>{statusesFor(h.homework.kind)[h.status]?.label}</span>

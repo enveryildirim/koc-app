@@ -159,7 +159,7 @@ function NoteInput({ value, disabled, onSave }: { value: string; disabled: boole
   const [v, setV] = useState(value);
   return (
     <input
-      className="input py-1 text-xs"
+      className="input min-w-36 py-1 text-xs"
       placeholder="Not ekle…"
       disabled={disabled}
       value={v}

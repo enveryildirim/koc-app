@@ -294,15 +294,16 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   {
     paths: ["/kurum/odevler"],
     title: "Ödev takibi",
-    purpose: "Sınıflara ödev verir ve her ödevin öğrencilerce yapılma durumunu özet çubuklarla gösterir.",
+    purpose: "Sınıfa ya da seçilen öğrencilere ödev verir ve her ödevin öğrencilerce yapılma durumunu özet çubuklarla gösterir.",
     video: HELP_VIDEOS.homework,
     tasks: [
       {
         title: "Ödev vermek",
         steps: [
           "“+ Ödev ver” düğmesine basın.",
-          "“Sınıf” ve “Ders” seçin, “Başlık” ve “Teslim tarihi” girin; isterseniz “Açıklama” yazın.",
-          "“Ödevi ver” düğmesine basın; ödev sınıftaki bütün öğrencilere “Bekliyor” durumuyla atanır.",
+          "“Sınıf” ve “Ders” seçin, “Başlık” ve “Teslim tarihi” girin; isterseniz “Açıklama” yazın. Derse bağlı olmayan işte “Ders yok”u seçin.",
+          "Afiş tasarımı ya da konu araştırması gibi öğrenciye özel bir iş için “Kime”den “Seçtiğim öğrenciler”i seçip öğrencileri işaretleyin.",
+          "“Ödevi ver” düğmesine basın; ödev seçilenlere “Bekliyor” durumuyla atanır.",
         ],
       },
       {

@@ -15,11 +15,10 @@ export default function NewHomework(props: {
       </div>
       {open && (
         <div className="mt-4">
-          <HomeworkForm {...props} />
+          <HomeworkForm {...props} subjectOptional />
           <p className="mt-2 text-xs text-lead">
-            {props.kinds?.includes("PERFORMANCE_TASK")
-              ? "Ödev ya da okulun verdiği performans görevi, seçilen sınıftaki tüm öğrencilere “Bekliyor” durumuyla atanır."
-              : "Ödev, seçilen sınıftaki tüm öğrencilere “Bekliyor” durumuyla atanır."}
+            {props.kinds?.includes("PERFORMANCE_TASK") ? "Ödev ya da okulun verdiği performans görevi" : "Ödev"}, sınıftaki bütün öğrencilere ya da
+            seçtiklerinize “Bekliyor” durumuyla atanır.
           </p>
         </div>
       )}

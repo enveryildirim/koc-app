@@ -711,6 +711,7 @@ model Homework {
   ownerId     String
   classroomId String
   classroom   Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  /// Dersi olmayan ödevde boş
   subject     String
   /// Katalogdaki ders (subject bunun adıdır)
   subjectId   String?
@@ -724,6 +725,8 @@ model Homework {
   /// Bağlı plan satırı (ör. ezber parçası; planning > PlanItem.id); isteğe bağlı
   planItemId  String?
   planTopic   String           @default("")
+  /// Yalnızca seçilen öğrencilere verildi: ödevin öğrencileri durum kayıtlarıdır, sınıfın kalanı dahil değildir
+  individual  Boolean          @default(false)
   statuses    HomeworkStatus[]
 
   @@index([ownerId, dueDate])

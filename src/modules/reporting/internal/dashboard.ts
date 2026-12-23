@@ -3,6 +3,7 @@ import { activeAcademicYear } from "@/modules/enrollment/server";
 import { prisma } from "@/shared/db";
 import { dayOfWeek, ymd } from "@/shared/date";
 import { parse, z } from "@/shared/validation";
+import { assigneeLabel } from "@/modules/homework";
 import { schoolYearLabel } from "@/modules/planning";
 
 const count = (arr: { status: string; _count: number }[], s: string) => arr.find((a) => a.status === s)?._count ?? 0;
@@ -35,7 +36,7 @@ export async function institutionDashboard(ownerId: string) {
       where: { ownerId, dueDate: { gte: new Date(today) } },
       orderBy: { dueDate: "asc" },
       take: 5,
-      include: { classroom: true },
+      include: { classroom: true, statuses: { where: { homework: { individual: true } }, select: { student: { select: { firstName: true, lastName: true } } } } },
     }),
     // Son 30 günde en çok devamsızlık yapanlar
     prisma.attendance.groupBy({
@@ -73,7 +74,7 @@ export async function institutionDashboard(ownerId: string) {
       notDone: count(hw, "NOT_DONE"),
       rate: hwGraded ? Math.round((count(hw, "DONE") / hwGraded) * 100) : null,
     },
-    upcomingHomework: upcoming,
+    upcomingHomework: upcoming.map(({ statuses, ...h }) => ({ ...h, assignee: assigneeLabel(h.classroom.name, h.individual, statuses.map((s) => s.student)) })),
     topAbsentees: absentTop.flatMap((a) => {
       const student = absentStudents.find((s) => s.id === a.studentId);
       return student ? [{ student, absent: a._count }] : [];

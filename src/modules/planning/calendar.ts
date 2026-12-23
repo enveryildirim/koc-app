@@ -46,6 +46,8 @@ export type CalendarItem = {
   parentVisible: boolean;
   /** Ödev teslimlerinde ders adı */
   subject: string | null;
+  /** Öğrenciye özel ödevde verildiği öğrenciler: veliye yalnızca onlarınki gösterilir. Diğer kayıtlarda yok. */
+  studentIds?: string[];
 };
 
 export const YMD = /^\d{4}-\d{2}-\d{2}$/;

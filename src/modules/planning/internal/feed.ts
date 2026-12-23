@@ -46,16 +46,17 @@ export async function calendarFeed(ownerId: string, range: DateRange, classroomI
     ...homework.map((h) => ({
       key: `h:${h.id}`,
       kind: h.kind === "MEMORIZATION" ? "EZBER" : h.kind === "PERFORMANCE_TASK" ? "PERFORMANS" : "ODEV",
-      title: `${h.subject}: ${h.title}`,
+      title: h.subject ? `${h.subject}: ${h.title}` : h.title,
       start: ymd(h.dueDate),
       end: ymd(h.dueDate),
       classroomId: h.classroomId,
-      classroom: h.classroom.name,
+      classroom: h.assignee,
       note: "",
       href: `/kurum/odevler/${h.id}`,
       eventId: null,
       parentVisible: true,
-      subject: h.subject,
+      subject: h.subject || null,
+      ...(h.studentIds ? { studentIds: h.studentIds } : {}),
     })),
   ];
   return items.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title, "tr"));
@@ -64,11 +65,18 @@ export async function calendarFeed(ownerId: string, range: DateRange, classroomI
 /**
  * Veli karnesi için yaklaşanlar (bugünden itibaren `days` gün): velilere açık etkinlikler, sınıfın
  * ödev teslimleri ve öğrencinin daha önce girdiği türdeki denemeler. Kurum içi bağlantılar çıkarılır.
+ * Sonuç sınıf başına bir kez okunabilsin diye öğrenciye özel ödevler `studentIds` ile döner; karneye `upcomingOf` ile alınır.
  */
-export async function upcomingForStudent(ownerId: string, classroomId: string | null, examTypes: string[], today: string, days = 30) {
+export async function upcomingForClass(ownerId: string, classroomId: string | null, examTypes: string[], today: string, days = 30) {
   const range = { from: today, to: addDays(today, days) };
   const items = await calendarFeed(ownerId, range, classroomId ?? []);
   return items
     .filter((i) => i.parentVisible && (i.kind !== "DENEME" || examTypes.includes(i.note)))
-    .map((i) => ({ key: i.key, kind: i.kind, title: i.title, start: i.start, end: i.end, note: i.kind === "DENEME" ? "" : i.note }));
+    .map((i) => ({ key: i.key, kind: i.kind, title: i.title, start: i.start, end: i.end, note: i.kind === "DENEME" ? "" : i.note, studentIds: i.studentIds }));
 }
+
+/** Sınıfın yaklaşanlarından öğrencinin görebilecekleri: başka öğrenciye özel ödev çıkarılır, öğrenci listesi veliye gitmez. */
+export const upcomingOf = (items: Awaited<ReturnType<typeof upcomingForClass>>, studentId: string) =>
+  items
+    .filter((i) => !i.studentIds || i.studentIds.includes(studentId))
+    .map(({ key, kind, title, start, end, note }) => ({ key, kind, title, start, end, note }));

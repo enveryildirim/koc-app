@@ -8,9 +8,11 @@ import HomeworkForm from "./HomeworkForm";
 export default function HomeworkActions({
   homework,
   subjects,
+  subjectOptional,
 }: {
   homework: { id: string; subject: string; title: string; description: string; dueDate: string };
   subjects: string[];
+  subjectOptional?: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -40,6 +42,7 @@ export default function HomeworkActions({
           <HomeworkForm
             classrooms={[]}
             subjects={subjects}
+            subjectOptional={subjectOptional}
             homeworkId={homework.id}
             initial={homework}
             onDone={() => setEditing(false)}

@@ -11,7 +11,7 @@ import { field, parse, z } from "@/shared/validation";
 import { parseSections, readStats, round2, totalQuestions } from "@/modules/exams";
 import { REPORTED_EXAM, periodExamResultsForStudents } from "@/modules/exams/server";
 import { listStudents, mainClassroomsByDate, type StudentFilter } from "@/modules/enrollment/server";
-import { classTopicsForPeriod, nextOfficialExam, upcomingForStudent } from "@/modules/planning/server";
+import { classTopicsForPeriod, nextOfficialExam, upcomingForClass, upcomingOf } from "@/modules/planning/server";
 import { hasCapability } from "@/modules/identity/server";
 import { creditOverview } from "./credits";
 import { readinessOverview } from "./readiness";
@@ -129,7 +129,7 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
     if (!v) cache.set(k, (v = fn()));
     return v;
   };
-  const upcomingCache = new Map<string, ReturnType<typeof upcomingForStudent>>();
+  const upcomingCache = new Map<string, ReturnType<typeof upcomingForClass>>();
   const [preparation, school] = await Promise.all([
     openHighSchoolData(ownerId, students.map((s) => s.id), today),
     schoolData(ownerId, students.map((s) => s.id), !!options.schoolRisk),
@@ -187,14 +187,14 @@ async function buildParentReports(ownerId: string, students: StudentWithClass[],
       const periodClass = classOn(student.id, to);
       const classroomId = periodClass?.id;
       const [upcoming, topics] = await Promise.all([
-        memo(upcomingCache, `${student.classroomId ?? ""}|${typeList.join(",")}`, () => upcomingForStudent(ownerId, student.classroomId, typeList, today)),
+        memo(upcomingCache, `${student.classroomId ?? ""}|${typeList.join(",")}`, () => upcomingForClass(ownerId, student.classroomId, typeList, today)),
         /* ------------------------- Sınıfta işlenen konular ------------------------ */
         classroomId ? memo(topicsCache, classroomId, () => classTopicsForPeriod(ownerId, classroomId, from, to)) : Promise.resolve([]),
       ]);
 
       return {
         institution: d.institution,
-        upcoming,
+        upcoming: upcomingOf(upcoming, student.id),
         topics,
         student: {
           id: student.id,

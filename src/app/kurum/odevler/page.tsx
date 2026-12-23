@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const [classrooms, courses, tasksOn] = await Promise.all([classroomsOf(ownerId), listCourses(ownerId), hasCapability(ownerId, "performanceTasks")]);
 
   const all = await listHomework(ownerId);
-  const subjects = [...new Set(all.map((h) => h.subject))].sort((a, b) => a.localeCompare(b, "tr"));
+  const subjects = [...new Set(all.flatMap((h) => h.subject || []))].sort((a, b) => a.localeCompare(b, "tr"));
   const list = all.filter((h) => (!classId || h.classroomId === classId) && (!subject || h.subject === subject));
 
   const today = ymd();
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
 
   return (
     <div>
-      <PageHeader title="Ödev takibi" sub="Sınıflara ödev verin, öğrenci bazında yapılma durumunu izleyin." />
+      <PageHeader title="Ödev takibi" sub="Sınıfa ya da tek tek öğrencilere ödev verin, öğrenci bazında yapılma durumunu izleyin." />
       <Tabs tabs={ODEV_TABS} active="list" />
 
       {all.length === 0 && (
@@ -98,7 +98,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                     <span className={`badge shrink-0 bg-mist ${overdue ? "text-lead" : "text-graphite"}`}>{overdue ? "Süresi doldu" : "Aktif"}</span>
                   </div>
                   <div className="mt-0.5 text-[13px] text-lead">
-                    <b className="font-semibold text-graphite">{h.classroom.name}</b> {h.subject}, teslim {fmt(h.dueDate)}
+                    <b className="font-semibold text-graphite">{h.assignee}</b> {h.subject && `${h.subject}, `}teslim {fmt(h.dueDate)}
                   </div>
                   <div className="mt-2">
                     <StatusBar c={c} total={c.total || 1} />
@@ -127,8 +127,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                 const overdue = h.dueDate < startToday;
                 return (
                   <tr key={h.id} className="hover:bg-paper">
-                    <td className={`${td} font-semibold`}>{h.classroom.name}</td>
-                    <td className={td}>{h.subject}</td>
+                    <td className={`${td} font-semibold`}>{h.assignee}</td>
+                    <td className={td}>{h.subject || <span className="text-lead">—</span>}</td>
                     <td className={td}>
                       <Link href={`/kurum/odevler/${h.id}`} className="font-medium hover:text-brand-600">{h.title}</Link>
                       {h.kind !== "HOMEWORK" && <span className="badge ml-1.5 bg-mist text-graphite">{HOMEWORK_KIND_LABELS[h.kind as HomeworkKind]}</span>}

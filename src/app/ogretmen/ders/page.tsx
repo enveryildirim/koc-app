@@ -95,7 +95,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                   <Link href={`/ogretmen/odev/${h.id}`} className="flex items-center gap-3 px-3.5 py-2.5 active:bg-paper">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{h.title}</span>
-                      <span className="text-[13px] text-lead">teslim {h.dueDate.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</span>
+                      <span className="text-[13px] text-lead">{h.assignee && `${h.assignee}, `}teslim {h.dueDate.toLocaleDateString("tr-TR", { day: "numeric", month: "short" })}</span>
                     </span>
                     {past && h.pending > 0 ? (
                       <span className="badge bg-amber-50 text-amber-800">{h.pending} işaretlenmedi</span>
