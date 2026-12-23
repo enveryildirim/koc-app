@@ -122,7 +122,7 @@ const withCount = { include: { _count: { select: { students: true, members: true
 const findSlots = (where: Prisma.ScheduleSlotWhereInput) =>
   prisma.scheduleSlot.findMany({ where, include: { classroom: withCount, teacher: true } });
 const findSessions = (where: Prisma.LessonSessionWhereInput) =>
-  prisma.lessonSession.findMany({ where, include: { classroom: withCount, teacher: true, attendances: { select: { status: true } } } });
+  prisma.lessonSession.findMany({ where, include: { classroom: withCount, teacher: true, attendances: { select: { studentId: true, status: true } } } });
 type SlotRow = Awaited<ReturnType<typeof findSlots>>[number];
 type SessionRow = Awaited<ReturnType<typeof findSessions>>[number];
 
@@ -130,6 +130,7 @@ type SessionRow = Awaited<ReturnType<typeof findSessions>>[number];
  * Bir günün dersleri: o günün programındaki dersler (varsa o günkü oturumlarıyla) + programda olmayan
  * (ek ya da programdan silinmiş) oturumlar. Başlangıç saati ve sınıfa göre sıralı.
  * `taken`: en az bir öğrencinin yoklaması girilmiş; `total`: sınıfın öğrenci sayısı (ek üyeler dahil).
+ * `absentIds`: gelmeyen öğrenciler; günün toplamında aynı öğrenci bir kez sayılsın diye.
  * `key`: dersin günlük listedeki kimliği; programdaki derste slot, ek derste oturum kimliği.
  */
 function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
@@ -139,6 +140,7 @@ function buildLessons(slots: SlotRow[], sessions: SessionRow[]) {
   const summary = (s?: (typeof sessions)[number]) => ({
     taken: !!s && s.attendances.length > 0,
     absent: s?.attendances.filter((a) => a.status === "ABSENT").length ?? 0,
+    absentIds: s?.attendances.filter((a) => a.status === "ABSENT").map((a) => a.studentId) ?? [],
     late: s?.attendances.filter((a) => a.status === "LATE").length ?? 0,
     excused: s?.attendances.filter((a) => a.status === "EXCUSED").length ?? 0,
   });

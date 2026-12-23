@@ -55,7 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
 
   const taken = rows.filter((r) => r.state === "taken").length;
   const expected = rows.filter((r) => r.state !== "holiday").length;
-  const absent = lessons.reduce((s, r) => s + r.absent, 0);
+  // Farklı öğrenci sayısı: birkaç derse gelmeyen öğrenci bir kez sayılır
+  const absent = new Set(lessons.flatMap((l) => l.absentIds)).size;
   const longDate = fmtDay(date, { day: "numeric", month: "long", year: "numeric" });
 
   return (

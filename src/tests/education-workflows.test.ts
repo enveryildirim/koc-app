@@ -22,7 +22,7 @@ import { addHomeworkItem, continueHomework, createHomework, deleteHomework, dele
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
-import { addPeriodCourses, createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
+import { addPeriodCourses, createCourse, createSlots, createTeacher, lessonsOn, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
@@ -1007,6 +1007,8 @@ describe("Eğitim akışları", () => {
     const [second] = await createSlots(ownerId, { classroomId: classA.id, courseId: math.id, teacherId: teacher.id, dayOfWeek: 1, startTime: "09:00", endTime: "09:40" });
     await takeAttendance(ownerId, { date: schoolDay, slotId: first, statuses: { [a.id]: "ABSENT", [b.id]: "LATE" } });
     await takeAttendance(ownerId, { date: schoolDay, slotId: second, statuses: { [a.id]: "ABSENT", [b.id]: "PRESENT" } });
+    // İki derse gelmeyen tek öğrenci: ders başına birer kayıt, günde tek öğrenci
+    expect((await lessonsOn(ownerId, schoolDay)).map((l) => l.absentIds)).toEqual([[a.id], [a.id]]);
 
     const list = await absenceNotices(ownerId, schoolDay);
     expect(list).toEqual([expect.objectContaining({ id: a.id, className: "7-A", lessons: [{ startTime: "09:00", subject: "Matematik" }, { startTime: "10:40", subject: "Türkçe" }], notice: null })]);
