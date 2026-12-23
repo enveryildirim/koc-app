@@ -28,6 +28,8 @@ export default function StatusEditor({ homeworkId, rows: initial, kind, items: i
   const bulkSaving = useRef(false);
   const visible = pendingOnly ? rows.filter((row) => row.status === "PENDING") : rows;
   const selectedRows = visible.filter((row) => selected.includes(row.studentId));
+  /** Tek öğrencili ödevde sayaç, süzgeç ve toplu işlem gereksizdir */
+  const single = rows.length === 1;
   const locked = bulk === "saving" || Object.values(state).includes("saving");
 
   const counts = useMemo(() => {
@@ -86,7 +88,7 @@ export default function StatusEditor({ homeworkId, rows: initial, kind, items: i
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-rule p-4">
+      {!single && <div className="flex flex-wrap items-center gap-2 border-b border-rule p-4">
         {STATUS_ORDER.map((s) => (
           <span key={s} className={`badge px-3 py-1 text-sm ${STATUS[s].cls}`}>
             {STATUS[s].label}: <b className="ml-1">{counts[s]}</b>
@@ -103,8 +105,8 @@ export default function StatusEditor({ homeworkId, rows: initial, kind, items: i
             Sıfırla
           </button>
         </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-2 text-sm">
+      </div>}
+      {!single && <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-2 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={pendingOnly} onChange={(event) => {
             setPendingOnly(event.target.checked);
@@ -114,7 +116,7 @@ export default function StatusEditor({ homeworkId, rows: initial, kind, items: i
         </label>
         {selectedRows.length > 0 && <button className="btn-secondary" disabled={locked}
           onClick={() => markAll("DONE", selectedRows)}>Seçili {selectedRows.length} öğrenciyi “{STATUS.DONE.label}” işaretle</button>}
-      </div>
+      </div>}
       {initialItems && <HomeworkItems homeworkId={homeworkId} items={items} onChange={(next) => {
         setItems(next);
         setRows((rs) => rs.map((r) => ({ ...r, done: r.done.filter((id) => next.some((i) => i.id === id)) })));
@@ -136,11 +138,11 @@ export default function StatusEditor({ homeworkId, rows: initial, kind, items: i
               <Fragment key={r.studentId}>
               <tr className={items.length ? "border-b-0" : ""}>
                 <td className="px-3 py-2 num text-xs text-lead">
-                  <input type="checkbox" className="mr-2" aria-label={`${r.name} seç`}
+                  {!single && <input type="checkbox" className="mr-2" aria-label={`${r.name} seç`}
                     checked={selected.includes(r.studentId)} onChange={(event) => {
                       const checked = event.target.checked;
                       setSelected((current) => checked ? [...current, r.studentId] : current.filter((id) => id !== r.studentId));
-                    }} />
+                    }} />}
                   {r.studentNo}
                 </td>
                 <td className="px-3 py-2 font-medium">{r.name}</td>

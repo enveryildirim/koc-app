@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Drawer from "@/shared/ui/Drawer";
 import { send } from "@/shared/ui/request";
 import HomeworkForm from "./HomeworkForm";
 
-/** Ödev detay sayfasında düzenle / sil. */
+/** Ödev detay sayfasında düzenle (yan panel) / sil. */
 export default function HomeworkActions({
   homework,
   subjects,
@@ -34,21 +35,19 @@ export default function HomeworkActions({
   return (
     <>
       <div className="flex gap-2">
-        <button className="btn-secondary" onClick={() => setEditing(!editing)}>{editing ? "Düzenlemeyi kapat" : "Düzenle"}</button>
+        <button className="btn-secondary" onClick={() => setEditing(true)}>Düzenle</button>
         <button className="btn-danger" onClick={remove} disabled={busy}>Sil</button>
       </div>
-      {editing && (
-        <div className="card mt-4 w-full basis-full p-5">
-          <HomeworkForm
-            classrooms={[]}
-            subjects={subjects}
-            subjectOptional={subjectOptional}
-            homeworkId={homework.id}
-            initial={homework}
-            onDone={() => setEditing(false)}
-          />
-        </div>
-      )}
+      <Drawer open={editing} title="Ödevi düzenle" size="wide" onClose={() => setEditing(false)}>
+        <HomeworkForm
+          classrooms={[]}
+          subjects={subjects}
+          subjectOptional={subjectOptional}
+          homeworkId={homework.id}
+          initial={homework}
+          onDone={() => setEditing(false)}
+        />
+      </Drawer>
     </>
   );
 }
