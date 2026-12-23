@@ -101,7 +101,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         }
         back={exam.targetStudent ? { href: `/kurum/ogrenciler/${exam.targetStudent.id}#sinavlar`, label: exam.targetStudent.name } : { href: "/kurum/denemeler", label: "Denemeler" }}
         actions={!worksheet && hasBankItems && ["analysis", "results"].includes(activeSection.key) && (
-          <Link href={`${base}/benzer${sp.class ? `?${new URLSearchParams({ class: sp.class })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan soruların havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
+          <Link href={`${base}/benzer${sp.class ? `?${new URLSearchParams({ class: sp.class })}` : ""}`} className="btn-secondary" title="Yanlış ya da boş bırakılan sorular ve havuzdaki benzerleri; seçtiklerinizle çalışma kağıdı hazırlanır">
             Yanlışlara benzer soru
           </Link>
         )}

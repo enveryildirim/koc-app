@@ -5,10 +5,13 @@ import { QUESTION_TYPES, SIMILAR_KINDS, type QuestionType } from "@/modules/ques
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import type { PracticeSuggestions } from "../internal/for-practice";
 
+/** Sorunun kendisi neden yeniden kullanılamıyor */
+const BLOCKED = { missing: "Soru havuzdan silinmiş", archived: "Soru arşivde, yeniden kullanılamaz", pending: "Soru onay bekliyor, yeniden kullanılamaz" } as const;
+
 const IMG = (id: string) => `/api/org/question-bank/questions/${id}/image`;
 
 /**
- * Yanlış yapılan soruların benzerleri: öğretmen işaretler, seçtikleriyle çalışma kağıdı hazırlamaya geçer
+ * Yanlış yapılan sorular ve havuzdaki benzerleri: öğretmen aynı soruyu, benzerini ya da ikisini işaretler, seçtikleriyle çalışma kağıdı hazırlamaya geçer
  * (deneme kurma ekranı seçili sorularla açılır; orada düzenleyip kendisi oluşturur). Hiçbir şey öğrenciye kendiliğinden gitmez.
  */
 export default function PracticePicker({ data, name }: { data: PracticeSuggestions; name: string }) {
@@ -16,12 +19,15 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
   const toggle = (id: string) => setSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const withCandidates = data.items.filter((i) => i.candidates.length);
   const without = data.items.length - withCandidates.length;
-  // Her yanlış sorudan ilk (en benzer, sınıfın görmediği) aday
+  const reusable = data.items.filter((i) => !i.blocked).map((i) => i.id);
+  // Yanlış yapılan soruların kendileri; işaretli benzerler kalır
+  const allSame = () => setSel((l) => [...new Set([...l, ...reusable])]);
+  // Her yanlış sorudan ilk (en benzer, sınıfın görmediği) aday; işaretli yanlış soruların kendileri kalır
   const firstOfEach = () =>
-    setSel(withCandidates.flatMap((i) => {
-      const c = i.candidates.find((x) => !x.seen) ?? i.candidates[0];
-      return c ? [c.id] : [];
-    }).filter((id, k, a) => a.indexOf(id) === k));
+    setSel((l) => [...new Set([
+      ...l.filter((id) => reusable.includes(id)),
+      ...withCandidates.map((i) => (i.candidates.find((x) => !x.seen) ?? i.candidates[0]).id),
+    ])]);
   const href = `/kurum/denemeler/havuzdan?${new URLSearchParams({
     select: sel.join(","),
     purpose: "worksheet",
@@ -36,8 +42,11 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
           <b className="num">{data.items.length}</b> soru yanlış ya da boş
           {without > 0 && <span className="text-lead"> · {without} sorunun havuzda benzeri yok</span>}
         </span>
+        {reusable.length > 0 && (
+          <button type="button" className="text-[13px] text-lead hover:text-graphite" onClick={allSame}>Yanlış soruların hepsini işaretle</button>
+        )}
         {withCandidates.length > 0 && (
-          <button type="button" className="text-[13px] text-lead hover:text-graphite" onClick={firstOfEach}>Her sorudan birini işaretle</button>
+          <button type="button" className="text-[13px] text-lead hover:text-graphite" onClick={firstOfEach}>Her sorudan bir benzer işaretle</button>
         )}
         {sel.length > 0 && <button type="button" className="text-[13px] text-lead hover:text-graphite" onClick={() => setSel([])}>Seçimi temizle</button>}
       </div>
@@ -51,13 +60,23 @@ export default function PracticePicker({ data, name }: { data: PracticeSuggestio
               {data.students > 1 && <span className="ml-auto shrink-0 text-lead"><b className="num text-graphite">{it.wrong}</b> öğrenci yanlış / boş</span>}
             </div>
             <div className="grid gap-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-              <div className="border-b border-rule/60 bg-mist/30 p-3 md:border-r md:border-b-0">
-                <p className="mb-1 text-xs text-lead">Yanlış yapılan soru</p>
+              <div className={`border-b border-rule/60 p-3 md:border-r md:border-b-0 ${sel.includes(it.id) ? "bg-mist ring-2 ring-ink ring-inset" : "bg-mist/30"}`}>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-lead">
+                  <span>Yanlış yapılan soru</span>
+                  {it.blocked ? (
+                    <span>{BLOCKED[it.blocked]}</span>
+                  ) : (
+                    <label className="flex cursor-pointer items-center gap-1.5 text-graphite">
+                      <input type="checkbox" checked={sel.includes(it.id)} onChange={() => toggle(it.id)} aria-label={`Aynı soruyu kullan: ${it.section} ${it.no}`} />
+                      Aynı soruyu kullan
+                    </label>
+                  )}
+                </div>
                 {it.content ? (
                   <div className="max-h-56 overflow-hidden text-graphite">
                     <QuestionView type={it.type} content={it.content} imageSrc={it.hasImage ? IMG(it.id) : null} answer={it.answer} compact />
                   </div>
-                ) : (
+                ) : it.blocked === "missing" ? null : (
                   // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
                   <img src={IMG(it.id)} alt="" loading="lazy" className="max-h-56 w-auto bg-white object-contain" />
                 )}

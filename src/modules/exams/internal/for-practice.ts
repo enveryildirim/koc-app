@@ -5,7 +5,7 @@ import { examReport } from "./results";
 
 /**
  * Yanlış yapılan soruların havuzdaki aynı / benzer soruları (öğretmen isteyince; öğrenciye kendiliğinden gitmez).
- * Öğretmen önerilerden seçer, seçtikleriyle çalışma kağıdı hazırlar (deneme kurma ekranı).
+ * Öğretmen yanlış yapılan sorunun kendisini ve / ya da önerileri seçer, seçtikleriyle çalışma kağıdı hazırlar (deneme kurma ekranı).
  *
  * Yalnızca havuzdan kurulmuş denemelerde çalışır: hangi kitapçıkta hangi sorunun hangi havuz sorusu olduğu `sections[].items`
  * ve kitapçık eşlemesinden (orderFor) bilinir. Boş bırakılan soru da yanlış sayılır.
@@ -68,6 +68,8 @@ export async function practiceSuggestions(ownerId: string, examId: string, scope
         hasImage: q?.hasImage ?? false,
         answer: q?.answer ?? "",
         topic: q?.topic ?? "",
+        // Sorunun kendisi yeni kağıtta kullanılabilir mi (kurma ekranı yalnızca onaylı ve arşivde olmayan soruları alır)
+        blocked: !q ? ("missing" as const) : q.archived ? ("archived" as const) : q.pending ? ("pending" as const) : null,
         candidates,
       };
     })

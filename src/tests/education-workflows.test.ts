@@ -13,7 +13,7 @@ import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
   copyPeriodExamToDraft, correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, deleteExam, deletePeriodExamDraft, examAbsentees, examReport,
-  findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, previewPeriodExam,
+  findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, practiceSuggestions, previewPeriodExam,
   periodExamCandidates, periodExamQuestions, savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
 import type { Features, InstitutionType } from "@/modules/identity";
@@ -566,6 +566,36 @@ describe("Eğitim akışları", () => {
     expect(youngerOverview.homework.counts.DONE).toBe(1);
     expect(youngerOverview.results).toHaveLength(0);
     expect((await studentOverview(ownerId, older.id)).results).toMatchObject([{ examId, totalNet: 0.67 }]);
+  });
+
+  it("Yanlışlardan çalışma kağıdı: aynı soru yeniden kullanılır; arşivdeki, onay bekleyen ve silinmiş soru kullanılamaz", async () => {
+    const { ownerId } = await institution("Tekrar Kağıdı");
+    const room = await createClassroom(ownerId, { name: "9-A", level: "9" });
+    await student(ownerId, "101", "Arda", room.id);
+    const subject = "Matematik";
+    await storeCurriculumSet(ownerId, { subject, grade: "9", rows: [{ topic: "Kümeler", weeks: 1 }] });
+    const course = await createCourse(ownerId, { classroomId: room.id, name: subject, kind: "SCHOOL" });
+    const { ids } = await createWrittenItems(ownerId, [
+      question(subject, "Boş kümenin eleman sayısı kaçtır?", "A", { grade: "9" }),
+      question(subject, "Bir üçgenin iç açıları toplamı nedir?", "A", { grade: "9" }),
+      question(subject, "En küçük asal sayı hangisidir?", "A", { grade: "9" }),
+      question(subject, "Dairenin çevresi nasıl hesaplanır?", "A", { grade: "9" }),
+      question(subject, "Hangi kesir yarıma eşittir?", "A", { grade: "9" }),
+    ], [null, null, null, null, null]);
+    const { id: examId } = await createExamFromBank(ownerId, {
+      name: "Tarama", type: "SERBEST", booklets: 1, date: schoolDay, courseId: course.id, sections: [{ name: subject, items: ids }],
+    });
+    // İlk dört soru yanlış, sonuncusu doğru
+    await importResults(ownerId, examId, { rows: [{ studentNo: "101", booklet: "A", answers: "BBBBA" }], source: "MANUAL" });
+    await prisma.questionItem.update({ where: { id: ids[1] }, data: { archivedAt: new Date() } });
+    await prisma.questionItem.update({ where: { id: ids[2] }, data: { needsReview: true } });
+    await prisma.questionItem.delete({ where: { id: ids[3] } });
+
+    const data = await practiceSuggestions(ownerId, examId);
+    expect(data?.items.map((i) => [i.id, i.blocked])).toEqual([[ids[0], null], [ids[1], "archived"], [ids[2], "pending"], [ids[3], "missing"]]);
+    await expect(createExamFromBank(ownerId, {
+      name: "Tarama · tekrar", type: "SERBEST", purpose: "WORKSHEET", booklets: 1, date: schoolDay, courseId: course.id, sections: [{ name: subject, items: [ids[0]] }],
+    })).resolves.toMatchObject({ id: expect.any(String) });
   });
 
   it("Dönemler (devreler): yıl içinde, çakışmadan; kimliğiyle güncellenir, listede olmayan silinir; başka birim yazamaz", async () => {

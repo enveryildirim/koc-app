@@ -7,7 +7,7 @@ import { Empty, PageHeader } from "@/shared/ui/kurum";
 export const dynamic = "force-dynamic";
 
 /**
- * Yanlış yapılan soruların benzerleri (öğretmen isteyince açılır). `?result=` tek öğrenci (karneden), `?class=` bir sınıf;
+ * Yanlış yapılan sorular ve benzerleri (öğretmen isteyince açılır). `?result=` tek öğrenci (karneden), `?class=` bir sınıf;
  * ikisi de yoksa denemeye giren herkes.
  */
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ result?: string; class?: string }> }) {
@@ -23,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <div>
       <PageHeader
         title="Yanlışlara benzer sorular"
-        sub={`${data.exam.name}${who ? ` · ${who}` : ""}. Öneriler havuzdan; işaretlediklerinizle çalışma kağıdı hazırlayabilirsiniz.`}
+        sub={`${data.exam.name}${who ? ` · ${who}` : ""}. Aynı soruları ya da havuzdaki benzerlerini işaretleyip çalışma kağıdı hazırlayın.`}
         back={back}
       />
       {!data.fromBank ? (

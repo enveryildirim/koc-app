@@ -712,12 +712,13 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
   {
     paths: ["/kurum/denemeler/[id]/benzer"],
     title: "Yanlışlara benzer sorular",
-    purpose: "Yanlış ya da boş bırakılan soruların soru havuzundaki benzerlerini önerir; seçtiklerinizle çalışma kağıdı hazırlanır.",
+    purpose: "Yanlış ya da boş bırakılan soruları ve soru havuzundaki benzerlerini gösterir; seçtiklerinizle çalışma kağıdı hazırlanır.",
     tasks: [
       {
         title: "Tekrar için çalışma kağıdı hazırlamak",
         steps: [
-          "Yanlış soruların altındaki önerilerden seçin ya da “Her sorudan birini işaretle” düğmesine basın.",
+          "Aynı soruyu yeniden sormak için “Aynı soruyu kullan” kutusunu işaretleyin; hepsi için “Yanlış soruların hepsini işaretle” düğmesine basın.",
+          "Benzerini sormak için yanındaki önerilerden seçin ya da “Her sorudan bir benzer işaretle” düğmesine basın. İkisini birlikte de kullanabilirsiniz.",
           "“Çalışma kağıdı hazırla” düğmesine basın; kurma ekranı bu sorularla açılır.",
           "Soruları ve sırayı kontrol edip kağıdı oluşturun.",
         ],
@@ -730,7 +731,7 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       },
       {
         q: "Neden hiç öneri yok?",
-        a: "Öneriler yalnızca soru havuzundan kurulan denemelerde çıkar. Havuzda benzeri olmayan soruda “Havuzda benzeri yok.” yazar.",
+        a: "Öneriler yalnızca soru havuzundan kurulan denemelerde çıkar. Havuzda benzeri olmayan soruda “Havuzda benzeri yok.” yazar; o soruda aynı soruyu kullanabilirsiniz.",
       },
     ],
     related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],
