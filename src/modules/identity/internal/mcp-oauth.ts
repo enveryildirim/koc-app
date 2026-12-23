@@ -97,11 +97,19 @@ export async function readMcpAuthorization(params: URLSearchParams, resource: st
 
 type Authorization = NonNullable<Awaited<ReturnType<typeof readMcpAuthorization>>>;
 
-/** İzni verir ve tek kullanımlık kodu döndürür. Kapsamdaki ders / düzey kimliklerinin birime ait olduğunu çağıran denetler (izin ekranı). */
-export async function approveMcpAuthorization(auth: Authorization, userId: string, ownerId: string, scope: McpScope) {
+/**
+ * İzni verir ve tek kullanımlık kodu döndürür. Kapsamdaki ders / düzey kimliklerinin birime ait olduğunu çağıran denetler (izin ekranı).
+ * `account.version`: izni veren oturumun doğrulanan sürümü. O sırada "Tüm cihazlardan çık" dendiyse izin verilmez (null).
+ */
+export async function approveMcpAuthorization(auth: Authorization, account: { id: string; version: number }, ownerId: string, scope: McpScope) {
+  const userId = account.id;
   const now = new Date();
   const code = randomToken("dt_code_");
   return prisma.$transaction(async (tx) => {
+    // Değeri değiştirmeyen yazma: sürümü denetler ve yazma kilidini alır. Oturum kapatma ya bundan önce biter (izin verilmez)
+    // ya da izin yazıldıktan sonra çalışır ve onu siler (session.ts > closeAccountAccess)
+    const current = await tx.user.updateMany({ where: { id: userId, sessionVersion: account.version }, data: { sessionVersion: account.version } });
+    if (!current.count) return null;
     const membership = await tx.institutionMembership.findUnique({
       where: { userId_institutionId: { userId, institutionId: ownerId }, ...ownerMembership }, select: { userId: true },
     });
