@@ -100,7 +100,7 @@ Sınıfın dersidir = sınıf + katalog dersi; (sınıf, ders) tektir. Türü: O
 
 | | |
 |---|---|
-| Oluşur | **Yalnızca** Yönetim → **Dersler** → "+ Ders ekle" (yan panel, `?new=1`). Birden fazla sınıf seçilebilir |
+| Oluşur | **Yalnızca** Yönetim → **Dersler** → "+ Ders ekle" (yan panel, `?new=1`). Birden fazla sınıf seçilebilir. Açık lisede sınıf seçiliyken **AÖL derslerinden ekle** (`?period=1`): öğrencilerin bu dönemki dersleri alan öğrenci sayısıyla listelenir, işaretlenenler eklenir. Kendiliğinden eklenen ders yoktur; öğrencinin dönem dersleri ve kredisi etkilenmez |
 | Düzenlenir / silinir | Dersler → satıra tıkla (yan panel, `?course=<id>`): ders, tür, sorumlu, dışarıda. Ders değişirse sınıfın dersi başka bir katalog dersine geçer; programdaki satırlar, sınıfın o dersteki ödevleri ve yıllık planı da geçer (yazılışı düzeltmek Ders kataloğu'ndan yapılır). Programda saati olan ders silinmez |
 | Görüntülenir | Sınıf sayfası (salt okunur; ders Dersler'deki paneli açar), ⌘K arama (paneli açar) |
 | Seçilir | Ders programı ve ek ders (kimlik ile; sunucu da var olan ders ister), Sözlü/yazılı (kimlik ile), Deneme → derse bağla (kimlik ile), Ödev ve Yıllık plan (sınıfın derslerinden seçilen ad ile), Takip → Dersler (ad ile birleşir) |

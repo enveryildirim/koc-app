@@ -57,6 +57,35 @@ export async function periodCourseRoster(ownerId: string, academicYearId: string
   return { year: year.year, students: [...students.values()], subjects: [...subjects.values()].sort((a, b) => a.name.localeCompare(b.name, "tr")) };
 }
 
+/**
+ * Sınıftaki öğrencilerin (ana sınıf + ek üyelik) şu anki kayıt dönemindeki dersleri, en çok alınandan başlayarak.
+ * Sınıf etkin eğitim yılının açık sınıfı değilse ya da etkin yılda dönemlik ders yoksa null: eski yılın dersleri önerilmez.
+ */
+export async function classPeriodCourses(ownerId: string, classroomId: string) {
+  const [{ scope }, classroom] = await Promise.all([
+    currentPeriodScope(ownerId),
+    prisma.classroom.findFirst({ where: { id: classroomId, ownerId, archivedAt: null }, select: { academicYearId: true } }),
+  ]);
+  if (!scope?.active || classroom?.academicYearId !== scope.academicYearId) return null;
+  const rows = await prisma.studentPeriodCourse.findMany({
+    where: {
+      academicYearId: scope.academicYearId, term: scope.term, subject: { ownerId },
+      student: { ownerId, OR: [{ classroomId }, { memberships: { some: { classroomId } } }] },
+    },
+    select: { subject: { select: { id: true, name: true, kind: true } } },
+  });
+  const subjects = new Map<string, { id: string; name: string; kind: string; students: number }>();
+  for (const { subject } of rows) {
+    const entry = subjects.get(subject.id) ?? { ...subject, students: 0 };
+    entry.students += 1;
+    subjects.set(subject.id, entry);
+  }
+  return {
+    year: scope.year, term: scope.term,
+    subjects: [...subjects.values()].sort((a, b) => b.students - a.students || a.name.localeCompare(b.name, "tr")),
+  };
+}
+
 /** Öğrencinin resmî sınav oturumları (AÖL sınav giriş belgesinden), yeniden eskiye. */
 export async function studentExamSessions(ownerId: string, studentId: string) {
   const rows = await prisma.studentExamSession.findMany({

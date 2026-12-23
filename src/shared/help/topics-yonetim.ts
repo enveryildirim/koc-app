@@ -515,6 +515,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
           "“+ Ders ekle” düğmesine basın.",
           "“Sınıf” bölümünden bir ya da birkaç sınıf seçin; ders her birine ayrı eklenir.",
           "“Ders adı”, “Tür” ve “Sorumlu” alanlarını doldurup “Kaydet” düğmesine basın.",
+          "Açık lisede kısa yol: sınıfı seçin, “AÖL derslerinden ekle” ile öğrencilerin aldığı dersleri işaretleyin.",
         ],
       },
       {

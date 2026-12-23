@@ -29,6 +29,7 @@ export default function CourseAdmin({
   open,
   editId,
   academicYearId,
+  periodHref,
 }: {
   courses: Row[];
   classrooms: { id: string; name: string }[];
@@ -40,6 +41,8 @@ export default function CourseAdmin({
   open: boolean;
   editId?: string;
   academicYearId?: string;
+  /** Seçili sınıfın öğrencilerinin AÖL derslerinden ekleme paneli (varsa) */
+  periodHref?: string;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -234,7 +237,8 @@ export default function CourseAdmin({
         </FirstUse>
       ) : courses.length === 0 ? (
         <div className="card p-6 text-sm text-lead">
-          Bu sınıfın dersi yok. <Link href={addHref} scroll={false} className="font-semibold text-brand-600">Ders ekleyin</Link>.
+          Bu sınıfın dersi yok. <Link href={addHref} scroll={false} className="font-semibold text-brand-600">Ders ekleyin</Link>
+          {periodHref && <> ya da <Link href={periodHref} scroll={false} className="font-semibold text-brand-600">AÖL derslerinden seçin</Link></>}.
         </div>
       ) : (
         <>

@@ -7,7 +7,7 @@ export * from "./internal/catalog-names";
 export * from "./internal/academicYears";
 export { classRosterOn, mainClassroomsByDate } from "./internal/placements";
 export * from "./internal/for-transfer";
-export { periodCourseScopes, currentPeriodScope, studentPeriodCourses, periodCourseRoster, studentExamSessions } from "./internal/period-courses";
+export { periodCourseScopes, classPeriodCourses, currentPeriodScope, studentPeriodCourses, periodCourseRoster, studentExamSessions } from "./internal/period-courses";
 export { importPeriodCourses } from "./internal/period-course-import";
 export { importOfficialResults, officialResultTemplate, officialResultsFor, setOfficialResult, studentOfficialResults } from "./internal/official-results";
 export { creditRecords, importPriorCredits, priorCreditTemplate, setPriorCredit, type CreditRecord } from "./internal/credits";

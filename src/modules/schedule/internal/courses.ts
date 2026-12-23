@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db";
 import { AppError, conflict, invalid, notFound } from "@/shared/errors";
 import { field, parse, z } from "@/shared/validation";
-import { activeAcademicYear, getClassroom } from "@/modules/enrollment/server";
+import { activeAcademicYear, classPeriodCourses, getClassroom } from "@/modules/enrollment/server";
 import { catalogResolver } from "@/modules/catalog/server";
 import { COURSE_KIND_KEYS, guessCourseKind } from "../labels";
 import type { CourseRow } from "../types";
@@ -10,7 +10,7 @@ import type { CourseRow } from "../types";
 /*
  * Ders (Course): sınıfın dersi = sınıf + ders kataloğundaki ders (subjectId; ad katalogdaki yazılıştır). (classroomId, name) ve
  * (classroomId, subjectId) tektir: "ilmihal" ile "İlmihal" aynı sınıfta iki ders olamaz.
- * Ders yalnızca Yönetim → Dersler'de açılır (`createCourse`). Program satırı ve ek ders var olan derse bağlanır (`parseSlot`).
+ * Ders yalnızca Yönetim → Dersler'de açılır (`createCourse`; öğrencilerin dönem derslerinden topluca `addPeriodCourses`). Program satırı ve ek ders var olan derse bağlanır (`parseSlot`).
  * `courseIdFor` yalnızca derse bağlanmamış eski program satırları içindir (`syncCourses`).
  * Ödev ve yıllık plan (sınıf, katalog dersi) taşır; formlarda ad sınıfın derslerinden seçilir.
  */
@@ -151,6 +151,37 @@ export async function createCourse(ownerId: string, input: unknown) {
   await catalog.flush();
   return prisma.course.create({
     data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: f.kind, teacherId: f.teacherId, external: f.external },
+  });
+}
+
+const PeriodCoursesInput = z.object({
+  classroomId: field.id("Sınıf bulunamadı."),
+  subjectIds: z.array(z.string()).min(1, "En az bir ders seçin.").max(200, "Çok fazla ders seçildi."),
+});
+
+/**
+ * Sınıftaki öğrencilerin dönem derslerinden seçilenleri sınıfa ekler. Sınıfta zaten olan ders atlanır, arşivdeki geri alınır.
+ * Öğrencinin dönem dersleri, kredisi ve hazırlığı değişmez.
+ */
+export async function addPeriodCourses(ownerId: string, input: unknown) {
+  const { classroomId, subjectIds } = parse(PeriodCoursesInput, input);
+  const offered = new Map((await classPeriodCourses(ownerId, classroomId))?.subjects.map((s) => [s.id, s]));
+  const chosen = [...new Set(subjectIds)].map((id) => {
+    const subject = offered.get(id);
+    if (!subject) throw invalid("Seçilen ders bu sınıfın dönem derslerinde yok. Sayfayı yenileyip yeniden seçin.");
+    return subject;
+  });
+  return prisma.$transaction(async (tx) => {
+    const ids: string[] = [];
+    for (const subject of chosen) {
+      const same = await sameCourse(classroomId, subject, undefined, tx);
+      if (same && !same.archivedAt) continue;
+      const course = same
+        ? await tx.course.update({ where: { id: same.id }, data: { archivedAt: null } })
+        : await tx.course.create({ data: { ownerId, classroomId, name: subject.name, subjectId: subject.id, kind: subject.kind } });
+      ids.push(course.id);
+    }
+    return { ids };
   });
 }
 

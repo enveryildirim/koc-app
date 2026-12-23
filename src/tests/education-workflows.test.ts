@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assessmentSheet, createAssessment, createRubric, importWrittenResults, saveScore } from "@/modules/assessment/server";
 import { createSubject, listSubjects } from "@/modules/catalog/server";
 import { PERIOD_COURSE_HEADERS, PERIOD_COURSE_SHEET } from "@/modules/enrollment/period-course-template";
-import { activateAcademicYear, addClassMember, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, saveLevelDecisions, promotionPlacement, placePromotedStudents, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, importSchoolRecords, schoolGradeSheet, setSchoolAbsence, setSchoolGrade, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
+import { activateAcademicYear, addClassMember, classPeriodCourses, createAcademicYear, createClassroom, createStudent, importOfficialResults, importPeriodCourses, importPriorCredits, setPriorCredit, academicTermOn, saveAcademicTerms, saveLevelDecisions, promotionPlacement, placePromotedStudents, importStudents, nextStudentNo, officialResultTemplate, setOfficialResult, importSchoolRecords, schoolGradeSheet, setSchoolAbsence, setSchoolGrade, studentOfficialResults, studentPeriodCourses, updateStudent } from "@/modules/enrollment/server";
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
@@ -22,7 +22,7 @@ import { createHomework, findHomework, homeworkCandidates, listHomework, memoriz
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
-import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
+import { addPeriodCourses, createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
@@ -230,6 +230,45 @@ describe("Eğitim akışları", () => {
     expect(await studentPeriodCourses(ownerId, first.id)).toMatchObject([{ term: 1, coursePeriod: 1, credit: 5, session: "2" }]);
     expect(await studentPeriodCourses(ownerId, second.id)).toMatchObject([{ credit: 6 }]);
     expect(await studentPeriodCourses(other.ownerId, first.id)).toEqual([]);
+  });
+
+  it("Açık lise: sınıfın dersleri öğrencilerin dönem derslerinden seçilerek eklenir", async () => {
+    const { ownerId, academicYearId } = await institution("Açık Lise Sınıf Dersleri", "OPEN_HIGH_SCHOOL");
+    const other = await institution("Dersleri Ayrı Açık Lise", "OPEN_HIGH_SCHOOL");
+    const cls = await createClassroom(ownerId, { name: "11/EN1" });
+    const elsewhere = await createClassroom(ownerId, { name: "12/A" });
+    const ali = await student(ownerId, "101", "Ali", cls.id);
+    const extra = await student(ownerId, "102", "Hasan", elsewhere.id);
+    const outside = await student(ownerId, "103", "Mehmet", elsewhere.id);
+    await addClassMember(ownerId, cls.id, { studentId: extra.id });
+    const [math, chemistry, physics] = await Promise.all([
+      createSubject(ownerId, { name: "Matematik 4", code: "M4" }),
+      createSubject(ownerId, { name: "Kimya 3", code: "K3", kind: "VOCATIONAL" }),
+      createSubject(ownerId, { name: "Fizik 1", code: "F1" }),
+    ]);
+    const row = (studentId: string, subjectId: string, term = 1) => ({ academicYearId, term, studentId, subjectId, sourceCode: "", sourceName: "", category: "", session: "" });
+    expect(await classPeriodCourses(ownerId, cls.id)).toBeNull();
+    await prisma.studentPeriodCourse.createMany({ data: [row(ali.id, math.id), row(extra.id, math.id), row(ali.id, chemistry.id), row(outside.id, physics.id)] });
+
+    const offer = await classPeriodCourses(ownerId, cls.id);
+    expect(offer?.subjects.map((s) => [s.name, s.students])).toEqual([["Matematik 4", 2], ["Kimya 3", 1]]);
+    expect(await classPeriodCourses(other.ownerId, cls.id)).toBeNull();
+
+    // Sınıfın dönem derslerinde olmayan seçim ve başka kurum: hiçbir ders eklenmez
+    await expect(addPeriodCourses(ownerId, { classroomId: cls.id, subjectIds: [math.id, physics.id] })).rejects.toMatchObject({ kind: "invalid" });
+    await expect(addPeriodCourses(other.ownerId, { classroomId: cls.id, subjectIds: [math.id] })).rejects.toMatchObject({ kind: "invalid" });
+    expect(await prisma.course.count({ where: { classroomId: cls.id } })).toBe(0);
+
+    const both = { classroomId: cls.id, subjectIds: [math.id, chemistry.id] };
+    expect((await addPeriodCourses(ownerId, both)).ids).toHaveLength(2);
+    expect((await addPeriodCourses(ownerId, both)).ids).toEqual([]);
+    const courses = await prisma.course.findMany({ where: { classroomId: cls.id }, orderBy: { name: "asc" } });
+    expect(courses).toMatchObject([{ name: "Kimya 3", kind: "VOCATIONAL", teacherId: null }, { name: "Matematik 4", kind: "SCHOOL" }]);
+
+    // Arşivdeki ders yeniden açılmaz, geri alınır
+    await prisma.course.update({ where: { id: courses[0].id }, data: { archivedAt: new Date() } });
+    expect((await addPeriodCourses(ownerId, both)).ids).toEqual([courses[0].id]);
+    expect(await prisma.studentPeriodCourse.count({ where: { academicYearId } })).toBe(4);
   });
 
   it("Açık lise: standart Excel şablonu sütun sırasından bağımsız olarak asgari bilgilerle aktarılır", async () => {

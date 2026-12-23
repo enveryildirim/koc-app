@@ -141,6 +141,11 @@ export default function HomeworkForm({
             {subjectsByClass && <Link href={`/kurum/dersler?class=${v.classroomId}&new=1`} className="font-medium text-brand-600 hover:underline">Dersler sayfasında ekleyin</Link>}
           </p>
         )}
+        {subjectOptional && subjectsByClass && v.classroomId && !optionsFor(v.classroomId).length && (
+          <p className="mt-1 text-[12.5px] text-amber-800">
+            Bu sınıfa henüz ders eklenmemiş. <Link href={`/kurum/dersler?class=${v.classroomId}`} className="font-medium text-brand-600 hover:underline">Ders ekle</Link>
+          </p>
+        )}
       </div>
       {!homeworkId && (
         <fieldset className="md:col-span-2">
