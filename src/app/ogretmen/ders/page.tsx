@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         {course && <a href="#ders-degerlendirme" className="btn-secondary">Sözlü / yazılı</a>}
         <a href="#ders-odev" className="btn-secondary">Ödev</a>
       </nav>
-      {topics && <LessonTopics planId={topics.planId} items={topics.items} date={lesson.date} sessionId={sessionId} planLink={false} />}
+      <LessonTopics topics={topics} lesson={{ classroomId: lesson.classroomId, subject: lesson.subject, date: lesson.date, sessionId }} planLink={false} />
       <QuickAttendance
         students={students.map((s) => ({
           id: s.id,

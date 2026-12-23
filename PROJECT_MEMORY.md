@@ -665,3 +665,8 @@ Tek sınav yapısı `Exam` olsun diye `online-test` modülü ve Test/Question/Op
 ### Sonraki işler listesi ve eski notların taşınması (2026-11-17)
 - Kalan işler `notes/sonraki-isler.md`'de: (1) tahriri imtihanları aktarma ile gerçek veri denemesi (önerilen), (2) yazma ekranına vurgu ipucu, (3) uzaktan MCP: rate limit, öğretmen başına anahtar / yetki, (4) sunucuda yapay zekâ (4 karar bekliyor), (5) benzerlik önbelleği.
 - dev.db'de "Kaynakta cevap anahtarı yok; cevap agent tarafından çözüldü." cümlesi 69 aktarılmış sorunun notundan silindi, `answerBy = agent` yapıldı (SQL ile; yedek scratchpad'de). Onay bekleyenlerde 28 gerçek şüphe notu kaldı. `basis` öncesi 14 soruya dokunulmadı.
+
+### Plan dışı işlenen konu (2026-12-23)
+- **Kararlar (kullanıcı onayladı):** yoklama / öğretmen ders ekranında "+ Başka konu işlendi": ileriki plan konusu aranıp seçilir ya da planda olmayan konu yazılır. Veli raporunda etiketsiz, işlenen konular arasında. Müfredata bağlama, süre, açıklama yok (ihtiyaç doğunca).
+- **Kayıt:** `ExtraTopic` (planning; `internal/extraTopics.ts`), plan satırı değil: `updatePlan` metinde olmayan satırları siler, ek satır ilerleme / gecikmeyi bozar. Yazılan ad işlenmemiş bir plan konusuyla aynıysa o konu işlendi olur. Planı olmayan derste de yazılır (`topicsForLesson` → `planId: null`).
+- **Görünür:** konu takibi "Plan dışı işlenenler", gecikme kutusunun ipucu, veli raporu (`classTopicsForPeriod`), öğretmen "Konu işlendi" rozeti. Kurum taşıma paketine girmez (işlendi işaretleri de girmiyor).

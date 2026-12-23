@@ -4,6 +4,7 @@ import { mondayOf, schoolYearLabel } from "@/modules/planning";
 import { findPlan, planEditorData } from "@/modules/planning/server";
 import PlanActions from "@/modules/planning/ui/PlanActions";
 import PlanCatchUp from "@/modules/planning/ui/PlanCatchUp";
+import ExtraTopics from "@/modules/planning/ui/ExtraTopics";
 import PlanEditor from "@/modules/planning/ui/PlanEditor";
 import { planTemplatesByClass } from "@/modules/curriculum/server";
 import { planTopicTracking } from "@/modules/reporting/server";
@@ -60,7 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       />
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Kpi label="İşlenen" value={`${p.done}/${p.total}`} hint={`%${p.rate} · bugüne kadar ${p.due} konu planlıydı`} />
-        <Kpi label="Geciken konu" value={p.late} hint={p.late ? "planlanan haftası geçti, işlenmedi" : "gecikme yok"} />
+        <Kpi label="Geciken konu" value={p.late} hint={p.late ? `planlanan haftası geçti, işlenmedi${t.extras.length ? ` · ${t.extras.length} plan dışı konu işlendi` : ""}` : "gecikme yok"} />
         <Kpi label="Durum" value={p.behindWeeks > 0 ? `${p.behindWeeks} hafta geride` : "Plana uygun"} />
         <Kpi
           label="Müfredata bağlı"
@@ -74,6 +75,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         &quot;Değerlendirme&quot; sütununda, konusu girilmiş denemeler &quot;Deneme&quot; sütununda görünür.
       </p>
       <TopicTracking rows={t.rows} holidays={t.holidays} today={today} startDate={plan.startDate} unmarked={p.done === 0} />
+      <ExtraTopics items={t.extras} />
     </div>
   );
 }

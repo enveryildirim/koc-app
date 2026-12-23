@@ -10,6 +10,7 @@ import { curriculumForClass } from "@/modules/curriculum/server";
 import { resolveSubject } from "@/modules/catalog/server";
 import { sameSubject } from "@/modules/catalog";
 import { schoolYearOf, schoolYearRange } from "../calendar";
+import { extraTopicsBetween } from "./extraTopics";
 import { byWeek, itemState, layoutPlan, mondayOf, parsePlan, planProgress, type PlanSlot, type Range } from "../plan";
 
 /** Planın dağıtımında atlanacak tatiller: kurum geneli + o sınıfa ait tatil etkinlikleri. */
@@ -340,27 +341,35 @@ export async function undoTopicsDone(ownerId: string, id: string, input: unknown
 
 /**
  * Yoklama ekranı için: sınıf + dersin o tarihe ait planından, o gün işaretlenenler ve sıradaki
- * işlenmemiş konular (en fazla `limit`). Plan yoksa null.
+ * işlenmemiş konular (en fazla `limit`); `others`: kalan işlenmemiş konular (arayarak seçmek için);
+ * `extras`: o gün işlenen plan dışı konular. Plan yoksa `planId: null`, yalnız `extras` dolu olabilir.
  */
 export async function topicsForLesson(ownerId: string, classroomId: string, subject: string, date: string, limit = 5) {
-  const plan = await prisma.lessonPlan.findFirst({
-    where: { ownerId, classroomId, subject, year: (await academicYearForDate(ownerId, date))?.year ?? schoolYearOf(date) },
-    include: { items: { orderBy: { order: "asc" } } },
-  });
-  if (!plan) return null;
+  const [plan, dayExtras] = await Promise.all([
+    academicYearForDate(ownerId, date).then((y) => prisma.lessonPlan.findFirst({
+      where: { ownerId, classroomId, subject, year: y?.year ?? schoolYearOf(date) },
+      include: { items: { orderBy: { order: "asc" } } },
+    })),
+    extraTopicsBetween(ownerId, classroomId, date, date, subject),
+  ]);
+  const extras = dayExtras.map((x) => ({ id: x.id, topic: x.topic }));
+  if (!plan) return { planId: null, items: [], others: [], extras };
   // Paralel ünitelerde aynı haftanın konuları yan yana gelsin diye hafta sırasıyla
   const items = byWeek(plan.items);
   const today = items.filter((i) => i.doneDate === date);
-  const next = items.filter((i) => !i.doneDate).slice(0, limit);
+  const open = items.filter((i) => !i.doneDate);
+  const next = open.slice(0, limit);
   return {
     planId: plan.id,
     items: [...today, ...next].map((i) => ({ id: i.id, topic: i.topic, unit: i.unit, week: i.week, endWeek: i.endWeek, doneDate: i.doneDate, state: itemState(i, date) })),
+    others: open.slice(limit).map((i) => ({ id: i.id, topic: i.topic, unit: i.unit })),
+    extras,
   };
 }
 
 export type ClassTopics = {
   subject: string;
-  /** Dönemde işlendi diye işaretlenenler (işlenme sırasıyla) */
+  /** Dönemde işlendi diye işaretlenenler ve plan dışı işlenenler (işlenme sırasıyla) */
   done: { topic: string; outcome: string; date: string }[];
   /** Dönem sonu itibarıyla sıradaki işlenmemiş konu ve aynı haftaya planlanmış paralel konular */
   next: { topic: string; outcome: string }[];
@@ -374,10 +383,13 @@ export type ClassTopics = {
 export async function classTopicsForPeriod(ownerId: string, classroomId: string, from: string, to: string): Promise<ClassTopics[]> {
   const [first, last] = await Promise.all([academicYearForDate(ownerId, from), academicYearForDate(ownerId, to)]);
   const lastYear = last?.year ?? schoolYearOf(to);
-  const plans = await prisma.lessonPlan.findMany({
-    where: { ownerId, classroomId, year: { in: [...new Set([first?.year ?? schoolYearOf(from), lastYear])] } },
-    include: { items: { orderBy: { order: "asc" }, include: { curriculumTopic: { select: { outcome: true } } } } },
-  });
+  const [plans, extras] = await Promise.all([
+    prisma.lessonPlan.findMany({
+      where: { ownerId, classroomId, year: { in: [...new Set([first?.year ?? schoolYearOf(from), lastYear])] } },
+      include: { items: { orderBy: { order: "asc" }, include: { curriculumTopic: { select: { outcome: true } } } } },
+    }),
+    extraTopicsBetween(ownerId, classroomId, from, to),
+  ]);
   const bySubject = new Map<string, ClassTopics>();
   for (const plan of plans) {
     const entry = bySubject.get(plan.subject) ?? { subject: plan.subject, done: [], next: [] };
@@ -390,6 +402,11 @@ export async function classTopicsForPeriod(ownerId: string, classroomId: string,
     // Dönem sonunda henüz işlenmemiş olanlar (sonradan işaretlenenler de dönem itibarıyla işlenmemiş sayılır)
     const open = byWeek(plan.items).filter((i) => !i.doneDate || i.doneDate > to);
     entry.next = open.filter((i) => i.week === open[0]?.week).slice(0, 3).map((i) => ({ topic: i.topic, outcome: outcome(i) }));
+  }
+  for (const x of extras) {
+    const entry = bySubject.get(x.subject) ?? { subject: x.subject, done: [], next: [] };
+    bySubject.set(x.subject, entry);
+    entry.done.push({ topic: x.topic, outcome: "", date: x.date });
   }
   return [...bySubject.values()]
     .map((e) => ({ ...e, done: e.done.sort((a, b) => a.date.localeCompare(b.date)) }))
@@ -454,9 +471,10 @@ export async function findPlanItem(ownerId: string, itemId: string) {
   return i ? { id: i.id, topic: i.topic, classroomId: i.plan.classroomId, subject: i.plan.subject } : null;
 }
 
-/** Sınıfın yıllık plan sayısı (arşivleme kararı için: planı olan sınıf silinmez). */
+/** Sınıfın yıllık plan ve plan dışı konu sayısı (arşivleme kararı için: kaydı olan sınıf silinmez). */
 export async function planCountForClassroom(ownerId: string, classroomId: string, db: Prisma.TransactionClient = prisma) {
-  return db.lessonPlan.count({ where: { ownerId, classroomId } });
+  const where = { ownerId, classroomId };
+  return (await db.lessonPlan.count({ where })) + (await db.extraTopic.count({ where }));
 }
 
 const YearTemplateInput = z.object({ source: field.id("Kaynak sınıfı seçin."), target: field.id("Hedef sınıfı seçin.") });

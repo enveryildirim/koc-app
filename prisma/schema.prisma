@@ -358,6 +358,7 @@ model Subject {
   topics    CurriculumTopic[]
   homeworks Homework[]
   plans     LessonPlan[]
+  extraTopics ExtraTopic[]
   periodCourses StudentPeriodCourse[]
   officialResults OfficialExamResult[]
   schoolGrades SchoolGrade[]
@@ -405,6 +406,7 @@ model Classroom {
   sessions   LessonSession[]
   events     CalendarEvent[]
   plans      LessonPlan[]
+  extraTopics ExtraTopic[]
   courses    Course[]
   members    ClassMember[]
   placements StudentPlacement[]
@@ -919,6 +921,29 @@ model PlanItem {
 
   @@index([planId, order])
   @@index([curriculumTopicId])
+}
+
+/// Plan dışı işlenen konu (planning modülü): derste yıllık planda olmayan bir konu işlendiyse. Plan satırı değildir: plan
+/// ilerlemesine ve gecikmeye girmez, plan düzenlenince silinmez. Planı olmayan derste de yazılabilir.
+model ExtraTopic {
+  id          String    @id @default(cuid())
+  ownerId     String
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  /// Dersin adı (plan ve ders programındaki adla aynı)
+  subject     String
+  /// Katalogdaki ders; katalog adı değişince subject de güncellenir
+  subjectId   String?
+  subjectRef  Subject?  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic       String
+  /// İşlendiği gün (YYYY-MM-DD)
+  date        String
+  /// Yazıldığı ders oturumu (yoklaması alınmışsa)
+  sessionId   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([ownerId, classroomId, date])
+  @@index([subjectId])
 }
 
 /// Soru havuzu kaynağı: yüklenen PDF ya da resim(ler). Dosyalar storage/<ownerId>/ altında durur.

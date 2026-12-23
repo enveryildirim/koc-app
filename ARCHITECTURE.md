@@ -32,7 +32,7 @@ Her kayıt sahibi olan modülde yazılır. Diğer ekranlar ve raporlar mevcut ka
 | `schedule` | Teacher, Course, ScheduleSlot, LessonSession, Attendance | identity, catalog, enrollment | `/kurum/ders-programi`, `/kurum/yoklama/*`, `/api/org/{teachers,courses,schedule,attendance}` |
 | `question-bank` | QuestionSource, QuestionItem | identity, catalog, curriculum | `/kurum/soru-havuzu/*`, `/api/org/question-bank/*` |
 | `curriculum` | CurriculumTopic | identity, catalog | `/kurum/mufredat`, `/api/org/curriculum/*` |
-| `planning` | CalendarEvent, LessonPlan, PlanItem | identity, catalog, enrollment, exams, homework, schedule, curriculum | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
+| `planning` | CalendarEvent, LessonPlan, PlanItem, ExtraTopic (plan dışı işlenen konu) | identity, catalog, enrollment, exams, homework, schedule, curriculum | `/kurum/takvim/*` (haftalık plan içe aktarma dahil), `/api/org/{calendar,plans}/*` |
 | `assessment` | Rubric, Assessment, AssessmentScore | identity, enrollment, schedule, planning | `/kurum/degerlendirme/*`, `/ogretmen/degerlendirme/*`, `/api/org/{assessments,rubrics}/*` |
 | `school-administration` | — | catalog, enrollment, schedule, homework, planning, assessment, curriculum, question-bank | Katalog ve sınıf dersi değişiklikleri, sınıf arşivleme ve müfredat kaydı |
 | `transfer` | — | identity, catalog, curriculum, question-bank, enrollment, schedule, planning, assessment | Kurum taşıma: `/admin` → seçili kurum, `/api/admin/institutions/[id]/{export,import,template}` |

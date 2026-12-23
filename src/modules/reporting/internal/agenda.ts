@@ -24,7 +24,7 @@ export type AgendaLesson = {
   excused: number;
   taken: boolean;
   holiday: string | null;
-  /** Yıllık planı var mı, bu tarihte işlenen konu işaretlenmiş mi */
+  /** Yıllık planı var mı, bu tarihte işlenen konu işaretlenmiş mi (plan dışı konu da sayılır) */
   hasPlan: boolean;
   topicDone: boolean;
 };
@@ -53,8 +53,8 @@ async function day(ownerId: string, teacherId: string, date: string, lessons: Da
         excused: l.excused,
         taken: l.taken,
         holiday: l.taken ? null : (h?.title ?? null),
-        hasPlan: !!topics,
-        topicDone: !!topics?.items.some((i) => i.doneDate === date),
+        hasPlan: !!topics?.planId,
+        topicDone: !!topics && (topics.extras.length > 0 || topics.items.some((i) => i.doneDate === date)),
       };
     }),
   );

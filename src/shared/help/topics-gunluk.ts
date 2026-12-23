@@ -79,8 +79,9 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
       {
         title: "İşlenen konuyu işaretlemek",
         steps: [
-          "Dersin yıllık planı varsa yoklama ekranında “Bu derste işlenen konu” kutusu çıkar.",
+          "Yoklama ekranındaki “Bu derste işlenen konu” bölümünde dersin yıllık planındaki sıradaki konular çıkar.",
           "Derste işlediğiniz konunun kutucuğunu işaretleyin; işaret hemen kaydedilir.",
+          "Başka bir konu işlendiyse “+ Başka konu işlendi” bağlantısına basıp konuyu yazın. Planda varsa listeden seçin; yoksa “Ekle” ile plan dışı konu olarak kaydedin.",
         ],
       },
     ],

@@ -19,11 +19,11 @@ import {
 import type { Features, InstitutionType } from "@/modules/identity";
 import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { createHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks } from "@/modules/homework/server";
-import { calendarFeed, createEvent, createPlan, findPlan, nextOfficialExam, setTopicDone, upcomingSchoolExams } from "@/modules/planning/server";
+import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
 import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { createCourse, createSlots, createTeacher, takeAttendance } from "@/modules/schedule/server";
-import { storeCurriculumSet } from "@/modules/school-administration/server";
+import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
 import { addDays } from "@/shared/date";
 import { encodeFormCode } from "@/shared/omr/form-code";
@@ -596,6 +596,50 @@ describe("Eğitim akışları", () => {
     await expect(createExamFromBank(ownerId, {
       name: "Tarama · tekrar", type: "SERBEST", purpose: "WORKSHEET", booklets: 1, date: schoolDay, courseId: course.id, sections: [{ name: subject, items: [ids[0]] }],
     })).resolves.toMatchObject({ id: expect.any(String) });
+  });
+
+  it("Plan dışı konu: planda varsa işlendi sayılır, yoksa ayrı tutulur; plan düzenlenince kalır, ilerlemeye girmez, veli raporunda görünür", async () => {
+    const { ownerId } = await institution("Plan Dışı");
+    const other = await institution("Başka Birim");
+    const room = await createClassroom(ownerId, { name: "9-A", level: "9" });
+    const teacher = await createTeacher(ownerId, { name: "Ders Öğretmeni" });
+    const stranger = await createTeacher(ownerId, { name: "Başka Öğretmen" });
+    const course = await createCourse(ownerId, { classroomId: room.id, name: "Fıkıh", kind: "RELIGIOUS", teacherId: teacher.id });
+    const source = ["Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Namazın vacipleri"].map((t) => `${t} | 1`).join("\n");
+    const plan = await createPlan(ownerId, { classroomId: room.id, subject: "Fıkıh", year: academicYear.year, startDate: academicYear.startsOn, source });
+    const lesson = { classroomId: room.id, subject: "Fıkıh", date: schoolDay, sessionId: null };
+    const as = { teacherId: teacher.id };
+
+    // Kartta görünmeyen plan konusu: yazım farkına rağmen planda işlendi olur
+    expect((await topicsForLesson(ownerId, room.id, "Fıkıh", schoolDay)).others.map((o) => o.topic)).toEqual(["Altı", "Namazın vacipleri"]);
+    await expect(addLessonTopic(ownerId, { ...lesson, topic: "namazın vacipleri" }, as)).resolves.toMatchObject({ planned: true });
+    const extra = await addLessonTopic(ownerId, { ...lesson, topic: "Abdestin farzları" }, as);
+    expect(extra.planned).toBe(false);
+    await expect(addLessonTopic(ownerId, { ...lesson, topic: "abdestin farzları" }, as)).resolves.toEqual(extra);
+
+    // Yetki: dersi vermeyen öğretmen ve başka birim ne yazar ne siler
+    await expect(addLessonTopic(ownerId, { ...lesson, topic: "Gusül" }, { teacherId: stranger.id })).rejects.toMatchObject({ kind: "not_found" });
+    await expect(addLessonTopic(other.ownerId, { ...lesson, topic: "Gusül" })).rejects.toMatchObject({ kind: "not_found" });
+    await expect(deleteExtraTopic(ownerId, extra.id, { teacherId: stranger.id })).rejects.toMatchObject({ kind: "not_found" });
+    await expect(deleteExtraTopic(other.ownerId, extra.id)).rejects.toMatchObject({ kind: "not_found" });
+
+    await updatePlan(ownerId, plan.id, { source: `${source}\nSekiz | 1` });
+    expect((await findPlan(ownerId, plan.id))?.items.filter((i) => i.doneDate).map((i) => i.topic)).toEqual(["Namazın vacipleri"]);
+    expect((await topicsForLesson(ownerId, room.id, "Fıkıh", schoolDay)).extras).toEqual([{ id: extra.id, topic: "Abdestin farzları" }]);
+    const [report] = await classTopicsForPeriod(ownerId, room.id, schoolDay, schoolDay);
+    expect(report.done.map((d) => d.topic).sort()).toEqual(["Abdestin farzları", "Namazın vacipleri"]);
+
+    // Ders katalogda başka derse çevrilince konu da taşınır
+    await changeClassCourse(ownerId, course.id, { name: "İlmihal", kind: "RELIGIOUS", teacherId: teacher.id });
+    expect((await topicsForLesson(ownerId, room.id, "İlmihal", schoolDay)).extras).toHaveLength(1);
+    await deleteExtraTopic(ownerId, extra.id, as);
+    expect((await topicsForLesson(ownerId, room.id, "İlmihal", schoolDay)).extras).toEqual([]);
+
+    // Planı olmayan ders: konu yine yazılır ve sınıfın geçmişi sayılır
+    const planless = await createClassroom(ownerId, { name: "9-B", level: "9" });
+    await addLessonTopic(ownerId, { classroomId: planless.id, subject: "Siyer", date: schoolDay, topic: "Hicret" });
+    await expect(topicsForLesson(ownerId, planless.id, "Siyer", schoolDay)).resolves.toMatchObject({ planId: null, items: [], extras: [{ topic: "Hicret" }] });
+    await expect(removeClassroom(ownerId, planless.id)).resolves.toMatchObject({ archived: true });
   });
 
   it("Dönemler (devreler): yıl içinde, çakışmadan; kimliğiyle güncellenir, listede olmayan silinir; başka birim yazamaz", async () => {

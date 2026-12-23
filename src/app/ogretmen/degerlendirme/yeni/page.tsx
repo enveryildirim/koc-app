@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         courses={[{ id: course.id, name: course.name, classroom: course.classroomName, kind: course.kind }]}
         courseId={course.id}
         rubrics={rubrics}
-        topics={(plan?.items ?? []).map((t) => ({ id: t.id, topic: t.topic, current: t.state === "current" }))}
+        topics={plan.items.map((t) => ({ id: t.id, topic: t.topic, current: t.state === "current" }))}
         today={today}
         nextBase="/ogretmen/degerlendirme"
       />

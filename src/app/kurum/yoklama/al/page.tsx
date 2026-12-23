@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         title={`${info.subject} · ${info.classroom}`}
         sub={`${dateLabel} · ${info.startTime}–${info.endTime} · ${info.teacher} · ${LESSON_TYPES[info.lessonType] ?? info.lessonType}${taken ? " · yoklama daha önce alınmış, güncelleyebilirsiniz" : ""}`}
       />
-      {topics && <LessonTopics planId={topics.planId} items={topics.items} date={info.date} sessionId={sessionId} />}
+      <LessonTopics topics={topics} lesson={{ classroomId: info.classroomId, subject: info.subject, date: info.date, sessionId }} />
       <AttendanceForm
         students={students.map((s) => ({ id: s.id, no: s.studentNo, name: fullName(s) }))}
         initial={initial}

@@ -64,6 +64,7 @@ const untouchedCounts = async () => ({
   yoklamaDersi: await prisma.lessonSession.count({ where: own }),
   odev: await prisma.homework.count({ where: own }),
   yillikPlan: await prisma.lessonPlan.count({ where: own }),
+  planDisiKonu: await prisma.extraTopic.count({ where: own }),
   degerlendirme: await prisma.assessment.count({ where: own }),
   puanCetveli: await prisma.rubric.count({ where: own }),
   takvimEtkinligi: await prisma.calendarEvent.count({ where: own }),

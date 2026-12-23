@@ -5,7 +5,7 @@
 import { prisma } from "@/shared/db";
 import { ymd } from "@/shared/date";
 import { byWeek, itemState, planProgress } from "@/modules/planning";
-import { examPlanCoverage, findPlan, planningYearRange } from "@/modules/planning/server";
+import { examPlanCoverage, extraTopicsBetween, findPlan, planningYearRange } from "@/modules/planning/server";
 import { examsBetween } from "@/modules/exams/server";
 
 export type TopicRow = {
@@ -46,6 +46,7 @@ export async function planTopicTracking(ownerId: string, planId: string, today =
   ]);
 
   const { from, to } = await planningYearRange(ownerId, plan.year);
+  const extras = await extraTopicsBetween(ownerId, plan.classroomId, from, to, plan.subject);
   const exams: Map<string, TopicRow["exams"]> = new Map();
   for (const e of await examsBetween(ownerId, from, to < today ? to : today)) {
     const cov = await examPlanCoverage(ownerId, e.id);
@@ -92,5 +93,7 @@ export async function planTopicTracking(ownerId: string, planId: string, today =
     progress: planProgress(plan.items, today),
     linked: rows.filter((r) => r.curriculum).length,
     rows,
+    /** Eğitim yılında bu derste işlenen plan dışı konular */
+    extras,
   };
 }

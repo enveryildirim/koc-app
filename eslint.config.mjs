@@ -38,7 +38,7 @@ const TABLES = {
   exams: ["exam", "examResult", "examPersonalization", "examParticipant", "examQuestionImage"],
   schedule: ["teacher", "course", "scheduleSlot", "lessonSession", "attendance"],
   homework: ["homework", "homeworkStatus"],
-  planning: ["calendarEvent", "lessonPlan", "planItem"],
+  planning: ["calendarEvent", "lessonPlan", "planItem", "extraTopic"],
   "question-bank": ["questionSource", "questionItem", "personalQuestion", "questionPublication"],
   curriculum: ["curriculumTopic"],
   reporting: ["setting", "parentDispatch", "termReportNote", "absenceNotice"],

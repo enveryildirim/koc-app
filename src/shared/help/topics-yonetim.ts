@@ -245,6 +245,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
           "Konular genelde yoklama alınırken işaretlenir; buradan da işaretleyebilirsiniz.",
           "Konunun yanındaki kutuya tıklayın; işaret hemen kaydedilir.",
           "“Gecikenler” ya da “İşlenmeyenler” süzgeciyle eksik konuları listeleyin.",
+          "Yoklamada yazılan, planda olmayan konular alttaki “Plan dışı işlenenler” listesindedir; ilerlemeye sayılmaz.",
         ],
       },
       {
@@ -711,6 +712,7 @@ export const TOPICS_YONETIM: HelpTopic[] = [
         steps: [
           "“Bu derste işlenen konu” bölümünde konunun kutusuna dokunun.",
           "İşaret hemen kaydedilir; yanlışsa yeniden dokunup kaldırın.",
+          "Listede olmayan bir konu işlediyseniz “+ Başka konu işlendi” bağlantısına dokunup konuyu yazın. Planda varsa listeden seçin; yoksa “Ekle”ye dokunun.",
         ],
       },
       {

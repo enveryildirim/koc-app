@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { conflict } from "@/shared/errors";
 import type { CatalogRename } from "@/modules/catalog";
 import { pickKeptPlan, planMerge } from "../merge";
+import { moveClassExtraTopics, syncExtraTopicNames } from "./extraTopics";
 
 const planSelect = {
   id: true,
@@ -53,6 +54,7 @@ export async function syncPlanNames(ownerId: string, rename: CatalogRename, tx: 
   const to = rename.subject;
   const remap: Remap = {};
   if (!to) return remap;
+  await syncExtraTopicNames(ownerId, to, tx);
   const plans = await tx.lessonPlan.findMany({
     where: { ownerId, OR: [{ subjectId: to.id }, { subject: to.name }] }, select: planSelect,
   });
@@ -66,6 +68,7 @@ export async function syncPlanNames(ownerId: string, rename: CatalogRename, tx: 
 
 /** Sınıf dersi değiştiğinde ilgili planları taşır ve değerlendirme bağları için eşleme döner. */
 export async function moveClassPlans(ownerId: string, classroomId: string, from: Subject, to: { id: string; name: string }, tx: Prisma.TransactionClient) {
+  await moveClassExtraTopics(ownerId, classroomId, from, to, tx);
   const plans = await tx.lessonPlan.findMany({
     where: { ownerId, classroomId, OR: [
       ...(from.id ? [{ subjectId: from.id }] : []),
