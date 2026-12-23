@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { foldName } from "@/modules/catalog";
 import { send } from "@/shared/ui/request";
@@ -480,7 +481,8 @@ function ImportPanel({ job, years, graduationRequired }: { job: Job; years: Year
           <ul className="space-y-0.5 text-sm">
             {updateCredits && <li>Kredi: {preview.credits.students} öğrencinin AÖL toplam kredisi alındı, <strong>{preview.credits.changes}</strong> öğrencide önceki kredi değişecek.</li>}
             {preview.credits.aolRequired && preview.credits.aolRequired !== graduationRequired && (
-              <li className="text-amber-800">AÖL&apos;ye göre mezuniyet için {preview.credits.aolRequired} kredi gerekiyor; birim ayarı {graduationRequired}. Hazırlık &gt; Kredi sekmesinden düzeltebilirsiniz.</li>
+              <li className="text-amber-800">AÖL&apos;ye göre mezuniyet için {preview.credits.aolRequired} kredi gerekiyor; birim ayarı {graduationRequired}.{" "}
+                <Link href="/kurum/hazirlik?view=kredi&settings=1" target="_blank" className="underline">Mezuniyet ayarını düzelt</Link> (yeni sekmede açılır)</li>
             )}
             {preview.sessions.students > 0 && <li>Sınav giriş belgesi: {preview.sessions.students} öğrencinin oturumları alındı, <strong>{preview.sessions.changes}</strong> öğrencide güncellenecek.</li>}
           </ul>

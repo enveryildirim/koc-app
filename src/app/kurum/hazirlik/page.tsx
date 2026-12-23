@@ -5,7 +5,7 @@ import { nextOfficialExam } from "@/modules/planning/server";
 import { fmtDay, ymd } from "@/shared/date";
 import { filterReadinessStudents, isReadinessStatus, officialComparison, READINESS_LABELS, READINESS_STATUSES } from "@/modules/reporting";
 import { OFFICIAL_OUTCOME_LABELS, OFFICIAL_OUTCOMES, OFFICIAL_PASS_SCORE } from "@/modules/enrollment";
-import { creditOverview, questionCoverage, readinessOverview } from "@/modules/reporting/server";
+import { creditOverview, graduationSettings, questionCoverage, readinessOverview } from "@/modules/reporting/server";
 import GraduationSettingsForm from "@/modules/reporting/ui/credits/GraduationSettingsForm";
 import ExportButton from "@/shared/ui/ExportButton";
 import { READINESS_TONES, ReadinessChip } from "@/modules/reporting/ui/readiness/ReadinessChip";
@@ -15,7 +15,7 @@ import { Empty, Kpi, PageHeader, Tabs, td, th } from "@/shared/ui/kurum";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ donem?: string; view?: string; ders?: string; durum?: string; q?: string }>;
+type SP = Promise<{ donem?: string; view?: string; ders?: string; durum?: string; q?: string; settings?: string }>;
 
 /**
  * Açık lise hazırlık matrisi: her öğrencinin bu dönemki dersleri ve son dönem denemesi puanı, eşiklere göre renkli.
@@ -37,6 +37,13 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
       <>
         {header}
         <Empty>Bu dönemin dersleri henüz aktarılmadı. <Link href="/kurum/ogrenciler/donem-dersleri" className="underline">Dönemlik ders aktarımı</Link></Empty>
+        {/* İlk aktarım kaydedilmeden de mezuniyet kredisi düzeltilebilsin (AÖL aktarımındaki uyarının bağlantısı) */}
+        {user.manager && sp.view === "kredi" && (
+          <section className="mt-4 text-sm" aria-labelledby="mezuniyet-ayarlari">
+            <h2 id="mezuniyet-ayarlari" className="mb-3 font-semibold">Mezuniyet ayarları</h2>
+            <GraduationSettingsForm initial={await graduationSettings(ownerId)} />
+          </section>
+        )}
       </>
     );
   }
@@ -253,7 +260,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             </div>
           </div>
           {user.manager && (
-            <details className="text-sm">
+            <details className="text-sm" open={sp.settings === "1"}>
               <summary className="cursor-pointer text-graphite underline decoration-ink/30 underline-offset-4">Mezuniyet ayarları</summary>
               <div className="mt-3"><GraduationSettingsForm initial={credits.settings} /></div>
             </details>
