@@ -11,6 +11,8 @@ import { useEffect, useRef } from "react";
 export function useLeaveWarning(active: boolean, message: string) {
   const live = useRef({ active, message });
   const guarded = useRef(false);
+  const guardedHref = useRef("");
+  const leaving = useRef(false);
 
   useEffect(() => {
     live.current = { active, message };
@@ -21,8 +23,11 @@ export function useLeaveWarning(active: boolean, message: string) {
     if (!guarded.current) {
       window.history.pushState(window.history.state, "", window.location.href);
       guarded.current = true;
+      guardedHref.current = window.location.href;
     }
-    const unload = (event: BeforeUnloadEvent) => event.preventDefault();
+    const unload = (event: BeforeUnloadEvent) => {
+      if (!leaving.current) event.preventDefault();
+    };
     const click = (event: MouseEvent) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -43,13 +48,15 @@ export function useLeaveWarning(active: boolean, message: string) {
 
   useEffect(() => {
     const back = () => {
-      if (!guarded.current) return;
+      // Sayfa içi bağlantı (#bölüm) da popstate üretir; adres değiştiyse geri gidilmemiştir.
+      if (!guarded.current || window.location.href !== guardedHref.current) return;
       guarded.current = false;
       if (live.current.active && !window.confirm(live.current.message)) {
         window.history.pushState(window.history.state, "", window.location.href);
         guarded.current = true;
         return;
       }
+      leaving.current = true; // geri gidiş sayfayı kapatırsa tarayıcı ikinci kez sormasın
       window.history.back(); // koruma adımı geçildi; asıl geri gidişi tamamla
     };
     window.addEventListener("popstate", back);

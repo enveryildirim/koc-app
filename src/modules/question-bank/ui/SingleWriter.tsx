@@ -14,7 +14,16 @@ type Draft = { type: QuestionType; stem: string; options: string[]; answer: stri
 const emptyDraft = (type: QuestionType, n: number): Draft => ({ type, stem: "", options: Array(n).fill(""), answer: "", fill: [], explanation: "" });
 
 /** `returnTo`: soru bir iş akışından (ör. dönem denemesi hazırlığı) yazılıyorsa "Kaydet ve dön" oraya götürür. */
-export default function SingleWriter({ common, setCommon, edit, returnTo }: { common: Common; setCommon: (p: Partial<Common>) => void; edit?: EditItem | null; returnTo?: string }) {
+export default function SingleWriter({ common, setCommon, edit, returnTo, onUnsaved, onDone }: {
+  common: Common;
+  setCommon: (p: Partial<Common>) => void;
+  edit?: EditItem | null;
+  returnTo?: string;
+  /** Kaydedilmemiş yazı olup olmadığı (çıkış uyarısı için) */
+  onUnsaved: (unsaved: boolean) => void;
+  /** Kaydedildi, başka sayfaya geçiliyor */
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [d, setD] = useState<Draft>(() =>
     edit
@@ -41,6 +50,12 @@ export default function SingleWriter({ common, setCommon, edit, returnTo }: { co
   const previewUrl = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   const imageSrc = previewUrl ?? (keepImage && edit ? `${API_ITEM(edit.id)}/image` : null);
+
+  const [initialDraft] = useState(d);
+  const unsaved = !!image || (edit
+    ? JSON.stringify(d) !== JSON.stringify(initialDraft) || keepImage !== !!edit.hasImage
+    : !!(d.stem.trim() || d.explanation.trim() || d.options.some((o) => o.trim()) || (d.type === "OPEN" && d.answer.trim())));
+  useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
@@ -147,12 +162,14 @@ export default function SingleWriter({ common, setCommon, edit, returnTo }: { co
     if (!r.ok && r.confirm) return setMsg({ ok: false, text: r.error, confirm: () => save(next, true) });
     if (!r.ok) return setMsg({ ok: false, text: r.error });
     if (edit) {
+      onDone();
       router.push("/kurum/soru-havuzu");
       router.refresh();
       return;
     }
     if (d.type === "MC") setCommon({ optionCount: Math.max(2, trimOptions(d.options).length) });
     if (next === "back") {
+      onDone();
       router.push(returnTo ?? "/kurum/soru-havuzu");
       return;
     }

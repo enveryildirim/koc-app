@@ -20,7 +20,7 @@ type Source = "document" | "chat";
 const SOURCES: [Source, string][] = [["document", "Word, PDF ya da metinde"], ["chat", "Yapay zekâ sohbetinde"]];
 const SOURCE_KEY = "qb-paste-source";
 
-export default function PasteSplitter({ common }: { common: Common }) {
+export default function PasteSplitter({ common, onUnsaved }: { common: Common; onUnsaved: (unsaved: boolean) => void }) {
   const [source, setSource] = useState<Source>("document");
   useEffect(() => {
     try {
@@ -34,6 +34,8 @@ export default function PasteSplitter({ common }: { common: Common }) {
     } catch {}
   };
   const [text, setText] = useState("");
+  const unsaved = !!text.trim();
+  useEffect(() => onUnsaved(unsaved), [unsaved, onUnsaved]);
   const [over, setOver] = useState<Record<string, Override>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg | null>(null);
@@ -51,7 +53,8 @@ export default function PasteSplitter({ common }: { common: Common }) {
   const bad = active.filter((d) => d.problem);
   const noAnswer = active.filter((d) => d.missing);
   const counts = TYPE_ORDER.map((t) => [t, active.filter((d) => d.type === t).length] as const).filter(([, n]) => n);
-  const suggestAi = source === "document" && (bad.length > 0 || looksUnsplit(text, parsed));
+  const doubtful = active.filter((d) => d.doubt);
+  const suggestAi = source === "document" && (bad.length > 0 || doubtful.length > 0 || looksUnsplit(text, parsed));
   const setO = (k: string, p: Override) => setOver((m) => ({ ...m, [k]: { ...m[k], ...p } }));
 
   /** from / doneBefore: "Yine de kaydet" denince kaldığı gruptan devam eder (önceki gruplar kaydedilmiştir). */
@@ -168,6 +171,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
           <h2 className="card-title">{active.length ? `${active.length} soru bulundu` : "Önizleme"}</h2>
           {counts.map(([t, n]) => <span key={t} className="text-lead">{QUESTION_TYPES[t].label.toLocaleLowerCase("tr")} {n}</span>)}
           {noAnswer.length > 0 && <span className="text-amber-700">{noAnswer.length} sorunun cevabı eksik</span>}
+          {doubtful.length > 0 && <span className="text-amber-700">{doubtful.length} soruyu kontrol edin</span>}
           {bad.length > 0 && <span className="text-red-700">{bad.length} soruda sorun var</span>}
         </div>
         {suggestAi && (
@@ -195,6 +199,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
                 {d.removed && d.duplicate && <p dir="auto" className="text-xs text-lead">{d.no ?? i + 1}. soru: {d.stem.slice(0, 80)}{d.stem.length > 80 ? "…" : ""} · {d.duplicate}</p>}
                 {!d.removed && (
                   <>
+                    {d.doubt && <p className="mb-1 text-xs text-amber-700">{d.doubt}</p>}
                     <QuestionView type={d.type} content={{ stem: d.stem, options: d.type === "MC" ? d.options : undefined }} answer={d.answer} />
                     <DraftAnswer d={d} onChange={(answer) => setO(d.key, { answer })} />
                     {d.explanation && <p dir="auto" className="mt-1 line-clamp-2 text-xs text-lead">Çözüm: {d.explanation}</p>}

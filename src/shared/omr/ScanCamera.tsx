@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ARMED, HELD, MAX_AUTO_TRIES, nextAuto, PREVIEW_INTERVAL_MS } from "./auto-capture";
 import { WRONG_FORM } from "./form-code";
 import { MARKERS } from "./layout";
+import { pagePrint, type PagePrint } from "./page-change";
 import { locatePage } from "./page-geometry";
 import { MAX_PHOTO_DIM, photoQualityHint } from "./photo-quality";
 import type { ClassProgress } from "./roster";
@@ -47,6 +48,8 @@ type Frame = {
   message: string;
   clear: boolean;
   corners?: number[][];
+  /** Kâğıdın içeriği: üst üste duran formlarda kâğıdın değiştiği bundan anlaşılır */
+  print?: PagePrint;
   /** Form çekildi, kâğıdın değişmesi bekleniyor */
   held?: boolean;
 };
@@ -70,6 +73,7 @@ export default function ScanCamera({ reading, retry, totals, progress, hasSheets
   const [captureError, setCaptureError] = useState("");
   const [frame, setFrame] = useState(WAITING_FRAME);
   const capture = useRef(ARMED);
+  const lastPrint = useRef<PagePrint>(undefined);
   const failures = useRef(0);
 
   const processing = reading?.state === "queued" || reading?.state === "reading";
@@ -169,10 +173,12 @@ export default function ScanCamera({ reading, retry, totals, progress, hasSheets
           message: hint ?? "Köşeler net. Formu okutabilirsiniz.",
           clear: !hint,
           corners: page.markers.map(([x, y]) => [x / width, y / height]),
+          print: pagePrint(image, page.dark, page.matrix),
         };
       } catch {
         // Canlı görüntüde dört köşe bir sonraki karede tekrar görünebilir.
       }
+      if (next.print) lastPrint.current = next.print;
       const { automatic, ready, takePhoto } = live.current;
       if (automatic) {
         const wasHeld = capture.current.phase === "held";
@@ -227,7 +233,7 @@ export default function ScanCamera({ reading, retry, totals, progress, hasSheets
 
     setCaptureError("");
     capturing.current = true;
-    capture.current = HELD; // düğmeyle çekilen kâğıt da kendiliğinden ikinci kez çekilmesin
+    capture.current = { ...HELD, print: lastPrint.current }; // düğmeyle çekilen kâğıt da kendiliğinden ikinci kez çekilmesin
     setTaking(true);
     function receive(image: Blob | null) {
       capturing.current = false;

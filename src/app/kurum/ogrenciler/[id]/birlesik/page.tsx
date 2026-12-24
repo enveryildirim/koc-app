@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { findStudent } from "@/modules/enrollment/server";
 import { institutionName, requireOwner } from "@/modules/identity/server";
 import { classStandings, studentResults } from "@/modules/exams/server";
-import { EXAM_TYPES, fmtDate, fmtNet, isReportedExam, parseSections, round2, sectionColumns, statsByColumn, totalQuestions } from "@/modules/exams";
+import { comparableExams, EXAM_TYPES, fmtDate, fmtNet, isReportedExam, parseSections, questionRange, round2, sectionColumns, statsByColumn, totalQuestions } from "@/modules/exams";
 import { combinedTopics, topicStatKey } from "@/modules/exams";
 import { PageHeader } from "@/shared/ui/kurum";
 import PrintButton from "@/shared/ui/PrintButton";
@@ -61,7 +61,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const topics = combinedTopics(results).sort((a, b) => a.rate - b.rate);
   const weak = topics.filter((t) => t.rate < 50);
   const strong = [...topics].reverse().filter((t) => t.rate >= 75).slice(0, 6);
-  const maxTotal = Math.max(...results.map((r) => totalQuestions(parseSections(r.exam.sections))));
+  const questionsOf = (r: (typeof results)[number]) => totalQuestions(parseSections(r.exam.sections));
+  const maxTotal = Math.max(...results.map(questionsOf));
+  // Ortalama ve gelişim yalnız soru sayısı benzer denemelerden; 24 soruluk deneme 90 soruluğun ortalamasını bozmaz
+  const compared = comparableExams(rows, (x) => ({ type, questions: questionsOf(x.r) }));
+  const lengthLabel = compared.length < rows.length ? `${questionRange(compared.map((x) => questionsOf(x.r)))} soruluk ${compared.length} deneme` : "";
 
   return (
     <>
@@ -76,9 +80,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           </div>
           <div className="text-right text-xs">
-            <div className="text-lead">Ortalama net / tahmini puan</div>
-            <div className="text-2xl font-extrabold text-brand-700">{fmtNet(avg(results.map((r) => r.totalNet)))}</div>
-            <div className="font-semibold">{fmtNet(avg(results.map((r) => r.score)))} puan</div>
+            <div className="text-lead">Ortalama net / tahmini puan{lengthLabel && ` (${lengthLabel})`}</div>
+            <div className="text-2xl font-extrabold text-brand-700">{fmtNet(avg(compared.map((x) => x.r.totalNet)))}</div>
+            <div className="font-semibold">{fmtNet(avg(compared.map((x) => x.r.score)))} puan</div>
           </div>
         </header>
 
@@ -113,24 +117,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </tr>
             ))}
             <tr className="bg-mist font-bold">
-              <td className="px-2 py-1.5">Ortalama</td>
+              <td className="px-2 py-1.5">Ortalama{lengthLabel && ` (${lengthLabel})`}</td>
               {secNames.map((_, j) => (
                 <td key={j} className="px-2 py-1.5 text-right tabular-nums">
-                  {fmtNet(avg(rows.map((x) => x.nets[j]).filter((n): n is number => n !== null)))}
+                  {compared.some((x) => x.nets[j] !== null) ? fmtNet(avg(compared.flatMap((x) => x.nets[j] ?? []))) : "—"}
                 </td>
               ))}
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(results.map((r) => r.totalNet)))}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(results.map((r) => r.score)))}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums">{rows.some((x) => x.classAvg !== null) ? fmtNet(avg(rows.flatMap((x) => x.classAvg ?? []))) : "—"}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(compared.map((x) => x.r.totalNet)))}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{fmtNet(avg(compared.map((x) => x.r.score)))}</td>
+              <td className="px-2 py-1.5 text-right tabular-nums">{compared.some((x) => x.classAvg !== null) ? fmtNet(avg(compared.flatMap((x) => x.classAvg ?? []))) : "—"}</td>
               <td />
             </tr>
           </tbody>
         </table>
 
-        {rows.length >= 2 && (
+        {compared.length >= 2 && (
           <>
-            <h2 className="mt-5 mb-2 text-xs font-bold text-lead">Net gelişimi</h2>
-            <Trend values={rows.map((x) => x.r.totalNet)} classAvg={rows.map((x) => x.classAvg)} labels={rows.map((x) => x.r.exam.name)} max={maxTotal} />
+            <h2 className="mt-5 mb-2 text-xs font-bold text-lead">Net gelişimi{lengthLabel && ` (${lengthLabel})`}</h2>
+            <Trend values={compared.map((x) => x.r.totalNet)} classAvg={compared.map((x) => x.classAvg)} labels={compared.map((x) => x.r.exam.name)} max={maxTotal} />
           </>
         )}
 

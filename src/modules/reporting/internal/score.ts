@@ -7,7 +7,7 @@
 import { prisma } from "@/shared/db";
 import { REPORTED_EXAM } from "@/modules/exams/server";
 import { addDays, endOfDay, startOfDay, ymd } from "@/shared/date";
-import { EXAM_TYPES } from "@/modules/exams";
+import { comparableExams, EXAM_TYPES, parseSections, questionRange, totalQuestions } from "@/modules/exams";
 import { mainClassroomsByDate } from "@/modules/enrollment/server";
 import { field, parse, z } from "@/shared/validation";
 import {
@@ -109,7 +109,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
     // Öğrencilerin kendi sonuçları (gelişim için geçmişin tamamı gerekir; kurumun tamamı değil)
     prisma.examResult.findMany({
       where: { studentId: { in: ids }, exam: { ownerId, ...REPORTED_EXAM, date: { lte: endOf(asOf) } } },
-      select: { studentId: true, totalNet: true, score: true, exam: { select: { id: true, name: true, type: true, date: true } } },
+      select: { studentId: true, totalNet: true, score: true, exam: { select: { id: true, name: true, type: true, date: true, sections: true } } },
     }),
     prisma.attendance.groupBy({
       by: ["studentId", "status"],
@@ -122,6 +122,10 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
       _count: true,
     }),
   ]);
+
+  const questions = new Map<string, number>();
+  for (const { exam } of results) if (!questions.has(exam.id)) questions.set(exam.id, totalQuestions(parseSections(exam.sections)));
+  const questionsOf = (r: (typeof results)[number]) => questions.get(r.exam.id) ?? 0;
 
   const byStudent = new Map<string, typeof results>();
   for (const r of results) {
@@ -158,11 +162,10 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
   return students.map(({ student: s, atDate }) => {
     const mine = byStudent.get(s.id) ?? [];
     const last = mine[mine.length - 1];
-    // Gelişim türü: en az iki denemesi olan türlerden en son girileni; yoksa son denemenin türü.
-    const typeCount = new Map<string, number>();
-    for (const r of mine) typeCount.set(r.exam.type, (typeCount.get(r.exam.type) ?? 0) + 1);
-    const growthType = [...mine].reverse().find((r) => { const n = typeCount.get(r.exam.type); return n !== undefined && n >= 2; })?.exam.type ?? last?.exam.type;
-    const sameType = growthType ? mine.filter((r) => r.exam.type === growthType).slice(-SCORE_RULES.growthExams) : [];
+    // Gelişim: türü ve soru sayısı benzer denemelerin son birkaçı (24 soruluk denemenin neti 90 soruluğunkiyle kıyaslanmaz)
+    const group = comparableExams(mine, (r) => ({ type: r.exam.type, questions: questionsOf(r) }));
+    const compared = group.slice(-SCORE_RULES.growthExams);
+    const growthType = compared[0]?.exam.type;
     const expected = new Set<string>();
     for (const [examId, day] of examDays) {
       const atExam = classOn(s.id, s.classroom, day);
@@ -178,8 +181,9 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
             participants: scoresByExam.get(last.exam.id)?.length ?? 0,
           }
         : null,
-      nets: sameType.map((r) => ({ name: r.exam.name, net: r.totalNet })),
+      nets: compared.map((r) => ({ name: r.exam.name, net: r.totalNet })),
       netsType: growthType ? (EXAM_TYPES[growthType]?.label ?? growthType) : "",
+      netsLength: mine.some((r) => r.exam.type === growthType && !group.includes(r)) ? questionRange(compared.map(questionsOf)) : "",
       exams: { expected: expected.size, taken: mine.filter((r) => expected.has(r.exam.id)).length },
       attendance: { total: present + absent + attCount(s.id, "EXCUSED"), present, absent },
       homework: { done: hwCount(s.id, "DONE"), partial: hwCount(s.id, "PARTIAL"), notDone: hwCount(s.id, "NOT_DONE") },
@@ -201,7 +205,7 @@ export async function scoreSignals(ownerId: string, asOf: string, filter: Filter
 
 /**
  * Bugünkü Başarı Skorları, 4 hafta önceki skorla birlikte. Liste en düşük skordan başlar;
- * verisi hiç olmayan öğrenciler sonda kalır.
+ * skoru hesaplanamayanlar sonda kalır (önce açıklaması olanlar).
  */
 export async function successScores(ownerId: string, filter: Filter = {}) {
   const today = ymd();
@@ -225,7 +229,7 @@ export async function successScores(ownerId: string, filter: Filter = {}) {
         delta: s.score !== null && prevScore !== null ? s.score - prevScore : null,
       };
     })
-    .sort((a, b) => (a.score ?? 101) - (b.score ?? 101) || a.studentNo.localeCompare(b.studentNo));
+    .sort((a, b) => (a.score ?? 101) - (b.score ?? 101) || Number(b.reasons.length > 0) - Number(a.reasons.length > 0) || a.studentNo.localeCompare(b.studentNo));
 
   const scored = rows.flatMap((r) => (r.score === null ? [] : [r.score]));
   const levelCounts = { GOOD: 0, WATCH: 0, RISK: 0 } as Record<ScoreLevel, number>;

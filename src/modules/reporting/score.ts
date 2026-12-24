@@ -7,7 +7,7 @@
 
 export const SCORE_DIMS = {
   ACADEMIC: { label: "Akademik düzey", short: "Akademik", hint: "Son denemedeki tahmini puanın kurum içi yüzdeliği" },
-  GROWTH: { label: "Gelişim", short: "Gelişim", hint: "Aynı türdeki son denemelerde netin gidişi" },
+  GROWTH: { label: "Gelişim", short: "Gelişim", hint: "Türü ve soru sayısı benzer son denemelerde netin gidişi" },
   PARTICIPATION: { label: "Deneme katılımı", short: "Katılım", hint: "Sınıfının denemelerinde öğrencinin kayıtlı sonuç oranı (60 gün)" },
   ATTENDANCE: { label: "Devam", short: "Devam", hint: "Derse gelme oranı (30 gün)" },
   HOMEWORK: { label: "Ödev", short: "Ödev", hint: "Ödev yapma oranı, eksik yapılan yarım sayılır (30 gün)" },
@@ -44,6 +44,8 @@ export const SCORE_RULES = {
   participationDays: 60,
   /** Trend karşılaştırması: kaç gün önceki skor. */
   trendDays: 28,
+  /** Skor için en az ölçülmüş boyut sayısı; tek ölçümle risk hükmü verilmez. */
+  minDims: 2,
 };
 
 export const LEVELS = {
@@ -58,12 +60,14 @@ export type ScoreSignals = {
   /** Son deneme ve o denemedeki kurum içi yüzdelik (0–100, yüksek iyi). */
   lastExam: { name: string; percentile: number; participants: number } | null;
   /**
-   * Gelişim için son denemelerin netleri (eskiden yeniye). Tür, en az iki denemesi olan türler
-   * içinde en yakın tarihte girilmiş olandır (12. sınıfta tek AYT varsa TYT kullanılır).
+   * Gelişim için son denemelerin netleri (eskiden yeniye). Türü ve soru sayısı benzer en az iki denemesi olan gruplar
+   * içinde en yakın tarihte girilmiş olandır (12. sınıfta tek AYT varsa TYT kullanılır); exams > comparableExams.
    */
   nets: { name: string; net: number }[];
   /** `nets` dizisinin tür etiketi. */
   netsType: string;
+  /** Aynı türde soru sayısı farklı olduğu için dışarıda kalan deneme varsa kullanılanların soru sayısı ("90"), yoksa boş. */
+  netsLength?: string;
   /** Sınıfının pencere içindeki denemeleri ve öğrencinin girdikleri. */
   exams: { expected: number; taken: number };
   /** Devam: oran = (Geldi + Geç) / tüm kayıtlar. */
@@ -106,18 +110,24 @@ export function dimScores(s: ScoreSignals): Record<ScoreDim, number | null> {
   };
 }
 
-/** Ağırlıklı ortalama. Verisi olmayan boyut dışarıda kalır, kalan ağırlıklar yeniden dağılır. */
+/**
+ * Ağırlıklı ortalama. Verisi olmayan boyut dışarıda kalır, kalan ağırlıklar yeniden dağılır. Ölçülen boyut sayısı
+ * SCORE_RULES.minDims altındaysa null (kurum tek boyuta ağırlık verdiyse o boyut yeter).
+ */
 export function totalScore(dims: Record<ScoreDim, number | null>, settings: ScoreSettings) {
   let sum = 0;
   let w = 0;
+  let measured = 0;
+  const weighted = DIM_KEYS.filter((k) => (settings.weights[k] ?? 0) > 0).length;
   for (const k of DIM_KEYS) {
     const v = dims[k];
     const wk = settings.weights[k] ?? 0;
     if (v === null || wk <= 0) continue;
     sum += v * wk;
     w += wk;
+    measured++;
   }
-  return w ? Math.round(sum / w) : null;
+  return w && measured >= Math.min(SCORE_RULES.minDims, weighted) ? Math.round(sum / w) : null;
 }
 
 export function levelOf(score: number | null, settings: ScoreSettings): ScoreLevel | null {
@@ -126,6 +136,9 @@ export function levelOf(score: number | null, settings: ScoreSettings): ScoreLev
 }
 
 const fmt = (n: number) => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+
+/** "Son 3 LGS denemesinde" ya da "90 soruluk son 3 LGS denemesinde" */
+const inLastExams = (s: ScoreSignals) => `${s.netsLength ? `${s.netsLength} soruluk son` : "Son"} ${s.nets.length} ${s.netsType} denemesinde`;
 
 /** Bir boyutun ham verisini anlatan kısa metin (profil kartı ve tablo ipucu). */
 export function dimDetail(dim: ScoreDim, s: ScoreSignals): string {
@@ -136,7 +149,7 @@ export function dimDetail(dim: ScoreDim, s: ScoreSignals): string {
       if (s.nets.length < 2) return "Karşılaştırılacak ikinci deneme yok";
       const first = s.nets[0].net;
       const last = s.nets[s.nets.length - 1].net;
-      return `Son ${s.nets.length} ${s.netsType} denemesinde net ${fmt(first)} → ${fmt(last)}`;
+      return `${inLastExams(s)} net ${fmt(first)} → ${fmt(last)}`;
     }
     case "PARTICIPATION":
       return s.exams.expected ? `${s.exams.expected} denemeden ${s.exams.taken} sonuç kayıtlı` : "Sınıfın bu dönemde denemesi yok";
@@ -160,7 +173,7 @@ function reasonFor(dim: ScoreDim, value: number, s: ScoreSignals): string | null
       const first = s.nets[0]?.net ?? 0;
       const last = s.nets[s.nets.length - 1]?.net ?? 0;
       const d = last - first;
-      return value < 50 && d < 0 ? `Son ${s.nets.length} ${s.netsType} denemesinde net ${fmt(Math.abs(d))} düştü` : null;
+      return value < 50 && d < 0 ? `${inLastExams(s)} net ${fmt(Math.abs(d))} düştü` : null;
     }
     case "PARTICIPATION": {
       const missed = s.exams.expected - s.exams.taken;

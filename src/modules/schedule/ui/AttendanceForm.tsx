@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { ATTENDANCE } from "@/modules/schedule";
 
 import LateMinutesInput, { attendanceLateMinutes } from "./LateMinutesInput";
@@ -36,7 +37,13 @@ export default function AttendanceForm({
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [saved, setSaved] = useState(false);
   const counts = Object.values(st).reduce<Record<string, number>>((a, s) => ({ ...a, [s]: (a[s] ?? 0) + 1 }), {});
+
+  // Kaydedilmemiş işaret: başlangıçtaki durumdan farklı bir öğrenci ya da gecikme süresi
+  const dirty = !saved && students.some((s) => st[s.id] !== (initial[s.id] ?? "PRESENT")
+    || (st[s.id] === "LATE" && (minutes[s.id] ?? "") !== String(initialLateMinutes[s.id] ?? "")));
+  useLeaveWarning(dirty, "Yoklama kaydedilmedi. Sayfadan çıkarsanız işaretler silinir. Çıkılsın mı?");
 
   async function save() {
     const lateMinutes = attendanceLateMinutes(st, minutes);
@@ -46,7 +53,10 @@ export default function AttendanceForm({
     const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st, lateMinutes });
     setBusy(false);
     if (!r.ok) return setMsg(r.error);
-    router.push(backHref);
+    setSaved(true);
+    // Uyarının geçmişe eklediği koruma adımının yerine geçer; geri tuşu forma iki kez dönmez
+    if (dirty) router.replace(backHref);
+    else router.push(backHref);
     router.refresh();
   }
 

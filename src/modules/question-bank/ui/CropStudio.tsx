@@ -1,5 +1,6 @@
 "use client";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
@@ -138,12 +139,7 @@ export default function CropStudio(props: {
   }, [pageBoxes, defaults]);
 
   // Kaydedilmemiş kutu varken sayfadan çıkmadan önce uyar.
-  useEffect(() => {
-    if (!unsaved) return;
-    const h = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, [unsaved]);
+  useLeaveWarning(unsaved > 0, `${unsaved} kutu havuza eklenmedi. Sayfadan çıkarsanız silinir. Çıkılsın mı?`);
 
   // Sayfayı tuvale çiz.
   useEffect(() => {

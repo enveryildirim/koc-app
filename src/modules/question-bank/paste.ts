@@ -23,6 +23,8 @@ export type DraftQuestion = {
   /** "Çözüm:" satırından sonraki metin (yoksa boş) */
   explanation: string;
   warnings: string[];
+  /** Metin yanlış bölünmüş olabilir: öğretmene gösterilecek neden (yoksa boş) */
+  doubt: string;
 };
 
 const NUM_RE = /^\s*(?:soru\s*)?(\d{1,3})\s*[.)\-:–](?!\d)\s*(.*)$/i;
@@ -30,8 +32,8 @@ const ANSWER_RE = /^\s*(?:doğru\s+)?(?:cevap|cvp|yanıt|yanit)\s*[:=\-–]\s*(.
 const EXPL_RE = /^\s*(?:çözüm|cozum|açıklama|aciklama)\s*[:=\-–]\s*(.*)$/iu;
 const KEY_HEAD_RE = /^\s*(?:cevap\s+anahtar[ıi]|cevaplar|yan[ıi]tlar)(?![\p{L}])\s*:?\s*(.*)$/iu;
 const KEY_PAIR_RE = /(\d{1,3})\s*[-.):=–]?\s*(doğru|yanlış|dogru|yanlis|[A-Ea-e]|[DdYy])(?![\p{L}])/gu;
-const OPTION_LINE_RE = /^\s*(\*)?\s*([A-Ea-e])\s*[).:\-–]\s*(.*)$/;
-const INLINE_OPT_RE = /(^|\s)(\*?)([A-E])\)\s*/g;
+const OPTION_LINE_RE = /^\s*(\*)?\s*\(?([A-Ea-e])\s*[).:\-–]\s*(.*)$/;
+const INLINE_OPT_RE = /(^|\s)(\*?)\(?([A-Ea-e])\)\s*/g;
 const TF_MARK_RE = /^\s*\(\s*(?:[DY]\s*\/\s*[DY]|D\s*\/\s*Y|\s*)\s*\)\s*|\s*\(\s*\)\s*$/i;
 
 function normalize(text: string) {
@@ -44,12 +46,12 @@ function normalize(text: string) {
     .replace(/^\s*[•●▪◦]\s*/gm, "");
 }
 
-/** Satır şık listesi olarak bölünebiliyorsa (A) … B) … sıralı) şıklar; değilse null. */
+/** Satır şık listesi olarak bölünebiliyorsa (A) … B) …, a) … b) … ya da (A) … (B) …; sıralı) şıklar; değilse null. */
 function inlineOptions(line: string, expected: number): { text: string; star: boolean }[] | null {
   // matchAll her eşleşmeye index verir; filtre yalnızca tipi daraltır
   const hits = [...line.matchAll(INLINE_OPT_RE)].flatMap((h) => (h.index === undefined ? [] : [{ m: h, at: h.index }]));
   if (!hits.length || line.slice(0, hits[0].at + hits[0].m[1].length).trim()) return null;
-  if (hits.some(({ m: h }, i) => OPTION_LETTERS.indexOf(h[3] as never) !== expected + i)) return null;
+  if (hits.some(({ m: h }, i) => OPTION_LETTERS.indexOf(h[3].toUpperCase() as never) !== expected + i)) return null;
   if (hits.length < 2) return null;
   return hits.map(({ m: h, at }, i) => {
     const start = at + h[0].length;
@@ -79,8 +81,9 @@ function takeKey(lines: string[]): { body: string[]; key: Map<number, string> } 
 }
 
 /** Numaralı satırlara göre bloklar; numara sıralı artmalı (kök içindeki "3. kuvvet" gibi satırlar bölmesin). */
-function blocks(lines: string[]): { no: number | null; lines: string[] }[] {
-  const out: { no: number | null; lines: string[] }[] = [];
+type Block = { no: number | null; lines: string[]; odd?: string };
+function blocks(lines: string[]): Block[] {
+  const out: Block[] = [];
   let last: number | null = null;
   for (const l of lines) {
     const m = l.match(NUM_RE);
@@ -88,7 +91,12 @@ function blocks(lines: string[]): { no: number | null; lines: string[] }[] {
     if (m && (last === null || n === last + 1)) {
       out.push({ no: n, lines: [m[2]] });
       last = n;
-    } else if (out.length) out[out.length - 1].lines.push(l);
+    } else if (out.length) {
+      const block = out[out.length - 1];
+      // Sırası tutmayan numara: soru içindeki numaralı öncüller ya da atlanan soru olabilir. Hangisi olduğu tahmin edilmez.
+      if (m && !block.lines.some((x) => EXPL_RE.test(x))) block.odd ??= l.trim().slice(0, 40);
+      block.lines.push(l);
+    }
     else if (l.trim()) out.push({ no: null, lines: [l] });
   }
   if (last !== null) return out;
@@ -100,7 +108,7 @@ function blocks(lines: string[]): { no: number | null; lines: string[] }[] {
   });
 }
 
-function parseBlock(no: number | null, lines: string[], keyAnswer: string | undefined): DraftQuestion {
+function parseBlock({ no, lines, odd }: Block, keyAnswer: string | undefined): DraftQuestion {
   const stem: string[] = [];
   const options: string[] = [];
   let star = -1;
@@ -142,6 +150,12 @@ function parseBlock(no: number | null, lines: string[], keyAnswer: string | unde
     } else stem.push(l);
   }
 
+  let doubt = odd ? `“${odd}” satırındaki numara sırayı bozuyor; soru yanlış bölünmüş olabilir.` : "";
+  // Tek şık soru sayılmaz; metin kaybolmasın diye köke geri konur
+  if (options.length === 1) {
+    stem.push(`A) ${options.pop()}`);
+    doubt ||= "Şıklar ayrılamadı; soruyu kontrol edin.";
+  }
   let text = stem.join("\n").replace(/^\n+|\s+$/g, "");
   const raw = answerRaw || keyAnswer || "";
   const tfOptions = options.length === 2 && /^doğru$/i.test(options[0]) && /^yanlış$/i.test(options[1]);
@@ -172,7 +186,7 @@ function parseBlock(no: number | null, lines: string[], keyAnswer: string | unde
     else if (a !== n) warnings.push(`${n} boşluk, ${a} cevap`);
   }
   const explanation = (expl ?? []).join("\n").trim();
-  return { no, type, stem: text, options: type === "MC" ? options : [], answer, explanation, warnings };
+  return { no, type, stem: text, options: type === "MC" ? options : [], answer, explanation, warnings, doubt };
 }
 
 /** Yapıştırılan metni sorulara böler. */
@@ -180,7 +194,7 @@ export function splitPasted(text: string): DraftQuestion[] {
   const { body, key } = takeKey(normalize(text).split("\n"));
   return blocks(body)
     // Numarasız sorularda anahtar sıra numarasıyla eşleşir
-    .map((b, i) => parseBlock(b.no, b.lines, key.get(b.no ?? i + 1)))
+    .map((b, i) => parseBlock(b, key.get(b.no ?? i + 1)))
     .filter((q) => q.stem || q.options.length);
 }
 

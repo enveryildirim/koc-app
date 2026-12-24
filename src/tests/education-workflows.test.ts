@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { addHomeworkItem, continueHomework, createHomework, deleteHomework, deleteHomeworkItem, findHomework, homeworkForLesson, setHomeworkCheck, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, institutionDashboard, successScores, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { addPeriodCourses, createCourse, createSlots, createTeacher, lessonsOn, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -193,6 +193,29 @@ describe("Eğitim akışları", () => {
     expect(group.rows.map((r) => r.nets)).toEqual([[4, 2, null], [null, 4, 1]]);
     // Matematik ortalaması iki denemenin Matematik netidir (2 ve 4); Türkçe neti Matematik'e karışmaz.
     expect(group.avgNets).toEqual([4, 3, 1]);
+  });
+
+  it("Kısa deneme gelişimi ve ortalamayı bozmaz; Özet yalnız sonucu girilmiş denemeyi gösterir", async () => {
+    const { ownerId } = await institution("Kısa Deneme");
+    const classroom = await createClassroom(ownerId, { name: "10-A", level: "10" });
+    const { id: studentId } = await student(ownerId, "301", "Kerem", classroom.id);
+    const today = ymd();
+    const exam = async (name: string, date: string, count: number, correct?: number) => {
+      const { id } = await createExam(ownerId, { name, type: "SERBEST", date, booklets: 1 });
+      await updateExam(ownerId, id, { sections: [{ name: "Matematik", count, keyA: "A".repeat(count) }] });
+      if (correct !== undefined) await importResults(ownerId, id, { rows: [{ studentNo: "301", booklet: "A", answers: "A".repeat(correct).padEnd(count) }], source: "TXT" });
+    };
+    await exam("Uzun 1", addDays(today, -20), 40, 30);
+    await exam("Uzun 2", addDays(today, -10), 40, 32);
+    await exam("Kısa", addDays(today, -2), 10, 9);
+    await exam("Gelecek", addDays(today, 5), 40);
+
+    const { rows: [score] } = await successScores(ownerId);
+    expect(score.signals).toMatchObject({ nets: [{ name: "Uzun 1", net: 30 }, { name: "Uzun 2", net: 32 }], netsLength: "40" });
+    const [group] = (await studentOverview(ownerId, studentId)).examsByType;
+    expect(group).toMatchObject({ avgTotal: 31, avgNets: [31], comparedLength: "40" });
+    expect(group.rows).toHaveLength(3);
+    expect((await institutionDashboard(ownerId)).exams.map((e) => [e.name, e.avgNet])).toEqual([["Kısa", 9], ["Uzun 2", 32], ["Uzun 1", 30]]);
   });
 
   it("Açık lise: Excel önizlemesi onay bekler, aynı dosya kayıt çoğaltmaz ve kurumlar birbirinin dönemine erişemez", async () => {

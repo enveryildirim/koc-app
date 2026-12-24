@@ -21,7 +21,12 @@ export async function institutionDashboard(ownerId: string) {
     prisma.student.count({ where: { ownerId, external: false } }),
     prisma.classroom.count({ where: { ownerId, ...classroom } }),
     prisma.exam.findMany({
-      where: { ownerId }, orderBy: { date: "desc" }, take: 5,
+      // Yalnız sonucu girilmiş ortak denemeler: ileri tarihli, çalışma kâğıdı ve öğrenciye özel deneme "son deneme" değildir
+      where: {
+        ownerId, purpose: "EXAM", targetStudentId: null,
+        OR: [{ results: { some: {} } }, { personalization: { participants: { some: { answers: { not: null } } } } }],
+      },
+      orderBy: { date: "desc" }, take: 5,
       include: {
         results: { select: { totalNet: true } },
         // Dönem denemesinin sonucu katılımcının cevaplarıdır (ExamResult yok)
@@ -58,7 +63,7 @@ export async function institutionDashboard(ownerId: string) {
     dow,
     studentCount,
     classCount,
-    /** Son 5 deneme (yeniden eskiye), katılım ve ortalama netle (dönem denemesinde net yoktur). */
+    /** Sonucu girilmiş son 5 deneme (yeniden eskiye), katılım ve ortalama netle (dönem denemesinde net yoktur). */
     exams: exams.map(({ results, personalization, ...e }) => ({
       ...e,
       participants: personalization ? personalization._count.participants : results.length,

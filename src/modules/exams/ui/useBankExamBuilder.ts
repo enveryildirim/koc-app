@@ -1,6 +1,7 @@
 import { useMemo, useReducer, useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { isOptical, opticalLetter, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
 import { levelKey, sameSubject } from "@/modules/catalog";
 import { ymd } from "@/shared/date";
@@ -84,6 +85,12 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   /** Oluşturulan sınav: yönlendirme gecikirse (ör. geliştirme sunucusu sayfayı derlerken) bağlantı da gösterilir */
   const [created, setCreated] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Seçilen sorular (düzenlemede deneme bilgileri de) açılıştakinden farklıysa çıkarken sorulur
+  const work = JSON.stringify([secs.filter((s) => edit || s.items.length).map((s) => [s.name, s.items]), edit && meta]);
+  const [initialWork] = useState(work);
+  const [done, setDone] = useState(false);
+  useLeaveWarning(!done && work !== initialWork, "Seçtiğiniz sorular kaydedilmedi. Sayfadan çıkarsanız seçim silinir. Çıkılsın mı?");
 
   const sec = secs[active] ?? secs[0];
   const chosen = useMemo(() => new Set(secs.flatMap((s) => s.items)), [secs]);
@@ -350,6 +357,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
       setBusy(false);
       return setMsg({ ok: false, text: r.error });
     }
+    setDone(true);
     if (edit) {
       setMsg({ ok: true, text: "Kaydedildi; deneme açılıyor…" });
       return router.push(`/kurum/denemeler/${edit.id}`);

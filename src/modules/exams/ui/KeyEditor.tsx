@@ -2,6 +2,7 @@
 import { send } from "@/shared/ui/request";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { sameSubject } from "@/modules/catalog";
 import {
   bookletLetters,
@@ -19,6 +20,7 @@ import {
   type AltBooklet,
   type ExamSection,
 } from "../domain";
+import { answeredCount, pasteKey } from "../key-text";
 
 type Sec = ExamSection;
 type Init = { name: string; date: string; booklets: number; wrongPer: number; sections: Sec[] };
@@ -55,12 +57,23 @@ export default function KeyEditor({
   const [orderText, setOrderText] = useState<OrderTexts[]>(initial.sections.map(orderTexts));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Yapıştırılamayan anahtarın nedeni, ilgili alanın altında ("bölüm:kitapçık"). */
+  const [pasteError, setPasteError] = useState<{ at: string; text: string } | null>(null);
+  const form = JSON.stringify({ v, scoring, topicText, levelText, orderText });
+  const [savedForm, setSavedForm] = useState(form);
+  useLeaveWarning(form !== savedForm, "Deneme bilgilerindeki değişiklikler kaydedilmedi. Sayfadan çıkarsanız silinir. Çıkılsın mı?");
   const allowed = LETTERS.slice(0, choices);
   const letters = bookletLetters(v.booklets);
   const alts = letters.filter((b): b is AltBooklet => b !== "A");
 
   const setSec = (i: number, p: Partial<Sec>) => setV({ ...v, sections: v.sections.map((s, j) => (j === i ? { ...s, ...p } : s)) });
   const clean = (k: string) => k.toUpperCase().replace(/[^A-E? ]/g, "");
+  function setKey(i: number, bk: string, result: ReturnType<typeof pasteKey>) {
+    if ("error" in result) return setPasteError({ at: `${i}:${bk}`, text: result.error });
+    setPasteError(null);
+    setMsg(null);
+    setSec(i, { [keyField(bk)]: result.key });
+  }
   const setAt = <T,>(arr: T[], i: number, val: T) => arr.map((x, j) => (j === i ? val : x));
 
   function parseOrder(text: string, count: number): number[] | undefined | null {
@@ -91,7 +104,10 @@ export default function KeyEditor({
     const r = await send(`/api/org/exams/${examId}`, "PUT", { ...v, sections, scoring });
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
-    setMsg({ ok: true, text: hasResults ? "Kaydedildi; tüm sonuçlar ve puanlar yeniden hesaplandı." : "Kaydedildi." });
+    setSavedForm(form);
+    // Anahtar parça parça girilebilir: eksik kayıt engellenmez, yalnızca söylenir
+    const missing = sections.reduce((n, s) => n + Math.max(0, s.count - answeredCount(s.keyA)), 0);
+    setMsg({ ok: true, text: `${hasResults ? "Kaydedildi; tüm sonuçlar ve puanlar yeniden hesaplandı." : "Kaydedildi."}${missing ? ` ${missing} sorunun cevabı eksik; bu sorular puanlanmaz.` : ""}` });
     router.refresh();
   }
 
@@ -173,8 +189,8 @@ export default function KeyEditor({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="label mb-0">{letters.length > 1 ? `${bk} kitapçığı` : "Cevap"} anahtarı</label>
                     <div className="flex gap-3 text-xs">
-                      <span className={val.length === s.count && !bad ? "text-emerald-700" : "text-amber-700"}>
-                        {val.length}/{s.count} {bad && `· yalnızca ${allowed} kullanılabilir`}
+                      <span className={answeredCount(val) === s.count && !bad ? "text-emerald-700" : "text-amber-700"}>
+                        {answeredCount(val)}/{s.count} {bad && `· yalnızca ${allowed} kullanılabilir`}
                       </span>
                       {!hasResults && bk !== "A" && s.keyA.length === s.count && (
                         <button
@@ -197,14 +213,26 @@ export default function KeyEditor({
                     placeholder={"ör. " + "ABCD".repeat(3)}
                     value={val}
                     readOnly={!!mapped}
-                    maxLength={s.count}
-                    onChange={(e) => setSec(i, { [k]: clean(e.target.value) })}
+                    aria-label={`${s.name} ${letters.length > 1 ? `${bk} kitapçığı ` : ""}cevap anahtarı`}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      // Telefon klavyesinin pano önerisi "paste" olayı üretmeden birden çok karakter ekler
+                      if (next.length > val.length + 1) return setKey(i, bk, pasteKey("", next, s.count));
+                      setKey(i, bk, { key: clean(next).slice(0, s.count) });
+                    }}
+                    onPaste={(e) => {
+                      if (mapped) return;
+                      e.preventDefault();
+                      const el = e.currentTarget;
+                      setKey(i, bk, pasteKey(val, e.clipboardData.getData("text/plain"), s.count, el.selectionStart ?? val.length, el.selectionEnd ?? val.length));
+                    }}
                   />
+                  {pasteError?.at === `${i}:${bk}` && <p role="alert" className="mt-1 text-xs text-red-700">{pasteError.text}</p>}
                   <div className="mt-2 flex flex-wrap gap-1">
                     {Array.from({ length: s.count }, (_, q) => (
                       <span key={q} className="flex w-9 flex-col items-center rounded bg-paper py-0.5 text-[10px] text-lead">
                         {q + 1}
-                        <b className={`text-sm ${val[q] ? "text-graphite" : "text-slate-300"}`}>{val[q] ?? "·"}</b>
+                        <b className={`text-sm ${val[q]?.trim() ? "text-graphite" : "text-slate-300"}`}>{val[q]?.trim() || "·"}</b>
                       </span>
                     ))}
                   </div>
@@ -299,7 +327,7 @@ export default function KeyEditor({
         <button className="btn-danger ml-auto" onClick={remove}>Denemeyi sil</button>
       </div>
       <p className="text-xs text-lead">
-        Anahtarı yayıncının cevap anahtarından kopyalayıp yapıştırabilirsiniz; harf dışındaki karakterler otomatik temizlenir. Bölüm yapısını değiştirirseniz optik formu yeniden yazdırın.
+        Anahtarı yayıncının cevap anahtarından kopyalayıp yapıştırabilirsiniz: “ABCD”, “A B C”, “1-A 2-B” ya da Excel sütunu olabilir. Bölüm yapısını değiştirirseniz optik formu yeniden yazdırın.
       </p>
     </div>
   );

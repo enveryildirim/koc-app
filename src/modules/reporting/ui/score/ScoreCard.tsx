@@ -6,23 +6,24 @@ import { barColor, ScoreDelta } from "./ScoreParts";
 
 export default function ScoreCard({ s }: { s: SuccessScoreRow & { settings: ScoreSettings } }) {
   const totalW = DIM_KEYS.reduce((a, k) => a + (s.dims[k] === null ? 0 : s.settings.weights[k]), 0);
+  const measured = DIM_KEYS.filter((key) => s.dims[key] !== null).length;
   return (
     <section className="card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="card-title">Başarı skoru</h2>
         <Link href="/kurum/analiz?tab=score" className="no-print text-xs text-lead hover:text-graphite">Bütün öğrenciler</Link>
       </div>
-      {s.score === null || s.level === null ? (
+      {measured === 0 ? (
         <p className="mt-2 text-sm text-lead">Skor hesaplamak için henüz deneme, yoklama ya da ödev verisi yok.</p>
       ) : (
         <div className="mt-3 grid gap-5 md:grid-cols-[11rem_minmax(0,1fr)]">
           <div>
             <div className="flex items-baseline gap-2">
-              <span className="num font-display text-[2.6rem] leading-none font-semibold [font-stretch:85%]">{s.score}</span>
-              <ScoreDelta delta={s.delta} />
+              <span className="num font-display text-[2.6rem] leading-none font-semibold [font-stretch:85%]">{s.score ?? "—"}</span>
+              {s.score !== null && <ScoreDelta delta={s.delta} />}
             </div>
-            <span className={`badge mt-2 ${LEVELS[s.level].cls}`}>{LEVELS[s.level].label}</span>
-            <p className="mt-2 text-xs text-lead">{DIM_KEYS.filter((key) => s.dims[key] !== null).length}/{DIM_KEYS.length} boyut ölçüldü</p>
+            <span className={`badge mt-2 ${s.level ? LEVELS[s.level].cls : "bg-mist text-lead"}`}>{s.level ? LEVELS[s.level].label : "Yeterli veri yok"}</span>
+            <p className="mt-2 text-xs text-lead">{measured}/{DIM_KEYS.length} boyut ölçüldü{s.score === null && `; skor için en az ${SCORE_RULES.minDims} boyut gerekir`}</p>
             <p className="mt-2 text-xs text-lead">
               {s.prevScore === null ? `${SCORE_RULES.trendDays} gün önce yeterli veri yoktu.` : `${SCORE_RULES.trendDays} gün önce ${s.prevScore}.`}
             </p>
