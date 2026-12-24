@@ -39,6 +39,8 @@ function normalize(text: string) {
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]/g, " ")
     .replace(/[​﻿]/g, "")
+    // Yapay zekâ çıktısı kod bloğu işaretiyle kopyalanmış olabilir
+    .replace(/^\s*```.*$/gm, "")
     .replace(/^\s*[•●▪◦]\s*/gm, "");
 }
 
@@ -182,14 +184,39 @@ export function splitPasted(text: string): DraftQuestion[] {
     .filter((q) => q.stem || q.options.length);
 }
 
-/** Dış bir yapay zekâ aracına verilecek, yapıştırma biçimini örnekleyen komut. */
-export const PASTE_FORMAT_PROMPT = `En alttaki KAYNAK METİN bölümündeki soruları DersTakip’e yapıştırabileceğim biçime dönüştür.
+/**
+ * Metin sorulara düzgün bölünememiş görünüyor: soru yok, tek uzun yığın, ya da numarasız ve şıksız paragraflar.
+ * Ekran bu durumda metni yapay zekâyla düzenlemeyi önerir (kaydı engellemez).
+ */
+export function looksUnsplit(text: string, questions: DraftQuestion[]) {
+  if (!text.trim()) return false;
+  if (!questions.length) return true;
+  if (questions.length === 1) return questions[0].stem.length > 600;
+  return questions.every((q) => q.no === null && q.type === "OPEN");
+}
 
+/**
+ * Dış bir yapay zekâ aracına (Gemini, ChatGPT…) verilecek komut. Sorular komutla gönderilir ya da konuşmada zaten vardır.
+ * Çıktı tek kod bloğu istenir: araçlar kod bloğunda "Kopyala" düğmesi gösterir. Soru aracı / form açılması açıkça yasaklanır.
+ */
+export const PASTE_FORMAT_PROMPT = `Soruları DersTakip’e kopyalayıp yapıştıracağım düz metne dönüştür.
+
+HANGİ SORULAR
+- Bu mesajla birlikte soru, dosya veya görsel gönderdiysem onları kullan.
+- Göndermediysem bu konuşmadaki soruları kullan. Benden yeniden soru isteme. Konuşmada düzelttiğimiz soruların yalnızca son halini al; çıkardıklarımızı alma.
+- Yeni soru üretme.
+
+NASIL VERECEKSİN
+- Bütün soruları tek bir kod bloğunda (\`\`\`text) ver. Kod bloğunun dışına hiçbir şey yazma.
+- Etkileşimli test, sınav, form, bilgi kartı, tablo, belge veya kanvas oluşturma; bunlar için araç kullanma. Soruları bana sorma, yalnızca metin olarak yaz.
+
+BİÇİM
 - Soru köklerini, şıkları ve soru sırasını koru. Soruları 1’den başlayarak kesintisiz numaralandır.
-- Her şıkkı A), B), C) biçiminde ayrı satıra yaz. Kaynaktaki şık sayısını koru.
+- Her şıkkı A), B), C) biçiminde ayrı satıra yaz. Şık sayısını koru.
 - Doğru/yanlış sorularının başına ( ) koy. Boşluk doldurmada her boşluğu ___ ile göster.
-- Kaynakta cevap varsa Cevap: satırına yaz. Birden çok boşluğun cevaplarını virgülle ayır. Cevap yoksa satırı atla.
-- Kaynakta çözüm varsa Çözüm: satırını ekle. Eksik cevapları veya okunmayan metni tahmin etme.
+- Cevap verilmişse Cevap: satırına yaz. Birden çok boşluğun cevaplarını virgülle ayır. Cevap yoksa satırı atla.
+- Çözüm verilmişse Çözüm: satırını ekle. Eksik cevapları veya okunmayan metni tahmin etme.
+- Formülleri LaTeX kullanmadan düz metinle yaz (x², √2, 3/4).
 
 BİÇİM ÖRNEKLERİ
 Bu soruları çıktıya ekleme.
@@ -208,9 +235,7 @@ Cevap: Doğru
 3. 5 + ___ = 8.
 Cevap: 3
 
-4. 20’nin iki çarpanını yazınız.
+4. 20’nin iki çarpanını yazınız.`;
 
-Yalnızca kaynak soruları düz metin olarak ver. Başlık, giriş yazısı veya kod bloğu ekleme.
-
-KAYNAK METİN
-[Kaynak soruları buraya yapıştırın]`;
+/** Komut ve düzenlenecek metin birlikte: sohbette ayrıca soru göndermek gerekmez. */
+export const promptWithText = (text: string) => `${PASTE_FORMAT_PROMPT}\n\nDÖNÜŞTÜRÜLECEK SORULAR\n${text.trim()}`;

@@ -60,7 +60,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
   {
     paths: ["/kurum/soru-havuzu/yaz"],
     title: "Soru yaz",
-    purpose: "Soruları tek tek yazar ya da Word’deki soruları yapıştırıp ayrı sorulara böler, havuza kaydedersiniz.",
+    purpose: "Soruları tek tek yazar ya da Word’deki ya da yapay zekâ sohbetindeki soruları yapıştırıp ayrı sorulara böler, havuza kaydedersiniz.",
     tasks: [
       {
         title: "Tek soru yazmak",
@@ -71,9 +71,10 @@ export const TOPICS_TAKIP: HelpTopic[] = [
         ],
       },
       {
-        title: "Word’deki soruları topluca eklemek",
+        title: "Hazır soruları topluca eklemek",
         steps: [
-          "“Yapıştır ve böl” seçeneğine geçin ve soruları kutuya yapıştırın.",
+          "“Yapıştır ve böl” seçeneğine geçin; sorularınızın Word, PDF ya da metinde mi, yapay zekâ sohbetinde mi olduğunu seçin.",
+          "Soruları kutuya yapıştırın. Sohbetteyse önce “Komutu kopyala” ile alınan komutu o sohbete gönderip gelen metni yapıştırın.",
           "Sağdaki önizlemede bulunan soruları kontrol edin; türü düzeltin, istemediğinizi “Çıkar” ile ayırın.",
           "Ders ve düzeyi seçip “… soruyu havuza kaydet” düğmesine basın.",
         ],

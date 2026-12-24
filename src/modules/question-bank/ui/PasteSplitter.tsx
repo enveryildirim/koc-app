@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
 import { answerLabel, countBlanks, LIMITS, OPTION_LETTERS, QUESTION_TYPES, splitFill, splitPasted, TYPE_ORDER, type DraftQuestion, type QuestionType, type WrittenMeta } from "../index";
-import { PASTE_FORMAT_PROMPT } from "../paste";
+import { looksUnsplit, PASTE_FORMAT_PROMPT, promptWithText } from "../paste";
 import QuestionView from "./QuestionView";
 import WriterMessage, { type Msg } from "./WriterMessage";
 import { API_NEW, blocking, tagsOf, type Common } from "./writerShared";
@@ -15,7 +15,24 @@ type Override = { type?: QuestionType; answer?: string; removed?: boolean; dupli
 /** Düzeltmeler soru köküne bağlanır; metnin başka yeri değişince kaybolmaz. */
 const keyOf = (q: DraftQuestion, i: number) => `${i}:${q.stem.slice(0, 120)}`;
 
+/** Soruların nereden geldiği: yalnızca ekrandaki yönlendirmeyi değiştirir, bölme ve kayıt aynıdır. */
+type Source = "document" | "chat";
+const SOURCES: [Source, string][] = [["document", "Word, PDF ya da metinde"], ["chat", "Yapay zekâ sohbetinde"]];
+const SOURCE_KEY = "qb-paste-source";
+
 export default function PasteSplitter({ common }: { common: Common }) {
+  const [source, setSource] = useState<Source>("document");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SOURCE_KEY) === "chat") setSource("chat");
+    } catch {}
+  }, []);
+  const chooseSource = (s: Source) => {
+    setSource(s);
+    try {
+      localStorage.setItem(SOURCE_KEY, s);
+    } catch {}
+  };
   const [text, setText] = useState("");
   const [over, setOver] = useState<Record<string, Override>>({});
   const [busy, setBusy] = useState(false);
@@ -34,6 +51,7 @@ export default function PasteSplitter({ common }: { common: Common }) {
   const bad = active.filter((d) => d.problem);
   const noAnswer = active.filter((d) => d.missing);
   const counts = TYPE_ORDER.map((t) => [t, active.filter((d) => d.type === t).length] as const).filter(([, n]) => n);
+  const suggestAi = source === "document" && (bad.length > 0 || looksUnsplit(text, parsed));
   const setO = (k: string, p: Override) => setOver((m) => ({ ...m, [k]: { ...m[k], ...p } }));
 
   /** from / doneBefore: "Yine de kaydet" denince kaldığı gruptan devam eder (önceki gruplar kaydedilmiştir). */
@@ -99,16 +117,34 @@ export default function PasteSplitter({ common }: { common: Common }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section className="min-w-0">
-        <label className="label" htmlFor="question-paste">Soruları yapıştırın</label>
+        <div className="mb-3" role="group" aria-labelledby="paste-source">
+          <span id="paste-source" className="label">Sorularınız nerede?</span>
+          <div className="grid grid-cols-2 gap-1.5">
+            {SOURCES.map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={source === k} onClick={() => chooseSource(k)}
+                className={`min-h-10 rounded-md border px-3 py-1.5 text-sm ${source === k ? "border-graphite bg-mist font-semibold text-graphite" : "border-rule text-lead hover:text-graphite"}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+        {source === "chat" && (
+          <ol className="card mb-3 space-y-2.5 px-3 py-3 text-sm">
+            <Step n={1}><PromptCopy prompt={PASTE_FORMAT_PROMPT} label="Komutu kopyala" /></Step>
+            <Step n={2}>Gemini, ChatGPT gibi araçta soruların olduğu sohbete yapıştırıp gönderin. Yeni sohbetteyse sorularınızı da ekleyin.</Step>
+            <Step n={3}>Gelen metni “Kopyala” düğmesiyle alıp aşağıdaki kutuya yapıştırın.</Step>
+          </ol>
+        )}
+        <label className="label" htmlFor="question-paste">{source === "chat" ? "Yapay zekâdan gelen metin" : "Soruları yapıştırın"}</label>
         <textarea
           id="question-paste"
           dir="auto"
-          className="input min-h-[55vh] resize-y font-mono text-[13px] leading-relaxed"
+          className={`input resize-y font-mono text-[13px] leading-relaxed ${source === "chat" ? "min-h-[35vh]" : "min-h-[50vh]"}`}
           value={text}
           onChange={(e) => { setText(e.target.value); setMsg(null); }}
-          placeholder={"Word'den, PDF'ten ya da bir metinden kopyalayıp buraya yapıştırın.\n\n1. Soru kökü\nA) …  B) …  C) …  D) …\nCevap: B\n\n2. ( ) Doğru / yanlış yargısı\nCevap: Doğru\n\n3. Boşluklu cümle ___ gibi.\nCevap: kelime"}
+          placeholder={source === "chat" ? "Gelen metni buraya yapıştırın." : "Word'den, PDF'ten ya da bir metinden kopyalayıp buraya yapıştırın.\n\n1. Soru kökü\nA) …  B) …  C) …  D) …\nCevap: B\n\n2. ( ) Doğru / yanlış yargısı\nCevap: Doğru\n\n3. Boşluklu cümle ___ gibi.\nCevap: kelime"}
         />
-        <details className="mt-2 text-[13px] text-lead">
+        {source === "document" && <details className="mt-2 text-[13px] text-lead">
           <summary className="cursor-pointer">Hangi düzen tanınır?</summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             <li>Her soru numarayla başlar (1. 1) 1- “Soru 1:”). Numara yoksa boş satır soruları ayırır.</li>
@@ -119,8 +155,12 @@ export default function PasteSplitter({ common }: { common: Common }) {
             <li>Kökte ___ ya da ..... varsa → boşluk doldurma; birden çok boşluğun cevabı virgülle.</li>
             <li>Bunlar yoksa → açık uçlu. Türü ve cevabı sağdaki listeden düzeltebilirsiniz.</li>
           </ul>
-        </details>
-        <PastePromptCopy />
+        </details>}
+        {source === "chat" && (
+          <p className="mt-2 text-xs text-lead">
+            Kopyalamadan, aracın soruları havuza kendisinin eklemesi de mümkün: <Link href="/kurum/yapay-zeka" className="underline underline-offset-2 hover:text-graphite">Yapay zekâ bağlantısı</Link>
+          </p>
+        )}
       </section>
 
       <section className="min-w-0">
@@ -130,6 +170,13 @@ export default function PasteSplitter({ common }: { common: Common }) {
           {noAnswer.length > 0 && <span className="text-amber-700">{noAnswer.length} sorunun cevabı eksik</span>}
           {bad.length > 0 && <span className="text-red-700">{bad.length} soruda sorun var</span>}
         </div>
+        {suggestAi && (
+          <div className="mb-2 rounded-md bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
+            <p className="mb-2">Bu metin sorulara tam bölünemedi. Elle düzeltebilir ya da yapay zekâya düzenletebilirsiniz.</p>
+            <PromptCopy key={text} prompt={promptWithText(text)} label="Metni komutla birlikte kopyala" secondary
+              after="Kopyalandı. Yapay zekâ aracına yapıştırıp gönderin; gelen metni kutudakinin yerine yapıştırın." />
+          </div>
+        )}
         {!drafts.length ? (
           <p className="rounded-lg border border-dashed border-lead/40 px-4 py-10 text-center text-sm text-lead">Yapıştırdığınız sorular burada ayrı ayrı görünür.</p>
         ) : (
@@ -168,18 +215,28 @@ export default function PasteSplitter({ common }: { common: Common }) {
   );
 }
 
-function PastePromptCopy() {
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <span aria-hidden="true" className="num grid size-6 shrink-0 place-content-center rounded-full bg-mist text-[13px] font-semibold">{n}</span>
+      <div className="min-w-0 flex-1 pt-0.5">{children}</div>
+    </li>
+  );
+}
+
+/** Komutu panoya kopyalar; pano kapalıysa metni seçilebilir gösterir. `after`: kopyalandıktan sonra kalan yönlendirme. */
+function PromptCopy({ prompt, label, after, secondary }: { prompt: string; label: string; after?: string; secondary?: boolean }) {
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
 
   useEffect(() => {
-    if (status !== "copied") return;
+    if (status !== "copied" || after) return;
     const timer = window.setTimeout(() => setStatus("idle"), 2000);
     return () => window.clearTimeout(timer);
-  }, [status]);
+  }, [status, after]);
 
   async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(PASTE_FORMAT_PROMPT);
+      await navigator.clipboard.writeText(prompt);
       setStatus("copied");
     } catch {
       setStatus("manual");
@@ -187,12 +244,11 @@ function PastePromptCopy() {
   }
 
   return (
-    <div className="mt-2 text-[13px]">
-      <button type="button" onClick={copyPrompt} className="min-h-8 rounded text-left font-semibold text-brand-700 underline underline-offset-2 hover:text-graphite">
-        {status === "copied" ? "Komut kopyalandı" : "Yapay zekâ komutunu kopyala"}
+    <div>
+      <button type="button" onClick={copyPrompt} className={secondary ? "btn-secondary" : "btn-primary"}>
+        {status === "copied" && !after ? "Komut kopyalandı" : label}
       </button>
-      <span className="sr-only" role="status">{status === "copied" ? "Komut kopyalandı." : ""}</span>
-      <p className="text-xs text-lead">Komutu kullandığınız yapay zekâ aracına yapıştırın, sorularınızı ekleyin ve çıktıyı buraya geri yapıştırın.</p>
+      <p role="status" className={after && status === "copied" ? "mt-2" : "sr-only"}>{status === "copied" ? after ?? "Komut kopyalandı." : ""}</p>
       {status === "manual" && (
         <div className="mt-2">
           <p role="alert" className="mb-1 text-xs text-lead">Komut kopyalanamadı. Aşağıdaki metni seçip kopyalayın.</p>
@@ -201,7 +257,7 @@ function PastePromptCopy() {
             aria-label="Yapay zekâ komutu"
             rows={6}
             readOnly
-            value={PASTE_FORMAT_PROMPT}
+            value={prompt}
             onFocus={(e) => e.currentTarget.select()}
           />
         </div>
