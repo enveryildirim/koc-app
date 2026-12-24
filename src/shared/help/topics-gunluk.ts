@@ -680,7 +680,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Sınıf için kişiye özel yazdırmak",
         steps: [
           "Baskı ayarlarının altındaki “Sınıf için kişiye özel yazdır” bağlantısına tıklayın.",
-          "Sınıfı, kitapçık dağıtımını (A/B sırayla ya da tek tür) ve çift taraflı hizalamayı seçip yazdırın.",
+          "Sınıfı, kitapçık dağıtımını (A/B sırayla ya da tek tür) seçip yazdırın.",
+          "“Arkalı önlü” işaretliyken her öğrencinin kitapçığı ve optiği yeni kâğıttan başlar; tek yüze basıyorsanız işareti kaldırın.",
         ],
       },
     ],

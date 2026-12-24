@@ -49,12 +49,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
           title={sp.student ? "Devre karnesi önizleme" : `Devre karneleri · ${students.length} öğrenci`}
           sub={`${report.classroom.name} · ${report.term.name}. Yazdırırken her karne ayrı sayfaya basılır.`}
           back={{ href: base, label: "Devre karnesi" }}
-          actions={<PrintButton label="Yazdır" />}
+          actions={<PrintButton label="Yazdır" duplex={students.length > 1} />}
         />
         {students.length === 0 ? <Empty>Bu grupta öğrenci yok.</Empty> : (
           <div className="space-y-6 print:space-y-0">
             {students.map((s) => (
-              <div key={s.id} className="break-after-page">
+              <div key={s.id} data-print-unit className="print:break-after-page print:last:break-after-auto">
                 <TermReportCard report={report} student={s} />
               </div>
             ))}

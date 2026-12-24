@@ -24,11 +24,11 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         title={sp.student ? "Veli karnesi önizleme" : `Veli karneleri · ${reports.length} öğrenci`}
         sub="Yazdırırken her karne ayrı sayfaya basılır."
         back={{ href: back, label: "Geri" }}
-        actions={<PrintButton label="Yazdır" />}
+        actions={<PrintButton label="Yazdır" duplex={reports.length > 1} />}
       />
       <div className="space-y-6 print:space-y-0">
         {reports.map((r) => (
-          <div key={r.student.id} className="break-after-page">
+          <div key={r.student.id} data-print-unit className="print:break-after-page print:last:break-after-auto">
             <ParentReport r={r} />
           </div>
         ))}

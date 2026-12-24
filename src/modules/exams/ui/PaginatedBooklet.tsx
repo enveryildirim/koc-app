@@ -54,8 +54,6 @@ export default function PaginatedBooklet({
   teacherCopy = false,
   onLayoutChange,
   imageUrlFor,
-  /** Çift taraflı toplu baskıda tek sayılı sayfadan sonra boş sayfa ekleyerek sonraki öğrencinin yeni kâğıttan başlamasını sağlar */
-  padToEvenPages = false,
 }: {
   institutionName?: string;
   examName: string;
@@ -71,7 +69,6 @@ export default function PaginatedBooklet({
   teacherCopy?: boolean;
   onLayoutChange?: (summary: LayoutSummary) => void;
   imageUrlFor?: (questionId: string) => string;
-  padToEvenPages?: boolean;
 }) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PaginateResult | null>(null);
@@ -256,8 +253,6 @@ export default function PaginatedBooklet({
   // Ölçüm için gerçek sütun genişliği: 210mm - 24mm padding = 186mm; 2 sütunda (186 - 8) / 2 = 89mm
   const measureColWidth = cols === 2 ? "89mm" : "186mm";
   const pages = result?.pages ?? [{ hasHeader: true, columns: [flatBlocks.map((b) => ({ id: b.id, kind: b.kind, heightPx: 0, sectionIndex: b.sectionIndex }))] }];
-  const totalBookletPages = pages.length + (settings.cover ? 1 : 0);
-  const needsBlankPad = padToEvenPages && totalBookletPages % 2 === 1;
 
   return (
     <div style={bookletStyle}>
@@ -281,7 +276,7 @@ export default function PaginatedBooklet({
       </div>
 
       {/* Gerçek A4 sayfaları (ekranda ve baskıda birebir aynı) */}
-      <div className="space-y-4 print:space-y-0">
+      <div data-print-unit className="space-y-4 print:space-y-0">
         {settings.cover && (
           <BookletCover
             institutionName={institutionName}
@@ -334,15 +329,6 @@ export default function PaginatedBooklet({
             </footer>
           </article>
         ))}
-
-        {needsBlankPad && (
-          <div
-            className="booklet-a4-page hidden items-center justify-center bg-white text-xs text-black/40 print:flex"
-            aria-hidden="true"
-          >
-            Bu sayfa çift taraflı baskı için boş bırakılmıştır.
-          </div>
-        )}
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ export default function PeriodExamPrint({ exam, participants, questions, formVer
       <div className="no-print">
         <PageHeader title={exam.name} sub={`Baskı önizlemesi · ${participants.length} öğrenci`}
           back={{ href: studentId ? `${base}?student=${studentId}#sonuc` : base, label: "Deneme" }}
-          actions={!!participants.length && <PrintButton label="Yazdır" />} />
+          actions={!!participants.length && <PrintButton label="Yazdır" duplex={participants.length > 1 || include === "both"} />} />
         <nav className="mb-4 flex flex-wrap gap-2" aria-label="Basılacak belgeler">
           {([["both", "Kitapçık ve optik"], ["booklet", "Kitapçık"], ["form", "Optik form"]] as const).map(([value, label]) =>
             <Link key={value} className={include === value ? "btn-primary" : "btn-secondary"} aria-current={include === value ? "page" : undefined} href={href(value)}>{label}</Link>)}
@@ -50,7 +50,7 @@ export default function PeriodExamPrint({ exam, participants, questions, formVer
         let number = 0;
         return (
           <div className="period-printed-student mb-6 print:mb-0" key={p.studentId}>
-            {include !== "form" && <article className="paper period-print-piece period-booklet mx-auto mb-3 max-w-[210mm] bg-white p-5 text-black print:mb-0">
+            {include !== "form" && <article data-print-unit="flow" className="paper period-print-piece period-booklet mx-auto mb-3 max-w-[210mm] bg-white p-5 text-black print:mb-0">
               <header className="mb-4 border-b-2 border-black pb-3">
                 <h2 className="text-xl font-bold">{exam.name}</h2>
                 <p className="mt-1 text-sm">{p.studentName} · {p.studentNo} · {fmtDate(exam.date)}</p>
@@ -78,7 +78,7 @@ export default function PeriodExamPrint({ exam, participants, questions, formVer
                 </section>
               ))}
             </article>}
-            {include !== "booklet" && <div className="paper period-print-piece period-form mx-auto w-fit bg-white">
+            {include !== "booklet" && <div data-print-unit className="paper period-print-piece period-form mx-auto w-fit bg-white">
               <FormSvg info={periodExamFormSpec(exam, p, formVersion)} style={{ display: "block", width: "210mm", height: "297mm" }} />
             </div>}
           </div>

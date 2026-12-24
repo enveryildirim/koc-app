@@ -18,7 +18,6 @@ type SP = Promise<{
   dagitim?: string;
   include?: string;
   sutun?: string;
-  cift?: string;
   qr?: string;
 }>;
 
@@ -63,7 +62,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const include = sp.include === "booklet" || sp.include === "form" ? sp.include : "both";
   const questionCount = exam.secs.reduce((t, s) => t + s.count, 0);
   const cols: 1 | 2 = sp.sutun === "1" || (sp.sutun !== "2" && questionCount <= 5) ? 1 : 2;
-  const duplex = sp.cift === "1";
   const withQr = sp.qr !== "0";
 
   // Kullanılan tüm kitapçık türlerinin soru dizilerini tek seferde çek
@@ -106,7 +104,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       dagitim: distribution,
       include,
       sutun: String(cols),
-      cift: duplex ? "1" : "0",
       qr: withQr ? "1" : "0",
       ...patch,
     });
@@ -149,7 +146,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {roster.length} öğrenci · Kayıtlı baskı ayarları kullanılır ({settings.cover ? "kapaklı" : "kapaksız"}, {cols === 2 ? "iki sütun" : "tek sütun"}).
             </p>
           </div>
-          {roster.length > 0 && <PrintButton label={`${roster.length} öğrenciyi yazdır`} />}
+          {roster.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <PrintButton label={`${roster.length} öğrenciyi yazdır`} duplex={roster.length > 1 || include === "both"} />
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
@@ -187,12 +188,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ))}
             </div>
           )}
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Link href={link({ cift: duplex ? "0" : "1" })} className={pill(duplex)}>
-              {duplex ? "✓ Çift taraflı (boş sayfa hizalı)" : "Çift taraflı hizala"}
-            </Link>
-          </div>
         </div>
 
         <p className="text-xs text-lead">
@@ -220,10 +215,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               },
             });
 
-            // Çift taraflı baskıda kitapçık çift sayfaya tamamlanır ki optik form ayrı bir kâğıtta başlasın,
-            // optik formun arkasına da boş sayfa eklenir ki sonraki öğrencinin seti yeni kâğıttan başlasın.
-            const padBookletOnly = duplex;
-
             return (
               <section key={st.id} className="sinif-student-bundle sinif-print-item space-y-4 print:space-y-0">
                 <div className="no-print mx-auto flex w-[210mm] items-center justify-between rounded bg-surface px-3 py-1.5 text-xs ring-1 ring-rule">
@@ -246,24 +237,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     settings={settings}
                     qrUrl={qrUrl}
                     student={st}
-                    padToEvenPages={padBookletOnly}
                   />
                 )}
 
                 {include !== "booklet" && (
-                  <>
-                    <div className="paper omr-sheet mx-auto bg-white shadow-sm ring-1 ring-rule print:shadow-none print:ring-0">
-                      <FormSvg info={formSpec} style={{ width: "210mm", height: "297mm", display: "block" }} />
-                    </div>
-                    {duplex && (
-                      <div
-                        className="booklet-a4-page hidden items-center justify-center bg-white text-xs text-black/40 print:flex"
-                        aria-hidden="true"
-                      >
-                        Bu sayfa çift taraflı baskı için boş bırakılmıştır.
-                      </div>
-                    )}
-                  </>
+                  <div data-print-unit className="paper omr-sheet mx-auto bg-white shadow-sm ring-1 ring-rule print:shadow-none print:ring-0">
+                    <FormSvg info={formSpec} style={{ width: "210mm", height: "297mm", display: "block" }} />
+                  </div>
                 )}
               </section>
             );

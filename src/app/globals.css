@@ -255,6 +255,8 @@ table,
   /* Çok sayfalı basım: her form kendi sayfasında; fixed olursa hepsi ilk sayfaya üst üste biner */
   .print-sheet { margin: 0 !important; break-after: page; page-break-after: always; }
   .print-sheet:last-child { break-after: auto; page-break-after: auto; }
+  /* Arkalı önlü basımda tek sayfada biten birimin arkası (shared/print/duplex) */
+  .duplex-blank { height: 1px; margin: 0 !important; break-before: page; break-after: page; }
 }
 
 @media print {

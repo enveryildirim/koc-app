@@ -14,6 +14,7 @@ import { answerLabel } from "@/modules/question-bank";
 import FormSvg from "@/shared/omr/FormSvg";
 import FormStudentNo from "@/modules/exams/ui/FormStudentNo";
 import { Empty } from "@/shared/ui/kurum";
+import DuplexOption from "@/shared/ui/DuplexOption";
 import { publicOrigin } from "@/shared/origin";
 
 export const dynamic = "force-dynamic";
@@ -94,7 +95,7 @@ export default async function Page({
     }`;
 
   const keySection = (
-    <article className={`${sheet} ${visibility("cevap")}`} data-booklet-document="cevap" data-bulk-print={withKey}>
+    <article className={`${sheet} ${visibility("cevap")}`} data-print-unit="flow" data-booklet-document="cevap" data-bulk-print={withKey}>
       <h2 className="mb-3 bg-black px-2 py-1 text-sm font-bold text-white [print-color-adjust:exact]">
         {exam.name} · Cevap anahtarı{exam.letters.length > 1 ? ` (${booklet} kitapçığı)` : ""}
       </h2>
@@ -132,7 +133,7 @@ export default async function Page({
       .flatMap((s) => s.questions.map((q) => ({ no: ++k, text: q?.explanation ?? "" })))
       .filter((r) => r.text);
     return (
-      <article className={`${sheet} ${visibility("cozum")}`} data-booklet-document="cozum" data-bulk-print={withSol}>
+      <article className={`${sheet} ${visibility("cozum")}`} data-print-unit="flow" data-booklet-document="cozum" data-bulk-print={withSol}>
         <h2 className="mb-3 bg-black px-2 py-1 text-sm font-bold text-white [print-color-adjust:exact]">
           Çözümler{exam.letters.length > 1 ? ` (${booklet} kitapçığı)` : ""}
         </h2>
@@ -154,6 +155,7 @@ export default async function Page({
     <div
       className={`paper omr-sheet booklet-document mx-auto bg-white shadow-sm ring-1 ring-rule ${visibility("optik")}`}
       style={{ height: "297mm" }}
+      data-print-unit
       data-booklet-document="optik"
       data-bulk-print={withForm}
     >
@@ -229,6 +231,7 @@ export default async function Page({
                 .map(({ label }) => label)
                 .join(" + ")}
             </p>
+            {documents.filter(({ bulk }) => bulk).length > 1 && <DuplexOption />}
             <BookletPrintButton label="Toplu yazdır" />
           </div>
         )}

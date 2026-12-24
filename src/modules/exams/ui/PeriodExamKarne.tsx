@@ -53,7 +53,7 @@ export default function PeriodExamKarne({ exam, student }: { exam: PeriodExam; s
           </tbody>
         </table>
       </div>
-      {student.answers && <section className="mt-5 break-inside-avoid-page">
+      {student.answers && <section className="mt-5 break-inside-avoid">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold">Yanlış ve boş sorular</h3>
           <Link href={bookletHref} prefetch={false} className="no-print text-xs text-brand-700 underline underline-offset-2">Öğrencinin kitapçığını aç</Link>

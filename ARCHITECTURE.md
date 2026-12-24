@@ -131,6 +131,10 @@ Sayfa geçişinde iskelet (`loading.tsx` ya da sayfanın tamamını saran `<Susp
 
 Gerçekten yavaş bir sayfada (ölçerek) yalnızca yavaş bölüm kendi `<Suspense>` sınırına alınır. Başlık, sekmeler ve süzgeçler beklemeden gelir.
 
+## Çoklu basım ve arkalı önlü
+
+Bir ekran birden çok öğrenci ya da form basıyorsa her birimin kapsayıcısına `data-print-unit` konur (12/12/14 mm kenar boşluklu adlandırılmış sayfaya akan belgede `data-print-unit="flow"`) ve `PrintButton`'a `duplex` verilir. `shared/print/duplex` yazdırmadan hemen önce birimlerin sayfa sayısını ölçer, tek sayfada bitenin arkasına boş sayfa ekler. Chrome `break-before: right` kuralında boş sayfa eklemediği için CSS tek başına yetmez. Birimin içinde `break-inside: avoid` kullanılır, `avoid-page` ölçümde dikkate alınmaz.
+
 ## Yeni özellik eklerken
 
 1. Özelliğin hangi modülün tablolarına yazdığını belirleyin; kod o modüle gider.

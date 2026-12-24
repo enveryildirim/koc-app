@@ -23,9 +23,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <>
         <PageHeader title={`Toplu karne · ${students.length} öğrenci`} sub={`${exam.name} · Sonucu kaydedilen öğrenciler`}
           back={{ href: `/kurum/denemeler/${id}?tab=analysis`, label: "Deneme analizi" }}
-          actions={students.length > 0 && <PrintButton label="Öğrenci karnelerini yazdır" />} />
+          actions={students.length > 0 && <PrintButton label="Öğrenci karnelerini yazdır" duplex={students.length > 1} />} />
         {students.length ? <div className="space-y-6 print:space-y-0">
-          {students.map((student) => <div key={student.studentId} className="print:break-after-page print:last:break-after-auto">
+          {students.map((student) => <div key={student.studentId} data-print-unit className="print:break-after-page print:last:break-after-auto">
             <PeriodExamKarne exam={exam} student={student} />
           </div>)}
         </div> : <Empty>Bu denemede henüz kaydedilmiş bir sonuç yok.</Empty>}
@@ -44,11 +44,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         title={`Toplu karne · ${rows.length} öğrenci`}
         sub="Yazdırırken her karne ayrı sayfaya basılır."
         back={{ href: `/kurum/denemeler/${id}${classId ? `?class=${classId}` : ""}`, label: report.exam.name }}
-        actions={<PrintButton label="Tümünü yazdır" />}
+        actions={<PrintButton label="Tümünü yazdır" duplex={rows.length > 1} />}
       />
       <div className="space-y-6 print:space-y-0">
         {rows.map((r) => (
-          <div key={r.id} className="break-after-page">
+          <div key={r.id} data-print-unit className="print:break-after-page print:last:break-after-auto">
             <Karne report={report} row={r} solutionUrl={tokens?.get(r.id) ? `${origin}/cozum/${tokens.get(r.id)}` : null} />
           </div>
         ))}
