@@ -6,7 +6,6 @@ import { LifeBuoy } from "lucide-react";
 import OrgNav, { OrgMobileBar, type NavGroup } from "./OrgNav";
 import Logo from "./Logo";
 import AccountMenu from "./AccountMenu";
-import { sourceUrl } from "@/shared/source-code";
 
 /**
  * Kurum panelinin çerçevesi: solda gruplu kenar çubuğu, sağda sayfa. 1024 pikselden dar ekranda
@@ -87,7 +86,7 @@ export default function OrgShell({ user, nav, version, children, add, addCompact
                 </div>
               )}
               <AccountMenu who={who} logoutAll={user.account} />
-              <p className="px-2 text-xs text-lead">v{version} · <a href={sourceUrl(version)} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-graphite hover:underline">Kaynak kodu</a></p>
+              <p className="px-2 text-xs text-lead">v{version}</p>
             </div>
           )}
         </div>
