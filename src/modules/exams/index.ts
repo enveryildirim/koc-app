@@ -6,3 +6,4 @@ export * from "./items";
 export * from "./reader";
 export * from "./result-read";
 export * from "./print-settings";
+export * from "./practice";

@@ -11,6 +11,14 @@ describe("initSections", () => {
     expect(s.secs[0].items).toEqual(["a", "b"]);
     expect(s.secs[0].target).toBe(0);
   });
+  it("hazır seçim bölümlerle gelirse ders bölümlerini korur", () => {
+    const s = initSections({ preset: { items: ["a", "b", "c"], sections: [{ name: "İlmihal", items: ["a", "c"] }, { name: "Tecvid", items: ["b"] }] } });
+    expect(s.active).toBe(0);
+    expect(s.secs).toEqual([
+      { name: "İlmihal", target: 0, items: ["a", "c"] },
+      { name: "Tecvid", target: 0, items: ["b"] },
+    ]);
+  });
   it("düzenlemede bölümler ve şablon hedefleri", () => {
     const s = initSections({ edit: { type: "LGS", sections: [{ name: "Türkçe", items: ["x"] }] } });
     expect(s.secs).toHaveLength(1);

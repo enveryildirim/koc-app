@@ -6,6 +6,7 @@ import { listCourses } from "@/modules/schedule/server";
 import { curriculumOutcomes } from "@/modules/curriculum/server";
 import { gradeSortKey, subjectKey, topicKey } from "@/modules/curriculum";
 import { activeAcademicYear, classroomsOf, findStudent } from "@/modules/enrollment/server";
+import { buildSubjectSections } from "@/modules/exams";
 import { bankUsage, findExam } from "@/modules/exams/server";
 import { ymd } from "@/shared/date";
 import BankExamBuilder from "@/modules/exams/ui/BankExamBuilder";
@@ -19,11 +20,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * `?course=` ile ders seçili açılır (sınıf sayfasından "çalışma kağıdı / sınav hazırla").
- * `?select=id1,id2&purpose=worksheet&name=…`: sorular seçili açılır (yanlışlara benzer sorular sayfasından).
+ * `?select=id1,id2&purpose=worksheet|exam&group=subject&name=…`: sorular seçili açılır (yanlışlardan tekrar sayfasından).
  * `?edit=<deneme>`: havuzdan kurulmuş, sonucu girilmemiş denemenin soruları düzenlenir.
  * `?student=<öğrenci>`: öğrencinin derslerinden özel deneme hazırlanır.
  */
-export default async function Page({ searchParams }: { searchParams: Promise<{ course?: string; select?: string; purpose?: string; name?: string; edit?: string; student?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ course?: string; select?: string; purpose?: string; group?: string; name?: string; edit?: string; student?: string }> }) {
   const ownerId = await requireOwner();
   const { newExam } = await experienceFor(ownerId);
   const sp = await searchParams;
@@ -73,9 +74,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         sections: exam.secs.flatMap((s) => (s.items?.length ? [{ name: s.name, items: s.items }] : [])),
       }
     : undefined;
-  const known = new Set(bank.map((q) => q.id));
-  const picked = [...new Set((sp.select ?? "").split(",").filter((x) => known.has(x)))];
-  const preset = picked.length ? { items: picked, name: (sp.name ?? "").slice(0, 120), worksheet: sp.purpose === "worksheet" } : undefined;
+  const bankById = new Map(bank.map((q) => [q.id, q]));
+  const picked = [...new Set((sp.select ?? "").split(",").filter((x) => bankById.has(x)))];
+  const presetSections = picked.length && sp.group === "subject" ? buildSubjectSections(picked, (id) => bankById.get(id)?.subject ?? "") : undefined;
+  const preset = picked.length ? { items: picked, sections: presetSections, name: (sp.name ?? "").slice(0, 120), worksheet: sp.purpose === "worksheet" } : undefined;
   const studentSubjects = new Set(studentSetup?.courses.map((course) => subjectKey(course.subject)));
   const existingIds = new Set(inExam);
   const items = bank.filter((q) => !studentSetup || studentSubjects.has(subjectKey(q.subject)) || existingIds.has(q.id))

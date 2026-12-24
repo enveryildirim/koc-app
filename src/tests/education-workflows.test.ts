@@ -12,7 +12,7 @@ import { activateAcademicYear, addClassMember, classPeriodCourses, createAcademi
 import { periodExamFormSpec } from "@/modules/exams/form-code";
 import { periodExamSummary } from "@/modules/exams/period-exam";
 import {
-  copyPeriodExamToDraft, correctPeriodExamKey, createExam, createExamFromBank, createPeriodExam, deleteExam, deletePeriodExamDraft, examAbsentees, examReport,
+  copyPeriodExamToDraft, correctPeriodExamKey, createExam, createExamFromBank, createPracticeBundle, createPeriodExam, deleteExam, deletePeriodExamDraft, examAbsentees, examReport,
   findPeriodExam, findPeriodExamDraft, getExam, importResults, listExams, listPeriodExamDrafts, listPeriodExamReports, periodExamPrint, practiceSuggestions, previewPeriodExam,
   periodExamCandidates, periodExamQuestions, savePeriodExamDraft, savePeriodExamScans, studentPeriodExamHistory, updateExam, updatePeriodExamDetails,
 } from "@/modules/exams/server";
@@ -658,6 +658,105 @@ describe("Eğitim akışları", () => {
     await expect(createExamFromBank(ownerId, {
       name: "Tarama · tekrar", type: "SERBEST", purpose: "WORKSHEET", booklets: 1, date: schoolDay, courseId: course.id, sections: [{ name: subject, items: [ids[0]] }],
     })).resolves.toMatchObject({ id: expect.any(String) });
+  });
+
+  it("Yanlışlardan tekrar: aynı kazanım ve aynı konu adaylarını (kesilmiş soru dahil) gruplar, çift oluşturma atomiktir", async () => {
+    const { ownerId } = await institution("Konu Bazlı Tekrar");
+    const room = await createClassroom(ownerId, { name: "9-C", level: "Seviye-2" });
+    await createStudent(ownerId, { firstName: "Salih", lastName: "Kaya", studentNo: "202", classroomId: room.id });
+    const ilmihal = "İlmihal";
+    const tecvid = "Tecvid";
+    const course = await createCourse(ownerId, { classroomId: room.id, name: ilmihal, kind: "RELIGIOUS" });
+    const outcome = await prisma.curriculumTopic.create({
+      data: { ownerId, subject: ilmihal, grade: "Seviye-2", unit: "İbadet", topic: "Abdest", code: "ILM.1", outcome: "Abdestin farzları", order: 0 },
+    });
+
+    const { ids } = await createWrittenItems(ownerId, [
+      question(ilmihal, "Hicret hangi yılda gerçekleşmiştir?", "B", { grade: "Seviye-2", topic: "Sualler tekrarı" }),
+      question(ilmihal, "İki duanın okunduğu zamanlar hangisidir?", "A", { grade: "Seviye-2", topic: "Sualler tekrarı" }),
+      question(ilmihal, "Aşağıdakilerden hangisi namazın şartıdır?", "C", { grade: "Seviye-2", topic: "Sualler tekrarı" }),
+      question(tecvid, "Kıraat imamımız aşağıdakilerden hangisidir?", "D", { grade: "Seviye-2", topic: "Medd-i muttasıl" }),
+      question(tecvid, "Medd-i muttasılın hükmü nedir?", "A", { grade: "Seviye-2", topic: "Başka başlık" }),
+    ], [null, null, null, null, null]);
+    await prisma.questionItem.updateMany({ where: { id: { in: [ids[3], ids[4]] } }, data: { curriculumTopicId: outcome.id } });
+
+    // Kesilmiş (metni olmayan) aynı konulu aday havuza eklenir
+    const cutCandidate = await prisma.questionItem.create({
+      data: {
+        ownerId,
+        subject: ilmihal,
+        subjectId: (await prisma.questionItem.findUniqueOrThrow({ where: { id: ids[0] }, select: { subjectId: true } })).subjectId,
+        topic: "sualler tekrarı",
+        grade: "Seviye-2",
+        type: "MC",
+        answer: "B",
+        content: "",
+        transcript: "",
+        imageKey: "cut/test.png",
+        difficulty: 2,
+      },
+    });
+    const openQuestion = await createWrittenItems(ownerId, [
+      { subject: ilmihal, grade: "Seviye-2", topic: "Sualler tekrarı", type: "OPEN", stem: "Kısaca açıklayınız.", answer: "Örnek cevap", difficulty: 2 },
+    ], [null]);
+
+    // Denemede ilk 2 İlmihal + 1 Tecvid sorusu sorulur ve üçü de yanlış yapılır (doğru cevaplar: B, A, D)
+    const { id: examId } = await createExamFromBank(ownerId, {
+      name: "Seviye 2 Deneme",
+      type: "SERBEST",
+      booklets: 1,
+      date: schoolDay,
+      courseId: course.id,
+      sections: [
+        { name: ilmihal, items: [ids[0], ids[1]] },
+        { name: tecvid, items: [ids[3]] },
+      ],
+    });
+    await importResults(ownerId, examId, { rows: [{ studentNo: "202", booklet: "A", answers: "ACA" }], source: "MANUAL" });
+
+    const data = await practiceSuggestions(ownerId, examId);
+    expect(data).not.toBeNull();
+    const groups = data?.groups ?? [];
+    // 3 yanlış soru 2 konu grubunda toplanır: İlmihal (2 yanlış) ve Tecvid (1 yanlış)
+    expect(groups).toHaveLength(2);
+    const ilmGroup = groups.find((g) => g.section === ilmihal);
+    expect(ilmGroup?.wrongs.map((w) => w.id)).toEqual([ids[0], ids[1]]);
+    expect(ilmGroup?.candidates.map((c) => c.id)).toContain(ids[2]);
+    expect(ilmGroup?.candidates.map((c) => c.id)).toContain(cutCandidate.id);
+    // Denemede zaten sorulanlar önerilmez
+    expect(ilmGroup?.candidates.map((c) => c.id)).not.toContain(ids[0]);
+    expect(ilmGroup?.candidates.map((c) => c.id)).not.toContain(ids[1]);
+    expect(ilmGroup?.candidates.find((c) => c.id === cutCandidate.id)?.match).toBe("topic");
+
+    const tecGroup = groups.find((g) => g.section === tecvid);
+    expect(tecGroup?.candidates.find((c) => c.id === ids[4])?.match).toBe("outcome");
+
+    // Geçersiz deneme (açık uçlu soru) → çalışma kağıdı da dahil hiçbir kayıt oluşturulmaz
+    const beforeCount = await prisma.exam.count({ where: { ownerId } });
+    await expect(createPracticeBundle(ownerId, {
+      date: schoolDay,
+      courseId: course.id,
+      worksheet: { name: "ÇK", sections: [{ name: ilmihal, items: [ids[0]] }] },
+      exam: { name: "Deneme", type: "SERBEST", booklets: 1, sections: [{ name: ilmihal, items: [openQuestion.ids[0]] }] },
+    })).rejects.toMatchObject({ kind: "invalid" });
+    expect(await prisma.exam.count({ where: { ownerId } })).toBe(beforeCount);
+
+    // Geçerli çift oluşturma → çalışma kağıdı ve deneme tek işlemde yazılır
+    const bundle = await createPracticeBundle(ownerId, {
+      date: schoolDay,
+      courseId: course.id,
+      worksheet: { name: "Çalışma kağıdı", sections: [{ name: ilmihal, items: [ids[0], openQuestion.ids[0]] }, { name: tecvid, items: [ids[3]] }] },
+      exam: { name: "Tekrar denemesi", type: "SERBEST", booklets: 2, sections: [{ name: ilmihal, items: [ids[2]] }, { name: tecvid, items: [ids[4]] }] },
+    });
+    expect(bundle.worksheet.id).toBeTruthy();
+    expect(bundle.exam.id).toBeTruthy();
+    expect(await prisma.exam.count({ where: { ownerId } })).toBe(beforeCount + 2);
+    const savedWs = await getExam(ownerId, bundle.worksheet.id);
+    const savedEx = await getExam(ownerId, bundle.exam.id);
+    expect(savedWs?.purpose).toBe("WORKSHEET");
+    expect(savedWs?.secs.map((s) => s.name)).toEqual([ilmihal, tecvid]);
+    expect(savedEx?.purpose).toBe("EXAM");
+    expect(savedEx?.letters).toEqual(["A", "B"]);
   });
 
   it("Plan dışı konu: planda varsa işlendi sayılır, yoksa ayrı tutulur; plan düzenlenince kalır, ilerlemeye girmez, veli raporunda görünür", async () => {

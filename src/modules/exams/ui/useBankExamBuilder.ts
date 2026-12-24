@@ -17,8 +17,8 @@ export type BankExamBuilderProps = {
   topicRank?: Record<string, number>;
   /** Havuzdaki sınıf / seviye değerleri, sınıf sırasıyla */
   grades?: string[];
-  /** Hazır seçim (ör. yanlışlara benzer sorular): ilk bölüme eklenir; worksheet ise çalışma kağıdı olarak açılır */
-  preset?: { items: string[]; name: string; worksheet: boolean };
+  /** Hazır seçim (ör. yanlışlardan tekrar): sections varsa ders bölümleri korunur; worksheet ise çalışma kağıdı olarak açılır */
+  preset?: { items: string[]; sections?: { name: string; items: string[] }[]; name: string; worksheet: boolean };
   courses?: CourseOpt[];
   initialCourse?: string;
   studentSetup?: StudentExamSetup;

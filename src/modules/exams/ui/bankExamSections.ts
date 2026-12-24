@@ -22,7 +22,13 @@ export type SectionsAction =
   /** Sınav türü değişince bölümler şablondan yeniden kurulur, seçilen sorular sıfırlanır */
   | { type: "changeType"; examType: string };
 
-export function initSections({ edit, preset }: { edit?: { type: string; sections: { name: string; items: string[] }[] }; preset?: { items: string[] } }): SectionsState {
+export function initSections({ edit, preset }: { edit?: { type: string; sections: { name: string; items: string[] }[] }; preset?: { items: string[]; sections?: { name: string; items: string[] }[] } }): SectionsState {
+  if (!edit && preset?.sections?.length) {
+    return {
+      secs: preset.sections.map((x) => ({ name: x.name, target: 0, items: x.items })),
+      active: 0,
+    };
+  }
   return {
     secs: edit
       ? edit.sections.map((x, i) => ({ name: x.name, target: edit.type === "SERBEST" ? 0 : (templateOf(edit.type)[i]?.target ?? 0), items: x.items }))

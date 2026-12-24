@@ -119,6 +119,22 @@ export const ResultsInput = z
   })
   .refine((b) => b.sheets || b.rows, "Geçersiz istek.");
 
+const bankSections = z
+  .array(
+    z.object(
+      {
+        name: field.optText(60).transform((n) => n || "Bölüm"),
+        items: z
+          .array(z.string())
+          .nullish()
+          .transform((a) => a ?? []),
+      },
+      "Geçersiz istek.",
+    ),
+    "En az bir bölüm gerekli.",
+  )
+  .min(1, "En az bir bölüm gerekli.");
+
 export const BankExamInput = z.object({
   name: field.text(120, "Deneme adı gerekli."),
   type: examType,
@@ -130,19 +146,20 @@ export const BankExamInput = z.object({
   targetStudentId: field.optId(),
   ...bookletShape,
   date: examDate,
-  sections: z
-    .array(
-      z.object(
-        {
-          name: field.optText(60).transform((n) => n || "Bölüm"),
-          items: z
-            .array(z.string())
-            .nullish()
-            .transform((a) => a ?? []),
-        },
-        "Geçersiz istek.",
-      ),
-      "En az bir bölüm gerekli.",
-    )
-    .min(1, "En az bir bölüm gerekli."),
+  sections: bankSections,
+});
+
+export const PracticeBundleInput = z.object({
+  date: examDate,
+  courseId: field.optId(),
+  worksheet: z.object({
+    name: field.text(120, "Çalışma kağıdı adı gerekli."),
+    sections: bankSections,
+  }),
+  exam: z.object({
+    name: field.text(120, "Deneme adı gerekli."),
+    type: examType,
+    ...bookletShape,
+    sections: bankSections,
+  }),
 });

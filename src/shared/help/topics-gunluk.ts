@@ -730,27 +730,31 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
 
   {
     paths: ["/kurum/denemeler/[id]/benzer"],
-    title: "Yanlışlara benzer sorular",
-    purpose: "Yanlış ya da boş bırakılan soruları ve soru havuzundaki benzerlerini gösterir; seçtiklerinizle çalışma kağıdı hazırlanır.",
+    title: "Yanlışlardan çalışma kağıdı ve deneme",
+    purpose: "Yanlış ya da boş bırakılan soruları konuya göre toplar; havuzdaki benzer, aynı kazanım ve aynı konu sorularından çalışma kağıdı, deneme ya da ikisini birden hazırlar.",
     tasks: [
       {
-        title: "Tekrar için çalışma kağıdı hazırlamak",
+        title: "Tekrar materyali hazırlamak",
         steps: [
-          "Aynı soruyu yeniden sormak için “Aynı soruyu kullan” kutusunu işaretleyin; hepsi için “Yanlış soruların hepsini işaretle” düğmesine basın.",
-          "Benzerini sormak için yanındaki önerilerden seçin ya da “Her sorudan bir benzer işaretle” düğmesine basın. İkisini birlikte de kullanabilirsiniz.",
-          "“Çalışma kağıdı hazırla” düğmesine basın; kurma ekranı bu sorularla açılır.",
-          "Soruları ve sırayı kontrol edip kağıdı oluşturun.",
+          "Aynı soruyu yeniden sormak için soldaki “Aynı soruyu kullan” kutusunu işaretleyin; hepsi için “Yanlışların hepsini işaretle” düğmesini kullanın.",
+          "Sağdaki benzer, aynı kazanım ve aynı konu önerilerinden seçin ya da “Bu konudan X soru seç” ve “Her konudan yanlış sayısı kadar taze soru seç” kısayollarına basın.",
+          "Tek kayıt için “Çalışma kağıdı hazırla” veya “Deneme hazırla” ile kurma ekranını ders bölümleri korunarak açın.",
+          "İkisi için “İkisini birden oluştur” düğmesine basın; dağıtımı ve deneme uygunluğunu kontrol edip tek işlemde kaydedin.",
         ],
       },
     ],
     faq: [
       {
         q: "Öğrenciye bir şey gönderiliyor mu?",
-        a: "Hayır. Çalışma kağıdını siz oluşturup yazdırırsınız; öğrenciye kendiliğinden bir şey gitmez.",
+        a: "Hayır. Çalışma kağıdı ve denemeyi siz oluşturup yazdırırsınız; öğrenciye kendiliğinden bir şey gitmez.",
       },
       {
-        q: "Neden hiç öneri yok?",
-        a: "Öneriler yalnızca soru havuzundan kurulan denemelerde çıkar. Havuzda benzeri olmayan soruda “Havuzda benzeri yok.” yazar; o soruda aynı soruyu kullanabilirsiniz.",
+        q: "Öneriler nasıl sıralanır?",
+        a: "Önce benzer ve aynı sorular, ardından aynı kazanım, ardından aynı konu soruları gelir. Her katmanda sınıfın görmediği, aynı düzey ve en az kullanılan sorular öndedir.",
+      },
+      {
+        q: "Denemeye uygun olmayan soru varsa ne olur?",
+        a: "İkisini birden oluştururken açık uçlu, boşluk doldurma veya cevapsız sorular listelenir; tek tıkla denemeden çıkarabilirsiniz, çalışma kağıdında kalırlar.",
       },
     ],
     related: [{ href: "/kurum/soru-havuzu", label: "Soru havuzu" }],

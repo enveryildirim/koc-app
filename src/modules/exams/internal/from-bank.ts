@@ -9,7 +9,7 @@ import { bookletCount, bookletLetters, choicesFor, EXAM_TYPES, LETTERS, makeBook
 import { assertExamLayout, bookletFields, regrade } from "./exams";
 import { findCourse } from "@/modules/schedule/server";
 import { parse, type z } from "@/shared/validation";
-import { BankExamInput, bookletCountOf } from "./schemas";
+import { BankExamInput, bookletCountOf, PracticeBundleInput } from "./schemas";
 
 type BankExam = z.output<typeof BankExamInput>;
 type BankExamMeta = { name: string; type: string; purpose: "EXAM" | "WORKSHEET"; courseId: string | null; booklets: number; date: Date };
@@ -141,6 +141,55 @@ function assertIndividualExam(m: BankExamMeta) {
   if (m.purpose !== "EXAM" || m.type !== "SERBEST" || m.courseId) {
     throw invalid("Özel deneme, öğrencinin adına serbest deneme olarak kaydedilir.");
   }
+}
+
+/**
+ * Tek işlemde hem çalışma kağıdı hem tekrar denemesi oluşturur.
+ * İkisinden biri doğrulamadan geçmezse (ör. denemede açık uçlu / cevapsız soru) hiçbiri kaydedilmez.
+ */
+export async function createPracticeBundle(ownerId: string, input: unknown) {
+  const body = parse(PracticeBundleInput, input);
+  let courseId: string | null = null;
+  if (body.courseId) {
+    const c = await findCourse(ownerId, body.courseId);
+    if (!c) throw invalid("Ders bulunamadı.");
+    courseId = c.id;
+  }
+  const date = body.date ?? new Date();
+  const examBooklets = bookletCountOf(body.exam, 1);
+  return prisma.$transaction(async (tx) => {
+    const ws = await selectBankSections(ownerId, body.worksheet.sections, { type: "SERBEST", purpose: "WORKSHEET", booklets: 1 }, [], tx);
+    const ex = await selectBankSections(ownerId, body.exam.sections, { type: body.exam.type, purpose: "EXAM", booklets: examBooklets }, [], tx);
+    const worksheet = await tx.exam.create({
+      data: {
+        ownerId,
+        name: body.worksheet.name,
+        type: "SERBEST",
+        date,
+        sections: JSON.stringify(ws.sections),
+        ...bookletFields(1),
+        wrongPer: 0,
+        purpose: "WORKSHEET",
+        courseId,
+      },
+      select: { id: true, name: true },
+    });
+    const exam = await tx.exam.create({
+      data: {
+        ownerId,
+        name: body.exam.name,
+        type: body.exam.type,
+        date,
+        sections: JSON.stringify(ex.sections),
+        ...bookletFields(examBooklets),
+        wrongPer: EXAM_TYPES[body.exam.type].wrongPer,
+        purpose: "EXAM",
+        courseId,
+      },
+      select: { id: true, name: true },
+    });
+    return { worksheet, exam };
+  }, { timeout: 30_000 });
 }
 
 /**
