@@ -5,6 +5,7 @@ import { requireOwner } from "@/modules/identity/server";
 import { examScanCode, findExam } from "@/modules/exams/server";
 import { examFormSpec } from "@/modules/exams";
 import { classroomsOf, listStudents } from "@/modules/enrollment/server";
+import { findCourse } from "@/modules/schedule/server";
 import FormSvg from "@/shared/omr/FormSvg";
 import { qrMatrix } from "@/shared/omr/qr";
 import PrintButton from "@/shared/ui/PrintButton";
@@ -44,7 +45,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   }
 
   const classes = await classroomsOf(ownerId);
-  const cls = classes.find((c) => c.id === sp.class) ?? classes[0];
+  // Dersin sınavında dersin sınıfı açılır; kurum denemesinde sınıfı öğretmen seçer (yanlış sınıf basılmasın)
+  const course = !sp.class && exam.courseId ? await findCourse(ownerId, exam.courseId) : null;
+  const chosenId = sp.class ?? course?.classroomId ?? (classes.length === 1 ? classes[0].id : undefined);
+  const cls = classes.find((c) => c.id === chosenId);
   const students = cls ? await listStudents(ownerId, { classroomId: cls.id, external: false }, "number") : [];
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost"}`;
@@ -72,7 +76,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </p>
         {students.length > 1 && <PrintSelectionList />}
       </div>
-      {!cls || students.length === 0 ? (
+      {!cls ? (
+        <p className="text-sm text-lead">{classes.length ? "Formlarını yazdıracağınız sınıfı yukarıdan seçin." : "Önce sınıf ekleyin."}</p>
+      ) : students.length === 0 ? (
         <p className="text-sm text-lead">Bu sınıfta öğrenci yok.</p>
       ) : (
         <div className="space-y-6 print:space-y-0">
