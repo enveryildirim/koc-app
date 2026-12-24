@@ -254,7 +254,9 @@ table,
   .print-page { position: fixed; top: 0; left: 0; margin: 0 !important; }
   /* Çok sayfalı basım: her form kendi sayfasında; fixed olursa hepsi ilk sayfaya üst üste biner */
   .print-sheet { margin: 0 !important; break-after: page; page-break-after: always; }
-  .print-sheet:last-child { break-after: auto; page-break-after: auto; }
+  /* Baskıya giren son öğrenci: ardından gelenler seçimden çıkarılmış olabilir (shared/ui/PrintSelection) */
+  [data-print-item="on"]:not(:has(~ [data-print-item="on"])) > :is(.print-sheet, .omr-sheet):last-child,
+  [data-print-item="on"]:not(:has(~ [data-print-item="on"])) > :last-child .booklet-a4-page:last-child { break-after: auto; page-break-after: auto; }
   /* Arkalı önlü basımda tek sayfada biten birimin arkası (shared/print/duplex) */
   .duplex-blank { height: 1px; margin: 0 !important; break-before: page; break-after: page; }
 }

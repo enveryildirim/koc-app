@@ -8,6 +8,7 @@ import { classroomsOf, listStudents } from "@/modules/enrollment/server";
 import FormSvg from "@/shared/omr/FormSvg";
 import { qrMatrix } from "@/shared/omr/qr";
 import PrintButton from "@/shared/ui/PrintButton";
+import { PrintItem, PrintSelectedButton, PrintSelection, PrintSelectionList } from "@/shared/ui/PrintSelection";
 import FormStudentNo from "@/modules/exams/ui/FormStudentNo";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost"}`;
 
   return (
-    <div>
+    <PrintSelection key={cls?.id} students={students.map((st) => ({ id: st.id, name: `${st.firstName} ${st.lastName}` }))}>
       <div className="no-print mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/kurum/denemeler/${id}?tab=scan`} className="text-sm text-lead hover:text-graphite">Deneme</Link>
@@ -63,12 +64,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {c.name}
             </Link>
           ))}
-          {students.length > 0 && <PrintButton label={`${cls?.name} · ${students.length} formu yazdır`} duplex={students.length > 1} />}
+          {students.length > 0 && <PrintSelectedButton prefix={`${cls?.name} · `} label="formu yazdır" />}
         </div>
         <p className="max-w-[80ch] text-sm text-lead">
           Her öğrenciye adı ve numarası basılı bir form çıkar; numara kodlanmaz, okuyucu alt kenardaki kimlik şeridinden okur. Formlar kişiye özeldir, fotokopiyle
           çoğaltmayın. A4, kenar boşluğu “yok”, ölçek %100 yazdırın. QR kod okutulduğunda öğrencinin kurum sayfası açılır.
         </p>
+        {students.length > 1 && <PrintSelectionList />}
       </div>
       {!cls || students.length === 0 ? (
         <p className="text-sm text-lead">Bu sınıfta öğrenci yok.</p>
@@ -85,13 +87,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               },
             };
             return (
-              <div key={st.id} data-print-unit className="paper print-sheet mx-auto bg-white shadow-lg print:shadow-none" style={page}>
-                <FormSvg info={info} style={{ ...page, display: "block" }} />
-              </div>
+              <PrintItem key={st.id} id={st.id}>
+                <div data-print-unit className="paper print-sheet mx-auto bg-white shadow-lg print:shadow-none" style={page}>
+                  <FormSvg info={info} style={{ ...page, display: "block" }} />
+                </div>
+              </PrintItem>
             );
           })}
         </div>
       )}
-    </div>
+    </PrintSelection>
   );
 }

@@ -7,7 +7,7 @@ import { bookletOf, examScanCode, examSolutionToken, findExam } from "@/modules/
 import PaginatedBooklet, { type BookletSection } from "@/modules/exams/ui/PaginatedBooklet";
 import FormSvg from "@/shared/omr/FormSvg";
 import { qrMatrix } from "@/shared/omr/qr";
-import PrintButton from "@/shared/ui/PrintButton";
+import { PrintItem, PrintSelectedButton, PrintSelection, PrintSelectionList } from "@/shared/ui/PrintSelection";
 import { Empty } from "@/shared/ui/kurum";
 import { publicOrigin } from "@/shared/origin";
 
@@ -114,7 +114,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     active ? "btn-primary px-3 py-1.5 text-xs" : "btn-secondary px-3 py-1.5 text-xs";
 
   return (
-    <div>
+    <PrintSelection key={selectedClassId} students={roster.map((st) => ({ id: st.id, name: st.name }))}>
       <style>{`
         @page { size: A4; margin: 0; }
         .booklet-a4-page { width: 210mm; height: 297mm; box-sizing: border-box; }
@@ -128,8 +128,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         }
         @media print {
           .booklet-a4-page, .omr-sheet { margin: 0 !important; box-shadow: none !important; break-after: page; page-break-after: always; }
-          .sinif-student-bundle:last-child .booklet-a4-page:last-child,
-          .sinif-student-bundle:last-child .omr-sheet:last-child { break-after: auto; page-break-after: auto; }
         }
       `}</style>
 
@@ -148,7 +146,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </div>
           {roster.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
-              <PrintButton label={`${roster.length} öğrenciyi yazdır`} duplex={roster.length > 1 || include === "both"} />
+              <PrintSelectedButton label="öğrenciyi yazdır" severalUnits={include === "both"} />
             </div>
           )}
         </div>
@@ -190,6 +188,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           )}
         </div>
 
+        {roster.length > 1 && <PrintSelectionList />}
+
         <p className="text-xs text-lead">
           Öğrenciler sınıf ve numara sırasıyla dizilir. Kişisel optik formlar kimlik şeridi ve kitapçık türü işaretli basılır; fotokopiyle çoğaltmayın. Yazdırırken A4, kenar boşluğu “yok” ve ölçek %100 seçin.
         </p>
@@ -198,7 +198,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {roster.length === 0 ? (
         <Empty>Seçili sınıfta öğrenci bulunamadı.</Empty>
       ) : (
-        <div className="booklet-stage space-y-6 overflow-x-auto rounded-lg bg-paper px-3 py-4 print:contents">
+        <div className="booklet-stage space-y-6 overflow-x-auto rounded-lg bg-paper px-3 py-4 print:contents print:space-y-0">
           {roster.map((st, idx) => {
             const letter = distribution === "sirali" ? letters[idx % letters.length] : distribution;
             const sections = bookletsByLetter.get(letter) ?? [];
@@ -216,7 +216,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             });
 
             return (
-              <section key={st.id} className="sinif-student-bundle sinif-print-item space-y-4 print:space-y-0">
+              <PrintItem key={st.id} id={st.id} className="sinif-print-item space-y-4 print:space-y-0">
                 <div className="no-print mx-auto flex w-[210mm] items-center justify-between rounded bg-surface px-3 py-1.5 text-xs ring-1 ring-rule">
                   <span className="font-semibold">
                     {idx + 1}. {st.name} · {st.studentNo} · {st.className}
@@ -245,11 +245,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <FormSvg info={formSpec} style={{ width: "210mm", height: "297mm", display: "block" }} />
                   </div>
                 )}
-              </section>
+              </PrintItem>
             );
           })}
         </div>
       )}
-    </div>
+    </PrintSelection>
   );
 }
