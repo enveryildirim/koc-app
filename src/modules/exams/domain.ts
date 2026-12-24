@@ -1,4 +1,5 @@
 /** Deneme sınavı (LGS / TYT / AYT / serbest) alan mantığı: şablonlar, net hesabı. */
+import { answeredCount } from "./key-text";
 import { COGNITIVE_LEVELS, normalizeLevel } from "@/shared/cognitive";
 
 export type ExamSection = {
@@ -259,9 +260,9 @@ export function trimBooklets(s: ExamSection, n: number): ExamSection {
   return out;
 }
 
-/** Tüm kitapçıkların anahtarları tam mı. */
+/** Tüm kitapçıkların anahtarları tam mı (cevabı boş bırakılmış soru eksik sayılır). */
 export function sectionsKeyed(secs: ExamSection[], n: number) {
-  return secs.every((s) => bookletLetters(n).every((b) => (b === "A" ? s.keyA : (s[KEY_FIELD[b as AltBooklet]] ?? "")).length === s.count));
+  return secs.every((s) => bookletLetters(n).every((b) => answeredCount(b === "A" ? s.keyA : (s[KEY_FIELD[b as AltBooklet]] ?? "")) === s.count));
 }
 
 /** B kitapçığı için A anahtarının karıştırılmış hâli (test verisi ve "otomatik üret" için). */
