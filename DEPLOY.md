@@ -165,7 +165,7 @@ Dokploy → uygulama → **Environment**.
 4. `/giris` üzerinden platform yöneticisi olarak giriş yapın. `/admin` panelinde kurum ve kullanıcı hesabı açın, ardından kullanıcıya kurumda **Kurum yöneticisi** veya **Üye** rolü verin.
 
 **5.7 Sağlık kontrolü** ([Going Production](https://docs.dokploy.com/docs/core/applications/going-production))
-- Dokploy'da uygulamanın sağlık kontrolü (healthcheck) ayarına:
+- Kontrol `Dockerfile` içinde tanımlıdır (`HEALTHCHECK`); Dokploy'da ayar girmek gerekmez. Farklı süreler istenirse Dokploy'un sağlık kontrolü (healthcheck) ayarına aşağıdaki girilir, imajdakinin yerine geçer:
 
 ```json
 { "Test": ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], "Interval": 30000000000, "Timeout": 10000000000, "StartPeriod": 30000000000, "Retries": 3 }
