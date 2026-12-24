@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import { ATTENDANCE } from "../labels";
 
 import LateMinutesInput, { attendanceLateMinutes } from "./LateMinutesInput";
@@ -36,8 +37,14 @@ export default function QuickAttendance({
   );
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [saved, setSaved] = useState(false);
   const absent = Object.values(st).filter((v) => v === "ABSENT").length;
   const other = Object.values(st).filter((v) => v === "LATE" || v === "EXCUSED").length;
+
+  // Kaydedilmemiş işaret: başlangıçtaki durumdan farklı bir öğrenci ya da gecikme süresi
+  const dirty = !saved && students.some((s) => st[s.id] !== (initial[s.id] ?? "PRESENT")
+    || (st[s.id] === "LATE" && (minutes[s.id] ?? "") !== String(initialLateMinutes[s.id] ?? "")));
+  useLeaveWarning(dirty, "Yoklama kaydedilmedi. Sayfadan çıkarsanız işaretler silinir. Çıkılsın mı?");
 
   const set = (id: string, v: string) => setSt((p) => ({ ...p, [id]: p[id] === v ? "PRESENT" : v }));
 
@@ -49,7 +56,10 @@ export default function QuickAttendance({
     const r = await send("/api/org/attendance", "POST", { ...target, date, statuses: st, lateMinutes });
     setBusy(false);
     if (!r.ok) return setMsg(r.error);
-    router.push(doneHref);
+    setSaved(true);
+    // Uyarının geçmişe eklediği koruma adımının yerine geçer; geri tuşu forma iki kez dönmez
+    if (dirty) router.replace(doneHref);
+    else router.push(doneHref);
     router.refresh();
   }
 
