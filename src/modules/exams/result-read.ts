@@ -44,6 +44,37 @@ export function examStatus(e: {
   return e.resultCount > 0 ? "graded" : "pending";
 }
 
+/* ------------------------------- Karşılaştırılabilir denemeler ------------------------------- */
+
+/** Soru sayıları bu orana kadar farklı denemelerin netleri karşılaştırılır (90 ile 88 olur, 90 ile 24 olmaz). */
+const LENGTH_RATIO = 0.9;
+
+/**
+ * Netleri birlikte okunabilecek denemeler: aynı tür ve benzer soru sayısı. `items` eskiden yeniye sıralıdır; en yakın
+ * tarihli, en az bir benzeri olan denemenin grubu döner. Hiçbirinin benzeri yoksa yalnız son deneme kalır.
+ */
+export function comparableExams<T>(items: T[], of: (item: T) => { type: string; questions: number }): T[] {
+  const like = (a: T) => {
+    const x = of(a);
+    return items.filter((b) => {
+      const y = of(b);
+      return x.type === y.type && Math.min(x.questions, y.questions) >= LENGTH_RATIO * Math.max(x.questions, y.questions);
+    });
+  };
+  for (let i = items.length - 1; i >= 0; i--) {
+    const group = like(items[i]);
+    if (group.length >= 2) return group;
+  }
+  return items.slice(-1);
+}
+
+/** Grubun soru sayısı: "90" ya da "88–90". */
+export function questionRange(counts: number[]) {
+  const min = Math.min(...counts);
+  const max = Math.max(...counts);
+  return min === max ? `${min}` : `${min}–${max}`;
+}
+
 /* ------------------------------- Bölüm anahtarı ------------------------------- */
 
 /** Bölümü tanıtan alanlar: ad ve (varsa) katalogdaki dersin kimliği. */

@@ -36,7 +36,7 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Ortalama skor" value={r.average ?? "—"} hint={`${scored}/${r.rows.length} öğrenci için hesaplandı`} />
-        <Kpi label="Skoru hesaplanamayan" value={r.rows.length - scored} hint="Yeterli ölçüm verisi yok" />
+        <Kpi label="Skoru hesaplanamayan" value={r.rows.length - scored} hint={`${SCORE_RULES.minDims} boyuttan az ölçüm var`} />
         <Kpi label={LEVELS.GOOD.label} value={r.levelCounts.GOOD} hint={`${r.settings.good} ve üstü`} />
         <Kpi label={LEVELS.WATCH.label} value={r.levelCounts.WATCH} hint={`${r.settings.watch}–${r.settings.good - 1}`} />
         <Kpi label={LEVELS.RISK.label} value={r.levelCounts.RISK} hint={`${r.settings.watch} altı`} />
@@ -95,7 +95,7 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
             <tbody className="divide-y divide-rule/70">
               {rows.map((x) => (
                 <tr key={x.id} className={x.level === "RISK" ? "bg-red-50/30" : ""}>
-                  <td className={td}>{x.score === null ? <span className="text-sm text-lead">Hesaplanamadı</span> : <ScoreBadge score={x.score} level={x.level} />}</td>
+                  <td className={td}>{x.score === null ? <span className="text-sm text-lead">Yeterli veri yok</span> : <ScoreBadge score={x.score} level={x.level} />}</td>
                   <td className={`${td} text-right`}><ScoreDelta delta={x.delta} /></td>
                   <td className={`${td} pin`}>
                     <Link href={`/kurum/ogrenciler/${x.id}`} className="font-medium hover:text-ink">{x.name}</Link>
@@ -129,11 +129,11 @@ export default async function Score({ ownerId, classId, level, manager }: { owne
         <div className="mt-3 space-y-5">
           <ul className="list-disc space-y-0.5 pl-5 text-xs text-lead">
             <li><b>Akademik düzey:</b> son denemedeki tahmini puanın kurum içi yüzdeliği (en iyi 100, en düşük 0).</li>
-            <li><b>Gelişim:</b> aynı türdeki son {SCORE_RULES.growthExams} denemede netin eğimi. Deneme başına −{SCORE_RULES.growthRange} net ve altı 0, +{SCORE_RULES.growthRange} net ve üstü 100, sabit gidiş 50.</li>
+            <li><b>Gelişim:</b> türü ve soru sayısı benzer son {SCORE_RULES.growthExams} denemede netin eğimi; 24 soruluk deneme 90 soruluk denemeyle kıyaslanmaz. Deneme başına −{SCORE_RULES.growthRange} net ve altı 0, +{SCORE_RULES.growthRange} net ve üstü 100, sabit gidiş 50.</li>
             <li><b>Deneme katılımı:</b> son {SCORE_RULES.participationDays} günde sınıfının girdiği denemelerden kaçına girdiği.</li>
             <li><b>Devam:</b> son {SCORE_RULES.days} günde (Geldi + Geç) / bütün yoklamalar. %{SCORE_RULES.attendanceFloor} ve altı 0, %100 devam 100.</li>
             <li><b>Ödev:</b> son {SCORE_RULES.days} günde teslimi geçen ödevlerde yapma oranı; eksik yapılan yarım sayılır.</li>
-            <li>Toplam skor, boyutların ağırlıklı ortalamasıdır. Bir boyutta veri yoksa o boyut hesaba katılmaz, kalan ağırlıklar oranlanır. Değişim sütunu aynı hesabın {SCORE_RULES.trendDays} gün önceki verilerle yapılmış hâline göredir.</li>
+            <li>Toplam skor, boyutların ağırlıklı ortalamasıdır. Bir boyutta veri yoksa o boyut hesaba katılmaz, kalan ağırlıklar oranlanır. En az {SCORE_RULES.minDims} boyut ölçülmediyse skor ve risk durumu verilmez. Değişim sütunu aynı hesabın {SCORE_RULES.trendDays} gün önceki verilerle yapılmış hâline göredir.</li>
             <li>Skor kurum içi bir izleme aracıdır; veli karnesinde gösterilmez.</li>
           </ul>
           {manager && <ScoreSettingsForm initial={r.settings} dims={r.rows.map((x) => x.dims)} />}

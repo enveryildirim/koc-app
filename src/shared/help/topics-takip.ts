@@ -377,7 +377,7 @@ export const TOPICS_TAKIP: HelpTopic[] = [
     faq: [
       {
         q: "Başarı skoru nasıl hesaplanıyor?",
-        a: "Akademik düzey, Gelişim, Deneme katılımı, Devam ve Ödev boyutlarının ağırlıklı ortalamasıdır; verisi olmayan boyut hesaba katılmaz. Ağırlıkları ve “İyi / İzlenmeli” eşiklerini sekmenin altındaki “Skor nasıl hesaplanıyor, ayarlar” bölümünden değiştirebilirsiniz.",
+        a: "Akademik düzey, Gelişim, Deneme katılımı, Devam ve Ödev boyutlarının ağırlıklı ortalamasıdır; verisi olmayan boyut hesaba katılmaz. İki boyuttan azı ölçüldüyse “Yeterli veri yok” yazar. Gelişimde yalnız soru sayısı benzer denemelerin netleri karşılaştırılır. Ağırlıkları ve “İyi / İzlenmeli” eşiklerini sekmenin altındaki “Skor nasıl hesaplanıyor, ayarlar” bölümünden değiştirebilirsiniz.",
       },
       {
         q: "Veliler başarı skorunu görür mü?",

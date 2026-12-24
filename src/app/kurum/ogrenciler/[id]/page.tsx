@@ -148,7 +148,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </div>
         )}
         {results.length === 0 && personal.length === 0 && periodExams.length === 0 && <div className="card p-6 text-sm text-lead">Henüz deneme sonucu yok.</div>}
-        {examsByType.map(({ type, sections: secs, rows, avgNets: avg, avgTotal, avgScore, maxNet }) => {
+        {examsByType.map(({ type, sections: secs, rows, avgNets: avg, avgTotal, avgScore, maxNet, compared, comparedLength }) => {
           return (
             <div key={type} className="card mb-4 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/70 px-4 py-3">
@@ -158,7 +158,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     Birleştirilmiş karne
                   </Link>
                 </h3>
-                <NetTrend values={rows.map((x) => x.result.totalNet)} max={maxNet} />
+                <NetTrend values={compared.map((r) => r.totalNet)} max={maxNet} length={comparedLength} />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -190,7 +190,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                       </tr>
                     ))}
                     <tr className="border-t-2 border-graphite bg-paper font-semibold">
-                      <td className={td} colSpan={2}>Ortalama (birleştirilmiş)</td>
+                      <td className={td} colSpan={2}>Ortalama ({comparedLength ? `${comparedLength} soruluk ${compared.length} deneme` : "birleştirilmiş"})</td>
                       {avg.map((a, si) => (
                         <td key={si} className={`${td} text-right tabular-nums`}>{a === null ? "—" : fmtNet(a)}</td>
                       ))}
@@ -289,7 +289,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 }
 
 /** Küçük net gelişim grafiği (SVG). */
-function NetTrend({ values, max }: { values: number[]; max: number }) {
+function NetTrend({ values, max, length }: { values: number[]; max: number; length: string }) {
   if (values.length < 2) return null;
   const w = 160;
   const h = 36;
@@ -297,7 +297,7 @@ function NetTrend({ values, max }: { values: number[]; max: number }) {
   const up = values[values.length - 1] >= values[0];
   return (
     <div className="flex items-center gap-2 text-xs text-lead">
-      Net gelişimi
+      Net gelişimi{length && ` (${length} soruluk)`}
       <svg width={w} height={h} className="overflow-visible">
         <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={up ? "#059669" : "#dc2626"} strokeWidth={2} />
         {pts.map(([x, y], i) => (

@@ -127,7 +127,7 @@ export default async function Page() {
         {can.commonExams && <Kpi
           label="Son deneme ortalaması"
           value={lastExam && lastExam.avgNet !== null ? fmtNet(lastExam.avgNet) : "—"}
-          hint={lastExam ? `${lastExam.name}, ${lastExam.participants} öğrenci` : "Henüz deneme yok"}
+          hint={lastExam ? `${lastExam.name}, ${lastExam.participants} öğrenci` : "Henüz sonuç girilmedi"}
         />}
       </div>
 
@@ -223,7 +223,7 @@ export default async function Page() {
                 {exams.length === 0 && (
                   <tr>
                     <td className={`${td} text-lead`} colSpan={4}>
-                      Henüz deneme yok. <Link href="/kurum/denemeler" className="font-semibold text-graphite underline decoration-ink/40 underline-offset-4">İlk denemeyi oluşturun</Link>.
+                      Sonucu girilmiş deneme yok. <Link href="/kurum/denemeler" className="font-semibold text-graphite underline decoration-ink/40 underline-offset-4">Denemeleri açın</Link>.
                     </td>
                   </tr>
                 )}

@@ -44,6 +44,23 @@ describe("başarı skoru", () => {
     expect(totalScore(dims, DEFAULT_SCORE_SETTINGS)).toBe(64);
   });
 
+  it("tek ölçümle skor ve risk durumu verilmez, açıklaması kalır", () => {
+    const one = { ...empty, attendance: { total: 20, present: 14, absent: 6 } };
+    const r = scoreStudent(one, DEFAULT_SCORE_SETTINGS);
+    expect(r).toMatchObject({ score: null, level: null });
+    expect(r.reasons).toHaveLength(1);
+    // Kurum yalnız devama ağırlık verdiyse tek boyut yeterlidir
+    const only = { ...DEFAULT_SCORE_SETTINGS, weights: { ACADEMIC: 0, GROWTH: 0, PARTICIPATION: 0, ATTENDANCE: 20, HOMEWORK: 0 } };
+    expect(scoreStudent(one, only).level).toBe("RISK");
+  });
+
+  it("soru sayısı farklı deneme dışarıda kaldıysa açıklama kullanılan soru sayısını söyler", () => {
+    const nets = [{ name: "a", net: 70 }, { name: "b", net: 60 }];
+    const s = { ...empty, nets, netsType: "LGS", attendance: { total: 10, present: 10, absent: 0 } };
+    expect(scoreStudent(s, DEFAULT_SCORE_SETTINGS).reasons).toEqual(["Son 2 LGS denemesinde net 10 düştü"]);
+    expect(scoreStudent({ ...s, netsLength: "90" }, DEFAULT_SCORE_SETTINGS).reasons).toEqual(["90 soruluk son 2 LGS denemesinde net 10 düştü"]);
+  });
+
   it.each([
     [70, "GOOD"],
     [69, "WATCH"],

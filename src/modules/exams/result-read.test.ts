@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { columnIndex, examKind, examStatus, isReportedExam, sectionColumns, sectionIsSubject, statsByColumn } from "./result-read";
+import { columnIndex, comparableExams, examKind, examStatus, isReportedExam, questionRange, sectionColumns, sectionIsSubject, statsByColumn } from "./result-read";
 
 const stat = (net: number) => ({ d: net, y: 0, b: 0, net });
 const json = (...nets: number[]) => JSON.stringify(nets.map(stat));
+
+describe("karşılaştırılabilir denemeler", () => {
+  const pick = (...items: [string, number][]) => comparableExams(items, ([type, questions]) => ({ type, questions }));
+  it("kısa deneme uzun denemelerle aynı gruba girmez", () => {
+    expect(pick(["LGS", 90], ["LGS", 90], ["LGS", 24])).toEqual([["LGS", 90], ["LGS", 90]]);
+    expect(pick(["LGS", 90], ["LGS", 24], ["LGS", 24])).toEqual([["LGS", 24], ["LGS", 24]]);
+  });
+  it("tür ayrılır, birkaç soruluk fark ayırmaz; benzeri yoksa son deneme kalır", () => {
+    expect(pick(["TYT", 120], ["TYT", 118], ["AYT", 80])).toEqual([["TYT", 120], ["TYT", 118]]);
+    expect(pick(["LGS", 90], ["LGS", 24])).toEqual([["LGS", 24]]);
+    expect(pick()).toEqual([]);
+  });
+  it("soru sayısı aralığı", () => {
+    expect([questionRange([90, 90]), questionRange([90, 88])]).toEqual(["90", "88–90"]);
+  });
+});
 
 describe("deneme türü", () => {
   const base = { purpose: "EXAM", targetStudentId: null, courseId: null, personalization: null };
