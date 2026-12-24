@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { OutcomeRow } from "@/modules/curriculum";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import CommonFields from "./CommonFields";
 import PasteSplitter from "./PasteSplitter";
 import SingleWriter from "./SingleWriter";
@@ -37,6 +38,14 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
       return n;
     });
   const [mode, setMode] = useState<"single" | "paste">(edit ? "single" : initialMode);
+  // İki sekme de açık tutulur: sekme değişince yazılan silinmez. Çıkış uyarısı ikisi için tektir.
+  const [unsaved, setUnsaved] = useState({ single: false, paste: false });
+  const [initialCommon] = useState(common);
+  const setSingleUnsaved = useCallback((on: boolean) => setUnsaved((u) => ({ ...u, single: on })), []);
+  const setPasteUnsaved = useCallback((on: boolean) => setUnsaved((u) => ({ ...u, paste: on })), []);
+  const [done, setDone] = useState(false);
+  const tagsChanged = !!edit && JSON.stringify(common) !== JSON.stringify(initialCommon);
+  useLeaveWarning(!done && (unsaved.single || unsaved.paste || tagsChanged), "Yazdığınız soru kaydedilmedi. Sayfadan çıkarsanız silinir. Çıkılsın mı?");
 
   return (
     <div>
@@ -52,7 +61,10 @@ export default function QuestionWriter({ subjects, topics, grades, outcomes = []
         </div>
       )}
 
-      {mode === "single" ? <SingleWriter common={common} setCommon={setCommon} edit={edit} returnTo={returnTo} /> : <PasteSplitter common={common} />}
+      <div hidden={mode !== "single"}>
+        <SingleWriter common={common} setCommon={setCommon} edit={edit} returnTo={returnTo} onUnsaved={setSingleUnsaved} onDone={() => setDone(true)} />
+      </div>
+      {!edit && <div hidden={mode !== "paste"}><PasteSplitter common={common} onUnsaved={setPasteUnsaved} /></div>}
     </div>
   );
 }

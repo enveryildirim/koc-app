@@ -31,3 +31,28 @@ it("yalnızca bölünememiş görünen metinde yapay zekâ önerilir", () => {
   expect(unsplit("Bir paragraf.\n\nBaşka bir paragraf.")).toBe(true);
   expect(unsplit("uzun metin ".repeat(80))).toBe(true);
 });
+
+it.each([
+  ["yan yana küçük harf", "a) İstanbul b) Ankara c) İzmir d) Bursa"],
+  ["parantezli, yan yana", "(A) İstanbul (B) Ankara (C) İzmir (D) Bursa"],
+  ["parantezli, alt alta", "(A) İstanbul\n(B) Ankara\n(C) İzmir\n(D) Bursa"],
+  ["iki satıra bölünmüş", "a) İstanbul b) Ankara\nc) İzmir d) Bursa"],
+])("şıklar tanınır: %s", (_, options) => {
+  expect(splitPasted(`1. Başkent neresidir?\n${options}\nCevap: B`)).toMatchObject([
+    { type: "MC", stem: "Başkent neresidir?", options: ["İstanbul", "Ankara", "İzmir", "Bursa"], answer: "B", doubt: "" },
+  ]);
+});
+
+it("ayrılamayan şık metinden silinmez, uyarı verilir", () => {
+  const [q] = splitPasted("1. Hangisi doğrudur?\na) Yalnız biri");
+  expect(q).toMatchObject({ type: "OPEN", stem: "Hangisi doğrudur?\nA) Yalnız biri" });
+  expect(q.doubt).not.toBe("");
+});
+
+it("numaralı öncüller tahminle birleştirilmez, uyarı verilir", () => {
+  const doubts = (text: string) => splitPasted(text).filter((q) => q.doubt).length;
+
+  expect(doubts("1. Verilenlerden;\n1. Demir\n2. Bakır\n3. Cam\nhangileri metaldir?\nA) Yalnız 1\nB) 1 ve 2")).toBeGreaterThan(0);
+  expect(doubts("1. Birinci?\nA) x\nB) y\n2. İkinci?\nA) x\nB) y\nÇözüm: Adımlar\n1. Topla\n2. Böl")).toBe(0);
+  expect(doubts("1. Verilenlerden;\nI. Demir\nII. Cam\nhangisi metaldir?\nA) I\nB) II")).toBe(0);
+});

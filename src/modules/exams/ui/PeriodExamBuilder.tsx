@@ -6,6 +6,7 @@ import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import { isOptical, opticalLetter } from "@/modules/question-bank";
 import Drawer from "@/shared/ui/Drawer";
 import { send } from "@/shared/ui/request";
+import { useLeaveWarning } from "@/shared/ui/useLeaveWarning";
 import type { PeriodDraftData } from "../internal/period-exam-drafts";
 import type { periodExamCandidates, periodExamRoster, previewPeriodExam } from "../internal/period-exams";
 import PeriodExamPreview from "./PeriodExamPreview";
@@ -132,12 +133,7 @@ export default function PeriodExamBuilder({ students, subjects, institutionId, a
     return () => { current = false; };
   }, [active, outcome, search, usage, page]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useLeaveWarning(dirty, "Denemedeki değişiklikler kaydedilmedi. Sayfadan çıkarsanız silinir. Çıkılsın mı?");
 
   function changed() {
     setPreview(null);
