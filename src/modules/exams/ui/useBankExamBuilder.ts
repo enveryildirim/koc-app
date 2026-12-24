@@ -79,6 +79,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   const [mix, setMix] = useState({ 1: 0, 2: 0, 3: 0 } as Record<number, number>);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+  /** Yan panelde büyük gösterilen soru ve önceki / sonraki ile gezilen liste */
+  const [reading, setReading] = useState<{ id: string; ids: string[] } | null>(null);
   /** Oluşturulan sınav: yönlendirme gecikirse (ör. geliştirme sunucusu sayfayı derlerken) bağlantı da gösterilir */
   const [created, setCreated] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -439,6 +441,8 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     create,
     preview,
     setPreview,
+    reading,
+    setReading,
   };
 }
 

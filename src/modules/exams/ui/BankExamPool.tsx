@@ -1,12 +1,29 @@
+import { useEffect, useState } from "react";
 import { DIFFICULTY, QUESTION_TYPES, type QuestionType } from "@/modules/question-bank";
 import { bankTopicName, gradeName, PAGE } from "./bankExam";
 import BankExamAutoPick from "./BankExamAutoPick";
-import { ClashNote, Thumb } from "./BankExamParts";
+import { ClashNote, ReadableQuestion, Thumb } from "./BankExamParts";
 import type { BankExamBuilderState } from "./useBankExamBuilder";
+
+const DENSE_KEY = "bank-exam:dense";
 
 /** Soru havuzu: süzgeçler, otomatik seçim ve eklenebilir soru kartları. */
 export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
-  const { pool, addedInPool, f, filter, subjects, grades, gradeChoices, topicChoices, topicGroups, room, course, seenByRoom, hiddenOpen, shown, setShown, where, sec, secs, add, remove, nearChosen } = b;
+  const { pool, addedInPool, f, filter, subjects, grades, gradeChoices, topicChoices, topicGroups, room, course, seenByRoom, hiddenOpen, shown, setShown, where, sec, secs, add, remove, nearChosen, setReading } = b;
+  // Geniş: tek sütun, okunur yazı (varsayılan); sık: iki sütun, küçük önizleme. Seçim tarayıcıda hatırlanır.
+  const [dense, setDense] = useState(false);
+  useEffect(() => {
+    try {
+      setDense(localStorage.getItem(DENSE_KEY) === "1");
+    } catch { /* depolama kapalıysa varsayılan kalır */ }
+  }, []);
+  function changeDense(next: boolean) {
+    setDense(next);
+    try {
+      localStorage.setItem(DENSE_KEY, next ? "1" : "0");
+    } catch { /* seçim yalnızca bu sayfada geçerli olur */ }
+  }
+  const open = (id: string) => setReading({ id, ids: pool.map((q) => q.id) });
   return (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
@@ -14,6 +31,11 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
         <span className="num text-[13px] text-lead">
           {pool.length} soru{addedInPool > 0 ? ` · ${addedInPool} tanesi eklendi` : ""}
         </span>
+        <div className="ml-auto flex rounded-md border border-rule text-[13px]" role="group" aria-label="Soru görünümü">
+          {([[false, "Geniş", "Sorular okunur boyutta, alt alta"], [true, "Sık", "Küçük önizleme, ekranda daha çok soru"]] as const).map(([v, label, hint]) => (
+            <button key={label} type="button" aria-pressed={dense === v} title={hint} onClick={() => changeDense(v)} className={`rounded-md px-2.5 py-1 ${dense === v ? "bg-mist font-semibold" : "text-lead hover:text-graphite"}`}>{label}</button>
+          ))}
+        </div>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <select className="input w-auto" value={f.subject} onChange={(e) => filter({ subject: e.target.value, topic: "" })} aria-label="Ders">
@@ -70,20 +92,18 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
           </button>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul className={`grid grid-cols-1 ${dense ? "gap-2 sm:grid-cols-2" : "gap-3"}`}>
           {pool.slice(0, shown).map((q) => {
             const at = where.get(q.id);
             const topic = bankTopicName(q);
             return (
               <li key={q.id} className={`card flex flex-col overflow-hidden ${at ? "ring-2 ring-emerald-600/70" : ""}`}>
-                {at ? (
-                  <div className="bg-surface p-1.5 opacity-60">
-                    <Thumb q={q} card className={q.content ? "max-h-44 px-1" : "mx-auto max-h-44 w-auto"} />
-                  </div>
-                ) : (
-                  <button onClick={() => add([q.id])} className="block bg-surface p-1.5 text-left" title={`“${sec.name}” bölümüne ekle`}>
+                {dense ? (
+                  <button type="button" aria-haspopup="dialog" onClick={() => open(q.id)} className="block cursor-zoom-in bg-surface p-1.5 text-left" title="Soruyu büyüt">
                     <Thumb q={q} card className={q.content ? "max-h-44 px-1" : "mx-auto max-h-44 w-auto"} />
                   </button>
+                ) : (
+                  <ReadableQuestion q={q} onOpen={() => open(q.id)} />
                 )}
                 <div className="mt-auto flex items-center gap-1.5 border-t border-rule px-2 py-1 text-xs text-lead">
                   <span className="min-w-0 truncate" title={topic || q.subject}>{topic || q.subject}</span>
@@ -106,7 +126,7 @@ export default function BankExamPool({ b }: { b: BankExamBuilderState }) {
                     <button className="ml-auto rounded px-2 py-0.5 text-lead ring-1 ring-rule hover:text-red-700" onClick={() => remove(q.id)}>Çıkar</button>
                   </div>
                 ) : (
-                  <button className="border-t border-rule px-2 py-1.5 text-[13px] font-semibold hover:bg-graphite/5" onClick={() => add([q.id])}>
+                  <button className="border-t border-rule px-2 py-1.5 text-[13px] font-semibold hover:bg-graphite/5" onClick={() => add([q.id])} title={`“${sec.name}” bölümüne ekle`}>
                     + Ekle{secs.length > 1 && <span className="font-normal text-lead"> → {sec.name}</span>}
                   </button>
                 )}

@@ -545,7 +545,8 @@ export const TOPICS_GUNLUK: HelpTopic[] = [
         title: "Havuzdan deneme kurmak",
         steps: [
           "“Ne hazırlıyorsunuz?” ve “Kimin için?” seçin, adı, türü ve tarihi girin.",
-          "“Soru havuzu” bölümünde ders, düzey, konu ve zorlukla süzüp sorulara “+ Ekle” ile ekleyin.",
+          "“Soru havuzu” bölümünde ders, düzey, konu ve zorlukla süzüp soruları “+ Ekle” ile ekleyin.",
+          "Soruyu büyük okumak için üstüne tıklayın; açılan panelde “Önceki” / “Sonraki” ile gezip oradan da ekleyebilirsiniz.",
           "İsterseniz “Otomatik seç” ile zorluğa ya da konulara göre soru sayısı yazıp ekletin.",
           "“Önizle” ile kontrol edip “Denemeyi oluştur” düğmesine basın.",
         ],

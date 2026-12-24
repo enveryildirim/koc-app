@@ -229,7 +229,7 @@ export const HOWTOS: HowToSpec[] = [
     id: "havuzdan-sinav",
     title: "Havuzdan sınav hazırlamak",
     who: "Yönetici · Soru havuzu",
-    steps: ["“Havuzdan sınav”: kimin için olduğunu seçip adı yazın.", "Sorulara tıklayarak ekleyin ya da “Otomatik seç”i kullanın.", "“Denemeyi oluştur”a basın; kitapçık, optik form ve cevap anahtarı hazır."],
+    steps: ["“Havuzdan sınav”: kimin için olduğunu seçip adı yazın.", "Soruları “+ Ekle” ile ekleyin ya da “Otomatik seç”i kullanın.", "“Denemeyi oluştur”a basın; kitapçık, optik form ve cevap anahtarı hazır."],
     segments: [
       {
         device: "desktop",

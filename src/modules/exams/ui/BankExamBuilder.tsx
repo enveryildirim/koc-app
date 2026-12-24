@@ -2,6 +2,7 @@
 import BankExamMeta from "./BankExamMeta";
 import BankExamPool from "./BankExamPool";
 import BankExamPreview from "./BankExamPreview";
+import BankExamReader from "./BankExamReader";
 import BankExamSectionTabs from "./BankExamSectionTabs";
 import BankExamSelected from "./BankExamSelected";
 import StudentExamTopicPicker from "./StudentExamTopicPicker";
@@ -35,6 +36,7 @@ export default function BankExamBuilder(props: BankExamBuilderProps) {
         <button className="btn-secondary py-1" disabled={!total} onClick={() => setPreview(true)}>Önizle</button>
         <button className="btn-primary py-1" disabled={busy || !!created} onClick={create}>{isEdit ? "Kaydet" : "Oluştur"}</button>
       </div>
+      <BankExamReader b={b} />
       {preview && <BankExamPreview name={meta.name.trim() || suggestedName} secs={secs} byId={byId} onClose={() => setPreview(false)} />}
     </div>
   );

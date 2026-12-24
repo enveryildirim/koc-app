@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { SIMILAR_KINDS, type SimilarKind } from "@/modules/question-bank";
 import QuestionView from "@/modules/question-bank/ui/QuestionView";
 import { IMG, type Item } from "./bankExam";
@@ -12,6 +13,44 @@ export function Thumb({ q, className, card = false }: { q: Item; className: stri
     );
   // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
   return <img src={IMG(q.id)} alt="" loading="lazy" className={`bg-white object-contain ${className}`} />;
+}
+
+/**
+ * Havuzun geniş görünümünde soru: okunur yazı, kesilmiş soruda küçültülmemiş görsel. Tıklayınca büyük açılır.
+ * Çok uzun soru kısaltılır; sığmayan soruda "Devamını göster" çıkar.
+ */
+export function ReadableQuestion({ q, onOpen }: { q: Item; onOpen: () => void }) {
+  const box = useRef<HTMLButtonElement>(null);
+  const inner = useRef<HTMLSpanElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    if (full || !box.current || !inner.current) return;
+    const outer = box.current;
+    // Görsel sonradan yüklenince ve sütun genişliği değişince yeniden ölçülür
+    const seen = new ResizeObserver(() => setOverflows(outer.scrollHeight > outer.clientHeight + 1));
+    seen.observe(inner.current);
+    return () => seen.disconnect();
+  }, [full]);
+  return (
+    <>
+      <button ref={box} type="button" aria-haspopup="dialog" title="Soruyu büyüt" onClick={onOpen} className={`block w-full cursor-zoom-in overflow-hidden bg-surface text-left text-graphite ${full ? "" : "max-h-[28rem]"}`}>
+        <span ref={inner} className="block p-3">
+          {q.content ? (
+            <QuestionView type={q.type} content={q.content} imageSrc={q.hasImage ? IMG(q.id) : null} narrow />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- kimlik doğrulamalı görsel
+            <img src={IMG(q.id)} alt="" loading="lazy" className="mx-auto block h-auto max-w-full bg-white" />
+          )}
+        </span>
+      </button>
+      {(overflows || full) && (
+        <button type="button" aria-expanded={full} className="border-t border-dashed border-rule px-2 py-1.5 text-[13px] text-lead underline underline-offset-2 hover:text-graphite" onClick={() => setFull(!full)}>
+          {full ? "Kısalt" : "Devamını göster"}
+        </button>
+      )}
+    </>
+  );
 }
 
 /** Yukarı / aşağı / çıkar düğmesi: parmakla da rahat basılacak boyutta (32 px). */
