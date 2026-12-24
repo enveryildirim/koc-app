@@ -1,6 +1,8 @@
 "use client";
 import { matchOutcome, normGrade, subjectKey, type OutcomeRow } from "@/modules/curriculum";
 import { DIFFICULTY } from "../index";
+import SelectOrNew from "@/shared/ui/SelectOrNew";
+import SubjectSelect from "./SubjectSelect";
 import type { Common, EditItem } from "./writerShared";
 
 type Props = {
@@ -20,7 +22,7 @@ export default function CommonFields({ common, setCommon, subjects, topics, grad
   const sk = subjectKey(common.subject);
   const setTopics = outcomes.filter((o) => subjectKey(o.subject) === sk && (!common.grade || o.grade === normGrade(common.grade))).map((o) => o.topic);
   const known = Object.entries(topics).filter(([s]) => subjectKey(s) === sk).flatMap(([, l]) => l);
-  const topicList = [...new Set([...setTopics, ...(common.subject ? known : Object.values(topics).flat())])];
+  const topicList = [...new Set([...setTopics, ...known])];
   const linked = matchOutcome(outcomes, common);
   const hasSet = !!sk && outcomes.some((o) => subjectKey(o.subject) === sk);
 
@@ -28,7 +30,7 @@ export default function CommonFields({ common, setCommon, subjects, topics, grad
     <div className="card mb-3 flex flex-wrap items-end gap-2 px-3 py-2.5">
       <label className="w-40">
         <span className="text-xs text-lead">Ders</span>
-        <input className="input" list="qw-subjects" value={common.subject} onChange={(e) => setCommon({ subject: e.target.value })} placeholder="Seçin ya da yazın" />
+        <SubjectSelect value={common.subject} onChange={(subject) => setCommon({ subject })} subjects={subjects} />
       </label>
       <label>
         <span className="text-xs text-lead">Düzey</span>
@@ -39,7 +41,7 @@ export default function CommonFields({ common, setCommon, subjects, topics, grad
       </label>
       <label className="min-w-48 flex-1">
         <span className="text-xs text-lead">Konu</span>
-        <input className="input" list="qw-topics" value={common.topic} onChange={(e) => setCommon({ topic: e.target.value })} placeholder={topicList.length ? "Müfredattan seçin" : "İsteğe bağlı"} />
+        <SelectOrNew value={common.topic} onChange={(topic) => setCommon({ topic })} options={topicList} empty="Seçin (isteğe bağlı)" newLabel="Listede olmayan konu yaz" placeholder="Konuyu yazın (isteğe bağlı)" />
       </label>
       <label>
         <span className="text-xs text-lead">Zorluk</span>
@@ -51,8 +53,6 @@ export default function CommonFields({ common, setCommon, subjects, topics, grad
         <span className="text-xs text-lead">Kaynak <span className="text-lead">(isteğe bağlı)</span></span>
         <input className="input" maxLength={200} value={common.sourceNote} onChange={(e) => setCommon({ sourceNote: e.target.value })} placeholder="Ör. X Yayınları, s. 42 · kendi sorumuz" />
       </label>
-      <datalist id="qw-subjects">{subjects.map((s) => <option key={s} value={s} />)}</datalist>
-      <datalist id="qw-topics">{topicList.map((s) => <option key={s} value={s} />)}</datalist>
       <p className="w-full text-xs text-lead">
         {linked ? (
           <span className="text-graphite">

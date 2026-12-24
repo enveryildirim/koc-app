@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ANSWERS, DIFFICULTY, LIMITS, detectQuestions, type Crop, type QuestionMeta, type QuestionOrigin } from "../index";
 import { applyTopicDown, compareCrops, cropSourceNote, parseQuestionNumber, reorderAndRenumber, type CropReadingOrder } from "../crop-numbering";
 import { autoDetectSummary, suggestionsByPage, type AutoDetectStatus } from "../auto-detect";
+import SubjectSelect from "./SubjectSelect";
+import SelectOrNew from "@/shared/ui/SelectOrNew";
 
 /** review / notes: soru bulucunun şüphesi (kırmızı kutu) ve sebepleri. */
 type Box = { id: string; crop: Crop; origin: QuestionOrigin; answer: string; topic: string; difficulty?: number; number?: string; review?: boolean; notes?: string[] };
@@ -585,11 +587,11 @@ export default function CropStudio(props: {
             <div className="mt-2 grid grid-cols-2 gap-2">
               <label className="col-span-2">
                 <span className="label">Ders</span>
-                <input className="input" list="qb-subjects" value={defaults.subject} onChange={(e) => setDefaults({ ...defaults, subject: e.target.value })} placeholder="Ör. Matematik" />
+                <SubjectSelect value={defaults.subject} onChange={(subject) => setDefaults({ ...defaults, subject })} subjects={props.subjects} />
               </label>
               <label className="col-span-2">
                 <span className="label">Varsayılan konu</span>
-                <input className="input" list="qb-topics" value={defaults.topic} onChange={(e) => setDefaults({ ...defaults, topic: e.target.value })} placeholder="Ör. Üslü sayılar" />
+                <SelectOrNew value={defaults.topic} onChange={(topic) => setDefaults({ ...defaults, topic })} options={topicOptions} empty="Seçin (isteğe bağlı)" newLabel="Listede olmayan konu yaz" placeholder="Ör. Üslü sayılar" />
               </label>
               <label>
                 <span className="label">Düzey</span>
@@ -614,8 +616,6 @@ export default function CropStudio(props: {
               </label>
             </div>
           )}
-          <datalist id="qb-subjects">{props.subjects.map((s) => <option key={s} value={s} />)}</datalist>
-          <datalist id="qb-topics">{topicOptions.map((s) => <option key={s} value={s} />)}</datalist>
         </section>
 
         <section className="card p-3">
@@ -849,13 +849,15 @@ export default function CropStudio(props: {
                     {isSel ? (
                       <div className="mt-2 space-y-1.5 pl-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1">
-                          <input
+                          <SelectOrNew
                             className="input min-w-0 flex-1 px-2 py-1 text-xs"
-                            list="qb-topics"
-                            placeholder={defaults.topic ? `Varsayılan: ${defaults.topic}` : "Konu yazın veya seçin…"}
+                            options={topicOptions}
+                            empty={defaults.topic ? `Varsayılan: ${defaults.topic}` : "Konu seçin"}
+                            newLabel="Listede olmayan konu yaz"
+                            placeholder={defaults.topic ? `Varsayılan: ${defaults.topic}` : "Konuyu yazın"}
                             value={b.topic}
                             disabled={busy}
-                            onChange={(e) => setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, topic: e.target.value } : x)))}
+                            onChange={(topic) => setPageBoxes((l) => l.map((x) => (x.id === b.id ? { ...x, topic } : x)))}
                             aria-label={`${i + 1}. soru konusu`}
                           />
                           <button

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import { send } from "@/shared/ui/request";
+import SelectOrNew from "@/shared/ui/SelectOrNew";
 import FirstUse from "@/shared/ui/FirstUse";
 
 export type ClassRow = { id: string; name: string; level: string; students: number; members: number; courses: number; mentor: string | null };
@@ -145,8 +146,7 @@ export default function ClassManager({ classes, open, levels = [], academicYearI
           </div>
           <div>
             <label className="label" htmlFor="cls-level">Düzey</label>
-            <input id="cls-level" className="input" list="cls-levels" placeholder="ör. 9 ya da Seviye-2" value={level} onChange={(e) => setLevel(e.target.value)} />
-            <datalist id="cls-levels">{levels.map((l) => <option key={l} value={l} />)}</datalist>
+            <SelectOrNew id="cls-level" value={level} onChange={setLevel} options={levels} empty="—" newLabel="Yeni düzey yaz" placeholder="ör. 9 ya da Seviye-2" />
             <p className="mt-1 text-[12.5px] text-lead">Aynı düzeydeki sınıflar müfredatı ve karşılaştırmaları paylaşır. “Kaydet ve yenisini ekle” düzeyi korur.</p>
           </div>
           {err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}

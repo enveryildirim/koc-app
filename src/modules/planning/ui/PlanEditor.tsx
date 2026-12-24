@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Minus, Plus, X } from "lucide-react";
 import { send } from "@/shared/ui/request";
+import SelectOrNew from "@/shared/ui/SelectOrNew";
 import { schoolYearRange } from "../calendar";
 import { editPlan, formatPlan, mondayOf, parsePlan, PLAN_HELP, planRows, type PlanEdit, type Range } from "../plan";
 import { addDays, fmtDay, ymd } from "@/shared/date";
@@ -324,17 +325,16 @@ export default function PlanEditor(p: Props) {
           </span>
           {view === "weeks" && (
             <form className="ml-auto flex w-full gap-2 sm:w-auto" onSubmit={(e) => { e.preventDefault(); add(); }}>
-              <input
+              <SelectOrNew
                 className="input min-w-0 flex-1 py-1 text-sm sm:w-72"
-                list="plan-missing-topics"
-                placeholder={missing.length ? `Konu ekle (müfredatta ${missing.length} konu planda yok)` : "Konu ekle"}
+                options={missing.map((l) => l.topic)}
+                empty={`Konu ekle (müfredatta ${missing.length} konu planda yok)`}
+                newLabel="Listede olmayan konu yaz"
+                placeholder="Eklenecek konuyu yazın"
                 value={adding}
-                onChange={(e) => setAdding(e.target.value)}
+                onChange={setAdding}
                 aria-label="Eklenecek konu"
               />
-              <datalist id="plan-missing-topics">
-                {missing.map((l, i) => <option key={i} value={l.topic} />)}
-              </datalist>
               <button className="btn-secondary py-1" disabled={locked || !adding.trim()}>Ekle</button>
             </form>
           )}

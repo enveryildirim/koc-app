@@ -144,7 +144,10 @@ const FLOWS = {
     await page.goto(`${BASE}/kurum/siniflar?new=1`);
     const drawer = page.getByRole("dialog", { name: "Yeni sınıf" });
     await drawer.locator("#cls-name").fill("9-B");
-    await drawer.locator("#cls-level").fill("9");
+    // Düzey listede varsa seçim kutusu, hiç düzey yoksa yazı alanıdır
+    const level = drawer.locator("#cls-level");
+    if (await level.evaluate((el) => el.tagName === "SELECT")) await level.selectOption("9");
+    else await level.fill("9");
     const save = drawer.getByRole("button", { name: "Kaydet", exact: true });
     await shot(page, "sinif-form", { name: drawer.locator("#cls-name"), level: drawer.locator("#cls-level"), save });
     await save.click();

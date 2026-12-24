@@ -3,6 +3,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { send } from "@/shared/ui/request";
+import SelectOrNew from "@/shared/ui/SelectOrNew";
 import Drawer, { enterSubmits } from "@/shared/ui/Drawer";
 import FirstUse from "@/shared/ui/FirstUse";
 import { subjectKey } from "@/modules/catalog";
@@ -174,17 +175,17 @@ export default function CourseAdmin({
       )}
       <div>
         <label className="label" htmlFor="course-name">Ders adı</label>
-        <input
+        <SelectOrNew
           id="course-name"
-          className="input"
-          list="course-names"
+          options={catalog.map((s) => s.name)}
+          empty="Seçin"
+          newLabel="Yeni ders yaz"
           placeholder="ör. Fizik"
           value={d.name}
-          onChange={(e) =>
-            set({ ...d, name: e.target.value, ...(adding && !kindTouched ? { kind: inCatalog(e.target.value)?.kind ?? guessCourseKind(e.target.value) } : {}) })
+          onChange={(name) =>
+            set({ ...d, name, ...(adding && !kindTouched ? { kind: inCatalog(name)?.kind ?? guessCourseKind(name) } : {}) })
           }
         />
-        <datalist id="course-names">{catalog.map((s) => <option key={s.name} value={s.name} />)}</datalist>
         {nameHint(d.name, adding)}
       </div>
       <div>
