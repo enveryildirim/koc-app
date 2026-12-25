@@ -18,19 +18,24 @@ export function examFormSpec(name: string, type: string, secs: ExamSection[], le
     // Kitapçıkla birlikte basılan formda kitapçık türü dolu gelir
     ...(opts.booklet && letters.length > 1 && letters.includes(opts.booklet) ? { markedBooklet: opts.booklet } : {}),
     sections: secs.map((s) => ({ name: s.name, count: s.count })),
+    continuousNumbers: true,
     questions: secs.flatMap((s) => Array.from({ length: s.count }, () => ({ choiceCount: c }))),
   };
 }
 
 /** Her kitapçık için optik tarayıcının kullandığı anahtar. */
 export function examKeys(secs: ExamSection[], letters: readonly string[]) {
-  const build = (b: string): ExamKeyItem[] =>
-    secs.flatMap((s) => {
+  const build = (b: string): ExamKeyItem[] => {
+    let offset = 0;
+    return secs.flatMap((s) => {
+      const start = offset;
+      offset += s.count;
       const key = keyFor(s, b);
       return Array.from({ length: s.count }, (_, i) => {
         const k = LETTERS.indexOf(key[i] ?? "");
-        return { points: 1, correct: k >= 0 ? [k] : [], number: i + 1, section: s.name };
+        return { points: 1, correct: k >= 0 ? [k] : [], number: start + i + 1, section: s.name };
       });
     });
+  };
   return Object.fromEntries(letters.map((b) => [b, build(b)])) as { A: ExamKeyItem[] } & Record<string, ExamKeyItem[]>;
 }

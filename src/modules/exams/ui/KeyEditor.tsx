@@ -28,7 +28,64 @@ type OrderTexts = Partial<Record<AltBooklet, string>>;
 
 const ALTS = ["B", "C", "D"] as const;
 const keyField = (b: string) => (b === "A" ? "keyA" : KEY_FIELD[b as AltBooklet]);
-const orderTexts = (s: Sec): OrderTexts => Object.fromEntries(ALTS.map((b) => [b, (s[ORDER_FIELD[b]] ?? []).map((i) => i + 1).join(" ")]));
+
+function sectionOffsets(sections: { count: number }[]) {
+  let offset = 0;
+  return sections.map((s) => {
+    const start = offset;
+    offset += s.count;
+    return start;
+  });
+}
+
+const orderTexts = (s: Sec, offset: number): OrderTexts =>
+  Object.fromEntries(ALTS.map((b) => [b, (s[ORDER_FIELD[b]] ?? []).map((i) => offset + i + 1).join(" ")]));
+
+function parseOrder(text: string, count: number, offset: number): number[] | undefined | null {
+  const nums = text.split(/[\s,;]+/).filter(Boolean).map(Number);
+  if (nums.length === 0) return undefined;
+  const min = offset + 1;
+  const max = offset + count;
+  if (nums.length !== count || new Set(nums).size !== count || nums.some((n) => !Number.isInteger(n) || n < min || n > max)) return null;
+  return nums.map((n) => n - min);
+}
+
+function shiftSectionTexts(
+  prevSections: Sec[],
+  nextSections: Sec[],
+  prevTopics: string[],
+  prevLevels: string[],
+  prevOrders: OrderTexts[],
+  indexMap: number[],
+) {
+  const oldOffsets = sectionOffsets(prevSections);
+  const newOffsets = sectionOffsets(nextSections);
+  const topics = indexMap.map((oldIdx, newIdx) => {
+    const raw = prevTopics[oldIdx] ?? "";
+    if (oldOffsets[oldIdx] === newOffsets[newIdx]) return raw;
+    const parsed = parseTopicSpec(raw, prevSections[oldIdx].count, oldOffsets[oldIdx]);
+    return parsed.errors.length ? raw : formatTopicSpec(parsed.topics, newOffsets[newIdx]);
+  });
+  const levels = indexMap.map((oldIdx, newIdx) => {
+    const raw = prevLevels[oldIdx] ?? "";
+    if (oldOffsets[oldIdx] === newOffsets[newIdx]) return raw;
+    const parsed = parseLevelSpec(raw, prevSections[oldIdx].count, oldOffsets[oldIdx]);
+    return parsed.errors.length ? raw : formatTopicSpec(parsed.levels, newOffsets[newIdx]);
+  });
+  const orders = indexMap.map((oldIdx, newIdx) => {
+    const raw = prevOrders[oldIdx] ?? {};
+    if (oldOffsets[oldIdx] === newOffsets[newIdx]) return raw;
+    const next: OrderTexts = {};
+    for (const b of ALTS) {
+      const text = raw[b];
+      if (!text) continue;
+      const parsed = parseOrder(text, prevSections[oldIdx].count, oldOffsets[oldIdx]);
+      next[b] = parsed ? parsed.map((n) => newOffsets[newIdx] + n + 1).join(" ") : text;
+    }
+    return next;
+  });
+  return { topics, levels, orders };
+}
 
 export default function KeyEditor({
   examId,
@@ -52,9 +109,10 @@ export default function KeyEditor({
   const [v, setV] = useState(initial);
   const [scoring, setScoring] = useState<Scoring>(initialScoring);
   // Konu ve eşleme metinleri (düzenlenirken serbest metin, kaydederken çözümlenir)
-  const [topicText, setTopicText] = useState(initial.sections.map((s) => formatTopicSpec(s.topics)));
-  const [levelText, setLevelText] = useState(initial.sections.map((s) => formatTopicSpec(s.levels)));
-  const [orderText, setOrderText] = useState<OrderTexts[]>(initial.sections.map(orderTexts));
+  const initialOffsets = sectionOffsets(initial.sections);
+  const [topicText, setTopicText] = useState(initial.sections.map((s, i) => formatTopicSpec(s.topics, initialOffsets[i])));
+  const [levelText, setLevelText] = useState(initial.sections.map((s, i) => formatTopicSpec(s.levels, initialOffsets[i])));
+  const [orderText, setOrderText] = useState<OrderTexts[]>(initial.sections.map((s, i) => orderTexts(s, initialOffsets[i])));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   /** Yapıştırılamayan anahtarın nedeni, ilgili alanın altında ("bölüm:kitapçık"). */
@@ -66,7 +124,16 @@ export default function KeyEditor({
   const letters = bookletLetters(v.booklets);
   const alts = letters.filter((b): b is AltBooklet => b !== "A");
 
-  const setSec = (i: number, p: Partial<Sec>) => setV({ ...v, sections: v.sections.map((s, j) => (j === i ? { ...s, ...p } : s)) });
+  const setSec = (i: number, p: Partial<Sec>) => {
+    const nextSections = v.sections.map((s, j) => (j === i ? { ...s, ...p } : s));
+    setV({ ...v, sections: nextSections });
+    if (p.count !== undefined && p.count !== v.sections[i].count) {
+      const shifted = shiftSectionTexts(v.sections, nextSections, topicText, levelText, orderText, nextSections.map((_, j) => j));
+      setTopicText(shifted.topics);
+      setLevelText(shifted.levels);
+      setOrderText(shifted.orders);
+    }
+  };
   const clean = (k: string) => k.toUpperCase().replace(/[^A-E? ]/g, "");
   function setKey(i: number, bk: string, result: ReturnType<typeof pasteKey>) {
     if ("error" in result) return setPasteError({ at: `${i}:${bk}`, text: result.error });
@@ -76,25 +143,21 @@ export default function KeyEditor({
   }
   const setAt = <T,>(arr: T[], i: number, val: T) => arr.map((x, j) => (j === i ? val : x));
 
-  function parseOrder(text: string, count: number): number[] | undefined | null {
-    const nums = text.split(/[\s,;]+/).filter(Boolean).map(Number);
-    if (nums.length === 0) return undefined;
-    if (nums.length !== count || new Set(nums).size !== count || nums.some((n) => !Number.isInteger(n) || n < 1 || n > count)) return null;
-    return nums.map((n) => n - 1);
-  }
+  const offsets = sectionOffsets(v.sections);
 
   async function save() {
     setMsg(null);
     const sections: Sec[] = [];
     for (const [i, s] of v.sections.entries()) {
-      const t = parseTopicSpec(topicText[i] ?? "", s.count);
+      const offset = offsets[i];
+      const t = parseTopicSpec(topicText[i] ?? "", s.count, offset);
       if (t.errors.length) return setMsg({ ok: false, text: `${s.name} konuları: ${t.errors[0]}` });
-      const lv = parseLevelSpec(levelText[i] ?? "", s.count);
+      const lv = parseLevelSpec(levelText[i] ?? "", s.count, offset);
       if (lv.errors.length) return setMsg({ ok: false, text: `${s.name} bilişsel düzeyleri: ${lv.errors[0]}` });
       const sec: Sec = { ...s, topics: t.topics, levels: lv.levels };
       for (const b of ALTS) {
-        const o = alts.includes(b) ? parseOrder(orderText[i]?.[b] ?? "", s.count) : undefined;
-        if (o === null) return setMsg({ ok: false, text: `${s.name}: ${b} eşlemesi 1–${s.count} arası her soru numarasını bir kez içermeli.` });
+        const o = alts.includes(b) ? parseOrder(orderText[i]?.[b] ?? "", s.count, offset) : undefined;
+        if (o === null) return setMsg({ ok: false, text: `${s.name}: ${b} eşlemesi ${offset + 1}–${offset + s.count} arası her soru numarasını bir kez içermeli.` });
         if (o) sec[ORDER_FIELD[b]] = o;
         else delete sec[ORDER_FIELD[b]];
       }
@@ -126,10 +189,13 @@ export default function KeyEditor({
     setScoring({ ...scoring, coefs: [...scoring.coefs, 1] });
   }
   function removeSection(i: number) {
-    setV({ ...v, sections: v.sections.filter((_, j) => j !== i) });
-    setTopicText(topicText.filter((_, j) => j !== i));
-    setLevelText(levelText.filter((_, j) => j !== i));
-    setOrderText(orderText.filter((_, j) => j !== i));
+    const nextSections = v.sections.filter((_, j) => j !== i);
+    const indexMap = v.sections.map((_, j) => j).filter((j) => j !== i);
+    const shifted = shiftSectionTexts(v.sections, nextSections, topicText, levelText, orderText, indexMap);
+    setV({ ...v, sections: nextSections });
+    setTopicText(shifted.topics);
+    setLevelText(shifted.levels);
+    setOrderText(shifted.orders);
     setScoring({ ...scoring, coefs: scoring.coefs.filter((_, j) => j !== i) });
   }
 
@@ -163,9 +229,11 @@ export default function KeyEditor({
       </div>
 
       {v.sections.map((s, i) => {
-
-        const parsedTopics = parseTopicSpec(topicText[i] ?? "", s.count);
+        const offset = offsets[i];
+        const parsedTopics = parseTopicSpec(topicText[i] ?? "", s.count, offset);
         const covered = parsedTopics.topics.filter(Boolean).length;
+        const rangeEnd = offset + s.count;
+        const sampleEnd = Math.min(offset + 4, rangeEnd);
         return (
           <div key={i} className="card p-5">
             <div className="flex flex-wrap items-end gap-3">
@@ -181,7 +249,7 @@ export default function KeyEditor({
             </div>
             {letters.map((bk) => {
               const k = keyField(bk);
-              const mapped = bk === "A" || !s.keyA ? undefined : parseOrder(orderText[i]?.[bk] ?? "", s.count);
+              const mapped = bk === "A" || !s.keyA ? undefined : parseOrder(orderText[i]?.[bk] ?? "", s.count, offset);
               const val = mapped ? mappedKey(s.keyA, mapped) : (s[k] ?? "");
               const bad = val.split("").some((ch) => ch !== " " && ch !== "?" && !allowed.includes(ch));
               return (
@@ -199,7 +267,7 @@ export default function KeyEditor({
                           onClick={() => {
                             const b = makeBooklet(s.keyA, (Date.now() + bk.charCodeAt(0) * 7919) % 233280);
                             setSec(i, { [k]: b.key });
-                            setOrderText(setAt(orderText, i, { ...orderText[i], [bk]: b.order.map((x) => x + 1).join(" ") }));
+                            setOrderText(setAt(orderText, i, { ...orderText[i], [bk]: b.order.map((x) => offset + x + 1).join(" ") }));
                           }}
                         >
                           A’dan karıştır (+eşleme)
@@ -217,21 +285,21 @@ export default function KeyEditor({
                     onChange={(e) => {
                       const next = e.target.value;
                       // Telefon klavyesinin pano önerisi "paste" olayı üretmeden birden çok karakter ekler
-                      if (next.length > val.length + 1) return setKey(i, bk, pasteKey("", next, s.count));
+                      if (next.length > val.length + 1) return setKey(i, bk, pasteKey("", next, s.count, 0, 0, offset));
                       setKey(i, bk, { key: clean(next).slice(0, s.count) });
                     }}
                     onPaste={(e) => {
                       if (mapped) return;
                       e.preventDefault();
                       const el = e.currentTarget;
-                      setKey(i, bk, pasteKey(val, e.clipboardData.getData("text/plain"), s.count, el.selectionStart ?? val.length, el.selectionEnd ?? val.length));
+                      setKey(i, bk, pasteKey(val, e.clipboardData.getData("text/plain"), s.count, el.selectionStart ?? val.length, el.selectionEnd ?? val.length, offset));
                     }}
                   />
                   {pasteError?.at === `${i}:${bk}` && <p role="alert" className="mt-1 text-xs text-red-700">{pasteError.text}</p>}
                   <div className="mt-2 flex flex-wrap gap-1">
                     {Array.from({ length: s.count }, (_, q) => (
                       <span key={q} className="flex w-9 flex-col items-center rounded bg-paper py-0.5 text-[10px] text-lead">
-                        {q + 1}
+                        {offset + q + 1}
                         <b className={`text-sm ${val[q]?.trim() ? "text-graphite" : "text-slate-300"}`}>{val[q]?.trim() || "·"}</b>
                       </span>
                     ))}
@@ -246,26 +314,27 @@ export default function KeyEditor({
                 <span className={`text-xs ${covered === s.count ? "text-emerald-700" : "text-lead"}`}>({covered}/{s.count} soruya konu atandı)</span>
               </summary>
               <p className="mt-2 text-xs text-lead">
-                Her satıra <b>soru aralığı: konu</b> yazın (A kitapçığı numaralarıyla), ör. <code>1-4: Üslü ifadeler</code> veya <code>7: Olasılık</code>.
+                Her satıra <b>soru aralığı: konu</b> yazın (A kitapçığı numaralarıyla), ör. <code>{offset + 1}-{sampleEnd}: Üslü ifadeler</code> veya <code>{rangeEnd}: Olasılık</code>.
                 Konu analizi ve karnelerdeki konu başarısı bu bilgiyle hesaplanır.
               </p>
               <textarea
                 className="input mt-2 font-mono text-xs"
                 rows={4}
                 value={topicText[i] ?? ""}
-                placeholder={"1-5: Sözcükte anlam\n6-12: Paragraf"}
+                placeholder={`${offset + 1}-${sampleEnd}: Sözcükte anlam${sampleEnd < rangeEnd ? `\n${sampleEnd + 1}-${rangeEnd}: Paragraf` : ""}`}
                 onChange={(e) => setTopicText(setAt(topicText, i, e.target.value))}
               />
               {parsedTopics.errors.length > 0 && <p className="mt-1 text-xs text-red-700">{parsedTopics.errors[0]}</p>}
               <TopicPicker
                 topics={[...new Set(Object.entries(topicSuggestions).filter(([subj]) => sameSubject(s.name, subj)).flatMap(([, l]) => l))]}
                 count={s.count}
+                offset={offset}
                 onAdd={(line) => setTopicText(setAt(topicText, i, `${(topicText[i] ?? "").trimEnd()}${(topicText[i] ?? "").trim() ? "\n" : ""}${line}`))}
               />
               {alts.length > 0 && (
                 <>
                   <p className="mt-3 text-xs text-lead">
-                    <b>Soru eşlemesi (isteğe bağlı):</b> kitapçıktaki 1., 2., 3. … sorunun A kitapçığındaki numarası, boşlukla ayrılmış. Girilmezse o kitapçıklı
+                    <b>Soru eşlemesi (isteğe bağlı):</b> kitapçıktaki {offset + 1}., {offset + 2}., … sorunun A kitapçığındaki numarası, boşlukla ayrılmış. Girilmezse o kitapçıklı
                     öğrenciler konu analizine katılmaz. “A’dan karıştır” eşlemeyi kendiliğinden doldurur.
                   </p>
                   {alts.map((b) => (
@@ -275,7 +344,7 @@ export default function KeyEditor({
                         className="input font-mono text-xs"
                         disabled={hasResults}
                         value={orderText[i]?.[b] ?? ""}
-                        placeholder={Array.from({ length: Math.min(s.count, 8) }, (_, q) => q + 1).reverse().join(" ") + " …"}
+                        placeholder={Array.from({ length: Math.min(s.count, 8) }, (_, q) => offset + q + 1).reverse().join(" ") + " …"}
                         onChange={(e) => setOrderText(setAt(orderText, i, { ...orderText[i], [b]: e.target.value }))}
                         aria-label={`${s.name} ${b} kitapçığı eşlemesi`}
                       />
@@ -334,15 +403,20 @@ export default function KeyEditor({
 }
 
 /** Müfredattaki konulardan "aralık: konu" satırı ekler. */
-function TopicPicker({ topics, count, onAdd }: { topics: string[]; count: number; onAdd: (line: string) => void }) {
+function TopicPicker({ topics, count, offset, onAdd }: { topics: string[]; count: number; offset: number; onAdd: (line: string) => void }) {
   const [range, setRange] = useState("");
   const [topic, setTopic] = useState("");
   if (!topics.length) return null;
-  const valid = /^\s*\d+\s*(-\s*\d+\s*)?$/.test(range) && range.split("-").every((n) => Number(n) >= 1 && Number(n) <= count) && topic;
+  const min = offset + 1;
+  const max = offset + count;
+  const parts = /^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$/.exec(range);
+  const start = parts ? Number(parts[1]) : 0;
+  const end = parts ? Number(parts[2] ?? parts[1]) : 0;
+  const valid = !!parts && start >= min && end <= max && start <= end && !!topic;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <span className="font-semibold">Müfredattan ekle:</span>
-      <input className="input w-20 px-2 py-1 text-xs" placeholder="ör. 1-4" value={range} onChange={(e) => setRange(e.target.value)} aria-label="Soru aralığı" />
+      <input className="input w-20 px-2 py-1 text-xs" placeholder={`ör. ${min}-${Math.min(min + 3, max)}`} value={range} onChange={(e) => setRange(e.target.value)} aria-label="Soru aralığı" />
       <select className="input w-auto max-w-72 px-2 py-1 text-xs" value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Müfredat konusu">
         <option value="">Konu seçin</option>
         {topics.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -354,8 +428,7 @@ function TopicPicker({ topics, count, onAdd }: { topics: string[]; count: number
         onClick={() => {
           onAdd(`${range.replace(/\s+/g, "")}: ${topic}`);
           // Sonraki aralığa geç: "1-4" → "5-"
-          const end = Number(range.split("-").pop());
-          setRange(end < count ? `${end + 1}-` : "");
+          setRange(end < max ? `${end + 1}-` : "");
           setTopic("");
         }}
       >

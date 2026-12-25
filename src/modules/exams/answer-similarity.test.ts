@@ -20,7 +20,7 @@ describe("cevap benzerliği", () => {
     expect(result).toMatchObject({ status: "ready", comparedPairs: 1, unmapped: [], pairs: [{
       answered: 4, bothWrong: 2, matchingWrong: 2, referenceQuestions: 0,
       matches: [{ section: "Matematik", firstQuestion: 1, secondQuestion: 2, option: "B", reference: null },
-        { section: "Fen", firstQuestion: 1, secondQuestion: 1, option: "B", reference: null }],
+        { section: "Fen", firstQuestion: 8, secondQuestion: 8, option: "B", reference: null }],
     }] });
   });
 

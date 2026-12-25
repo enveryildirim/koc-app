@@ -8,6 +8,7 @@ import {
   makeBooklet,
   maxScore,
   orderFor,
+  parseLevelSpec,
   parseSections,
   parseTopicSpec,
   resolveScoring,
@@ -153,6 +154,19 @@ describe("konu aralığı metni", () => {
   it("biçimsiz satır ve aralık dışı soru hata verir", () => {
     expect(parseTopicSpec("Konu", 5).errors).toHaveLength(1);
     expect(parseTopicSpec("4-9: Konu", 5).errors[0]).toMatch(/1–5/);
+  });
+
+  it("offset verildiğinde konu ve düzey aralıklarını kitapçık numaralarıyla okur ve yazar", () => {
+    const text = "6-8: İbadet\n10: Ahlak";
+    const parsed = parseTopicSpec(text, 5, 5);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.topics).toEqual(["İbadet", "İbadet", "İbadet", "", "Ahlak"]);
+    expect(formatTopicSpec(parsed.topics, 5)).toBe(text);
+    expect(parseTopicSpec("1-3: İbadet", 5, 5).errors[0]).toMatch(/6–10/);
+
+    const levels = parseLevelSpec("6-7: Uygulama\n10: Analiz", 5, 5);
+    expect(levels.errors).toEqual([]);
+    expect(levels.levels).toEqual(["Uygulama", "Uygulama", "", "", "Analiz"]);
   });
 
   it("parseSections bozuk JSON'da boş liste döner", () => {

@@ -48,6 +48,15 @@ describe("pasteKey", () => {
     ["numarası eksik cevap", "1-A 2- 3-C"],
     ["anahtar olmayan metin", "merhaba"],
   ])("%s tahmin edilmez", (_, text) => expect(pasteKey("", text, 5)).toHaveProperty("error"));
+
+  it("offset verildiğinde hem sürekli numaraları hem 1'den başlayan harici anahtarı işler", () => {
+    expect(pasteKey("AAAAA", "6-C 8-B", 5, 0, 5, 5)).toEqual({ key: "CABAA" });
+    expect(pasteKey("AAAAA", "6-C 7-D 8-B 9-A 10-E", 5, 0, 5, 5)).toEqual({ key: "CDBAE" });
+    expect(pasteKey("AAAAA", "1-D 2-E", 5, 0, 5, 5)).toEqual({ key: "DEAAA" });
+    const outOfRange = pasteKey("", "6-A 12-B", 5, 0, 0, 5);
+    expect(outOfRange).toHaveProperty("error");
+    if ("error" in outOfRange) expect(outOfRange.error).toMatch(/6–10/);
+  });
 });
 
 it("boşluk cevap sayılmaz", () => expect(answeredCount("A B ?")).toBe(3));

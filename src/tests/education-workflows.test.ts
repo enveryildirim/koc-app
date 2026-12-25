@@ -721,6 +721,7 @@ describe("Eğitim akışları", () => {
     expect(groups).toHaveLength(2);
     const ilmGroup = groups.find((g) => g.section === ilmihal);
     expect(ilmGroup?.wrongs.map((w) => w.id)).toEqual([ids[0], ids[1]]);
+    expect(ilmGroup?.wrongs.map((w) => w.no)).toEqual([1, 2]);
     expect(ilmGroup?.candidates.map((c) => c.id)).toContain(ids[2]);
     expect(ilmGroup?.candidates.map((c) => c.id)).toContain(cutCandidate.id);
     // Denemede zaten sorulanlar önerilmez
@@ -729,6 +730,7 @@ describe("Eğitim akışları", () => {
     expect(ilmGroup?.candidates.find((c) => c.id === cutCandidate.id)?.match).toBe("topic");
 
     const tecGroup = groups.find((g) => g.section === tecvid);
+    expect(tecGroup?.wrongs[0]?.no).toBe(3);
     expect(tecGroup?.candidates.find((c) => c.id === ids[4])?.match).toBe("outcome");
 
     // Geçersiz deneme (açık uçlu soru) → çalışma kağıdı da dahil hiçbir kayıt oluşturulmaz

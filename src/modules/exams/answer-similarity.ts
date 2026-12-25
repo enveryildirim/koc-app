@@ -82,7 +82,7 @@ function prepareSection(input: SimilarityInput, section: ExamSection, offset: nu
       group: mapping ? shared : makeGroup(),
       order,
       numbers: order.reduce<number[]>((numbers, canonical, position) => {
-        numbers[canonical] = position + 1;
+        numbers[canonical] = offset + position + 1;
         return numbers;
       }, []),
       optionCounts,

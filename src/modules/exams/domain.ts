@@ -284,27 +284,29 @@ export const fmtDate = (d: Date | string) =>
 
 /* ------------------------------- Konu (kazanım) ------------------------------- */
 
-/** "1-5: Üslü ifadeler" biçimindeki satırları soru başına konu dizisine çevirir. */
-export function parseTopicSpec(text: string, count: number): { topics: string[]; errors: string[] } {
+/** "1-5: Üslü ifadeler" biçimindeki satırları soru başına konu dizisine çevirir. `offset`: bölümün ilk sorusundan önceki soru sayısı. */
+export function parseTopicSpec(text: string, count: number, offset = 0): { topics: string[]; errors: string[] } {
   const topics = Array.from({ length: count }, () => "");
   const errors: string[] = [];
+  const min = offset + 1;
+  const max = offset + count;
   text
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)
     .forEach((line, li) => {
       const m = line.match(/^(\d+)\s*(?:[-–]\s*(\d+))?\s*[:.)]\s*(.+)$/);
-      if (!m) return errors.push(`Satır ${li + 1}: "1-5: Konu adı" biçiminde olmalı`);
+      if (!m) return errors.push(`Satır ${li + 1}: "${min}-${Math.min(min + 3, max)}: Konu adı" biçiminde olmalı`);
       const a = Number(m[1]);
       const b = Number(m[2] ?? m[1]);
-      if (a < 1 || b > count || a > b) return errors.push(`Satır ${li + 1}: soru aralığı 1–${count} içinde olmalı`);
-      for (let i = a; i <= b; i++) topics[i - 1] = m[3].trim();
+      if (a < min || b > max || a > b) return errors.push(`Satır ${li + 1}: soru aralığı ${min}–${max} içinde olmalı`);
+      for (let i = a; i <= b; i++) topics[i - min] = m[3].trim();
     });
   return { topics, errors };
 }
 
-/** Konu dizisini aralıklı metne çevirir ("1-5: Konu"). */
-export function formatTopicSpec(topics: string[] = []) {
+/** Konu dizisini aralıklı metne çevirir ("1-5: Konu"). `offset`: bölümün ilk sorusundan önceki soru sayısı. */
+export function formatTopicSpec(topics: string[] = [], offset = 0) {
   const lines: string[] = [];
   let i = 0;
   while (i < topics.length) {
@@ -314,7 +316,7 @@ export function formatTopicSpec(topics: string[] = []) {
     }
     let j = i;
     while (j + 1 < topics.length && topics[j + 1] === topics[i]) j++;
-    lines.push(`${i + 1}${j > i ? `-${j + 1}` : ""}: ${topics[i]}`);
+    lines.push(`${offset + i + 1}${j > i ? `-${offset + j + 1}` : ""}: ${topics[i]}`);
     i = j + 1;
   }
   return lines.join("\n");
@@ -366,8 +368,8 @@ export function topicStats(
 /* ------------------------------- Bilişsel düzey ------------------------------- */
 
 /** "1-5: Uygulama" satırlarını soru başına düzey dizisine çevirir; düzey adları kısaltılabilir ("uyg"). */
-export function parseLevelSpec(text: string, count: number): { levels: string[]; errors: string[] } {
-  const { topics, errors } = parseTopicSpec(text, count);
+export function parseLevelSpec(text: string, count: number, offset = 0): { levels: string[]; errors: string[] } {
+  const { topics, errors } = parseTopicSpec(text, count, offset);
   const bad = [...new Set(topics.filter((t) => t && !normalizeLevel(t)))];
   if (bad.length) errors.push(`"${bad[0]}" tanınmadı; ${COGNITIVE_LEVELS.join(", ")} yazın`);
   return { levels: topics.map((t) => normalizeLevel(t)), errors };

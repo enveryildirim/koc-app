@@ -25,13 +25,15 @@ export default function TopicsTab({ exam, report, rows: allRows, base, fileBase,
   const hasLegacyTopics = unlinked.some((t) => t.topic);
   const missingMap = exam.letters.filter((b) => b !== "A" && exam.secs.some((s) => !orderFor(s, b)));
   const questionNumbers = new Map<string, number[]>();
+  let offset = 0;
   for (const s of exam.secs) {
     for (let i = 0; i < s.count; i++) {
       const key = topicStatKey({ section: s.name, topic: s.topics?.[i]?.trim() ?? "", outcomeId: s.outcomeIds?.[i] || undefined });
       const list = questionNumbers.get(key);
-      if (list) list.push(i + 1);
-      else questionNumbers.set(key, [i + 1]);
+      if (list) list.push(offset + i + 1);
+      else questionNumbers.set(key, [offset + i + 1]);
     }
+    offset += s.count;
   }
   const levels = levelStats(exam.secs, rows);
   const genLevel = new Map((classId ? levelStats(exam.secs, generalRows) : levels).map((l) => [l.level, l.rate]));

@@ -56,7 +56,10 @@ export async function selectBankSections(
   const outcomes = [...found.values()].some((q) => q.curriculumTopicId) ? await curriculumOutcomes(ownerId, db) : [];
   const byOutcome = new Map(outcomes.map((row) => [row.id, row.topic]));
 
+  let offset = 0;
   const sections = filled.map((s) => {
+    const start = offset;
+    offset += s.items.length;
     const qs = s.items.map((id) => {
       const q = found.get(id);
       if (!q) throw invalid("Seçilen sorulardan bazıları havuzda bulunamadı. Sayfayı yenileyin.");
@@ -66,17 +69,17 @@ export async function selectBankSections(
     if (m.purpose === "EXAM") {
       const open = qs.findIndex((q) => !isOptical(q.type));
       if (open >= 0)
-        throw invalid(`${s.name}: ${open + 1}. soru ${QUESTION_TYPES[qs[open].type as QuestionType]?.label.toLocaleLowerCase("tr") ?? "optikle okunamayan türde"}; sınavda yalnızca çoktan seçmeli ve doğru / yanlış sorular olabilir. Çalışma kağıdı seçebilirsiniz.`);
+        throw invalid(`${s.name}: ${start + open + 1}. soru ${QUESTION_TYPES[qs[open].type as QuestionType]?.label.toLocaleLowerCase("tr") ?? "optikle okunamayan türde"}; sınavda yalnızca çoktan seçmeli ve doğru / yanlış sorular olabilir. Çalışma kağıdı seçebilirsiniz.`);
       const optionCounts = qs.map((q) => q.content?.options?.length ?? 0);
       const wide = optionCounts.findIndex((n) => n > allowed.length);
-      if (wide >= 0) throw invalid(`${s.name}: ${wide + 1}. soruda ${optionCounts[wide]} şık var; bu sınav türünde en fazla ${allowed.length} şık olur.`);
+      if (wide >= 0) throw invalid(`${s.name}: ${start + wide + 1}. soruda ${optionCounts[wide]} şık var; bu sınav türünde en fazla ${allowed.length} şık olur.`);
     }
     const keys = qs.map((q) => opticalLetter(q.type, q.answer));
     // Çalışma kağıdında cevap zorunlu değil; eksik cevap anahtarda boşluk olarak kalır
     const missing = keys.findIndex((k) => !k);
-    if (missing >= 0 && m.purpose === "EXAM") throw invalid(`${s.name}: ${missing + 1}. sorunun cevabı girilmemiş.`);
+    if (missing >= 0 && m.purpose === "EXAM") throw invalid(`${s.name}: ${start + missing + 1}. sorunun cevabı girilmemiş.`);
     const bad = keys.findIndex((k) => k && !allowed.includes(k));
-    if (bad >= 0) throw invalid(`${s.name}: ${bad + 1}. sorunun cevabı (${keys[bad]}) bu sınav türünde yok (${allowed}).`);
+    if (bad >= 0) throw invalid(`${s.name}: ${start + bad + 1}. sorunun cevabı (${keys[bad]}) bu sınav türünde yok (${allowed}).`);
     const keyA = keys.map((k) => k || " ").join("");
     const outcomeIds = qs.map((q) => q.curriculumTopicId && byOutcome.has(q.curriculumTopicId) ? q.curriculumTopicId : null);
     const topics = qs.map((q, i) => (byOutcome.get(outcomeIds[i] ?? "") ?? q.topic).slice(0, 120));

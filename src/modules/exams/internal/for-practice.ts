@@ -58,7 +58,7 @@ export async function practiceSuggestions(ownerId: string, examId: string, scope
           const index = rAnswer.canonicalIndex;
           if (index === undefined || (rAnswer.status !== "blank" && rAnswer.status !== "wrong")) continue;
           const id = items[index];
-          const w = wrong.get(id) ?? { students: new Set<string>(), section: s.name, no: index + 1 };
+          const w = wrong.get(id) ?? { students: new Set<string>(), section: s.name, no: offset + index + 1 };
           w.students.add(r.studentId);
           wrong.set(id, w);
         }

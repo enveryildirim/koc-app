@@ -37,7 +37,7 @@ export const ITEM_FLAGS: Record<ItemFlag, string> = {
 
 export type ItemStat = {
   section: string;
-  /** A kitapçığındaki soru numarası (1 tabanlı). */
+  /** A kitapçığındaki soru numarası (1 tabanlı, bölümler boyunca sürekli). */
   q: number;
   key: string;
   topic: string;
@@ -144,7 +144,7 @@ export function itemAnalysis(sections: ExamSection[], results: { answers: string
 
       items.push({
         section: s.name,
-        q: i + 1,
+        q: start + i + 1,
         key,
         topic: s.topics?.[i] ?? "",
         level: s.levels?.[i] ?? "",

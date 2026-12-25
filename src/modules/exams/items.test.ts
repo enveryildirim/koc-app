@@ -52,4 +52,15 @@ describe("madde analizi", () => {
       { q: 2, n: 1, p: 100, flag: null },
     ]);
   });
+
+  it("çok bölümlü sınavda soru numaraları bölümler boyunca kesintisiz gider", () => {
+    const second: ExamSection = { name: "İlmihal", count: 2, keyA: "CD", keyB: "" };
+    const { items } = itemAnalysis([sec, second], [{ answers: "ABCD", booklet: "A" }], 4);
+    expect(items.map((item) => [item.section, item.q])).toEqual([
+      ["Genel", 1],
+      ["Genel", 2],
+      ["İlmihal", 3],
+      ["İlmihal", 4],
+    ]);
+  });
 });

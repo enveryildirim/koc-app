@@ -21,7 +21,7 @@ export default function Karne({ report, row, solutionUrl }: { report: Report; ro
     const list: { q: number; given: string; correct: string }[] = [];
     for (let i = 0; i < s.count; i++) {
       const a = row.answers[start + i] ?? " ";
-      if (a !== key[i]) list.push({ q: i + 1, given: a === " " ? "–" : a === "*" ? "Çift" : a, correct: key[i] ?? "?" });
+      if (a !== key[i]) list.push({ q: start + i + 1, given: a === " " ? "–" : a === "*" ? "Çift" : a, correct: key[i] ?? "?" });
     }
     return list;
   });

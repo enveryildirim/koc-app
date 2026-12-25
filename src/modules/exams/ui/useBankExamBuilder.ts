@@ -93,10 +93,22 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
   useLeaveWarning(!done && work !== initialWork, "Seçtiğiniz sorular kaydedilmedi. Sayfadan çıkarsanız seçim silinir. Çıkılsın mı?");
 
   const sec = secs[active] ?? secs[0];
+  const secOffsets = useMemo(() => {
+    let offset = 0;
+    return secs.map((s) => {
+      const start = offset;
+      offset += s.items.length;
+      return start;
+    });
+  }, [secs]);
+  const secOffset = secOffsets[active] ?? 0;
   const chosen = useMemo(() => new Set(secs.flatMap((s) => s.items)), [secs]);
   const allowed = LETTERS.slice(0, choicesFor(meta.type));
   // Seçilen sorunun denemedeki yeri ("Matematik 3") ve aynı denemedeki aynı / benzer soruları
-  const where = useMemo(() => new Map(secs.flatMap((s) => s.items.map((id, i) => [id, `${s.name} ${i + 1}`] as const))), [secs]);
+  const where = useMemo(
+    () => new Map(secs.flatMap((s, si) => s.items.map((id, i) => [id, `${s.name} ${secOffsets[si] + i + 1}`] as const))),
+    [secs, secOffsets],
+  );
   const clashes = (id: string) => (similar[id] ?? []).filter((h) => h.id !== id && chosen.has(h.id));
   const nearChosen = (id: string) => {
     const c = clashes(id);
@@ -293,10 +305,10 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     if (!allowed.includes(k)) return `${k} şıkkı ${EXAM_TYPES[meta.type].label} türünde yok`;
     return "";
   };
-  const problems = secs.flatMap((s) =>
+  const problems = secs.flatMap((s, si) =>
     s.items.flatMap((id, i) => {
       const p = issueOf(byId.get(id));
-      return p ? [`${s.name} ${i + 1}: ${p}`] : [];
+      return p ? [`${s.name} ${secOffsets[si] + i + 1}: ${p}`] : [];
     }),
   );
   const total = chosen.size;
@@ -387,6 +399,7 @@ export function useBankExamBuilder({ items: initial, similar = {}, topicRank = {
     secs,
     active,
     sec,
+    secOffset,
     total,
     selectSection,
     addStudentCourseSections,
