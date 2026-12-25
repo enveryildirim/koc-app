@@ -95,7 +95,7 @@ export default async function Page({
     }`;
 
   const keySection = (
-    <article className={`${sheet} ${visibility("cevap")}`} data-print-unit="flow" data-booklet-document="cevap" data-bulk-print={withKey}>
+    <article key="cevap" className={`${sheet} ${visibility("cevap")}`} data-print-unit="flow" data-booklet-document="cevap" data-bulk-print={withKey}>
       <h2 className="mb-3 bg-black px-2 py-1 text-sm font-bold text-white [print-color-adjust:exact]">
         {exam.name} · Cevap anahtarı{exam.letters.length > 1 ? ` (${booklet} kitapçığı)` : ""}
       </h2>
@@ -133,7 +133,7 @@ export default async function Page({
       .flatMap((s) => s.questions.map((q) => ({ no: ++k, text: q?.explanation ?? "" })))
       .filter((r) => r.text);
     return (
-      <article className={`${sheet} ${visibility("cozum")}`} data-print-unit="flow" data-booklet-document="cozum" data-bulk-print={withSol}>
+      <article key="cozum" className={`${sheet} ${visibility("cozum")}`} data-print-unit="flow" data-booklet-document="cozum" data-bulk-print={withSol}>
         <h2 className="mb-3 bg-black px-2 py-1 text-sm font-bold text-white [print-color-adjust:exact]">
           Çözümler{exam.letters.length > 1 ? ` (${booklet} kitapçığı)` : ""}
         </h2>
@@ -153,6 +153,7 @@ export default async function Page({
 
   const optikSection = !worksheet ? (
     <div
+      key="optik"
       className={`paper omr-sheet booklet-document mx-auto bg-white shadow-sm ring-1 ring-rule ${visibility("optik")}`}
       style={{ height: "297mm" }}
       data-print-unit
@@ -298,7 +299,7 @@ export default async function Page({
           hasClasses={classes.length > 0}
           extraSidebarTop={
             <>
-              <fieldset className="min-w-0">
+              <fieldset key="bulk" className="min-w-0">
                 <legend className="label">Toplu yazdırmaya ekle</legend>
                 <p className="mb-1 text-xs text-lead">{documents[0].label} her zaman dahil.</p>
                 <BookletOption label="Öğretmen nüshası" checked={withTeacher} href={link({ ogretmen: withTeacher ? "0" : "1" })} />
@@ -306,7 +307,7 @@ export default async function Page({
                 <BookletOption label="Cevap anahtarı" checked={withKey} href={link({ cevap: withKey ? "0" : "1" })} />
                 {solvable && <BookletOption label="Çözümler" checked={withSol} href={link({ cozum: withSol ? "0" : "1" })} />}
               </fieldset>
-              <fieldset className="min-w-0">
+              <fieldset key="layout" className="min-w-0">
                 <legend className="label">Sayfa düzeni</legend>
                 <div className="grid grid-cols-2 gap-1.5">
                   <Link href={link({ sutun: "1" })} scroll={false} aria-current={cols === 1 || undefined} className={choice(cols === 1)}>
@@ -338,7 +339,7 @@ export default async function Page({
           extraSidebarBottom={
             <>
               {!worksheet && (withForm || preview.id === "optik") && (
-                <div className="border-t border-rule pt-2">
+                <div key="omr-no" className="border-t border-rule pt-2">
                   {exam.targetStudent ? (
                     <p className="text-xs text-lead">Öğrenci numarası optik formda hazır basılır.</p>
                   ) : (
@@ -346,7 +347,7 @@ export default async function Page({
                   )}
                 </div>
               )}
-              <div className="border-t border-rule pt-2">
+              <div key="sol-qr" className="border-t border-rule pt-2">
                 <BookletOption label="Kitapçığa çözüm QR’ı ekle" checked={withQr} href={link({ qr: withQr ? "0" : "1" })} />
                 {withQr && <p className="ml-6 text-xs text-lead">{exam.solutionsOpen ? "Çözümler yayında." : "Çözümler henüz yayında değil."}</p>}
               </div>
