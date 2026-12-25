@@ -1,7 +1,8 @@
 /** Analiz & Uyarılar merkezi için veri katmanı (sunucu). */
 import { prisma } from "@/shared/db";
 import { endOfDay, startOfDay, ymd } from "@/shared/date";
-import { activeAcademicYear, mainClassroomsByDate } from "@/modules/enrollment/server";
+import { subjectKey } from "@/modules/catalog";
+import { activeAcademicYear, mainClassroomsByDate, studentClassroomsByDate } from "@/modules/enrollment/server";
 import { splitOutliers } from "@/shared/stats";
 import { ExamSection, columnIndex, totalQuestions, parseSections, readStats, round2, sectionColumns, sectionIsSubject } from "@/modules/exams";
 import { REPORTED_EXAM } from "@/modules/exams/server";
@@ -101,33 +102,120 @@ export async function classProgress(ownerId: string, type: string, section: stri
 
 /* ========================== 2. Öğretmen / ders performansı ========================== */
 
+const UNASSIGNED_TEACHER_ID = "__unassigned__";
+const UNASSIGNED_LABEL = "Sorumlu atanmamış";
+
 export async function teacherPerformance(ownerId: string) {
   const year = await activeAcademicYear(ownerId);
-  const [slots, exams] = await Promise.all([
-    prisma.scheduleSlot.findMany({ where: { ownerId, classroom: { academicYearId: year?.id ?? null, archivedAt: null } }, include: { teacher: true, classroom: true } }),
+  const [courses, slots, exams] = await Promise.all([
+    prisma.course.findMany({
+      where: {
+        ownerId,
+        archivedAt: null,
+        external: false,
+        kind: { not: "STUDY" },
+        classroom: { academicYearId: year?.id ?? null, archivedAt: null },
+      },
+      include: { teacher: true, classroom: true },
+    }),
+    prisma.scheduleSlot.findMany({
+      where: { ownerId, classroom: { academicYearId: year?.id ?? null, archivedAt: null } },
+      include: {
+        teacher: true,
+        classroom: true,
+        course: { select: { id: true, name: true, subjectId: true, external: true, kind: true, archivedAt: true } },
+      },
+    }),
     prisma.exam.findMany({
       where: { ownerId, ...REPORTED_EXAM, date: examDates(year), results: { some: {} } },
       orderBy: { date: "asc" },
       include: { results: { select: { stats: true, studentId: true } } },
     }),
   ]);
-  const classOn = await mainClassroomsByDate(ownerId, exams.flatMap((e) => e.results.map((r) => r.studentId)), exams.map((e) => ymd(e.date)));
+  const classesOn = await studentClassroomsByDate(ownerId, exams.flatMap((e) => e.results.map((r) => r.studentId)), exams.map((e) => ymd(e.date)));
   const parsed = exams.map((e) => ({
-    ...e, secs: parseSections(e.sections) as ExamSection[],
-    results: e.results.map((r) => ({ ...r, classroomId: classOn(r.studentId, ymd(e.date))?.id })),
+    ...e,
+    secs: parseSections(e.sections) as ExamSection[],
+    results: e.results.map((r) => ({ ...r, classroomIds: classesOn(r.studentId, ymd(e.date)) })),
   }));
 
-  // Benzersiz (öğretmen, sınıf, ders) üçlüleri
-  const triples = new Map<string, (typeof slots)[number]>();
-  for (const s of slots) triples.set(`${s.teacherId}|${s.classroomId}|${s.subject}`, s);
+  type LessonEntry = {
+    teacherId: string;
+    teacher: string;
+    branch: string;
+    classroomId: string;
+    className: string;
+    courseId: string | null;
+    subjectId: string | null;
+    subject: string;
+  };
+  const courseById = new Map(courses.map((c) => [c.id, c]));
+  const courseByClassSubj = new Map(courses.map((c) => [`${c.classroomId}|${subjectKey(c.name)}`, c]));
+  const coursesWithSlotTeacher = new Set<string>();
+  const entries = new Map<string, LessonEntry>();
 
-  const avgSection = (e: (typeof parsed)[number], idx: number, classroomId?: string) =>
-    mean(
-      e.results
-        .filter((r) => !classroomId || r.classroomId === classroomId)
+  for (const sl of slots) {
+    if (sl.course && (sl.course.external || sl.course.kind === "STUDY" || sl.course.archivedAt !== null)) continue;
+    if (!sl.course && sl.lessonType === "ETUT") continue;
+    const course = (sl.courseId ? courseById.get(sl.courseId) : undefined) ?? courseByClassSubj.get(`${sl.classroomId}|${subjectKey(sl.subject)}`);
+    const courseId = sl.courseId ?? course?.id ?? null;
+    const subjectId = sl.course?.subjectId ?? course?.subjectId ?? null;
+    const subject = course?.name ?? sl.subject;
+    if (courseId) coursesWithSlotTeacher.add(courseId);
+    const key = `${sl.teacherId}|${sl.classroomId}|${courseId ?? subjectKey(subject)}`;
+    if (!entries.has(key)) {
+      entries.set(key, {
+        teacherId: sl.teacherId,
+        teacher: sl.teacher.name,
+        branch: teacherSub(sl.teacher),
+        classroomId: sl.classroomId,
+        className: sl.classroom.name,
+        courseId,
+        subjectId,
+        subject,
+      });
+    }
+  }
+
+  for (const course of courses) {
+    if (course.teacher) {
+      const key = `${course.teacher.id}|${course.classroomId}|${course.id}`;
+      if (!entries.has(key)) {
+        entries.set(key, {
+          teacherId: course.teacher.id,
+          teacher: course.teacher.name,
+          branch: teacherSub(course.teacher),
+          classroomId: course.classroomId,
+          className: course.classroom.name,
+          courseId: course.id,
+          subjectId: course.subjectId,
+          subject: course.name,
+        });
+      }
+    } else if (!coursesWithSlotTeacher.has(course.id)) {
+      const key = `${UNASSIGNED_TEACHER_ID}|${course.classroomId}|${course.id}`;
+      entries.set(key, {
+        teacherId: UNASSIGNED_TEACHER_ID,
+        teacher: UNASSIGNED_LABEL,
+        branch: "",
+        classroomId: course.classroomId,
+        className: course.classroom.name,
+        courseId: course.id,
+        subjectId: course.subjectId,
+        subject: course.name,
+      });
+    }
+  }
+
+  const avgSection = (e: (typeof parsed)[number], idx: number, classroomId?: string, fallbackAll = false) => {
+    const matched = classroomId ? e.results.filter((r) => r.classroomIds.has(classroomId)) : e.results;
+    const pool = classroomId && fallbackAll && matched.length === 0 ? e.results : matched;
+    return mean(
+      pool
         .map((r) => readStats(r.stats)[idx]?.net)
         .filter((v): v is number => typeof v === "number"),
     );
+  };
 
   type Row = {
     teacherId: string;
@@ -149,34 +237,42 @@ export async function teacherPerformance(ownerId: string) {
     success: number | null;
   };
   const rows: Row[] = [];
-  const unmatched: { teacher: string; className: string; subject: string }[] = [];
+  const unmatched: { teacher: string; className: string; subject: string; unassigned: boolean }[] = [];
 
-  for (const slot of triples.values()) {
-    // Sınıfın sonuç verdiği ve bu derse karşılık bölüm içeren denemeler, türe göre
-    const byType = new Map<string, { exam: (typeof parsed)[number]; idx: number }[]>();
+  for (const entry of entries.values()) {
+    // Doğrudan derse bağlanmış sınavlar o dersle, diğer sınavlar sınıf ve bölüm eşleşmesiyle değerlendirilir.
+    const byType = new Map<string, { exam: (typeof parsed)[number]; idx: number; courseLinked: boolean }[]>();
     for (const e of parsed) {
-      if (!e.results.some((r) => r.classroomId === slot.classroomId)) continue;
-      const idx = e.secs.findIndex((s) => sectionIsSubject(s, { name: slot.subject }));
-      if (idx < 0) continue;
-      byType.set(e.type, [...(byType.get(e.type) ?? []), { exam: e, idx }]);
+      if (e.courseId) {
+        if (e.courseId !== entry.courseId) continue;
+        let idx = e.secs.findIndex((s) => sectionIsSubject(s, { id: entry.subjectId, name: entry.subject }));
+        if (idx < 0 && e.secs.length === 1) idx = 0;
+        if (idx < 0) continue;
+        byType.set(e.type, [...(byType.get(e.type) ?? []), { exam: e, idx, courseLinked: true }]);
+      } else {
+        if (!e.results.some((r) => r.classroomIds.has(entry.classroomId))) continue;
+        const idx = e.secs.findIndex((s) => sectionIsSubject(s, { id: entry.subjectId, name: entry.subject }));
+        if (idx < 0) continue;
+        byType.set(e.type, [...(byType.get(e.type) ?? []), { exam: e, idx, courseLinked: false }]);
+      }
     }
     if (byType.size === 0) {
-      unmatched.push({ teacher: slot.teacher.name, className: slot.classroom.name, subject: slot.subject });
+      unmatched.push({ teacher: entry.teacher, className: entry.className, subject: entry.subject, unassigned: entry.teacherId === UNASSIGNED_TEACHER_ID });
       continue;
     }
     for (const [type, list] of byType) {
       const f = list[0];
       const l = list[list.length - 1];
-      const first = avgSection(f.exam, f.idx, slot.classroomId);
-      const last = avgSection(l.exam, l.idx, slot.classroomId);
+      const first = avgSection(f.exam, f.idx, entry.classroomId, f.courseLinked);
+      const last = avgSection(l.exam, l.idx, entry.classroomId, l.courseLinked);
       const instAvg = avgSection(l.exam, l.idx);
       const count = l.exam.secs[l.idx].count;
       rows.push({
-        teacherId: slot.teacherId,
-        teacher: slot.teacher.name,
-        branch: teacherSub(slot.teacher),
-        className: slot.classroom.name,
-        subject: slot.subject,
+        teacherId: entry.teacherId,
+        teacher: entry.teacher,
+        branch: entry.branch,
+        className: entry.className,
+        subject: entry.subject,
         section: l.exam.secs[l.idx].name,
         type,
         count,
@@ -192,7 +288,14 @@ export async function teacherPerformance(ownerId: string) {
       });
     }
   }
-  rows.sort((a, b) => a.teacher.localeCompare(b.teacher, "tr") || a.className.localeCompare(b.className, "tr") || a.type.localeCompare(b.type));
+  rows.sort(
+    (a, b) =>
+      Number(a.teacherId === UNASSIGNED_TEACHER_ID) - Number(b.teacherId === UNASSIGNED_TEACHER_ID) ||
+      a.teacher.localeCompare(b.teacher, "tr") ||
+      a.className.localeCompare(b.className, "tr", { numeric: true }) ||
+      a.subject.localeCompare(b.subject, "tr") ||
+      a.type.localeCompare(b.type),
+  );
 
   const teachers = [...new Set(rows.map((r) => r.teacherId))].map((id) => {
     const list = rows.filter((r) => r.teacherId === id);
@@ -203,13 +306,20 @@ export async function teacherPerformance(ownerId: string) {
       id,
       name: list[0].teacher,
       branch: list[0].branch,
+      unassigned: id === UNASSIGNED_TEACHER_ID,
       rows: list,
       avgChange: mean(changes),
       avgDiff: mean(diffs),
       avgSuccess: succ.length ? Math.round(succ.reduce((a, b) => a + b, 0) / succ.length) : null,
     };
   });
-  unmatched.sort((a, b) => a.teacher.localeCompare(b.teacher, "tr"));
-  // Boş ekranda neyin eksik olduğunu ayırmak için: programda öğretmenli ders var mı, sonucu olan ortak deneme var mı.
-  return { teachers, rows, unmatched, year: year ? { year: year.year } : null, lessons: triples.size, exams: parsed.length };
+  unmatched.sort(
+    (a, b) =>
+      Number(a.unassigned) - Number(b.unassigned) ||
+      a.teacher.localeCompare(b.teacher, "tr") ||
+      a.className.localeCompare(b.className, "tr", { numeric: true }) ||
+      a.subject.localeCompare(b.subject, "tr"),
+  );
+  // Boş ekranda neyin eksik olduğunu ayırmak için: tanımlı ders var mı, sonucu olan sınav var mı.
+  return { teachers, rows, unmatched, year: year ? { year: year.year } : null, lessons: entries.size, exams: parsed.length };
 }

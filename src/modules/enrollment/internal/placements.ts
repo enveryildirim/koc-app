@@ -57,6 +57,63 @@ export async function mainClassroomsByDate(ownerId: string, studentIds: string[]
   };
 }
 
+/** Sınav sonuçlarını ana sınıf ve ek üyelik gruplarına dağıtmak için belirtilen günde öğrencinin tüm sınıflarını bulur. */
+export async function studentClassroomsByDate(ownerId: string, studentIds: string[], days: string[]) {
+  const uniqueIds = [...new Set(studentIds)];
+  const sorted = [...new Set(days)].sort();
+  if (!sorted.length || !uniqueIds.length) return () => new Set<string>();
+  const [first] = sorted;
+  const last = sorted[sorted.length - 1];
+  const [placements, students] = await Promise.all([
+    prisma.studentPlacement.findMany({
+      where: {
+        studentId: { in: uniqueIds },
+        classroom: { ownerId, academicYear: { startsOn: { lte: last }, endsOn: { gte: first } } },
+        startsOn: { lte: last }, OR: [{ endsOn: null }, { endsOn: { gt: first } }],
+      },
+      select: {
+        studentId: true, classroomId: true, startsOn: true, endsOn: true,
+        classroom: { select: { academicYear: { select: { startsOn: true, endsOn: true } } } },
+      },
+    }),
+    // Yıl kaydı olmayan eski sınıflarda ana sınıf ve ek üyelikler doğrudan tutulur.
+    prisma.student.findMany({
+      where: { ownerId, id: { in: uniqueIds } },
+      select: {
+        id: true,
+        classroomId: true,
+        classroom: { select: { academicYearId: true } },
+        memberships: { select: { classroomId: true, classroom: { select: { academicYearId: true } } } },
+      },
+    }),
+  ]);
+  const byStudent = new Map<string, typeof placements>();
+  for (const placement of placements) {
+    const list = byStudent.get(placement.studentId) ?? [];
+    list.push(placement);
+    byStudent.set(placement.studentId, list);
+  }
+  const legacyByStudent = new Map<string, Set<string>>();
+  for (const student of students) {
+    const legacy = new Set<string>();
+    if (student.classroomId && student.classroom?.academicYearId === null) legacy.add(student.classroomId);
+    for (const membership of student.memberships) {
+      if (membership.classroom.academicYearId === null) legacy.add(membership.classroomId);
+    }
+    if (legacy.size) legacyByStudent.set(student.id, legacy);
+  }
+  return (studentId: string, day: string) => {
+    const out = new Set<string>(legacyByStudent.get(studentId));
+    for (const p of byStudent.get(studentId) ?? []) {
+      if (p.startsOn <= day && (!p.endsOn || day < p.endsOn) &&
+        p.classroom.academicYear && p.classroom.academicYear.startsOn <= day && day <= p.classroom.academicYear.endsOn) {
+        out.add(p.classroomId);
+      }
+    }
+    return out;
+  };
+}
+
 /** Belirli bir gündeki sınıf listesi. Yıl kaydı olmayan eski sınıflar mevcut üyeliklerini kullanır. */
 export async function classRosterOn(ownerId: string, classroomIds: string[], day: string, includeExtras = true) {
   if (!classroomIds.length) return [];

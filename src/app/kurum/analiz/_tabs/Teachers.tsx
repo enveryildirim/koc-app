@@ -11,16 +11,25 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
   const { teachers, rows, unmatched, year, lessons, exams } = await teacherPerformance(ownerId);
   const yearLabel = year ? `${year.year}–${year.year + 1} eğitim yılı` : "";
   if (!lessons) return <Empty>
-    Ders programında öğretmen atanmış ders yok{yearLabel && ` (${yearLabel})`}. <Link href="/kurum/ders-programi" className="font-semibold text-brand-700 underline">Ders programına git</Link>
+    {yearLabel ? `Aktif eğitim yılında tanımlı ders yok (${yearLabel}).` : "Tanımlı ders yok."} <Link href="/kurum/dersler" className="font-semibold text-brand-700 underline">Derslere git</Link>
   </Empty>;
-  if (!exams) return <Empty>{yearLabel ? `${yearLabel} içinde s` : "S"}onucu girilmiş ortak deneme yok. Öğretmenlerin dersleri, ortak denemenin aynı adlı bölümüyle eşleşir.</Empty>;
+  if (!exams) return <Empty>{yearLabel ? `${yearLabel} içinde s` : "S"}onucu girilmiş sınav yok. Dersler, bağlı sınavlarla ya da aynı adlı sınav bölümüyle eşleşir.</Empty>;
+
+  const assignedCount = teachers.filter((t) => !t.unassigned).length;
+  const unassignedCount = teachers.find((t) => t.unassigned)?.rows.length ?? 0;
+  const matchSummary = assignedCount > 0 && unassignedCount > 0
+    ? ` ${assignedCount} öğretmenin dersi ve sorumlusu atanmamış ${unassignedCount} ders eşleşti.`
+    : assignedCount > 0
+      ? ` ${assignedCount} öğretmenin dersi eşleşti.`
+      : unassignedCount > 0
+        ? ` Sorumlusu atanmamış ${unassignedCount} ders eşleşti.`
+        : "";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-sm text-lead">
-          {yearLabel && `${yearLabel} · `}Ders programındaki {lessons} öğretmen–sınıf–ders eşleşmesi, sınıfın girdiği {exams} ortak denemenin ilgili bölümüyle karşılaştırılır.
-          {teachers.length > 0 && ` ${teachers.length} öğretmenin dersi eşleşti.`}
+          {yearLabel && `${yearLabel} · `}{lessons} sınıf–ders kaydı, sınıfın girdiği {exams} sınavın ilgili bölümüyle karşılaştırılır.{matchSummary}
         </p>
         {rows.length > 0 && <div className="no-print">
         <ExportButton
@@ -47,7 +56,7 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
         </div>}
       </div>
 
-      {!teachers.length && <Empty>Programdaki derslerle eşleşen ortak deneme bölümü bulunamadı. Ders adlarını aşağıdaki listeden kontrol edin.</Empty>}
+      {!teachers.length && <Empty>Derslerle eşleşen sınav bölümü bulunamadı. Ders adlarını aşağıdaki listeden kontrol edin.</Empty>}
 
       {teachers.map((t) => (
         <div key={t.id} className="card overflow-hidden">
@@ -128,8 +137,7 @@ export default async function Teachers({ ownerId }: { ownerId: string }) {
         </div>
       )}
       <p className="text-xs text-lead">
-        Eşleşme: ders programındaki ders adı ile deneme bölüm adı küçük harfe çevrilip karşılaştırılır; “Temel Matematik” → Matematik, “T.C. İnkılap Tarihi” → İnkılap Tarihi gibi takma adlar tanınır.
-        Değişim, sınıfın o türdeki ilk ve son denemesindeki bölüm ortalama neti arasındaki farktır.
+        Eşleşme: doğrudan bir derse bağlanmış sınavlar o dersle, diğer sınavlar ders adı ile bölüm adı karşılaştırılarak eşlenir (“Temel Matematik” → Matematik, “T.C. İnkılap Tarihi” → İnkılap Tarihi gibi takma adlar tanınır; dışarıda alınan dersler ve etütler hariçtir). Değişim, sınıfın o türdeki ilk ve son sınavındaki bölüm ortalama neti arasındaki farktır.
       </p>
     </div>
   );

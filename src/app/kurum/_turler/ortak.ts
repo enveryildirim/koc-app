@@ -54,7 +54,7 @@ export const ANALYSIS_TABS = {
   distribution: { label: "Ders dağılımı", href: "/kurum/analiz?tab=distribution", needs: ["readiness"] },
   combined: { label: "Birleştirilmiş karne", href: "/kurum/analiz?tab=combined", needs: ["commonExams"] },
   score: { label: "Başarı skoru", href: "/kurum/analiz?tab=score", needs: ["successScore"] },
-  teachers: { label: "Öğretmen ve dersler", href: "/kurum/analiz?tab=teachers", needs: ["schedule"] },
+  teachers: { label: "Öğretmen ve dersler", href: "/kurum/analiz?tab=teachers", needs: ["commonExams"] },
   plan: { label: "Yıllık plan", href: "/kurum/analiz?tab=plan", needs: ["yearPlan"] },
   attendance: { label: "Devamsızlık raporları", href: "/kurum/raporlar", needs: ["attendance"] },
 } satisfies Record<string, { label: string; href: string; needs: Capability[] }>;

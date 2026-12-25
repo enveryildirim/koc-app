@@ -5,7 +5,7 @@ export * from "./internal/students";
 export * from "./internal/for-exams";
 export * from "./internal/catalog-names";
 export * from "./internal/academicYears";
-export { classRosterOn, mainClassroomsByDate } from "./internal/placements";
+export { classRosterOn, mainClassroomsByDate, studentClassroomsByDate } from "./internal/placements";
 export * from "./internal/for-transfer";
 export { periodCourseScopes, classPeriodCourses, currentPeriodScope, studentPeriodCourses, periodCourseRoster, studentExamSessions } from "./internal/period-courses";
 export { importPeriodCourses } from "./internal/period-course-import";

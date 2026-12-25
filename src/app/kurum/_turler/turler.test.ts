@@ -37,7 +37,7 @@ describe("birim türlerinin deneyimi", () => {
     expect(closed.nav.join()).not.toContain("Yoklama");
     expect(opened.nav.join()).toContain("Yoklama (/kurum/yoklama)");
     expect(closed.analysisTabs).toEqual(["period", "distribution"]);
-    expect(opened.analysisTabs).toEqual(["period", "distribution", "progress", "combined", "attendance"]);
+    expect(opened.analysisTabs).toEqual(["period", "distribution", "progress", "combined", "teachers", "attendance"]);
     expect(opened.newExam.common).toEqual(["Hazır deneme kaydet", "Soru havuzundan oluştur"]);
   });
 

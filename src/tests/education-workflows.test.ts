@@ -21,7 +21,7 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { addHomeworkItem, continueHomework, createHomework, deleteHomework, deleteHomeworkItem, findHomework, homeworkForLesson, setHomeworkCheck, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, institutionDashboard, successScores, parentReports, promotionList, saveTermReportNote, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import { creditOverview, curriculumTracking, institutionDashboard, successScores, parentReports, promotionList, saveTermReportNote, teacherPerformance, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
 import { addPeriodCourses, createCourse, createSlots, createTeacher, lessonsOn, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -1170,5 +1170,78 @@ describe("Eğitim akışları", () => {
       { studentId: b.id, name: "Banu Test", drops: [{ subject: "Matematik", from: "1. dönem puanı", to: "2. dönem puanı", before: 85, after: 60 }] },
       { studentId: a.id, name: "Ali Test", drops: [{ subject: "Matematik", from: "1. yazılı", to: "2. yazılı", before: 85, after: 64 }] },
     ]);
+  });
+
+  it("Öğretmen ve dersler: program şartı olmadan dersleri, sorumlu atanmamışları, ek üyeleri ve derse bağlı sınavları okur", async () => {
+    const { ownerId } = await institution("Dahili Rapor", "INTERNAL_COURSES");
+    const home = await createClassroom(ownerId, { name: "ANA-1" });
+    const level5 = await createClassroom(ownerId, { name: "SEVİYE-5", level: "Seviye-5" });
+    const level3 = await createClassroom(ownerId, { name: "SEVİYE-3", level: "Seviye-3" });
+    const extraStudent = await student(ownerId, "901", "Zeynep", home.id);
+    await addClassMember(ownerId, level5.id, { studentId: extraStudent.id });
+
+    const hocaA = await createTeacher(ownerId, { name: "Ayşe Hoca" });
+    const hocaB = await createTeacher(ownerId, { name: "Mehmet Hoca" });
+
+    // Programsız öğretmenli ders + hem ders hem programda olan ders (tekrar etmemeli)
+    const ilmihal5 = await createCourse(ownerId, { classroomId: level5.id, name: "İlmihal", kind: "RELIGIOUS", teacherId: hocaA.id });
+    const ezber5 = await createCourse(ownerId, { classroomId: level5.id, name: "Ezber", kind: "RELIGIOUS", teacherId: hocaA.id });
+    await createSlots(ownerId, { classroomId: level5.id, courseId: ezber5.id, teacherId: hocaA.id, dayOfWeek: 1, startTime: "09:00", endTime: "09:40" });
+    // Ek program hocası aynı dersi veriyorsa ayrıca görünür
+    await createSlots(ownerId, { classroomId: level5.id, courseId: ilmihal5.id, teacherId: hocaB.id, dayOfWeek: 2, startTime: "09:00", endTime: "09:40" });
+
+    // Sorumlu atanmamış dersler: biri derse bağlı sınavla eşleşir, biri eşleşmeyenlerde kalır
+    const kafiye5 = await createCourse(ownerId, { classroomId: level5.id, name: "Kafiye", kind: "RELIGIOUS" });
+    await createCourse(ownerId, { classroomId: level3.id, name: "Bina", kind: "RELIGIOUS" });
+
+    // Dışarıda alınan ders ve etüt rapor dışında kalır
+    const externalCourse = await createCourse(ownerId, { classroomId: level5.id, name: "Dış Ders", kind: "SCHOOL", external: true, teacherId: hocaA.id });
+    const studyCourse = await createCourse(ownerId, { classroomId: level5.id, name: "Etüt Dersi", kind: "STUDY", teacherId: hocaA.id });
+    await createSlots(ownerId, { classroomId: level5.id, courseId: studyCourse.id, teacherId: hocaA.id, dayOfWeek: 3, startTime: "10:00", endTime: "10:40" });
+
+    // Ana sınıfta da aynı adlı "Kafiye" dersi var; SEVİYE-5'e bağlı sınav yalnızca SEVİYE-5'in Kafiye dersiyle eşleşmeli
+    await createCourse(ownerId, { classroomId: home.id, name: "Kafiye", kind: "RELIGIOUS", teacherId: hocaB.id });
+
+    // Genel sınav: ek üye olan öğrencinin sonucu SEVİYE-5'teki İlmihal ve Ezber derslerine yansımalı
+    const general = await createExam(ownerId, { name: "Genel 1", type: "SERBEST", date: schoolDay, booklets: 1 });
+    await updateExam(ownerId, general.id, {
+      wrongPer: 0,
+      sections: [
+        { name: "İlmihal", count: 4, keyA: "AAAA" },
+        { name: "Ezber", count: 4, keyA: "BBBB" },
+      ],
+    });
+    await importResults(ownerId, general.id, { rows: [{ studentNo: "901", booklet: "A", answers: "AAABBBBC" }], source: "TXT" });
+
+    // Derse bağlı sınav: bölüm adı farklı olsa da tek bölümlü olduğundan bağlı dersle eşleşir; ANA-1 Kafiye'ye karışmaz
+    const linked = await createExam(ownerId, { name: "Kafiye Sınavı", type: "SERBEST", date: schoolDay, booklets: 1, courseId: kafiye5.id });
+    await updateExam(ownerId, linked.id, { wrongPer: 0, sections: [{ name: "Kafiye Deneme", count: 4, keyA: "CCCC" }] });
+    await importResults(ownerId, linked.id, { rows: [{ studentNo: "901", booklet: "A", answers: "CCCD" }], source: "TXT" });
+
+    // Dışarıda alınan ders için aynı adlı bölüm olsa bile hariç tutulur
+    expect(externalCourse.external).toBe(true);
+
+    const perf = await teacherPerformance(ownerId);
+    // Aynı öğretmen + ders programda da olsa tek satır; dışarıda alınan ve etüt yok
+    const ayseRows = perf.rows.filter((r) => r.teacherId === hocaA.id);
+    expect(ayseRows.map((r) => `${r.className}:${r.subject}:${r.last}`)).toEqual([
+      "SEVİYE-5:Ezber:3",
+      "SEVİYE-5:İlmihal:3",
+    ]);
+    // Programda ek hoca olarak giren Mehmet Hoca da SEVİYE-5 İlmihal satırına sahip
+    expect(perf.rows.filter((r) => r.teacherId === hocaB.id).map((r) => `${r.className}:${r.subject}:${r.last}`)).toEqual([
+      "SEVİYE-5:İlmihal:3",
+    ]);
+    // Sorumlu atanmamış kartı en sonda; yalnızca SEVİYE-5 Kafiye eşleşir
+    const lastTeacher = perf.teachers.at(-1);
+    expect(lastTeacher).toMatchObject({ name: "Sorumlu atanmamış", unassigned: true });
+    expect(lastTeacher?.rows.map((r) => `${r.className}:${r.subject}:${r.last}`)).toEqual(["SEVİYE-5:Kafiye:3"]);
+    // Eşleşmeyenlerde ANA-1 Kafiye (derse bağlı sınav başka sınıfa ait) ve sorumlu atanmamış SEVİYE-3 Bina var; dış/etüt yok
+    expect(perf.unmatched).toEqual([
+      { teacher: "Mehmet Hoca", className: "ANA-1", subject: "Kafiye", unassigned: false },
+      { teacher: "Sorumlu atanmamış", className: "SEVİYE-3", subject: "Bina", unassigned: true },
+    ]);
+    expect(perf.lessons).toBe(6);
+    expect(perf.exams).toBe(2);
   });
 });
