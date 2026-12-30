@@ -57,7 +57,6 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    DATABASE_URL=file:/app/data/app.db \
     STORAGE_DIR=/app/data/storage \
     QUESTION_CROP_CMD=/opt/question-crop/bin/question-crop
 
@@ -75,7 +74,7 @@ COPY --chown=node:node docker-entrypoint.sh ./docker-entrypoint.sh
 
 # Kalıcı veri: Dokploy'da adlandırılmış volume buraya bağlanır (derstakip-data → /app/data).
 # Klasör imajda node kullanıcısına ait olduğu için yeni volume da bu sahiplikle oluşur.
-RUN mkdir -p /app/data/storage /app/data/backups && chown -R node:node /app/data && chmod +x docker-entrypoint.sh
+RUN mkdir -p /app/data/storage && chown -R node:node /app/data && chmod +x docker-entrypoint.sh
 
 USER node
 EXPOSE 3000

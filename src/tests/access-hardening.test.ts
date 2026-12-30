@@ -1,9 +1,4 @@
-import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/o/[token]/route";
 import { PATCH } from "@/app/api/org/classes/[id]/route";
@@ -23,7 +18,7 @@ import { prisma } from "@/shared/db";
  * - Basılı bağlantıların kökü X-Forwarded-Host'tan alınmaz.
  */
 
-const mocks = vi.hoisted(() => ({ directory: "", url: "", jar: new Map<string, string>(), headers: { host: "localhost:3000" } as Record<string, string> }));
+const mocks = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase, jar: new Map<string, string>(), headers: { host: "localhost:3000" } as Record<string, string> }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
@@ -35,25 +30,16 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(mocks.headers),
 }));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  mocks.directory = await mkdtemp(join(tmpdir(), "derstakip-hardening-"));
-  const path = join(mocks.directory, "hardening.db");
-  await writeFile(path, "");
-  mocks.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: mocks.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("hardening");
+  mocks.handle = handle;
+  return { prisma: handle.prisma };
 });
 
 const ids = { unit: "", owner: "", admin: "", ali: "", mesul: "", mesulUser: "", room: "" };
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: mocks.url, CHECKPOINT_DISABLE: "1" },
-  });
+  await mocks.handle?.migrate();
   const group = await prisma.institutionGroup.create({ data: { name: "Örnek Kurum" } });
   ids.unit = (await prisma.institution.create({ data: { name: "Örnek Lise", type: "HIGH_SCHOOL", groupId: group.id } })).id;
   const user = (name: string, email: string) => prisma.user.create({ data: { name, email, passwordHash: "-" } }).then((u) => u.id);
@@ -67,11 +53,10 @@ beforeAll(async () => {
   await prisma.institutionMembership.create({ data: { userId: ids.owner, institutionId: ids.unit, role: "OWNER" } });
   await prisma.institutionMembership.create({ data: { userId: ids.mesulUser, institutionId: ids.unit, role: "MENTOR", teacherId: ids.mesul } });
   ids.room = (await prisma.classroom.create({ data: { ownerId: ids.unit, name: "9-A" } })).id;
-});
+}, 30_000);
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await rm(mocks.directory, { recursive: true, force: true });
+  await mocks.handle?.cleanup();
 });
 
 beforeEach(() => {

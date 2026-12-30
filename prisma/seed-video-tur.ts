@@ -1,6 +1,6 @@
 /**
  * "Nasıl yapılır" videoları için tür birimi verisi: video/capture/howto.mjs yeni açtığı boş birime çağırır.
- * Kullanım: DATABASE_URL=file:/… node --import tsx prisma/seed-video-tur.ts <INTERNAL_COURSES|OPEN_HIGH_SCHOOL|MIDDLE_SCHOOL|HIGH_SCHOOL> <birim id>
+ * Kullanım: DATABASE_URL=postgresql://… node --import tsx prisma/seed-video-tur.ts <INTERNAL_COURSES|OPEN_HIGH_SCHOOL|MIDDLE_SCHOOL|HIGH_SCHOOL> <birim id>
  * Demo seed'in (prisma/seed.ts) birim verisini kullanır; bütün adlar kurgusaldır.
  */
 import { PrismaClient } from "@prisma/client";
@@ -30,9 +30,18 @@ function liseClasses(): SeedClass[] {
   }));
 }
 
+function isLocalPostgres(url: string | undefined): boolean {
+  if (!url || (!url.startsWith("postgresql://") && !url.startsWith("postgres://"))) return false;
+  try {
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
-  if (process.env.NODE_ENV === "production" || !process.env.DATABASE_URL?.startsWith("file:")) {
-    throw new Error("Video verisi için yerel test veritabanını kullanın.");
+  if (process.env.NODE_ENV === "production" || !isLocalPostgres(process.env.DATABASE_URL)) {
+    throw new Error("Video verisi için yerel PostgreSQL test veritabanını kullanın.");
   }
   const [type, id] = process.argv.slice(2);
   const unit = id ? await prisma.institution.findUnique({ where: { id }, select: { type: true } }) : null;

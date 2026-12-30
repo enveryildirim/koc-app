@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   addInstitutionToGroup, createInstitutionGroup, deleteInstitutionGroup, institutionProfile, listInstitutionsForAdmin,
@@ -13,21 +8,16 @@ import { prisma } from "@/shared/db";
 
 /** Kurum (InstitutionGroup) > birim (Institution) ve birim türü: kurum türleri planı, Aşama 1. */
 
-const database = vi.hoisted(() => ({ directory: "", url: "" }));
+const database = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase }));
 /** Oturum: testte platform yöneticisi; `owner` verilince kurum paneli API'leri o birimin yöneticisiyle çağrılır. */
 const session = vi.hoisted(() => ({ owner: null as string | null }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  database.directory = await mkdtemp(join(tmpdir(), "derstakip-groups-"));
-  const path = join(database.directory, "groups.db");
-  await writeFile(path, "");
-  database.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: database.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("groups");
+  database.handle = handle;
+  return { prisma: handle.prisma };
 });
 vi.mock("@/modules/identity/internal/session", async (original) => {
   const actual = await original<typeof import("@/modules/identity/internal/session")>();
@@ -46,16 +36,11 @@ vi.mock("@/modules/identity/internal/tenant", async (original) => ({
 }));
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: "1" },
-  });
-}, 20_000);
+  await database.handle?.migrate();
+}, 30_000);
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await rm(database.directory, { recursive: true, force: true });
+  await database.handle?.cleanup();
 });
 
 async function user(email: string) {

@@ -2,9 +2,18 @@ import { prisma } from "@/shared/db";
 import { ymd } from "@/shared/date";
 import { fillActivity, historyStart, setupSample } from "./video-fixtures/generate";
 
+function isLocalPostgres(url: string | undefined): boolean {
+  if (!url || (!url.startsWith("postgresql://") && !url.startsWith("postgres://"))) return false;
+  try {
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
-  if (process.env.NODE_ENV === "production" || !process.env.DATABASE_URL?.startsWith("file:")) {
-    throw new Error("Video verisi için yerel test veritabanını kullanın.");
+  if (process.env.NODE_ENV === "production" || !isLocalPostgres(process.env.DATABASE_URL)) {
+    throw new Error("Video verisi için yerel PostgreSQL test veritabanını kullanın.");
   }
   const id = process.argv[2];
   if (!id) throw new Error("Yeni açılan deneme kurumunun kimliği gerekli.");

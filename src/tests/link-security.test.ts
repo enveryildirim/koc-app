@@ -1,9 +1,4 @@
-import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -27,7 +22,7 @@ import { prisma } from "@/shared/db";
  * - Başka siteden gelen değiştiren istek (CSRF) reddedilir.
  */
 
-const database = vi.hoisted(() => ({ directory: "", url: "" }));
+const database = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
@@ -35,26 +30,17 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "localhost:3000" }),
 }));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  database.directory = await mkdtemp(join(tmpdir(), "derstakip-links-"));
-  const path = join(database.directory, "links.db");
-  await writeFile(path, "");
-  database.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: database.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("links");
+  database.handle = handle;
+  return { prisma: handle.prisma };
 });
 
 const DAY = 24 * 60 * 60_000;
 const ids = { unit: "", owner: "", math: "", physics: "", grade9: "", grade10: "" };
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: "1" },
-  });
+  await database.handle?.migrate();
   const group = await prisma.institutionGroup.create({ data: { name: "Örnek Kurum" } });
   ids.unit = (await prisma.institution.create({ data: { name: "Örnek Lise", type: "HIGH_SCHOOL", groupId: group.id } })).id;
   ids.owner = (await prisma.user.create({ data: { name: "Yönetici", email: "yonetici@example.test", passwordHash: "-" } })).id;
@@ -65,11 +51,10 @@ beforeAll(async () => {
   ids.physics = await subject("Fizik", "FIZ");
   ids.grade9 = await level("9", 9);
   ids.grade10 = await level("10", 10);
-});
+}, 30_000);
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await rm(database.directory, { recursive: true, force: true });
+  await database.handle?.cleanup();
 });
 
 describe("şifreli anahtar", () => {

@@ -11,19 +11,21 @@
  * çalıştırın; sizin veritabanınızla değil.
  *
  * Kullanım (video/ klasöründen):
- *   BASE_URL=http://localhost:3121 VIDEO_DATABASE_URL=file:/tmp/video.db npm run capture
+ *   BASE_URL=http://localhost:3121 VIDEO_DATABASE_URL=postgresql://derstakip:derstakip@localhost:5432/derstakip_test npm run capture
  *   DEMO_EMAIL / DEMO_PASSWORD verilmezse seed'in demo hesabı kullanılır.
  *   Tarayıcı: CHROME=<chromium yolu> verilmezse playwright-core'un indirdiği Chromium kullanılır.
  *
  * Çıktı: public/shots/<ad>.png ve public/shots/shots.json
  *   shots.json: { [ad]: { file, width, height, targets: { [anahtar]: { x, y, w, h } } } }
  */
-import { execFile } from "node:child_process";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { chromium } from "playwright-core";
-import { BASE, card, collector, DESKTOP, ok, PHONE } from "./lib.mjs";
+import { BASE, card, collector, DESKTOP, isLocalPostgresUrl, ok, PHONE } from "./lib.mjs";
+
+const require = createRequire(new URL("../../package.json", import.meta.url));
+const { PrismaClient } = require("@prisma/client");
 
 const DEMO = { email: process.env.DEMO_EMAIL ?? "demo@derstakip.com", password: process.env.DEMO_PASSWORD ?? "demo1234" };
 const GROUP = "Örnek Kurum";
@@ -34,16 +36,20 @@ const { shot, finish } = await collector(OUT, "shots.json");
 /** Çekim yalnızca yerel sunucuda ve ayrı test veritabanıyla; birim kimlikleri veritabanından okunur. */
 async function demoUnits() {
   const url = process.env.VIDEO_DATABASE_URL;
-  if (!url?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
-    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
+  if (!isLocalPostgresUrl(url) || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
+    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=postgresql://localhost/... biçiminde ayrı test veritabanı gerekli.");
   }
-  const sql = `select i.type, i.id from Institution i join InstitutionGroup g on g.id = i.groupId where g.name = '${GROUP}';`;
-  const { stdout } = await promisify(execFile)("sqlite3", [url.slice("file:".length), sql]);
-  const units = Object.fromEntries(stdout.trim().split("\n").map((l) => l.split("|")));
-  for (const t of ["HIGH_SCHOOL", "MIDDLE_SCHOOL", "OPEN_HIGH_SCHOOL"]) {
-    if (!units[t]) throw new Error(`${GROUP} içinde ${t} birimi yok. Önce test veritabanında npx prisma db seed.`);
+  const db = new PrismaClient({ datasourceUrl: url });
+  try {
+    const rows = await db.institution.findMany({ where: { group: { name: GROUP } }, select: { type: true, id: true } });
+    const units = Object.fromEntries(rows.map((r) => [r.type, r.id]));
+    for (const t of ["HIGH_SCHOOL", "MIDDLE_SCHOOL", "OPEN_HIGH_SCHOOL"]) {
+      if (!units[t]) throw new Error(`${GROUP} içinde ${t} birimi yok. Önce test veritabanında npx prisma db seed.`);
+    }
+    return units;
+  } finally {
+    await db.$disconnect();
   }
-  return units;
 }
 
 async function main() {

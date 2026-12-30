@@ -4,7 +4,7 @@
  *
  *   npx tsx scripts/catalog-backfill.ts            → yalnızca rapor (hiçbir şey yazmaz)
  *   npx tsx scripts/catalog-backfill.ts --apply    → yazar
- *   DATABASE_URL=file:./test.db npx tsx scripts/catalog-backfill.ts
+ *   DATABASE_URL=postgresql://derstakip:derstakip@localhost:5432/derstakip_test npx tsx scripts/catalog-backfill.ts
  */
 import { PrismaClient } from "@prisma/client";
 import { backfillCatalog, catalogOwners } from "../prisma/catalog-backfill";

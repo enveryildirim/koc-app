@@ -32,6 +32,7 @@ scripts/aol-captcha
 
 Dockerfile
 .dockerignore
+docker
 docker-compose*.yml
 
 # tanıtım videosu (ayrı Remotion projesi)

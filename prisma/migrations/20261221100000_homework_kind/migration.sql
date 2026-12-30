@@ -1,4 +1,0 @@
--- AlterTable
-ALTER TABLE "Homework" ADD COLUMN "kind" TEXT NOT NULL DEFAULT 'HOMEWORK';
-ALTER TABLE "Homework" ADD COLUMN "planItemId" TEXT;
-ALTER TABLE "Homework" ADD COLUMN "planTopic" TEXT NOT NULL DEFAULT '';

@@ -10,15 +10,13 @@ DersTakip'i bir sunucuda **Dokploy** ile yayınlama rehberi: hazırlık, ilk kur
 
 ```
 İnternet ──HTTPS──> Traefik (Dokploy) ──:3000──> derstakip container (Next.js, tek kopya)
-                                                     │
-                                                     └── /app/data   (adlandırılmış volume: derstakip-data)
-                                                           ├── app.db         SQLite veritabanı
-                                                           ├── storage/       kesim görselleri, kaynak PDF'ler
-                                                           └── backups/       günlük tutarlı veritabanı kopyaları
+                                                     ├── PostgreSQL 16 (Dokploy servisi: derstakip-db)
+                                                     └── /app/data/storage (adlandırılmış volume: derstakip-data)
+                                                           └── kesim görselleri, kaynak PDF'ler, optik arşivi
 ```
 
-- **Tek container, tek kopya.** Veritabanı SQLite, dosyalar yerel diskte. Uygulama birden fazla kopya (replica) çalıştırılmaz.
-- **Bütün kalıcı veri tek volume'da** (`/app/data`). Container silinip yeniden kurulsa da veri kalır. Yedek de bu volume'dan alınır.
+- **Tek container, tek kopya.** Veritabanı **PostgreSQL 16** (Dokploy'da ayrı servis). Dosyalar, hız sınırı sayaçları ve arka plan işleri yerel disk/bellekte olduğu için uygulama yine tek kopya (replica) çalıştırılır.
+- **Kalıcı dosyalar volume'da** (`/app/data/storage`). Container silinip yeniden kurulsa da görseller ve PDF'ler kalır.
 - **HTTPS** Dokploy'un Traefik'i ve Let's Encrypt ile sağlanır; uygulama yalnızca 3000 portunu dinler.
 
 ---
@@ -50,10 +48,7 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
   - Geliştiriciler bundan sonra şema değiştirince `prisma migrate dev --name <ad>` kullanır.
 - [x] **2.7 Sağlık kontrolü.**
   - `GET /api/health`: veritabanına basit bir sorgu atar; sorun yoksa `200 {"ok":true}`, yoksa `503`.
-- [x] **2.8 Tutarlı veritabanı yedeği.**
-  - `npm run db:backup` (imajda düz `node` betiği olarak).
-  - SQLite'ın `VACUUM INTO` komutuyla `/app/data/backups/app-YYYYMMDD.db` yazar.
-  - 14 günden eski kopyaları siler.
+- [x] **2.8 Veritabanı yedeği:** PostgreSQL'e geçildiği için eski SQLite `VACUUM INTO` betiği (`db:backup`) kaldırıldı; yedekleme şimdilik ertelenmiştir (ileride Dokploy'un PostgreSQL → S3 yedeğiyle kurulabilir).
 
 **Kısa sürede**
 
@@ -71,7 +66,7 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 | 2.5 | `Dockerfile`, `docker-entrypoint.sh`, `.dockerignore`, `next.config.ts` |
 | 2.6 | `prisma/migrations/` |
 | 2.7 | `src/app/api/health/route.ts` |
-| 2.8 | `scripts/db-backup.mjs` |
+| 2.8 | PostgreSQL geçişinde kaldırıldı (eski SQLite `scripts/db-backup.mjs`) |
 | 2.9 | `src/shared/rateLimit.ts`: giriş 15 dakikada adres başına 30, e-posta başına 10; `/api/mcp` dakikada 300, geçersiz anahtarla 10 dakikada 20. Sayaçlar bellekte (tek kopya), yeniden başlatmada sıfırlanır. Adres, `X-Forwarded-For`'daki son değerdir (Traefik'in eklediği); araya ikinci bir vekil girerse `clientIp` güncellenmeli |
 | 2.10 | `next.config.ts` |
 | 2.11 | `src/modules/identity/internal/session.ts`, `src/app/api/auth/logout-all/route.ts` |
@@ -80,7 +75,8 @@ Kontrol listesi. Her madde bittiğinde `[x]` yapın.
 **Geliştiriciler için (migration düzeni)**
 - Şema değişikliği: `schema.prisma`'yı düzenleyin → `npm run db:migrate -- --name <ad>`. Oluşan `prisma/migrations/<tarih>_<ad>/` klasörünü commit'leyin.
 - `prisma db push` artık kullanılmaz; yayındaki veritabanı yalnızca migration'larla değişir.
-- `db push` ile kurulmuş eski bir yerel veritabanını bir kez işaretleyin: `npx prisma migrate resolve --applied 0_init` (önce `npx prisma migrate diff --from-url file:./prisma/dev.db --to-schema-datamodel prisma/schema.prisma --script` boş çıkmalı).
+- `db push` ile kurulmuş eski bir veritabanında migration geçmişi yoksa yalnızca boş ya da PostgreSQL şemasıyla birebir uyuşan bir veritabanı üzerinde çalışın.
+- Yerel geliştirme için `docker compose up -d` komutu PostgreSQL 16 (`localhost:5432`, `derstakip` ve `derstakip_test`) ile DbGate arayüzünü (`http://localhost:8080`) başlatır.
 
 ---
 
@@ -102,7 +98,7 @@ Dokploy → uygulama → **Environment**.
 | Değişken | Değer | Zorunlu | Açıklama |
 |---|---|---|---|
 | `AUTH_SECRET` | 48+ karakter rastgele | Evet | Üretmek için: `openssl rand -base64 48`. Değişirse herkesin oturumu kapanır; giriş, veli ve çözüm bağlantıları çalışmaya devam eder ama panel onları gösteremez (yenilenmeleri gerekir) |
-| `DATABASE_URL` | `file:/app/data/app.db` | Evet | Mutlak yol; volume içinde |
+| `DATABASE_URL` | `postgresql://kullanici:sifre@derstakip-db:5432/derstakip?connection_limit=15&pool_timeout=20` | Evet | Dokploy'daki PostgreSQL servisinin iç ağ adresi |
 | `STORAGE_DIR` | `/app/data/storage` | Evet | Kesim görselleri ve kaynak dosyalar |
 | `APP_URL` | `https://derstakip.<kurum>.com` | Evet | Kitapçık ve karnelere basılan çözüm QR'larının adresi. Yoksa `MCP_APP_URL`, o da yoksa isteğin adresi kullanılır |
 | `MCP_APP_URL` | `https://derstakip.<kurum>.com` | Evet | Yapay zekâ bağlantısındaki adres ve onay bağlantıları |
@@ -124,9 +120,10 @@ Dokploy → uygulama → **Environment**.
 
 ## 5. İlk kurulum (Dokploy)
 
-**5.1 Proje ve uygulama**
+**5.1 Proje, veritabanı ve uygulama**
 1. Dokploy → **Create Project** → ad: *DersTakip*.
-2. Proje içinde **Create Service → Application** → ad: *derstakip*.
+2. Proje içinde **Create Service → Database → PostgreSQL** → ad: *derstakip-db* (PostgreSQL 16).
+3. Proje içinde **Create Service → Application** → ad: *derstakip*.
 
 **5.2 Kaynak**
 - **Provider:** Git sağlayıcınız → depo → dal (ör. `main`).
@@ -134,8 +131,7 @@ Dokploy → uygulama → **Environment**.
 
 **5.3 Kalıcı veri (volume)**
 - **Advanced → Volumes / Mounts → Add → Volume Mount** (bind mount değil).
-- Volume adı: `derstakip-data`. Mount yolu: `/app/data`.
-- Yedekler yalnızca adlandırılmış volume ile çalışır.
+- Volume adı: `derstakip-data`. Mount yolu: `/app/data`. Kesim görselleri, kaynak PDF'ler ve optik arşivi `/app/data/storage` altında saklanır.
 
 **5.4 Ortam değişkenleri**
 - Bölüm 4'teki tabloyu girin.
@@ -174,16 +170,8 @@ Dokploy → uygulama → **Environment**.
 - Yeni sürüm sağlıklı olmazsa trafik eskisinde kalır.
 
 **5.8 Yedek**
-1. **Günlük tutarlı kopya.**
-   - Dokploy'un zamanlanmış görev (Schedules) özelliğiyle container içinde her gece `npm run db:backup` çalıştırın.
-   - Bu özellik sürümünüzde yoksa sunucunun crontab'ına ekleyin:
-
-   ```
-   15 3 * * * docker exec $(docker ps -qf "name=derstakip") npm run db:backup
-   ```
-2. **Volume yedeği.** Dokploy → **Volume Backups** → volume `derstakip-data` → S3 hedefi → günlük, ör. 03:30 ([Volume Backups](https://docs.dokploy.com/docs/core/volume-backups)).
-   - Volume'un içindeki `backups/` klasörü tutarlı veritabanı kopyalarını, `storage/` dosyaları taşır.
-   - Çalışan `app.db`'nin kendisi tutarsız kopyalanabilir; geri dönüşte `backups/` içindeki dosyayı kullanın.
+- PostgreSQL yedeklemesi bu geçişte ertelendi. Eski SQLite `db:backup` zamanlaması (varsa) kapatılmalıdır. İleride Dokploy'un PostgreSQL S3 yedekleri etkinleştirilebilir.
+- Volume içindeki `storage/` klasörü için Dokploy **Volume Backups** kullanılabilir.
 
 **5.9 Yapay zekâ bağlantısı**
 - Giriş yapın → Soru havuzu → **Yapay zekâ bağlantısı** → anahtar oluşturun.
@@ -204,7 +192,7 @@ Dokploy → uygulama → **Environment**.
 2. Dokploy → **Deploy**. İsterseniz otomatik dağıtım (webhook) açın.
 3. Açılışta yeni migration'lar uygulanır. Ardından sunucu, ders kataloğuna bağlanmamış kayıtları bağlar (`src/instrumentation-node.ts`; günlükte `[başlangıç] Ders kataloğu …` satırları). Elle betik çalıştırmak gerekmez.
 
-**Şema değişikliğinden önce** elle bir yedek alın: `docker exec <container> npm run db:backup`.
+**Şema değişikliğinden önce** PostgreSQL veritabanının bir yedeğini (ör. `pg_dump -Fc`) almanız önerilir.
 
 Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migration'ı yayına göndermeden önce yerelde, yayın verisinin bir kopyasıyla deneyin.
 
@@ -217,11 +205,8 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 - Yeni sürüm migration uyguladıysa eski kod yeni şemayla çalışmayabilir. Bu yüzden şema değişikliklerini geriye uyumlu yazın: önce sütun ekleyin, kullanımdan sonra silin.
 
 **Veri kaybı / bozulma**
-1. Uygulamayı durdurun (**Stop**).
-2. Volume'daki `backups/app-YYYYMMDD.db` dosyasını `app.db` olarak kopyalayın:
-   - konteynerin dışından `docker run --rm -v derstakip-data:/d alpine cp /d/backups/app-20261117.db /d/app.db`
-   - ya da S3'teki volume yedeğinden geri yükleyin.
-3. **Start** → `/api/health` kontrolü.
+- PostgreSQL yedeğinden geri yükleme yapılır (`pg_restore` veya Dokploy veritabanı yedeği).
+- SQLite → PostgreSQL geçişinden hemen sonraki ilk 1–2 haftada, eski `/app/data/app.db` dosyası acil geri dönüş ağı olarak volume içinde korunur.
 
 ---
 
@@ -230,7 +215,8 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 | Belirti | Olası neden | Çözüm |
 |---|---|---|
 | Container açılır açılmaz kapanıyor, günlükte `AUTH_SECRET` | Değişken eksik / kısa | Bölüm 4 |
-| Her dağıtımda veriler sıfırlanıyor | Volume bağlanmamış ya da `DATABASE_URL` göreli yol | 5.3; `file:/app/data/app.db` |
+| Her dağıtımda dosyalar sıfırlanıyor | Volume bağlanmamış | 5.3 (`/app/data`) |
+| Veritabanına bağlanılamıyor | `DATABASE_URL` yanlış ya da PostgreSQL servisi hazır değil | Bölüm 4 (`postgresql://...`) |
 | Kesim görselleri dağıtımdan sonra kayboluyor | `STORAGE_DIR` volume dışında | `/app/data/storage` |
 | HTTPS sertifikası alınamıyor | DNS henüz yayılmadı ya da 80 / 443 kapalı | A kaydını ve güvenlik duvarını kontrol edin; birkaç dakika bekleyin |
 | `/api/mcp` 401 | Anahtar yanlış / iptal edilmiş | Yeni anahtar oluşturun ([MCP.md](MCP.md)) |
@@ -242,10 +228,9 @@ Migration'lar yalnızca ileri yönlü uygulanır. Sütun / tablo silen bir migra
 
 ## 9. Notlar
 
-**9.1 Neden SQLite?**
-- Tek kurum ya da birkaç kurum için yeterli; yedeklemesi ve taşıması kolay.
-- Kurum sayısı ve eşzamanlı kullanım artarsa PostgreSQL'e geçiş: Prisma `provider` değişir, veriler taşınır, Dokploy'da ayrı bir PostgreSQL servisi kurulur ve Dokploy'un veritabanı yedekleri kullanılır.
-- Dosyalar için o aşamada S3'e geçilebilir (`src/shared/storage.ts` tek giriş noktası).
+**9.1 Neden PostgreSQL?**
+- Eşzamanlı okuma/yazma, standart SQL araçları (DbGate, `psql`), güvenilir kısıt ve indeks desteği.
+- Dosyalar için ileride S3'e geçilebilir (`src/shared/storage.ts` tek giriş noktası).
 
 **9.2 Derlemeyi sunucu dışında yapmak**
 - Next derlemesi sunucuda yaklaşık 2 GB bellek ister.
@@ -305,48 +290,28 @@ Yerelde aynı seçenekleri `npx tsx scripts/import-aol-history.ts` ile kullanabi
 
 Aktarılan sınavlar **Denemeler** ekranında ve öğrencinin dönem denemesi geçmişinde görünür. JSON raporu, CSV'ye giren dersler için ortalama puanı ve soru bazında doğru, yanlış, boş ve çift işaret sayılarını verir. Çift işaretler yanlış sayısına da dahildir. Soru metni, görseli ve soru havuzu kullanım geçmişi için havuz kaydı gerekir.
 
-## 11. Her birimin kurumu ve türü olmalı (v0.5.0 ve sonrası)
+## 11. SQLite → PostgreSQL Geçişi (tek canlı ortam)
 
-v0.5.0 ile her birimin bir kurumu ve türü zorunlu oldu (`20261217100000_institution_group_and_type_required`). Kurumsuz ya da türsüz birim artık açılamaz.
+Ön koşul: mevcut canlı ortamın son SQLite sürümünde (`v0.37.0`) olması ve tüm eski SQLite migration'larının uygulanmış olması gerekir.
 
-**Açılış denetimi.** Konteyner açılırken, migration'lardan önce `scripts/check-institution-types.mjs` çalışır. Kurumu ya da türü olmayan birim varsa adlarını günlüğe yazar ve konteyner açılmaz. Günlükte şu satır görünür:
+1. Dokploy'da aynı proje içine PostgreSQL 16 servisini (`derstakip-db`) açın.
+2. Kısa bakım penceresi (~5–15 dk):
+   - Eski SQLite sürümünde son tutarlı yedeği alın: `docker exec <container> npm run db:backup` (çıktı: `/app/data/backups/app-YYYYMMDD.db`).
+   - Uygulama konteynerini durdurun (aktarım sırasında yazma olmasın) ve varsa eski `db:backup` zamanlamasını kapatın.
+   - Yeni PostgreSQL üzerinde şemayı kurun: `DATABASE_URL=postgresql://... npx prisma migrate deploy`.
+   - Veriyi aktarın ve doğrulayın:
+     `node scripts/migrate-sqlite-to-pg.mjs --source /app/data/backups/app-YYYYMMDD.db --target "postgresql://..."`
+     Betik 60 tablonun satır sayılarını ve `ExamQuestionImage` toplam bayt boyutunu karşılaştırır; herhangi bir uyuşmazlıkta hata koduyla çıkar.
+3. Dokploy'da `DATABASE_URL` değişkenini yeni PostgreSQL adresine (`?connection_limit=15&pool_timeout=20`) çevirin (`STORAGE_DIR=/app/data/storage` ve `derstakip-data` volume'u değişmez).
+4. Yeni PostgreSQL sürümünü yayınlayın (`v0.38.0`).
+5. `/api/health`, giriş, öğrenci araması, optik/deneme görseli, veli karnesi ve AÖL ekranlarını doğrulayın.
+6. Volume içindeki eski `/app/data/app.db` dosyasına dokunmayın; ilk 1–2 hafta geri dönüş güvenlik ağı olarak saklayın.
 
-```
-Kurumu ya da türü olmayan birim var; migration başlatılmadı, veritabanı değişmedi.
-- <birim adı> (<birim id>)
-```
+*Not: Kurum taşıma (`.zip`) paketleri `_prisma_migrations` son migration adını kontrol ettiği için geçiş öncesi alınmış paketler yeni sürüme yüklenmez; geçiş sonrası yeniden dışa aktarılır.*
 
-Bu durumda veritabanına dokunulmamıştır:
+## 12. Tarihsel SQLite migration notları (v0.5.0 ve v0.29.0)
 
-1. Dokploy'da önceki sürüme dönün (bölüm 7, **Rollback**). v0.4.x sürümünde türsüz birimler açılır.
-2. Listedeki her birim için karar verin:
-   - **Bağlamak:** `/admin` → birim → **Bir kurumun birimi yap** (kurum ve tür seçilir; verisi olduğu gibi kalır).
-   - **Kaldırmak:** v0.4.x'te `docker exec <container> node scripts/remove-unassigned-institutions.mjs` önizlemeyi verir. `--owner <birim id> --name "<birim adı>" --apply` birimi önce yedek alıp bütün verisiyle siler. Bu işlem geri alınamaz.
-3. Önizleme boş liste verince yeni sürümü yeniden dağıtın.
-
-v0.3.0'dan eski bir veritabanında birim varsa denetim yine durur. Önce v0.4.x'e geçip birimleri bağlayın.
-
-**Elle migration.** Konteyner dışında `prisma migrate deploy` çalıştırılırsa denetim devreye girmez. Bu durumda migration kendi korumasıyla, hiçbir şeyi değiştirmeden şu hatayla durur: `CHECK constraint failed: turu_ya_da_kurumu_olmayan_birim_var`. Birimler düzeltildikten sonra migration'ı geri alınmış işaretleyip yeniden uygulayın:
-
-```
-npx prisma migrate resolve --rolled-back 20261217100000_institution_group_and_type_required
-npx prisma migrate deploy
-```
-
-## 12. Eski düz metin bağlantı anahtarları (v0.29.0 ve sonrası)
-
-v0.29.0, giriş, veli ve çözüm bağlantılarının eski düz metin sütunlarını siler (`20270103100000_drop_plain_link_tokens`). Anahtarlar v0.13.0'dan beri şifreli saklanıyor; eski kayıtları v0.13.0–v0.28.2 arası bir sürüm açılışta taşır.
-
-**Açılış denetimi.** Migration'lardan önce `scripts/check-plain-link-tokens.mjs` çalışır. Taşınmamış anahtar varsa konteyner açılmaz, veritabanı değişmez ve günlükte `Şifreli saklamaya taşınmamış bağlantı anahtarı var` satırı görünür. Bu durumda v0.28.2'yi bir kez açın (günlükte `bağlantı anahtarı şifreli saklamaya taşındı` yazar), sonra bu sürümü yeniden dağıtın.
-
-**Geri dönüş.** Migration uygulandıktan sonra v0.28.2 ve öncesi bu veritabanıyla çalışmaz. Dağıtımdan önce yedek alın (`docker exec <container> npm run db:backup`); eski sürüme dönmek gerekirse yedek de geri yüklenir (bölüm 7).
-
-**Elle migration.** Taşınmamış anahtar varken migration `CHECK constraint failed: tasinmamis_duz_metin_anahtar_var` hatasıyla, hiçbir şeyi değiştirmeden durur. Anahtarlar taşındıktan sonra:
-
-```
-npx prisma migrate resolve --rolled-back 20270103100000_drop_plain_link_tokens
-npx prisma migrate deploy
-```
+v0.5.0 (`check-institution-types.mjs`) ve v0.29.0 (`check-plain-link-tokens.mjs`) açılış denetimleri eski SQLite veritabanlarını korumak içindi. PostgreSQL geçişi güncel şemadan (`v0.37.0`) yapıldığı için bu betikler ve `0_init`–`20270105` arası SQLite migration'ları kaldırılmıştır.
 
 ---
 

@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acceptInvite, changeMembership, createSession, getSession, issuePasswordLink, login, lookupInvite, openMentorAccount, renewMentorInvite,
@@ -20,7 +15,7 @@ import { prisma } from "@/shared/db";
  * - Yapay zekânın doldurduğu cevap ve çözüm onaya kadar çözüm sayfasında görünmez.
  */
 
-const database = vi.hoisted(() => ({ directory: "", url: "" }));
+const database = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase }));
 const jar = vi.hoisted(() => new Map<string, string>());
 
 vi.mock("server-only", () => ({}));
@@ -32,15 +27,10 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  database.directory = await mkdtemp(join(tmpdir(), "derstakip-linking-"));
-  const path = join(database.directory, "linking.db");
-  await writeFile(path, "");
-  database.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: database.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("linking");
+  database.handle = handle;
+  return { prisma: handle.prisma };
 });
 
 const ids = { a: "", b: "", admin: "" };
@@ -63,23 +53,18 @@ async function mentorOfA(email: string) {
 }
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: "1" },
-  });
+  await database.handle?.migrate();
   const group = await prisma.institutionGroup.create({ data: { name: "Örnek Kurum" } });
   const unit = (name: string) => prisma.institution.create({ data: { name, type: "HIGH_SCHOOL", groupId: group.id } }).then((i) => i.id);
   ids.a = await unit("A Birimi");
   ids.b = await unit("B Birimi");
   ids.admin = (await prisma.user.create({ data: { name: "Platform", email: "platform@example.test", passwordHash: "-", platformAdmin: { create: { id: 1 } } } })).id;
-});
+}, 30_000);
 
 beforeEach(() => jar.clear());
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await rm(database.directory, { recursive: true, force: true });
+  await database.handle?.cleanup();
 });
 
 describe("şifresini başka birimin belirlediği hesap", () => {
@@ -143,10 +128,14 @@ describe("tüm cihazlardan çık", () => {
     await prisma.institutionMembership.create({ data: { userId: user.id, institutionId: ids.a, role: "OWNER" } });
     await createSession(user.id, 0, ids.a);
     // Oturum doğrulandıktan sonra, çerez yenilenmeden önce (son görülme yazılırken) "Tüm cihazlardan çık" denmiş gibi sürüm artar
+    await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION logout_all_fn() RETURNS trigger AS $$
+      BEGIN UPDATE "User" SET "sessionVersion" = "sessionVersion" + 1 WHERE "id" = NEW."userId"; RETURN NEW; END;
+      $$ LANGUAGE plpgsql`);
     await prisma.$executeRawUnsafe(`CREATE TRIGGER logout_all AFTER UPDATE OF "lastSeenAt" ON "InstitutionMembership"
-      BEGIN UPDATE "User" SET "sessionVersion" = "sessionVersion" + 1 WHERE "id" = NEW."userId"; END`);
+      FOR EACH ROW EXECUTE FUNCTION logout_all_fn()`);
     await switchInstitution(ids.a);
-    await prisma.$executeRawUnsafe("DROP TRIGGER logout_all");
+    await prisma.$executeRawUnsafe(`DROP TRIGGER logout_all ON "InstitutionMembership"`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION logout_all_fn()`);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).sessionVersion).toBe(1);
     await expect(getSession()).resolves.toBeNull();
     await createSession(user.id, 1, ids.a);

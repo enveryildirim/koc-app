@@ -11,11 +11,10 @@
     "db:seed": "prisma db seed",
     "setup": "npm run db:setup",
     "mcp": "tsx --tsconfig tsconfig.mcp.json src/mcp/server.ts",
-    "dev:test": "DATABASE_URL=file:./test.db next dev",
-    "db:test:reset": "rm -f prisma/test.db prisma/test.db-journal && DATABASE_URL=file:./test.db prisma migrate deploy",
+    "dev:test": "DATABASE_URL=postgresql://derstakip:derstakip@localhost:5432/derstakip_test next dev",
+    "db:test:reset": "DATABASE_URL=postgresql://derstakip:derstakip@localhost:5432/derstakip_test prisma migrate reset --force --skip-seed",
     "db:migrate": "prisma migrate dev",
     "admin:set": "node --env-file-if-exists=.env scripts/set-platform-admin.mjs",
-    "db:backup": "node scripts/db-backup.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import writeExcel from "write-excel-file/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessmentSheet, createAssessment, createRubric, importWrittenResults, saveScore } from "@/modules/assessment/server";
@@ -35,31 +30,22 @@ import { prisma } from "@/shared/db";
 import { addDays, ymd } from "@/shared/date";
 import { encodeFormCode } from "@/shared/omr/form-code";
 
-const database = vi.hoisted(() => ({ directory: "", url: "" }));
+const database = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  database.directory = await mkdtemp(join(tmpdir(), "derstakip-tests-"));
-  const path = join(database.directory, "education.db");
-  await writeFile(path, "");
-  database.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: database.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("education");
+  database.handle = handle;
+  return { prisma: handle.prisma };
 });
 
 const schoolDay = "2026-12-14";
 const academicYear = { year: 2026, startsOn: "2026-09-07", endsOn: "2027-06-25" };
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: "1" },
-  });
-}, 20_000);
+  await database.handle?.migrate();
+}, 30_000);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -68,8 +54,7 @@ beforeEach(() => {
 
 afterAll(async () => {
   vi.useRealTimers();
-  await prisma.$disconnect();
-  await rm(database.directory, { recursive: true, force: true });
+  await database.handle?.cleanup();
 });
 
 async function institution(name: string, type: InstitutionType = "HIGH_SCHOOL", features: Features = {}) {

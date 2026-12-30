@@ -147,12 +147,22 @@ export async function setupTypedUnit(type) {
   }
 }
 
+/** Verilen adres yerel PostgreSQL mi kontrol eder. */
+export function isLocalPostgresUrl(url) {
+  if (!url || (!url.startsWith("postgresql://") && !url.startsWith("postgres://"))) return false;
+  try {
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Çekim yalnızca yerel sunucuda ve ayrı test veritabanıyla yapılır; veritabanı adresini döndürür. */
 function checkTarget() {
   if (!ADMIN.email || !ADMIN.password) throw new Error("ADMIN_EMAIL ve ADMIN_PASSWORD gerekli (platform yöneticisi).");
   const databaseUrl = process.env.VIDEO_DATABASE_URL;
-  if (!databaseUrl?.startsWith("file:/") || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
-    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=file:/... biçiminde ayrı test veritabanı gerekli.");
+  if (!isLocalPostgresUrl(databaseUrl) || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname)) {
+    throw new Error("Çekim için yerel sunucu ve VIDEO_DATABASE_URL=postgresql://localhost/... biçiminde ayrı test veritabanı gerekli.");
   }
   return databaseUrl;
 }

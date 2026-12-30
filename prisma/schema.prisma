@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -68,7 +68,7 @@ model SampleInstitution {
   refreshedAt   DateTime    @default(now())
 }
 
-/// Bir kurumun tarih aralığı ve çalışma yılı. Aktif yılın tekilliğini SQLite indeksi korur.
+/// Bir kurumun tarih aralığı ve çalışma yılı. Aktif yılın tekilliğini PostgreSQL kısmi indeksi korur.
 model AcademicYear {
   id         String      @id @default(cuid())
   ownerId    String
@@ -1067,8 +1067,8 @@ model QuestionItem {
   /// Kaynak notu (isteğe bağlı): kitap / yayın / sayfa / yıl ya da "kendi sorumuz". Telif takibi ve arama için; kesilmiş soruda
   /// kaynak dosyanın adı ayrıca bilinir
   sourceNote          String               @default("")
-  /// Arama anahtarı: ders + konu + metin + kaynak notu, Türkçe küçük harf, şapkasız, ı = i (question-bank > searchKey). SQLite LIKE Türkçe harflerde
-  /// büyük/küçük harf ayırdığı için arama bu alanda yapılır
+  /// Arama anahtarı: ders + konu + metin + kaynak notu, Türkçe küçük harf, şapkasız, ı = i (question-bank > searchKey). Türkçe
+  /// büyük/küçük harf ve şapka farklarını güvenilir karşılaştırmak için arama bu alanda yapılır
   searchText          String               @default("")
   /// Kutunun nasıl bulunduğu: MANUAL | AUTO (sezgisel) | AI
   origin              String               @default("MANUAL")

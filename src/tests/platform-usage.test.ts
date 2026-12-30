@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { rm } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getSession } from "@/modules/identity/server";
@@ -11,32 +6,23 @@ import { prisma } from "@/shared/db";
 
 /** Yönetim > Kullanım: birim başına son giriş ve son 30 günün kayıt sayıları. */
 
-const database = vi.hoisted(() => ({ directory: "", url: "" }));
+const database = vi.hoisted(() => ({ handle: null as null | import("./test-db").TestDatabase }));
 const cookie = vi.hoisted(() => ({ value: "" }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), cache: <T,>(fn: T) => fn }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (cookie.value ? { value: cookie.value } : undefined), set: () => {}, delete: () => {} }) }));
 vi.mock("@/shared/db", async () => {
-  const { PrismaClient } = await import("@prisma/client");
-  const { mkdtemp, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  database.directory = await mkdtemp(join(tmpdir(), "derstakip-usage-"));
-  const path = join(database.directory, "usage.db");
-  await writeFile(path, "");
-  database.url = `file:${path}`;
-  return { prisma: new PrismaClient({ datasourceUrl: database.url }) };
+  const { createTestDatabase } = await import("./test-db");
+  const handle = createTestDatabase("usage");
+  database.handle = handle;
+  return { prisma: handle.prisma };
 });
 
 const ids = { active: "", idle: "", owner: "" };
 
 beforeAll(async () => {
-  const cli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-  const schema = fileURLToPath(new URL("../../prisma/schema.prisma", import.meta.url));
-  await promisify(execFile)(process.execPath, [cli, "migrate", "deploy", "--schema", schema], {
-    env: { ...process.env, DATABASE_URL: database.url, CHECKPOINT_DISABLE: "1" },
-  });
+  await database.handle?.migrate();
   const group = await prisma.institutionGroup.create({ data: { name: "Örnek Kurum" } });
   ids.active = (await prisma.institution.create({ data: { name: "Kullanan Birim", type: "HIGH_SCHOOL", groupId: group.id } })).id;
   ids.idle = (await prisma.institution.create({ data: { name: "Boş Birim", type: "INTERNAL_COURSES", groupId: group.id } })).id;
@@ -47,11 +33,10 @@ beforeAll(async () => {
   const now = new Date();
   await prisma.exam.create({ data: { ownerId: ids.active, name: "Deneme 1", type: "TYT", sections: "[]", date: now, createdAt: now } });
   await prisma.exam.create({ data: { ownerId: ids.active, name: "Eski deneme", type: "TYT", sections: "[]", date: now, createdAt: new Date(now.getTime() - 40 * 86_400_000) } });
-});
+}, 30_000);
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  await rm(database.directory, { recursive: true, force: true });
+  await database.handle?.cleanup();
 });
 
 describe("platformUsage", () => {

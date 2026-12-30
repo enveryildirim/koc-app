@@ -40,7 +40,7 @@ export async function listStudents(ownerId: string, f: StudentFilter = {}, order
   if (f.external !== undefined) where.external = f.external;
   if (f.ids) where.id = { in: f.ids };
   const and: Prisma.StudentWhereInput[] = [];
-  if (f.q) and.push({ OR: [{ firstName: { contains: f.q } }, { lastName: { contains: f.q } }, { studentNo: { contains: f.q } }] });
+  if (f.q) and.push({ OR: [{ firstName: { contains: f.q, mode: "insensitive" } }, { lastName: { contains: f.q, mode: "insensitive" } }, { studentNo: { contains: f.q, mode: "insensitive" } }] });
   if (f.inClass) and.push({ OR: [{ classroomId: f.inClass }, { memberships: { some: { classroomId: f.inClass } } }] });
   if (and.length) where.AND = and;
   return db.student.findMany({ where, include: { classroom: true }, orderBy: ORDER[order] });
