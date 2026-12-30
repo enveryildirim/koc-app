@@ -8,7 +8,7 @@ export default {
   nav: [
     { title: "Bugün", items: ["ozet", "yoklama", ["degerlendirme", "Şifâhî ve tahriri"], "ezber", "odevler"] },
     { title: "Sınavlar", items: [["denemeler", "Tahriri imtihanlar"], "soru-havuzu", "yapay-zeka"] },
-    { title: "Takip ve raporlar", items: ["takip", "raporlar", "devre-karnesi", "seviye-gecisi", "veli"] },
+    { title: "Takip ve raporlar", items: ["takip", "raporlar", ["devre-karnesi", "Devre karnesi"], "seviye-gecisi", "veli"] },
     { title: "Planlama", items: ["program", ["takvim", "Takvim ve haftalık plan"]] },
     { title: "Yönetim", items: ["ogrenciler", ["siniflar", "Gruplar"], "personel", "dersler", "egitim-yillari", "mufredat", "puan-cetvelleri"] },
   ],

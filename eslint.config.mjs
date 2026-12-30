@@ -41,7 +41,7 @@ const TABLES = {
   planning: ["calendarEvent", "lessonPlan", "planItem", "extraTopic"],
   "question-bank": ["questionSource", "questionItem", "personalQuestion", "questionPublication"],
   curriculum: ["curriculumTopic"],
-  reporting: ["setting", "parentDispatch", "termReportNote", "absenceNotice"],
+  reporting: ["setting", "parentDispatch", "termReportNote", "termReportComment", "absenceNotice"],
   assessment: ["rubric", "assessment", "assessmentScore"],
   support: ["supportTicket", "supportMessage"],
 };

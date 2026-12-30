@@ -7,13 +7,13 @@ import type { Experience } from "./ortak";
  */
 export default {
   nav: [
-    { title: "Bugün", items: ["ozet", "hazirlik", "yoklama", "odevler"] },
+    { title: "Bugün", items: ["ozet", "hazirlik", "yoklama", "degerlendirme", "odevler"] },
     { title: "Sınavlar", items: [["denemeler", "Dönem denemeleri"], "soru-havuzu", "yapay-zeka"] },
-    { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
+    { title: "Takip ve raporlar", items: ["takip", "raporlar", "devre-karnesi", "veli"] },
     { title: "Planlama", items: ["program", ["takvim", "Takvim"]] },
     {
       title: "Yönetim",
-      items: ["ogrenciler", "aol-aktarimi", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "katalog", "egitim-yillari", "mufredat"],
+      items: ["ogrenciler", "aol-aktarimi", "donem-dersleri", ["siniflar", "Öğretim grupları"], "personel", "birim-dersleri", "katalog", "egitim-yillari", "mufredat", "puan-cetvelleri"],
     },
   ],
   analysisTabs: ["period", "distribution", "progress", "combined", "teachers", "plan", "attendance"],

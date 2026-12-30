@@ -918,4 +918,29 @@ export const TOPICS_YONETIM: HelpTopic[] = [
     ],
     related: [{ href: "/ogretmen", label: "Bugün" }],
   },
+  {
+    paths: ["/ogretmen/kanaat"],
+    title: "Dönem kanaat görüşleri",
+    purpose: "Kendi derslerinize kayıtlı öğrencilerin dönem karnesinde çıkacak ders öğretmeni görüşlerini yazmanızı sağlar.",
+    tasks: [
+      {
+        title: "Görüş yazmak",
+        steps: [
+          "Üstten dersi ve dönemi seçin.",
+          "Öğrencinin o dersteki notlarına bakarak görüş alanını doldurun.",
+          "Alandan çıktığınızda görüş otomatik kaydedilir.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Görüşüm karnede hangi başlıkla çıkar?",
+        a: "Dersinizin adıyla (“<Ders> Öğretmeni Görüşü”) dönem karnesinde görünür.",
+      },
+    ],
+    related: [
+      { href: "/ogretmen", label: "Bugün" },
+      { href: "/ogretmen/degerlendirme", label: "Sözlü ve yazılı" },
+    ],
+  },
 ];

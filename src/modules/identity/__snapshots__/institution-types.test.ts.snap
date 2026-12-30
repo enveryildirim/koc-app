@@ -75,7 +75,7 @@ exports[`birim türleri > türlerin varsayılan yetenekleri > MIDDLE_SCHOOL 1`] 
 exports[`birim türleri > türlerin varsayılan yetenekleri > OPEN_HIGH_SCHOOL 1`] = `
 {
   "aolSync": "off",
-  "assessments": "none",
+  "assessments": "off",
   "attendance": "off",
   "commonExams": "off",
   "credits": "on",

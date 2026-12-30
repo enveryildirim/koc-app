@@ -41,6 +41,16 @@ describe("birim türlerinin deneyimi", () => {
     expect(opened.newExam.common).toEqual(["Hazır deneme kaydet", "Soru havuzundan oluştur"]);
   });
 
+  it("açık lisede değerlendirme açılınca sözlü ve yazılı, dersler ve puan cetvelleri menüye gelir", () => {
+    const closed = snapshot("OPEN_HIGH_SCHOOL");
+    const opened = snapshot("OPEN_HIGH_SCHOOL", { assessments: true });
+    expect(closed.nav.join()).not.toContain("/kurum/degerlendirme");
+    expect(closed.nav.join()).not.toContain("Puan cetvelleri");
+    expect(opened.nav.join()).toContain("Sözlü ve yazılı (/kurum/degerlendirme)");
+    expect(opened.nav.join()).toContain("Dersler (/kurum/dersler)");
+    expect(opened.nav.join()).toContain("Puan cetvelleri (/kurum/puan-cetvelleri)");
+  });
+
   it("AÖL aktarımı açılınca Excel ile dönem dersi aktarımının yerini menüde ve kurulumda AÖL alır", () => {
     const closed = snapshot("OPEN_HIGH_SCHOOL");
     const opened = snapshot("OPEN_HIGH_SCHOOL", { aolSync: true });

@@ -21,7 +21,14 @@ import { hasCapability, requireCapability } from "@/modules/identity/server";
 import { addHomeworkItem, continueHomework, createHomework, deleteHomework, deleteHomeworkItem, findHomework, homeworkForLesson, setHomeworkCheck, homeworkCandidates, listHomework, memorizationDebts, memorizationSheet, setHomeworkStatuses, upcomingPerformanceTasks, updateHomework } from "@/modules/homework/server";
 import { addLessonTopic, calendarFeed, classTopicsForPeriod, createEvent, createPlan, deleteExtraTopic, findPlan, nextOfficialExam, setTopicDone, topicsForLesson, updatePlan, upcomingSchoolExams } from "@/modules/planning/server";
 import { createWrittenItems, updateWrittenItem } from "@/modules/question-bank/server";
-import { creditOverview, curriculumTracking, institutionDashboard, successScores, parentReports, promotionList, saveTermReportNote, teacherPerformance, termReport, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports, saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList, saveReadinessSettings, studentOverview } from "@/modules/reporting/server";
+import {
+  bulkSaveRatings, creditOverview, curriculumTracking, institutionDashboard, successScores, parentReports, promotionList,
+  readTermReportLogo, removeTermReportLogo, saveEvaluationFormConfig, saveTermComment, saveTermReportDesign,
+  saveTermReportNote, saveTermReportSelection, teacherPerformance, teacherTermComments, termReport,
+  uploadTermReportLogo, readinessOverview, absenceNotices, reportPeriod, saveReportPeriod, weeklyReports,
+  saveAbsenceLimits, saveGraduationSettings, updateAbsenceNotice, schoolStandings, schoolWatchList,
+  saveReadinessSettings, studentOverview,
+} from "@/modules/reporting/server";
 import { addPeriodCourses, createCourse, createSlots, createTeacher, lessonsOn, takeAttendance } from "@/modules/schedule/server";
 import { changeClassCourse, removeClassroom, storeCurriculumSet } from "@/modules/school-administration/server";
 import { prisma } from "@/shared/db";
@@ -1243,5 +1250,105 @@ describe("Eğitim akışları", () => {
     ]);
     expect(perf.lessons).toBe(6);
     expect(perf.exams).toBe(2);
+  });
+
+  it("Dönem karnesi stüdyosu: form, toplu derece, ek alanlar, çoklu görüş, birim ortalaması, logo ve AÖL değerlendirme", async () => {
+    const { ownerId, academicYearId } = await institution("AÖL Karne Birimi", "OPEN_HIGH_SCHOOL", { assessments: true, commonExams: true });
+    const other = await institution("Başka Birim", "HIGH_SCHOOL");
+    expect(await hasCapability(ownerId, "assessments")).toBe(true);
+
+    const [term] = await saveAcademicTerms(ownerId, academicYearId, { terms: [{ name: "1. dönem", startsOn: "2026-09-07", endsOn: "2027-01-22" }] });
+    const g1 = await createClassroom(ownerId, { name: "10-EN1" });
+    const g2 = await createClassroom(ownerId, { name: "10-EN2" });
+    const s1 = await student(ownerId, "701", "Ali", g1.id);
+    const s2 = await student(ownerId, "702", "Veli", g1.id);
+    const s3 = await student(ownerId, "703", "Can", g2.id);
+
+    const softTeacher = await createTeacher(ownerId, { name: "Yazılım Hocası" });
+    const otherTeacher = await createTeacher(ownerId, { name: "Diğer Hoca" });
+    const soft1 = await createCourse(ownerId, { classroomId: g1.id, name: "Yazılım", kind: "VOCATIONAL", teacherId: softTeacher.id });
+    const soft2 = await createCourse(ownerId, { classroomId: g2.id, name: "Yazılım", kind: "VOCATIONAL", teacherId: otherTeacher.id });
+
+    // Birim ortalaması: aynı başlıklı TEMRİN-1 iki grupta; gelmeyen ortalamaya girmez
+    const rubric = await createRubric(ownerId, { name: "Sınav", criteria: [{ name: "Puan", max: 100 }] });
+    const t1g1 = await createAssessment(ownerId, { courseId: soft1.id, rubricId: rubric.id, date: "2026-12-01", type: "PRACTICE", title: "TEMRİN-1" });
+    const t1g2 = await createAssessment(ownerId, { courseId: soft2.id, rubricId: rubric.id, date: "2026-12-01", type: "PRACTICE", title: "TEMRİN-1" });
+    await saveScore(ownerId, t1g1.id, { studentId: s1.id, scores: [80] });
+    await saveScore(ownerId, t1g1.id, { studentId: s2.id, absent: true });
+    await saveScore(ownerId, t1g2.id, { studentId: s3.id, scores: [60] });
+
+    // Ortak deneme ve seçim süzgeci
+    const ex1 = await createExam(ownerId, { name: "İS-1", type: "SERBEST", date: "2026-12-05", booklets: 1 });
+    await updateExam(ownerId, ex1.id, { wrongPer: 0, sections: [{ name: "Genel", count: 10, keyA: "AAAAAAAAAA" }] });
+    await importResults(ownerId, ex1.id, { rows: [{ studentNo: "701", booklet: "A", answers: "AAAAABBBBB" }], source: "TXT" });
+
+    // Form + toplu derece + grup/öğrenci ek alan çözümlemesi
+    await saveEvaluationFormConfig(ownerId, {
+      criteria: [{ id: "etut_vakit", label: "Etüt Saatlerine Riayeti" }, { id: "genel", label: "Genel Değerlendirme" }],
+      extraFields: [{ id: "kitap", label: "Okuduğum Kitap", scope: "class" }, { id: "kulup", label: "Kulübü", scope: "student" }],
+    });
+    await bulkSaveRatings(ownerId, {
+      termId: term.id,
+      classroomId: g1.id,
+      updates: [
+        { studentId: s1.id, ratings: { etut_vakit: "VERY_GOOD" } },
+        { studentId: s2.id, ratings: { etut_vakit: "GOOD" } },
+      ],
+    });
+    await saveTermReportSelection(ownerId, {
+      termId: term.id,
+      examIds: [ex1.id],
+      classExtrasPatch: { classroomId: g1.id, values: { kitap: "Emsile ve Bina" } },
+    });
+    await saveTermReportNote(ownerId, { termId: term.id, studentId: s1.id, extras: { kulup: "Bilgisayar Kulübü" } });
+    await saveTermReportNote(ownerId, { termId: term.id, studentId: s2.id, extras: { kitap: "Avâmil" } });
+
+    // Çoklu görüş ve öğretmen yetki sınırı
+    await saveTermComment({ ownerId, teacherId: null, role: "OWNER" }, { termId: term.id, studentId: s1.id, sourceKey: "mentor", body: "Gayretli talebe." });
+    await saveTermComment({ ownerId, teacherId: softTeacher.id, role: "TEACHER" }, { termId: term.id, studentId: s1.id, sourceKey: `course:${soft1.id}`, body: "Algoritmada çok iyi." });
+    await expect(saveTermComment({ ownerId, teacherId: softTeacher.id, role: "TEACHER" }, { termId: term.id, studentId: s3.id, sourceKey: `course:${soft2.id}`, body: "Yetkisiz" })).rejects.toMatchObject({ kind: "forbidden" });
+    await expect(saveTermComment({ ownerId, teacherId: softTeacher.id, role: "TEACHER" }, { termId: term.id, studentId: s1.id, sourceKey: "mentor", body: "Yetkisiz" })).rejects.toMatchObject({ kind: "forbidden" });
+
+    // Tasarım ve logo izolasyonu
+    await saveTermReportDesign(ownerId, {
+      theme: "classic",
+      accent: "emerald",
+      title: "Ara Karne",
+      subtitle: "2026–2027",
+      intro: "Kıymetli velimiz.",
+      blocks: ["summary", "exams", "written", "evaluation", "comments", "signatures"],
+      writtenMode: "individual",
+      showInstitutionAvg: true,
+      signatures: ["Etüt Mesulü", "Veli"],
+    });
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const { logoKey } = await uploadTermReportLogo(ownerId, new File([pngBytes], "logo.png", { type: "image/png" }));
+    try {
+      const read = await readTermReportLogo(ownerId, logoKey);
+      expect(read.type).toBe("image/png");
+      await expect(readTermReportLogo(other.ownerId, logoKey)).rejects.toMatchObject({ kind: "not_found" });
+
+      const rep = await termReport(ownerId, g1.id, term.id, "2026-12-10");
+      expect(rep.design).toMatchObject({ logoKey, theme: "classic", accent: "emerald", title: "Ara Karne" });
+      expect(rep.institutionAverages.byTitle["TEMRİN-1"]).toBe(70);
+      expect(rep.institutionAverages.overall).toBe(70);
+
+      const ali = rep.students.find((x) => x.id === s1.id);
+      const veli = rep.students.find((x) => x.id === s2.id);
+      expect(ali?.ratings).toEqual({ etut_vakit: "VERY_GOOD" });
+      expect(ali?.extras).toEqual([
+        { id: "kitap", label: "Okuduğum Kitap", value: "Emsile ve Bina" },
+        { id: "kulup", label: "Kulübü", value: "Bilgisayar Kulübü" },
+      ]);
+      expect(veli?.extras).toEqual([{ id: "kitap", label: "Okuduğum Kitap", value: "Avâmil" }]);
+      expect(ali?.comments.map((c) => c.sourceKey)).toEqual(["mentor", `course:${soft1.id}`]);
+      expect(ali?.exams[0]).toMatchObject({ name: "İS-1", net: 5, maxNet: 10, successPct: 50 });
+
+      // Öğretmen kanaat görünümü
+      const tc = await teacherTermComments(ownerId, softTeacher.id, term.id, soft1.id);
+      expect(tc.students.find((x) => x.id === s1.id)?.comment).toBe("Algoritmada çok iyi.");
+    } finally {
+      await removeTermReportLogo(ownerId);
+    }
   });
 });

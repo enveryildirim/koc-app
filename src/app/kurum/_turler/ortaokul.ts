@@ -10,7 +10,7 @@ export default {
     { title: "Bugün", items: ["ozet", "yoklama", "degerlendirme", "odevler"] },
     { title: "Sınavlar", items: ["denemeler", "soru-havuzu", "yapay-zeka"] },
     { title: "Okul", items: ["okul-notlari", "okul-devamsizligi"] },
-    { title: "Takip ve raporlar", items: ["takip", "raporlar", "veli"] },
+    { title: "Takip ve raporlar", items: ["takip", "raporlar", "devre-karnesi", "veli"] },
     { title: "Planlama", items: [["program", "Ders ve etüt programı"], "takvim"] },
     { title: "Yönetim", items: ["ogrenciler", "siniflar", "personel", "dersler", "egitim-yillari", "mufredat"] },
   ],

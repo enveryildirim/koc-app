@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { memorizationSummary, normalizePromotion, percentAverage, PROMOTION_DEFAULTS, promotionSuggestion } from "./term-report";
+import {
+  DEFAULT_RATING_SCALE,
+  DEFAULT_REPORT_DESIGN,
+  EVALUATION_PRESETS,
+  examSuccessPercent,
+  groupInstitutionAverages,
+  memorizationSummary,
+  normalizeEvaluationForm,
+  normalizePromotion,
+  normalizeReportDesign,
+  normalizeTermSelection,
+  parseExtras,
+  parseRatings,
+  percentAverage,
+  PROMOTION_DEFAULTS,
+  promotionSuggestion,
+} from "./term-report";
 
 describe("devre karnesi kuralları", () => {
   it("ortalama gelmeyeni ve puansızı saymaz; kayıt yoksa null", () => {
@@ -15,6 +31,61 @@ describe("devre karnesi kuralları", () => {
       { status: "PARTIAL", due: "2026-12-20" },
     ], "2026-12-15");
     expect(s).toEqual({ total: 4, done: 1, partial: 1, notDone: 1, debts: 1, rate: 50 });
+  });
+
+  it("deneme başarı yüzdesi ve birim ortalamaları doğru hesaplanır", () => {
+    expect(examSuccessPercent(45, 120)).toBe(38);
+    expect(examSuccessPercent(0, 100)).toBe(0);
+    expect(examSuccessPercent(10, 0)).toBeNull();
+
+    const agg = groupInstitutionAverages([
+      { title: "TEMRİN-1", percent: 80, absent: false },
+      { title: "TEMRİN-1", percent: 60, absent: false },
+      { title: "TEMRİN-1", percent: null, absent: true },
+      { title: "TEMRİN-2", percent: 90, absent: false },
+    ]);
+    expect(agg.byTitle).toEqual({ "TEMRİN-1": 70, "TEMRİN-2": 90 });
+    expect(agg.overall).toBe(80);
+  });
+
+  it("değerlendirme formu, karne tasarımı ve dönem seçimi normalleştiricileri bozuk girdide fırlatmaz", () => {
+    expect(normalizeEvaluationForm(null)).toEqual({ criteria: [], scale: DEFAULT_RATING_SCALE, extraFields: [] });
+    const form = normalizeEvaluationForm({
+      criteria: [{ id: "ok", label: "Kriter" }, { id: "ok", label: "Yinelenen" }, { id: "kötü id!", label: "Geçersiz" }],
+      scale: { VERY_GOOD: "Mükemmel" },
+      extraFields: [{ id: "kitap", label: "Okuduğum Kitap", scope: "class" }, { id: "kulup", label: "Kulübü", scope: "other" }],
+    });
+    expect(form.criteria).toEqual([{ id: "ok", label: "Kriter" }]);
+    expect(form.scale.VERY_GOOD).toBe("Mükemmel");
+    expect(form.scale.GOOD).toBe("İyi");
+    expect(form.extraFields).toEqual([
+      { id: "kitap", label: "Okuduğum Kitap", scope: "class" },
+      { id: "kulup", label: "Kulübü", scope: "student" },
+    ]);
+    expect(EVALUATION_PRESETS.etut.config.criteria.length).toBeGreaterThanOrEqual(6);
+
+    expect(normalizeReportDesign("bozuk")).toEqual(DEFAULT_REPORT_DESIGN);
+    const d = normalizeReportDesign({
+      logoKey: "../../etc/passwd",
+      theme: "bilinmeyen",
+      accent: "burgundy",
+      blocks: ["summary", "comments", "comments", "yok"],
+      writtenMode: "course",
+      showInstitutionAvg: false,
+      signatures: ["Mesul", "Veli"],
+    });
+    expect(d.logoKey).toBe("");
+    expect(d.theme).toBe("modern");
+    expect(d.accent).toBe("burgundy");
+    expect(d.blocks).toEqual(["summary", "comments"]);
+    expect(d.writtenMode).toBe("course");
+    expect(d.showInstitutionAvg).toBe(false);
+    expect(d.signatures).toEqual(["Mesul", "Veli"]);
+
+    const sel = normalizeTermSelection({ examIds: ["e1", "e1"], classExtras: { c1: { kitap: "Emsile", bos: "  " } } });
+    expect(sel).toEqual({ examIds: ["e1"], assessmentTitles: null, commentKeys: null, classExtras: { c1: { kitap: "Emsile" } } });
+    expect(parseRatings('{"a":"VERY_GOOD","b":"INVALID"}')).toEqual({ a: "VERY_GOOD" });
+    expect(parseExtras('{"kulup":"Sanat","bos":""}')).toEqual({ kulup: "Sanat" });
   });
 });
 

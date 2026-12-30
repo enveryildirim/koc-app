@@ -55,7 +55,7 @@ export const CAPABILITY_LABELS: Record<Capability, { name: string; description: 
   readiness: { name: "Hazırlık matrisi", description: "AÖL hazırlık matrisi ve ders dağılımı" },
   credits: { name: "Kredi takibi", description: "AÖL resmî sonuç, kredi ve mezuniyet takibi" },
   memorization: { name: "Ezber çizelgesi", description: "Ezber ve okuma çizelgesi" },
-  levelPromotion: { name: "Seviye geçişi", description: "Devre karnesi, seviye geçiş listesi" },
+  levelPromotion: { name: "Seviye geçişi", description: "Seviye geçiş listesi ve yeni yıl yerleştirmesi" },
   aolSync: { name: "AÖL sisteminden aktarım", description: "Öğrencinin AÖL bilgileriyle dönem derslerini ve puanlarını AÖL öğrenci sisteminden çekme" },
 };
 
@@ -86,7 +86,7 @@ export const TYPE_DEFAULTS: Record<InstitutionType, Defaults> = {
     schoolRecords: "on", performanceTasks: "on", writtenItems: "off", readiness: "none", credits: "none", memorization: "none", levelPromotion: "none", aolSync: "none",
   },
   OPEN_HIGH_SCHOOL: {
-    commonExams: "off", periodCourses: "on", schedule: "off", attendance: "off", homework: "off", assessments: "none", yearPlan: "off",
+    commonExams: "off", periodCourses: "on", schedule: "off", attendance: "off", homework: "off", assessments: "off", yearPlan: "off",
     mentors: "off", externalCourses: "none", successScore: "none", parentReports: "on",
     schoolRecords: "none", performanceTasks: "none", writtenItems: "none", readiness: "on", credits: "on", memorization: "none", levelPromotion: "none", aolSync: "off",
   },

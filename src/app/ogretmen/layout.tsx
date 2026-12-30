@@ -8,7 +8,11 @@ import TeacherNav from "./TeacherNav";
 /** Öğretmen ekranı çerçevesi (yalnız öğretmen; etüt mesulü kurum panelini kullanır): telefona göre dar sütun, üstte kim olduğu ve çıkış. */
 export default async function OgretmenLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
-  const [org, memorization] = await Promise.all([institutionName(me.ownerId), hasCapability(me.ownerId, "memorization")]);
+  const [org, memorization, termComments] = await Promise.all([
+    institutionName(me.ownerId),
+    hasCapability(me.ownerId, "memorization"),
+    hasCapability(me.ownerId, "parentReports"),
+  ]);
   return (
     <div className="min-h-screen bg-surface">
       <header className="no-print sticky top-0 z-10 border-b border-rule bg-surface">
@@ -27,7 +31,7 @@ export default async function OgretmenLayout({ children }: { children: React.Rea
           </form>
         </div>
       </header>
-      <div className="no-print"><TeacherNav memorization={memorization} /></div>
+      <div className="no-print"><TeacherNav memorization={memorization} termComments={termComments} /></div>
       <main className="nav-dim mx-auto max-w-2xl px-3 py-3 sm:px-4 print:max-w-none print:p-0">{children}</main>
     </div>
   );

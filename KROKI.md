@@ -224,7 +224,7 @@ Kurum birimlerin çatısıdır (ör. Örnek Kurum > Örnek Kurum Lise, Örnek Ku
 | Başarı Skoru ayarları (`Setting`) | Analiz → Başarı Skoru → Ayarlar | `modules/reporting/` |
 | Dönem / devre (`AcademicTerm`: eğitim yılının içinde, ad + başlangıç + bitiş, çakışmaz) | Eğitim yılları → seçili yıl → Dönemler / Devreler (kurum hesabı; türün önerdiği adlarla "Önerilenleri doldur"). Özet başlığı dönemin ders haftasını gösterir | `modules/enrollment/` |
 | Ezber çizelgesi (ödevin "Ezber" türü: `Homework.kind = MEMORIZATION`, isteğe bağlı plan satırı) | Ezber çizelgesi (`/kurum/ezber`, öğretmen `/ogretmen/ezber`): grup × parça tablosu, hücreye tıklayınca verdi / eksik / veremedi. Teslimi geçmiş, verilmemiş parça borçtur; Özet'te "Ezberde geride kalanlar", takvimde "Ezber teslimi" | `modules/homework/` |
-| Devre karnesi (`TermReportNote`: dönemde adab + hoca görüşü; diğer bölümler kayıtlardan) | Devre karnesi (`/kurum/devre-karnesi`): grup × devre özeti, adab ve görüş burada yazılır; "Karneleri yazdır" her öğrenciye A4 | `modules/reporting/` |
+| Dönem / devre karnesi (`TermReportNote`, `TermReportComment`; ayarlar `Setting`: `termReportForm`, `termReportDesign`, `termReportTerm:<id>`) | Dönem / devre karnesi (`/kurum/devre-karnesi`, öğretmen `/ogretmen/kanaat`): 3 sekme — **Değerlendirme** (şablon veya özel çok maddeli davranış matrisi, toplu doldurma, grup/öğrenci ek alanları), **Görüşler** (etüt mesulü, yönetici, ders öğretmeni ve özel kaynak görüşleri), **Karne ve tasarım** (birim logosu, 3 A4 kalıbı, 6 renk, başlık, imza, görünür bloklar ve canlı önizleme); “Karneleri yazdır” her öğrenciyi ayrı A4’te basar. Tüm birim türlerinde `parentReports` yeteneğiyle çalışır | `modules/reporting/` |
 | Seviye geçişi (`LevelDecision`: yılın geçer / kalır kararı; eşikler Setting "levelPromotion") | Seviye geçişi (`/kurum/seviye-gecisi`): devam, şifâhî, ezberden öneri; etüt mesulü karar verir; kurum yöneticisi kararlıları yeni yılın gruplarına yerleştirir (aktarım önizlemesine yazılır) | `modules/enrollment/` (karar), `modules/reporting/` (öneri) |
 | Yazılı sonuç aktarımı (Excel → `Assessment` WRITTEN) | Sözlü ve yazılı → "Excel’den yazılı aktar" (`/kurum/degerlendirme/yazili-aktarim`): şablon, önizleme, onay | `modules/assessment/` |
 | Okul notu (`SchoolGrade`: dönem + öğrenci + okul dersi; 1. ve 2. yazılı, 1. ve 2. performans) | Okul notları (`/kurum/okul-notlari`): Özet (öğrenci × ders dönem puanı, zayıf sayısı) ve ders ders elle giriş; "Excel’den aktar" (`/kurum/okul-notlari/aktar`) şablon, önizleme, onay | `modules/enrollment/` |
@@ -296,6 +296,7 @@ Boş ekranlar iki türlüdür. Sayfada henüz hiç kayıt yoksa `shared/ui/First
 Bugün                     /ogretmen               Eksik girişler, günün dersleri, gün gezinme
   └ Ders ekranı           /ogretmen/ders          Yoklama, işlenen konu, sözlü/yazılı, + Ödev ver
 Sözlü ve yazılı           /ogretmen/degerlendirme Derslerim → + Başlat → puan girişi
+Kanaat                    /ogretmen/kanaat        Kendi derslerinin öğrencileri için dönem karnesi görüşü
 Ödev                      /ogretmen/odev/[id]     Durum işaretleme, kontrol bekleyenleri süzme, seçili öğrencilere toplu işlem
 Takip (yalnızca etüt mesulü) → /kurum/takip
 ```

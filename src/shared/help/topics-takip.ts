@@ -588,40 +588,53 @@ export const TOPICS_TAKIP: HelpTopic[] = [
   },
   {
     paths: ["/kurum/devre-karnesi"],
-    title: "Devre karnesi",
-    purpose: "Grubun seçili devredeki devamını, şifâhî ve tahriri ortalamalarını, ezberini gösterir; adab notu ve hoca görüşü buradan yazılır.",
+    title: "Dönem / devre karnesi",
+    purpose: "Birimdeki öğrencilerin dönem değerlendirmesini, çoklu sorumlu görüşlerini ve seçtiğiniz karne tasarımını tek ekranda hazırlar ve yazdırır.",
     video: HELP_VIDEOS.termReport,
     tasks: [
       {
-        title: "Adab ve hoca görüşü yazmak",
+        title: "Değerlendirme formunu doldurmak",
         steps: [
-          "Üstten grubu, altından devreyi seçin.",
-          "Her öğrenci için “Adab” notunu seçin; seçince kaydedilir.",
-          "“Hoca görüşü” alanına yazın; alandan çıkınca kaydedilir.",
+          "Üstten sınıf/grubu ve dönemi seçin, “Değerlendirme” sekmesinde kalın.",
+          "İlk kez kullanıyorsanız hazır şablonlardan birini seçin veya özel kriter ve ek alan ekleyin.",
+          "Hücreye tıklayarak derece değiştirin; sütun başlığıyla tüm sınıfı tek tıkla doldurun.",
         ],
       },
       {
-        title: "Karneleri yazdırmak",
+        title: "Görüşleri toplamak",
         steps: [
-          "“Karneleri yazdır” düğmesine basın; her öğrencinin karnesi ayrı sayfada açılır.",
-          "“Yazdır” düğmesine basın. Tek öğrencinin karnesi için tablodaki adına tıklayın.",
+          "“Görüşler” sekmesine geçin; üstteki kaynaklardan etüt mesulü, yönetici veya ders seçin.",
+          "İsterseniz “+ Özel görüş başlığı” ile yeni bir görüş kaynağı ekleyin.",
+          "Görüşleri yazın; alandan çıkınca kaydedilir. Ders öğretmenleri “Kanaat” sekmesinden de yazabilir.",
+        ],
+      },
+      {
+        title: "Tasarım seçip yazdırmak",
+        steps: [
+          "“Karne ve tasarım” sekmesinde logo, kalıp, renk, başlık, imza ve görünecek blokları ayarlayın.",
+          "Dönemde gösterilecek denemeleri, yazılıları ve görüşleri işaretleyip kaydedin.",
+          "“Karneleri yazdır” düğmesiyle her öğrencinin karnesini ayrı A4 sayfasında basın.",
         ],
       },
     ],
     faq: [
       {
-        q: "Rakamlar nereden geliyor?",
-        a: "Devam yoklamalardan, şifâhî ve tahriri “Şifâhî ve tahriri” sayfasındaki değerlendirmelerden, ezber “Ezber çizelgesi”nden; hepsi devrenin tarihleri arasında sayılır.",
+        q: "Kurum ortalaması nasıl hesaplanır?",
+        a: "Aynı başlıklı yazılı veya uygulama değerlendirmelerinin birim genelindeki ortalamasıdır; girmeyenler sayılmaz.",
       },
       {
-        q: "Devreler nerede tanımlanır?",
-        a: "Eğitim yılları sayfasında, seçili yılın “Devreler” bölümünde.",
+        q: "Logo ve tasarım ayarlarını kim değiştirir?",
+        a: "Logo, kalıp, renk ve form kriterlerini kurum yöneticisi düzenler; etüt mesulü değerlendirme, görüş ve içerik seçimi yapar.",
+      },
+      {
+        q: "Dönemler nerede tanımlanır?",
+        a: "Eğitim yılları sayfasında, seçili yılın Dönemler / Devreler bölümünde.",
       },
     ],
     related: [
-      { href: "/kurum/ezber", label: "Ezber çizelgesi" },
-      { href: "/kurum/seviye-gecisi", label: "Seviye geçişi" },
+      { href: "/kurum/degerlendirme", label: "Sözlü ve yazılı" },
       { href: "/kurum/egitim-yillari", label: "Eğitim yılları" },
+      { href: "/kurum/veli-karnesi", label: "Veli karnesi" },
     ],
   },
   {

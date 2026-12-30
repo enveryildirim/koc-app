@@ -99,6 +99,7 @@ model AcademicTerm {
   startsOn       String
   endsOn         String
   reportNotes    TermReportNote[]
+  reportComments TermReportComment[]
   schoolGrades   SchoolGrade[]
   schoolAbsences SchoolAbsence[]
 
@@ -139,8 +140,9 @@ model SchoolAbsence {
   @@unique([termId, studentId])
 }
 
-/// Devre karnesinin elle yazılan kısmı: öğrencinin dönemdeki adab notu ve hoca görüşü (reporting).
-/// Devam, şifâhî, tahriri ve ezber kayıtlardan hesaplanır; burada saklanmaz.
+/// Dönem karnesinin elle yazılan kısmı: öğrencinin dönemdeki adab notu, hoca görüşü, çok maddeli değerlendirme
+/// dereceleri ve öğrenciye özel ek karne alanları (reporting).
+/// Devam, şifâhî, tahriri, deneme ve ezber kayıtlardan hesaplanır; burada saklanmaz.
 model TermReportNote {
   id        String       @id @default(cuid())
   ownerId   String
@@ -151,10 +153,37 @@ model TermReportNote {
   /// "" | VERY_GOOD | GOOD | FAIR | POOR
   conduct   String       @default("")
   comment   String       @default("")
+  /// JSON: { [criterionId]: "VERY_GOOD" | "GOOD" | "FAIR" | "POOR" }
+  ratings   String       @default("{}")
+  /// JSON: { [fieldId]: string } (ör. Kulübü veya öğrenciye özel Okuduğum Kitap)
+  extras    String       @default("{}")
   updatedAt DateTime     @updatedAt
 
   @@unique([termId, studentId])
   @@index([ownerId])
+}
+
+/// Dönem karnesi çoklu görüş kaydı: etüt mesulü, yönetici, ders öğretmeni veya özel kaynak başına öğrenci görüşü (reporting).
+model TermReportComment {
+  id         String       @id @default(cuid())
+  ownerId    String
+  termId     String
+  term       AcademicTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// "mentor" | "manager" | "course:<courseId>" | "custom:<slug>"
+  sourceKey  String
+  label      String
+  authorName String       @default("")
+  teacherId  String?
+  courseId   String?
+  body       String       @default("")
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([termId, studentId, sourceKey])
+  @@index([ownerId, termId])
+  @@index([studentId])
+  @@index([teacherId])
 }
 
 /// Seviye geçiş kararı (enrollment): etüt mesulünün yıl sonunda onayladığı geçer / kalır. Öneri raporlamada hesaplanır;
@@ -489,6 +518,7 @@ model Student {
   officialResults OfficialExamResult[]
   examParticipants ExamParticipant[]
   termNotes      TermReportNote[]
+  reportComments TermReportComment[]
   levelDecisions LevelDecision[]
   aolLogin       StudentAolLogin?
   examSessions   StudentExamSession[]
