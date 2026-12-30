@@ -6,6 +6,9 @@ import SiteHeader from "@/shared/ui/SiteHeader";
 import { THEME_SCRIPT } from "@/shared/ui/ThemeToggle";
 import NavProgress from "@/shared/ui/NavProgress";
 import ChromeGate from "@/shared/ui/ChromeGate";
+import ErrorMonitor from "@/shared/ui/ErrorMonitor";
+import { toClientDsn } from "@/shared/error-tracking";
+import pkg from "../../package.json";
 
 const body = Lexend({ subsets: ["latin", "latin-ext"], variable: "--font-body", display: "swap" });
 const head = Instrument_Sans({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-head", display: "swap" });
@@ -17,6 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const clientDsn = toClientDsn(process.env.SENTRY_DSN);
   return (
     <html lang="tr" className={`${body.variable} ${head.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
@@ -24,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col antialiased">
+        {clientDsn && <ErrorMonitor dsn={clientDsn} release={pkg.version} />}
         <Suspense fallback={null}>
           <NavProgress />
         </Suspense>

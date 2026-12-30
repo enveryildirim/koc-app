@@ -21,6 +21,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/client": "^6.19.3",
+    "@sentry/browser": "^11.30.0",
+    "@sentry/node": "^11.30.0",
     "bcryptjs": "^3.0.3",
     "fflate": "^0.8.4",
     "jose": "^6.2.15",

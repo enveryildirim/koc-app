@@ -106,6 +106,7 @@ Dokploy → uygulama → **Environment**.
 | `COOKIE_SECURE` | — | Hayır | Yalnızca yerelde HTTP üzerinden üretim derlemesi denerken `false`. Yayında boş bırakın |
 | `AOL_WEB_BASE_URL` | — | Hayır | Yalnızca yerel denemede sahte AÖL sunucusu için. **Yayında tanımlamayın**; boşsa gerçek site (`https://aolweb.meb.gov.tr/`) kullanılır |
 | `QUESTION_CROP_CMD` | `/opt/question-crop/bin/question-crop` | Hayır | Soru bulucu (kesme ekranının kutu önerileri). İmajda hazır gelir; boş bırakılırsa kesme ekranı yalnızca tarayıcıdaki basit bulmayı kullanır. **Lisans:** soru bulucunun kullandığı PyMuPDF AGPL-3.0 lisanslıdır; yayına almadan önce lisans kararı verilmeli (`services/question-crop/README.md`) |
+| `SENTRY_DSN` | `http://<anahtar>@derstakip-bugsink:8000/1` | Hayır | Hata takibi (Bugsink / Sentry DSN). Yalnızca çalışma zamanında gerekir (build argümanı gerekmez). Boşsa kapalıdır. Tarayıcı hataları `/api/error-report` tünelinden iletilir; iç ağ adresi istemciye açılmaz ve `CSP` değişmez |
 
 `AUTH_SECRET` ve diğer gizli değerleri **build argümanı olarak değil**, çalışma zamanı ortam değişkeni olarak girin; build argümanları imajın içinde kalabilir.
 
@@ -309,7 +310,26 @@ Aktarılan sınavlar **Denemeler** ekranında ve öğrencinin dönem denemesi ge
 
 *Not: Kurum taşıma (`.zip`) paketleri `_prisma_migrations` son migration adını kontrol ettiği için geçiş öncesi alınmış paketler yeni sürüme yüklenmez; geçiş sonrası yeniden dışa aktarılır.*
 
-## 12. Tarihsel SQLite migration notları (v0.5.0 ve v0.29.0)
+## 12. Hata takibi (Bugsink, isteğe bağlı)
+
+Sunucu ve tarayıcıdaki beklenmeyen hatalar `@sentry/node` ve `@sentry/browser` ile Bugsink'e (tek konteyner, ~80–100 MB RAM) gönderilebilir. Kişisel veri (`dataCollection` alanları kapalı), çerez, istek gövdesi, sorgu parametreleri ve tekil bağlantı anahtarları (`/o/…`, `/veli/…`, `/cozum/…`, `/davet/…`, `/sifre/…`) gönderilmeden önce temizlenir. 4xx ve Next.js yönlendirme hataları raporlanmaz.
+
+**Dokploy'da kurulum:**
+1. *DersTakip* projesinde **Create Service → Application** (veya Docker Compose) → ad: `derstakip-bugsink`, imaj: `bugsink/bugsink:latest`, port: `8000`.
+2. **Volume Mount:** `derstakip-bugsink-data` → `/data`.
+3. **Environment:**
+   - `SECRET_KEY`: `openssl rand -base64 48`
+   - `CREATE_SUPERUSER`: `admin@example.com:<güçlü-şifre>`
+   - `PORT`: `8000`
+   - `DATABASE_PATH`: `/data/db.sqlite3`
+   - `SINGLE_USER`: `True`
+   - `BEHIND_HTTPS_PROXY`: `True`
+4. Arayüzü HTTPS alan adıyla (ör. `hatalar.<kurum>.com`) açıp bir proje oluşturun ve verilen DSN'i kopyalayın.
+5. `derstakip` uygulamasının **Environment** ayarlarına `SENTRY_DSN` olarak ekleyin (aynı Dokploy projesinde iç ağ adresi `http://<anahtar>@derstakip-bugsink:8000/1` kullanılabilir) ve **Reload** edin.
+
+**Yerelde denemek için:** `docker compose up -d` sonrası `http://localhost:8000` adresine `admin@derstakip.local` / `admin1234` ile girip bir proje oluşturun ve DSN'i `.env` dosyasına `SENTRY_DSN=...` olarak ekleyin.
+
+## 13. Tarihsel SQLite migration notları (v0.5.0 ve v0.29.0)
 
 v0.5.0 (`check-institution-types.mjs`) ve v0.29.0 (`check-plain-link-tokens.mjs`) açılış denetimleri eski SQLite veritabanlarını korumak içindi. PostgreSQL geçişi güncel şemadan (`v0.37.0`) yapıldığı için bu betikler ve `0_init`–`20270105` arası SQLite migration'ları kaldırılmıştır.
 

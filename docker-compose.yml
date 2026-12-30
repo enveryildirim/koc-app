@@ -42,5 +42,21 @@ services:
       postgres:
         condition: service_healthy
 
+  bugsink:
+    image: bugsink/bugsink:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: "local-dev-bugsink-secret-key-change-in-production-0123456789abcdef"
+      CREATE_SUPERUSER: "admin@derstakip.local:admin1234"
+      PORT: "8000"
+      DATABASE_PATH: "/data/db.sqlite3"
+      SINGLE_USER: "True"
+      BEHIND_HTTPS_PROXY: "False"
+    volumes:
+      - derstakip-bugsink-data:/data
+
 volumes:
   derstakip-pgdata:
+  derstakip-bugsink-data:
