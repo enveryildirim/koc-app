@@ -43,6 +43,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Node Excel okuyucusunun ZIP bağımlılığı, kullanılmayan S3 bağlayıcısını koşullu yükler.
   serverExternalPackages: ["read-excel-file", "@sentry/node"],
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/@sentry/server-runtime-injection/**/*"],
+  },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

@@ -179,7 +179,7 @@ export async function rekeyCatalog(prisma: PrismaClient, ownerId: string, log: L
 export async function unlinkedCount(prisma: PrismaClient) {
   const counts = await prisma.$transaction([
     prisma.course.count({ where: { subjectId: null } }),
-    prisma.homework.count({ where: { subjectId: null } }),
+    prisma.homework.count({ where: { subjectId: null, subject: { not: "" } } }),
     prisma.lessonPlan.count({ where: { subjectId: null } }),
     prisma.questionItem.count({ where: { OR: [{ subjectId: null, subject: { not: "" } }, { levelId: null, grade: { not: "" } }] } }),
     prisma.curriculumTopic.count({ where: { OR: [{ subjectId: null }, { levelId: null, grade: { not: "" } }] } }),
@@ -355,7 +355,8 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
 
   const ops = [];
   for (const q of qs) {
-    const s = subjectOf(q.subject)!;
+    const s = subjectOf(q.subject);
+    if (!s) continue;
     const l = levelOf(q.grade);
     ops.push(
       prisma.questionItem.updateMany({
@@ -365,7 +366,8 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     );
   }
   for (const t of topics) {
-    const s = subjectOf(t.subject)!;
+    const s = subjectOf(t.subject);
+    if (!s) continue;
     const l = levelOf(t.grade);
     ops.push(
       prisma.curriculumTopic.updateMany({
@@ -375,11 +377,13 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
     );
   }
   for (const h of hws) {
-    const s = subjectOf(h.subject)!;
+    const s = subjectOf(h.subject);
+    if (!s) continue;
     ops.push(prisma.homework.updateMany({ where: { ownerId, subject: h.subject }, data: { subject: s.name, subjectId: s.id } }));
   }
   for (const p of plans.filter((p) => !droppedPlans.has(p.id))) {
-    const s = subjectOf(p.subject)!;
+    const s = subjectOf(p.subject);
+    if (!s) continue;
     ops.push(prisma.lessonPlan.update({ where: { id: p.id }, data: { subject: s.name, subjectId: s.id } }));
   }
   for (const r of rooms) {
@@ -390,7 +394,8 @@ export async function backfillCatalog(prisma: PrismaClient, ownerId: string, opt
   ops.push(prisma.course.updateMany({ where: { ownerId }, data: { subjectId: null } }));
   for (const c of courses) {
     if (courseClash.has(c.id)) continue;
-    const s = subjectOf(c.name)!;
+    const s = subjectOf(c.name);
+    if (!s) continue;
     ops.push(prisma.course.update({ where: { id: c.id }, data: { name: s.name, subjectId: s.id } }));
     ops.push(prisma.scheduleSlot.updateMany({ where: { courseId: c.id, subject: { not: s.name } }, data: { subject: s.name } }));
   }
